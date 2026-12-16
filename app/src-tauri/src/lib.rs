@@ -1,5 +1,7 @@
 //! UI System app entry point.
 
+pub mod config;
+
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
@@ -7,6 +9,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             open_settings(app);
         }))
+        .manage(config::Config::load())
+        .invoke_handler(tauri::generate_handler![config::get_config, config::set_config])
         .setup(|app| {
             open_settings(app.handle());
             Ok(())
