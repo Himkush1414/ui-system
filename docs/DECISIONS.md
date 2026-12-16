@@ -1,0 +1,143 @@
+# Decisions
+
+A running log of the choices made while building UI System, and why. Newest at the
+bottom of each section.
+
+## Repository and workflow
+
+* **D-001 · One public repository.** `Himkush1414/ui-system` holds source,
+  branches, pull requests and releases. The source is published under a
+  proprietary licence (see LICENSE). `.env`, `reference/`, extracted frames,
+  personal paths and personal screenshots never enter git (`.gitignore` plus a
+  pre-push scan).
+* **D-002 · One change = one PR.** `scripts/dev/ship.sh` commits a single change on
+  a fresh branch, runs `scripts/dev/secret-scan.sh`, pushes, opens a PR and
+  squash-merges it. Remote branches are kept as history.
+* **D-003 · Token handling.** The GitHub token is read from `.env` into the process
+  environment at call time. git receives it through an inline credential helper
+  that reads the environment, and curl reads the auth header from stdin. It never
+  appears in a remote URL, git config, a command line, code or logs.
+* **D-004 · Commit identity.** Commits use the account's GitHub *noreply* address, so
+  no personal email reaches public history.
+
+## Stack (versions checked 2026-12-16)
+
+* **D-010 · Tauri 2.13 + Rust (stable, MSVC) + `windows` crate 0.101.** React 19.3,
+  TypeScript 7.0, Vite 8.4, Tailwind CSS 4.3, Inter via `@fontsource-variable/inter`
+  (SIL OFL 1.1). No code from Seelen UI or any GPL/AGPL project.
+* **D-011 · Toolchain from official sources via winget.** Rustlang.Rustup,
+  Microsoft.VisualStudio.BuildTools (VC tools workload only), Gyan.FFmpeg (used only
+  to study the reference recording).
+
+## Architecture
+
+* **D-020 · One app process, one tiny watchdog process.**
+  `ui-system.exe` (Tauri) draws the dock, top bar, popups and Settings.
+  `ui-system-watchdog.exe` (plain Rust, no WebView, ~1 MB RAM) waits on the app's
+  process handle. It brings the taskbar back if the app exits without a clean
+  shutdown, and it owns the global **Ctrl+Alt+Shift+R** restore hotkey, so the hotkey
+  still works if the app hangs.
+* **D-021 · One SPA, one bundle, several windows.** Each window loads the same
+  `index.html` with `?view=dock|topbar|popup|settings&monitor=<id>`. Windows per
+  monitor: top bar, dock, and one reusable popup window for menus and control
+  centre. Settings is created on demand and destroyed on close, which keeps idle RAM
+  low.
+* **D-022 · Reserving screen space with AppBars.** The top bar and the dock (unless
+  auto-hidden) register as AppBars (`SHAppBarMessage ABM_NEW / ABM_SETPOS`), so
+  Windows itself shrinks the work area and maximized windows never sit under them.
+  `ABN_FULLSCREENAPP` drives hiding in fullscreen apps, so no polling is needed.
+* **D-023 · Hiding the taskbar.** The current taskbar auto-hide state is backed up
+  first. Then auto-hide is set (so the taskbar releases its work area) and
+  `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` are hidden with `SW_HIDE`. A WinEvent
+  hook re-hides them if Explorer shows them again. `SW_HIDE` does not survive an
+  Explorer restart or reboot, so the worst failure is "the taskbar is visible
+  again", never "the taskbar is gone".
+* **D-024 · Restore, three ways plus a crash path.** (1) the Settings button, (2)
+  `uninstall.ps1`, (3) Ctrl+Alt+Shift+R (watchdog), plus (4) the watchdog's automatic
+  restore when the app dies, and (5) a logon check (`--recover-if-dirty`) for the
+  case where both processes died, e.g. power loss. All paths run the same restore
+  routine from `backup.json`.
+* **D-025 · The taskbar is hidden only after the watchdog is proven running.** On
+  start, the app launches the watchdog and waits for its ready handshake (a named
+  event). Without it, the taskbar is never hidden.
+* **D-026 · Glass.** CSS `backdrop-filter` cannot see the desktop behind a
+  transparent WebView, and DWM acrylic only supports small fixed corner radii. So
+  the dock and island use **wallpaper-sampled glass**: the current wallpaper (from
+  `IDesktopWallpaper`) is drawn behind the dock, blurred and aligned to its real
+  screen position. Corners stay anti-aliased at any radius and the cost is near zero.
+  Popups use a denser fill over the same layer, so they read well over windows too.
+* **D-027 · Hit-testing transparent areas.** WebView windows capture clicks even
+  where they are transparent. The dock window therefore carries a window region
+  (`SetWindowRgn`) equal to the visible dock, and the region grows upward only while
+  the pointer is on the dock (magnification plus tooltip headroom). Windows behind
+  the dock's empty area stay clickable.
+* **D-028 · Event-driven system state.** Foreground/window tracking uses
+  `SetWinEventHook`; audio uses `IAudioEndpointVolumeCallback`; power uses
+  `RegisterPowerSettingNotification`; Wi-Fi uses `WlanRegisterNotification`; virtual
+  desktops use `RegNotifyChangeKeyValue` on Explorer's `VirtualDesktops` key; the
+  Recycle Bin uses `SHChangeNotifyRegister`; media uses the WinRT media-session
+  events. The only timer is the clock, aligned to the next minute boundary.
+* **D-029 · Virtual desktops stay native.** The public `IVirtualDesktopManager` cannot
+  switch or create desktops, and the internal COM interfaces change between Windows
+  builds. So we *read* the desktop list and names from Explorer's registry key
+  (read-only), and *act* by sending Windows' own shortcuts (Ctrl+Win+←/→, Ctrl+Win+D,
+  Ctrl+Win+F4). Windows draws its own switch animation.
+* **D-030 · Desktop folders use the real desktop icons.** The icons are moved to a
+  right-hand column through the documented `IFolderView` / `IFolderView2` COM API
+  (`SelectAndPositionItems`, auto-arrange off). Original positions and folder flags
+  are saved to `backup.json` first and put back on restore. Double-click, drag and
+  drop, and shell context menus remain Explorer's own. Trade-off: Explorer draws its
+  own labels, so the recording's per-folder *item count* line cannot be shown under
+  native icons. It is shown in the item's hover card instead.
+* **D-031 · Icons.** Real high-resolution icons come from `IShellItemImageFactory`
+  (256 px, icon only) for executables, shortcuts and packaged apps
+  (`shell:AppsFolder\<AUMID>`). They are cached as PNG under
+  `%LOCALAPPDATA%\UISystem\icons`.
+* **D-032 · Every control does the real thing.** Wi-Fi and Bluetooth toggles use
+  `Windows.Devices.Radios`; volume uses Core Audio; brightness uses WMI on laptop
+  panels and DDC/CI on external monitors; media uses the system media session;
+  power uses `LockWorkStation`, `SetSuspendState` and `ExitWindowsEx`. Where Windows
+  offers no public API (battery saver, Night light, Focus, notification count) the
+  control opens the matching `ms-settings:` page and says so. Nothing is a fake
+  toggle.
+* **D-033 · Tray access.** Other apps' tray icons belong to Explorer's taskbar. The
+  tray button temporarily shows the real taskbar and focuses its notification area
+  (Win+B), then hides it again when it loses focus.
+* **D-034 · Start menu.** The four-square glyph opens the real Start menu by sending
+  the Windows key. Right-click shows our power menu, which calls the real actions.
+
+## Themes ("UI packs")
+
+* **D-040 · Packs are data, not code.** A pack is `themes/<id>/theme.json` plus
+  assets (SVG wallpapers, optional logo variant), validated against
+  `themes/schema.json`. The app discovers packs from its install folder and from
+  `%APPDATA%\UISystem\themes`, so adding one needs no core code change.
+* **D-041 · Three packs ship:** `mac-classic` (matches the recording), `island`,
+  `minimal`.
+
+## Safety
+
+* **D-050 · No admin for the core app.** It installs per user to
+  `%LOCALAPPDATA%\Programs\UISystem`, starts with a `HKCU\…\Run` entry, and
+  registers its uninstaller under `HKCU`.
+* **D-051 · Nothing system-wide is modified.** No system files, no shell
+  replacement, no login, boot or UAC changes. All changes are per-user, reversible
+  and backed up in `%APPDATA%\UISystem\backup.json` before they happen.
+* **D-052 · No passwords, no telemetry.** The recording's password prompt is a
+  locked-app dialog. We reproduce only its card style for our own confirmations.
+  Locking uses Windows' secure screen. The app makes no network calls except the
+  update check, which is off by default; when turned on it calls the GitHub releases
+  API.
+* **D-053 · Advanced module (Windhawk) is opt-in.** It is off by default and has a
+  separate consent screen. It creates a System Restore point first (an elevated step,
+  shown as a UAC prompt) and installs Windhawk from winget
+  (`RamenSoftware.Windhawk`); nothing is bundled. It checks Windhawk's supported
+  Windows builds, and installs the Caption Buttons Customizer mod through
+  `windhawk-cli` where available. Otherwise it shows exact manual steps.
+
+## Window animations
+
+* **D-060 · We do not animate other apps' windows.** Genie minimize and round
+  left-side caption buttons are only possible by hooking other processes, which is
+  what Windhawk does. They therefore live only in the opt-in Advanced module. Native
+  Windows animations otherwise stay unchanged.
