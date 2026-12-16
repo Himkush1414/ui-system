@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# ship.sh — one change = one branch = one PR = one merge.
+#
+#   scripts/dev/ship.sh "<commit message>" [branch-slug]
+#
+# 1. stages everything, 2. scans for secrets / personal data, 3. commits on a new
+# branch, 4. pushes it, 5. opens a PR, 6. squash-merges it into main, 7. syncs
+# local main. The token is read from .env into this process only. It is never
+# written to a remote URL, to git config, or to output: git gets it through an
+# inline credential helper that reads the environment, and curl reads its auth
+# header from stdin.
+set -euo pipefail
+
+REPO_SLUG="Himkush1414/ui-system"
+REMOTE_URL="https://github.com/${REPO_SLUG}.git"
+AUTHOR_NAME="Himkush1414"
+AUTHOR_EMAIL="200754726+Himkush1414@users.noreply.github.com"
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+msg="${1:?usage: ship.sh \"commit message\" [branch-slug]}"
+slug="${2:-$(echo "$msg" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-48)}"
+branch="change/${slug}-$(date -u +%Y%m%d%H%M%S)"
+
+if [[ -z "${GITHUB_TOKEN:-}" ]]; then
+  [[ -f .env ]] || { echo "ship: .env missing" >&2; exit 2; }
+  GITHUB_TOKEN="$(grep -E '^GITHUB_TOKEN=' .env | head -1 | cut -d= -f2- | tr -d '\r\n"')"
+  export GITHUB_TOKEN
+fi
+[[ -n "$GITHUB_TOKEN" ]] || { echo "ship: GITHUB_TOKEN empty" >&2; exit 2; }
+
+api() { # api METHOD PATH [JSON]
+  local method="$1" path="$2" data="${3:-}"
+  printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" |
+    curl -sS -K - -X "$method" -H "Accept: application/vnd.github+json" \
+      -H "X-GitHub-Api-Version: 2022-11-28" ${data:+-d "$data"} \
+      "https://api.github.com/repos/${REPO_SLUG}${path}"
+}
+gitauth() {
+  git -c credential.helper= \
+      -c 'credential.helper=!f() { test "$1" = get && echo username=x-access-token && echo "password=$GITHUB_TOKEN"; }; f' \
+      "$@"
+}
+json() { python3 -c "import sys,json; d=json.load(sys.stdin); print($1)"; }
+
+# ---------------------------------------------------------------- stage
+git add -A
+if git diff --cached --quiet; then echo "ship: nothing to commit"; exit 0; fi
+
+# ---------------------------------------------------------------- scan
+"$root/scripts/dev/secret-scan.sh" --staged
+
+# ---------------------------------------------------------------- commit + push
+remote_main="$(gitauth ls-remote "$REMOTE_URL" refs/heads/main | cut -f1 || true)"
+GIT_AUTHOR_NAME="$AUTHOR_NAME" GIT_AUTHOR_EMAIL="$AUTHOR_EMAIL" \
+GIT_COMMITTER_NAME="$AUTHOR_NAME" GIT_COMMITTER_EMAIL="$AUTHOR_EMAIL" \
+  git commit -q -m "$msg" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+
+if [[ -z "$remote_main" ]]; then
+  # Empty repository: the very first commit becomes main (nothing to PR against).
+  git branch -M main
+  gitauth push -q "$REMOTE_URL" main:main
+  echo "ship: bootstrapped main"
+  exit 0
+fi
+
+git branch -m "$branch" 2>/dev/null || git checkout -q -b "$branch"
+gitauth push -q "$REMOTE_URL" "HEAD:refs/heads/${branch}"
+
+body="$(python3 -c 'import json,sys; print(json.dumps({"title":sys.argv[1],"head":sys.argv[2],"base":"main","body":"Single change shipped by scripts/dev/ship.sh. Secret scan passed.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}))' "$msg" "$branch")"
+pr_json="$(api POST /pulls "$body")"
+pr="$(echo "$pr_json" | json 'd.get("number","")')"
+[[ -n "$pr" ]] || { echo "ship: PR creation failed: $(echo "$pr_json" | json 'd.get("message")')" >&2; exit 3; }
+
+merge_json="$(api PUT "/pulls/${pr}/merge" '{"merge_method":"squash"}')"
+merged="$(echo "$merge_json" | json 'd.get("merged",False)')"
+[[ "$merged" == "True" ]] || { echo "ship: merge of PR #$pr failed: $(echo "$merge_json" | json 'd.get("message")')" >&2; exit 4; }
+
+# ---------------------------------------------------------------- sync local main
+gitauth fetch -q "$REMOTE_URL" main:refs/remotes/origin/main
+git checkout -q -B main refs/remotes/origin/main
+echo "ship: PR #$pr merged ($branch)"
