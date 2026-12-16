@@ -1,0 +1,492 @@
+// The dock: real running and pinned apps, distance-based magnification,
+// running dots, tooltips, launch bounce, Recycle Bin. See docs/DESIGN_SPEC.md §1.
+//
+// Per-frame work is imperative: a requestAnimationFrame loop writes GPU
+// transforms straight to the item elements, and runs only while something moves
+// (hover, the enter/exit ramp, a bounce). React re-renders only when the item
+// list changes.
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ipc, on, type Foreground, type Pin, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { applyCssVars, useLive, type Settings } from "../lib/settings";
+import { useIcon } from "../lib/icons";
+import { TrashIcon } from "./parts/TrashIcon";
+
+type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null };
+type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string };
+
+const ENTER_MS = 110;
+const EXIT_MS = 110;
+const BOUNCE_MS = 700;
+const BOUNCE_MAX = 12;
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function useMonitor(): ViewMonitor | null {
+  const [m, setM] = useState<ViewMonitor | null>(null);
+  useEffect(() => {
+    ipc.monitor().then(setM);
+    const un = on("displays-changed", () => ipc.monitor().then(setM));
+    return () => void un.then((f) => f());
+  }, []);
+  return m;
+}
+
+/** Pinned items in the user's order, then running apps that are not pinned. */
+function buildItems(pins: Pin[], apps: RunningApp[], s: Settings): Item[] {
+  const byKey = new Map(apps.map((a) => [a.key, a]));
+  const items: Item[] = pins.map((p) => ({ kind: "app", key: p.key, name: p.name, icon: p.icon, target: p.target, pinned: true, app: byKey.get(p.key) ?? null }));
+  const pinned = new Set(pins.map((p) => p.key));
+  for (const a of apps) {
+    if (pinned.has(a.key)) continue;
+    items.push({ kind: "app", key: a.key, name: a.name, icon: a.aumid && (a.aumid.includes("!") || a.aumid.includes("_crx_")) ? a.aumid : (a.exe ?? a.key), target: a.exe, pinned: false, app: a });
+  }
+  if (s.dock.showTrash) {
+    if (s.dock.showSeparator) items.push({ kind: "separator", key: "§separator" });
+    items.push({ kind: "trash", key: "§trash", name: "Recycle Bin" });
+  }
+  return items;
+}
+
+export default function Dock() {
+  const live = useLive();
+  const mon = useMonitor();
+  const [apps, setApps] = useState<RunningApp[]>([]);
+  const [fg, setFg] = useState<Foreground | null>(null);
+  const [pins, setPins] = useState<Pin[] | null>(null);
+
+  useEffect(() => {
+    ipc.tracker().then(([a, f]) => {
+      setApps(a);
+      setFg(f);
+    });
+    const u1 = on<RunningApp[]>("apps-changed", setApps);
+    const u2 = on<Foreground>("foreground-changed", setFg);
+    return () => {
+      u1.then((f) => f());
+      u2.then((f) => f());
+    };
+  }, []);
+
+  // Pins: the user's saved list, or (first run) their own taskbar pins, saved.
+  useEffect(() => {
+    if (!live) return;
+    if (live.config.pinned) setPins(live.config.pinned);
+    else ipc.pinnedDefaults().then((p) => ipc.setConfig({ pinned: p }));
+  }, [live?.config.pinned]);
+
+  useEffect(() => {
+    if (live) applyCssVars(live.settings);
+  }, [live?.settings]);
+
+  if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
+  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} fg={fg} />;
+}
+
+type Geo = {
+  s: number; pitchGap: number; pad: number; padBottom: number; dockH: number; margin: number;
+  radius: number; M: number; sigma: number; zoneH: number; sepW: number; tipH: number;
+};
+
+function geometry(st: Settings, mon: ViewMonitor): Geo {
+  const d = st.dock;
+  const s = Math.round(Math.min(160, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
+  const pad = d.padding * s;
+  const padBottom = Math.max(0.2 * s, 8);
+  const dockH = s + pad + padBottom;
+  const M = d.magnification.enabled ? d.magnification.scale : 1;
+  const margin = (d.edgeMarginVh / 100) * mon.height;
+  const tipH = 28;
+  const head = Math.max((M - 1) * s, d.bounce ? 0.45 * s : 0) + 0.3 * s + tipH + 12;
+  return {
+    s, pad, padBottom, dockH, margin, M,
+    pitchGap: d.gap * s,
+    radius: d.radius * s,
+    sigma: d.magnification.range,
+    zoneH: Math.ceil(margin + dockH + head),
+    sepW: Math.max(1, 0.45 * s * 2 + 1),
+    tipH,
+  };
+}
+
+function DockSurface({ settings, mon, items, fg }: { settings: Settings; mon: ViewMonitor; items: Item[]; fg: Foreground | null }) {
+  const g = useMemo(() => geometry(settings, mon), [settings, mon]);
+  const pos = settings.dock.position;
+  const horizontal = pos === "bottom";
+  const W = horizontal ? mon.width : g.zoneH;
+  const H = horizontal ? g.zoneH : mon.height;
+  const mainLen = horizontal ? mon.width : mon.height;
+
+  const itemEls = useRef<(HTMLDivElement | null)[]>([]);
+  const dotEls = useRef<(HTMLDivElement | null)[]>([]);
+  const glassEl = useRef<HTMLDivElement>(null);
+  const tipEl = useRef<HTMLDivElement>(null);
+
+  // Animation state (mutable, read by the frame loop).
+  const st = useRef({
+    pointer: null as number | null, // main-axis pointer position
+    cross: 0,
+    hovering: false,
+    amount: 0,
+    rampFrom: 0,
+    rampStart: 0,
+    rampTarget: 0,
+    raf: 0,
+    hovered: -1,
+    bounces: new Map<string, { start: number; stopAt: number | null }>(),
+    restRect: [0, 0, 0, 0] as [number, number, number, number],
+  });
+
+  // Rest widths along the main axis.
+  const widths = useMemo(() => items.map((it) => (it.kind === "separator" ? g.sepW : g.s)), [items, g]);
+  const restLen = useMemo(() => widths.reduce((a, b) => a + b, 0) + g.pitchGap * Math.max(0, items.filter((i) => i.kind !== "separator").length - 1) + 2 * g.pad, [widths, items, g]);
+  const restStart = (mainLen - restLen) / 2;
+
+  // Place the window (a strip along the dock edge) and reserve the edge.
+  useEffect(() => {
+    if (pos === "bottom") ipc.place(0, mon.height - g.zoneH, mon.width, g.zoneH);
+    else if (pos === "left") ipc.place(0, 0, g.zoneH, mon.height);
+    else ipc.place(mon.width - g.zoneH, 0, g.zoneH, mon.height);
+  }, [pos, g.zoneH, mon]);
+
+  // Map (main, cross-from-edge) to window coordinates.
+  const toXY = useCallback(
+    (main: number, crossFromEdge: number): [number, number] =>
+      pos === "bottom" ? [main, H - crossFromEdge] : pos === "left" ? [crossFromEdge, main] : [W - crossFromEdge, main],
+    [pos, W, H],
+  );
+
+  const setRegion = useCallback(
+    (expanded: boolean) => {
+      const S = st.current;
+      if (expanded) {
+        ipc.hit([[0, 0, W, H]]);
+        return;
+      }
+      const [a, b] = toXY(restStart, g.margin + g.dockH);
+      const [c, d] = toXY(restStart + restLen, g.margin);
+      const rect: [number, number, number, number] = [Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)];
+      S.restRect = rect;
+      ipc.hit([rect]);
+    },
+    [W, H, toXY, restStart, restLen, g],
+  );
+
+  useEffect(() => setRegion(st.current.hovering), [setRegion]);
+
+  // ---------------------------------------------------------------- frame
+  const frame = useCallback(
+    (now: number) => {
+      const S = st.current;
+      S.raf = 0;
+      // Enter/exit ramp.
+      const dur = S.rampTarget > S.rampFrom ? ENTER_MS : EXIT_MS;
+      const k = Math.min(1, Math.max(0, (now - S.rampStart) / (dur / settings.animations.speed)));
+      const ease = S.rampTarget > S.rampFrom ? easeOut(k) : easeInOut(k);
+      S.amount = S.rampFrom + (S.rampTarget - S.rampFrom) * (isFinite(ease) ? ease : 1);
+      if (settings.animations.reduceMotion) S.amount = 0;
+
+      const pitch = g.s + g.pitchGap;
+      const scales = items.map(() => 1);
+      if (S.pointer !== null && S.amount > 0 && g.M > 1) {
+        let c = restStart + g.pad;
+        items.forEach((it, i) => {
+          const w = widths[i];
+          if (it.kind !== "separator") {
+            const d = (S.pointer! - (c + w / 2)) / pitch;
+            if (Math.abs(d) < g.sigma * 3.5) scales[i] = 1 + (g.M - 1) * S.amount * Math.exp(-(d * d) / (2 * g.sigma * g.sigma));
+          }
+          c += w + (it.kind === "separator" || items[i + 1]?.kind === "separator" ? 0 : g.pitchGap);
+        });
+      }
+      // Lengths with magnification; keep the pointer's relative spot fixed.
+      const lens = items.map((it, i) => (it.kind === "separator" ? widths[i] : widths[i] * scales[i]));
+      const gaps = items.map((it, i) => (i === items.length - 1 || it.kind === "separator" || items[i + 1]?.kind === "separator" ? 0 : g.pitchGap * (scales[i] + scales[i + 1]) / 2));
+      const total = lens.reduce((a, b) => a + b, 0) + gaps.reduce((a, b) => a + b, 0) + 2 * g.pad;
+      let start = restStart;
+      if (S.pointer !== null && S.amount > 0) {
+        const f = Math.min(1, Math.max(0, (S.pointer - restStart) / restLen));
+        start = S.pointer - f * total;
+      }
+      start = Math.max(4, Math.min(mainLen - total - 4, start));
+
+      // Glass.
+      const gl = glassEl.current;
+      if (gl) {
+        if (pos === "bottom") gl.style.transform = `translate3d(${start}px, ${H - g.margin - g.dockH}px, 0)`;
+        else if (pos === "left") gl.style.transform = `translate3d(${g.margin}px, ${start}px, 0)`;
+        else gl.style.transform = `translate3d(${W - g.margin - g.dockH}px, ${start}px, 0)`;
+        gl.style[horizontal ? "width" : "height"] = `${total}px`;
+      }
+
+      // Items.
+      let c = start + g.pad;
+      let anyBounce = false;
+      let hovered = -1;
+      const maxSize = g.s * g.M;
+      items.forEach((it, i) => {
+        const el = itemEls.current[i];
+        const len = lens[i];
+        if (el) {
+          let lift = 0;
+          const b = S.bounces.get(it.key);
+          if (b) {
+            const t = now - b.start;
+            const cycle = Math.floor(t / BOUNCE_MS);
+            if ((b.stopAt !== null && t >= b.stopAt) || cycle >= BOUNCE_MAX || settings.animations.reduceMotion) S.bounces.delete(it.key);
+            else {
+              lift = 0.4 * g.s * Math.sin((Math.PI * (t % BOUNCE_MS)) / BOUNCE_MS);
+              anyBounce = true;
+            }
+          }
+          if (it.kind === "separator") {
+            const [x, y] = toXY(c + len / 2, g.margin + g.padBottom + g.s / 2);
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+          } else {
+            const scale = len / maxSize;
+            const [x, y] = toXY(c + len / 2, g.margin + g.padBottom + lift);
+            const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${scale})`;
+            const dot = dotEls.current[i];
+            if (dot) {
+              const [dx, dy] = toXY(c + len / 2, g.margin + g.padBottom * 0.42);
+              dot.style.transform = `translate3d(${dx}px, ${dy}px, 0) translate(-50%, -50%)`;
+            }
+            if (S.pointer !== null && S.hovering && S.pointer >= c - gaps[i - 1 >= 0 ? i - 1 : 0] / 2 && S.pointer <= c + len + gaps[i] / 2) hovered = i;
+          }
+        }
+        c += len + gaps[i];
+      });
+
+      // Tooltip above (or beside) the hovered icon.
+      const tip = tipEl.current;
+      if (tip) {
+        if (hovered >= 0 && S.amount > 0.2) {
+          const it = items[hovered];
+          const label = it.kind === "separator" ? "" : it.name;
+          if (tip.textContent !== label) tip.textContent = label;
+          let cc = start + g.pad;
+          for (let i = 0; i < hovered; i++) cc += lens[i] + gaps[i];
+          const len = lens[hovered];
+          const [x, y] = toXY(cc + len / 2, g.margin + g.padBottom + len + 0.3 * g.s);
+          const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
+          tip.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin}`;
+          tip.style.opacity = "1";
+        } else tip.style.opacity = "0";
+      }
+      S.hovered = hovered;
+
+      const ramping = k < 1;
+      if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1)) S.raf = requestAnimationFrame(frame);
+    },
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, settings.animations.reduceMotion, settings.animations.speed],
+  );
+
+  const kick = useCallback(() => {
+    const S = st.current;
+    if (!S.raf) S.raf = requestAnimationFrame(frame);
+  }, [frame]);
+
+  // Re-lay out whenever items or geometry change.
+  useLayoutEffect(() => {
+    kick();
+  }, [kick]);
+
+  const ramp = (target: number) => {
+    const S = st.current;
+    if (S.rampTarget === target) return;
+    S.rampFrom = S.amount;
+    S.rampTarget = target;
+    S.rampStart = performance.now();
+    kick();
+  };
+
+  // ---------------------------------------------------------------- pointer
+  useEffect(() => {
+    const S = st.current;
+    const inActiveArea = (main: number, cross: number) => {
+      // Glass plus the magnified icons above it.
+      const top = g.margin + g.dockH + (S.amount > 0 ? (g.M - 1) * g.s + 6 : 0);
+      return cross >= 0 && cross <= top && main >= restStart - g.s * (g.M - 1) * 2 && main <= restStart + restLen + g.s * (g.M - 1) * 2;
+    };
+    const move = (e: PointerEvent) => {
+      const main = horizontal ? e.clientX : e.clientY;
+      const cross = pos === "bottom" ? H - e.clientY : pos === "left" ? e.clientX : W - e.clientX;
+      if (!S.hovering) {
+        if (!inActiveArea(main, cross)) return;
+        S.hovering = true;
+        setRegion(true);
+        ramp(1);
+      } else if (!inActiveArea(main, cross)) {
+        leave();
+        return;
+      }
+      S.pointer = main;
+      S.cross = cross;
+      kick();
+    };
+    const leave = () => {
+      if (!S.hovering) return;
+      S.hovering = false;
+      setRegion(false);
+      ramp(0);
+    };
+    // The WebView reports a spurious leave when the window region changes;
+    // ask the system where the cursor really is before collapsing.
+    const maybeLeave = async () => {
+      if (!S.hovering) return;
+      const c = await ipc.cursor();
+      if (!c) return leave();
+      const [x, y] = c;
+      const main = horizontal ? x : y;
+      const cross = pos === "bottom" ? H - y : pos === "left" ? x : W - x;
+      const inside = x >= 0 && y >= 0 && x <= W && y <= H && inActiveArea(main, cross);
+      if (!inside) leave();
+    };
+    window.addEventListener("pointermove", move);
+    document.documentElement.addEventListener("pointerleave", maybeLeave);
+    window.addEventListener("blur", maybeLeave);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", maybeLeave);
+      window.removeEventListener("blur", maybeLeave);
+    };
+  });
+
+  // ---------------------------------------------------------------- bounce
+  const runningKeys = useMemo(() => new Set(items.filter((i): i is AppItem => i.kind === "app" && !!i.app).map((i) => i.key)), [items]);
+  useEffect(() => {
+    // Stop bouncing (at the end of the current hop) once the app has a window.
+    const now = performance.now();
+    for (const [key, b] of st.current.bounces) {
+      if (runningKeys.has(key) && b.stopAt === null) b.stopAt = Math.ceil((now - b.start) / BOUNCE_MS) * BOUNCE_MS;
+    }
+  }, [runningKeys]);
+
+  const click = async (it: Item) => {
+    if (it.kind === "trash") return ipc.launch("shell:RecycleBinFolder");
+    if (it.kind !== "app") return;
+    const wins = it.app?.windows ?? [];
+    if (wins.length === 0) {
+      if (settings.dock.bounce && !settings.animations.reduceMotion) {
+        st.current.bounces.set(it.key, { start: performance.now(), stopAt: null });
+        kick();
+      }
+      return ipc.launch(it.target ?? it.key).catch(() => st.current.bounces.delete(it.key));
+    }
+    const fgWin = wins.find((w) => w.hwnd === fg?.hwnd);
+    if (fgWin) {
+      // Already in front: minimize all of its windows on this desktop.
+      for (const w of wins) if (w.onCurrentDesktop && !w.minimized) await ipc.minimize(w.hwnd);
+      return;
+    }
+    // Bring back the most recent window (prefer the current desktop).
+    const target = wins.find((w) => w.onCurrentDesktop) ?? wins[0];
+    return ipc.activate(target.hwnd);
+  };
+
+  const dark = document.documentElement.dataset.theme !== "light";
+  const tint = dark ? settings.dock.tintDark : settings.dock.tintLight;
+  const maxSize = g.s * g.M;
+
+  return (
+    <div className="fixed inset-0 overflow-hidden" style={{ width: W, height: H }}>
+      <div
+        ref={glassEl}
+        className="absolute left-0 top-0"
+        style={{
+          [horizontal ? "height" : "width"]: g.dockH,
+          [horizontal ? "width" : "height"]: restLen,
+          borderRadius: g.radius,
+          background: `rgba(${tint}, ${settings.dock.opacity})`,
+          boxShadow: dark
+            ? "inset 0 0.5px 0 rgba(255,255,255,.28), inset 0 0 0 0.5px rgba(255,255,255,.12)"
+            : "inset 0 0.5px 0 rgba(255,255,255,.75), inset 0 0 0 0.5px rgba(0,0,0,.08)",
+          willChange: "transform",
+        }}
+      />
+      {items.map((it, i) =>
+        it.kind === "separator" ? (
+          <div
+            key={it.key}
+            ref={(el) => void (itemEls.current[i] = el)}
+            className="absolute left-0 top-0"
+            style={{
+              [horizontal ? "width" : "height"]: 1,
+              [horizontal ? "height" : "width"]: g.s * 0.9,
+              background: dark ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.15)",
+              willChange: "transform",
+            }}
+          />
+        ) : (
+          <DockIcon
+            key={it.key}
+            item={it}
+            size={maxSize}
+            elRef={(el) => void (itemEls.current[i] = el)}
+            dotRef={(el) => void (dotEls.current[i] = el)}
+            showDot={settings.dock.showRunningDots && it.kind === "app" && !!it.app}
+            dotSize={Math.max(4, 0.07 * g.s)}
+            dark={dark}
+            origin={pos === "bottom" ? "50% 100%" : pos === "left" ? "0% 50%" : "100% 50%"}
+            onClick={() => click(it)}
+          />
+        ),
+      )}
+      <div
+        ref={tipEl}
+        className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full px-[10px] text-[13px] font-medium leading-[28px] text-white/92"
+        style={{
+          height: g.tipH,
+          opacity: 0,
+          transition: "opacity 120ms ease-out",
+          background: "rgba(30,30,32,.82)",
+          boxShadow: "inset 0 0 0 0.5px rgba(255,255,255,.14), 0 4px 14px rgba(0,0,0,.25)",
+          willChange: "transform, opacity",
+        }}
+      />
+    </div>
+  );
+}
+
+function DockIcon(props: {
+  item: Item; size: number; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
+  showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: () => void;
+}) {
+  const { item, size } = props;
+  const src = useIcon(item.kind === "app" ? item.icon : null);
+  return (
+    <>
+      <div
+        ref={props.elRef}
+        className="absolute left-0 top-0 cursor-default"
+        style={{ width: size, height: size, transformOrigin: props.origin, willChange: "transform" }}
+        onClick={props.onClick}
+        onMouseDown={(e) => e.currentTarget.style.setProperty("filter", "brightness(.6)")}
+        onMouseUp={(e) => e.currentTarget.style.removeProperty("filter")}
+        onMouseLeave={(e) => e.currentTarget.style.removeProperty("filter")}
+      >
+        {item.kind === "trash" ? (
+          <TrashIcon size={size} full={false} />
+        ) : src ? (
+          <img src={src} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+        ) : (
+          <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />
+        )}
+      </div>
+      <div
+        ref={props.dotRef}
+        className="pointer-events-none absolute left-0 top-0 rounded-full"
+        style={{
+          width: props.dotSize,
+          height: props.dotSize,
+          background: props.dark ? "rgba(255,255,255,.85)" : "rgba(0,0,0,.7)",
+          opacity: props.showDot ? 1 : 0,
+          transition: "opacity 160ms ease-out",
+          willChange: "transform",
+        }}
+      />
+    </>
+  );
+}
