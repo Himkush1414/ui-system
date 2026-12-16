@@ -4,25 +4,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, type PopupOpen, type PowerState } from "../lib/ipc";
-import { useAudio, volumeWaves } from "../lib/shellHooks";
-import { GlassSlider } from "./parts/GlassSlider";
-import { Volume } from "./parts/StatusIcons";
+import { Menu, run, type Row } from "./parts/menu";
+import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { applyCssVars, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
-
-type Action =
-  | { do: "sys"; name: string }
-  | { do: "settings"; page: string }
-  | { do: "ui-settings" }
-  | { do: "minimize" | "close"; hwnd: number }
-  | { do: "quit"; hwnds: number[] }
-  | { do: "reveal"; path: string }
-  | { do: "confirm"; what: "restart" | "shutdown" | "signout" };
-
-type Row =
-  | { sep: true }
-  | { header: string; sub?: string }
-  | { label: string; action?: Action; hint?: string; disabled?: boolean };
 
 const CONFIRM = {
   restart: { title: "Restart now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Restart" },
@@ -79,26 +64,6 @@ function menuFor(p: PopupOpen): Row[] {
     }
     default:
       return [];
-  }
-}
-
-async function run(a: Action) {
-  switch (a.do) {
-    case "sys":
-      return ipc.action(a.name);
-    case "settings":
-      return ipc.openSettingsPage(a.page);
-    case "ui-settings":
-      return ipc.openUiSettings();
-    case "minimize":
-      return ipc.minimize(a.hwnd);
-    case "close":
-      return ipc.close(a.hwnd);
-    case "quit":
-      for (const h of a.hwnds) await ipc.close(h);
-      return;
-    case "reveal":
-      return ipc.reveal(a.path);
   }
 }
 
@@ -202,56 +167,15 @@ export default function Popup() {
         />
       ) : p.kind === "volume" ? (
         <SoundPanel dark={dark} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "network" ? (
+        <NetworkPanel dark={dark} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "bluetooth" ? (
+        <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "control-center" ? (
+        <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : (
         <Menu rows={menuFor(p)} dark={dark} onRun={(a) => (a.do === "confirm" ? setConfirm(a.what) : (run(a), close()))} />
       )}
-    </div>
-  );
-}
-
-function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun: (a: Action) => void }) {
-  const [hi, setHi] = useState(-1);
-  const actionable = rows.map((r, i) => ("label" in r && r.action && !r.disabled ? i : -1)).filter((i) => i >= 0);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const pos = actionable.indexOf(hi);
-        const next = e.key === "ArrowDown" ? actionable[(pos + 1) % actionable.length] : actionable[(pos - 1 + actionable.length) % actionable.length];
-        setHi(next ?? -1);
-      } else if (e.key === "Enter" && hi >= 0) {
-        const r = rows[hi];
-        if ("label" in r && r.action) onRun(r.action);
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
-  return (
-    <div className="py-[5px]" style={{ minWidth: 248 }} onMouseLeave={() => setHi(-1)}>
-      {rows.map((r, i) => {
-        if ("sep" in r) return <div key={i} className={`mx-[10px] my-[5px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />;
-        if ("header" in r)
-          return (
-            <div key={i} className="px-[14px] pb-[3px] pt-[4px]">
-              <div className="font-semibold">{r.header}</div>
-              {r.sub && <div className={`text-[12px] ${dark ? "text-white/55" : "text-black/50"}`}>{r.sub}</div>}
-            </div>
-          );
-        const active = hi === i && !r.disabled && !!r.action;
-        return (
-          <div
-            key={i}
-            className={`mx-[5px] flex h-[24px] items-center gap-6 rounded-[6px] px-[9px] ${r.disabled ? (dark ? "text-white/35" : "text-black/35") : ""}`}
-            style={{ background: active ? "var(--uis-accent)" : undefined, color: active ? "#fff" : undefined }}
-            onMouseEnter={() => setHi(i)}
-            onClick={() => r.action && !r.disabled && onRun(r.action)}
-          >
-            <span className="flex-1 whitespace-nowrap">{r.label}</span>
-            {r.hint && <span className={`whitespace-nowrap text-[12px] ${active ? "text-white/75" : dark ? "text-white/40" : "text-black/40"}`}>{r.hint}</span>}
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -290,44 +214,5 @@ function Btn(props: { children: ReactNode; onClick: () => void; primary?: boolea
     >
       {props.children}
     </button>
-  );
-}
-
-function SoundPanel({ dark, onRun }: { dark: boolean; onRun: (a: Action) => void }) {
-  const a = useAudio();
-  if (!a) return <div className="h-[120px] w-[286px]" />;
-  const muted = a.muted || a.level <= 0.001;
-  return (
-    <div className="w-[286px] pb-[5px] pt-[10px]">
-      <div className="flex items-baseline justify-between px-[14px]">
-        <span className="font-semibold">Sound</span>
-        <span className={`text-[12px] tabular-nums ${dark ? "text-white/50" : "text-black/45"}`}>{muted ? "Muted" : `${Math.round(a.level * 100)}%`}</span>
-      </div>
-      <div className="px-[14px] pb-[10px] pt-[8px]">
-        <GlassSlider
-          dark={dark}
-          label="Output volume"
-          value={a.muted ? 0 : a.level}
-          onChange={(v) => ipc.audioSet(v)}
-          icon={
-            <button type="button" aria-label={muted ? "Unmute" : "Mute"} className="pointer-events-auto flex" onPointerDown={(e) => e.stopPropagation()} onClick={() => ipc.audioSet(undefined, !a.muted)}>
-              <Volume size={15} level={volumeWaves(a)} muted={muted} />
-            </button>
-          }
-        />
-      </div>
-      <div className={`mx-[10px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />
-      <div className="px-[14px] pb-[2px] pt-[7px]">
-        <div className={`text-[11.5px] font-semibold ${dark ? "text-white/50" : "text-black/45"}`}>Output</div>
-        <div className="mt-[3px] flex items-center gap-[8px]">
-          <span className="flex size-[22px] items-center justify-center rounded-full text-white" style={{ background: "var(--uis-accent)" }}>
-            <Volume size={13} level={2} />
-          </span>
-          <span className="truncate">{a.device || "Default output"}</span>
-        </div>
-      </div>
-      <div className={`mx-[10px] mt-[7px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />
-      <Menu rows={[{ label: "Sound Settings…", action: { do: "settings", page: "ms-settings:sound" } }]} dark={dark} onRun={onRun} />
-    </div>
   );
 }

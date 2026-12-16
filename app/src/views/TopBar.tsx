@@ -5,11 +5,11 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ipc } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
-import { useApps, useAudio, useClock, useMonitor, usePopupState, usePower, volumeWaves } from "../lib/shellHooks";
-import { BatteryPill, Bell, Chevron, Glyph, Switches, Volume } from "./parts/StatusIcons";
+import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, volumeWaves, wifiBars } from "../lib/shellHooks";
+import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, Glyph, Switches, Volume, Wifi } from "./parts/StatusIcons";
 
 /** Items that have a real backend in this build; others are not drawn. */
-const AVAILABLE: StatusItem[] = ["tray", "notifications", "volume", "battery", "controlCenter", "clock"];
+const AVAILABLE: StatusItem[] = ["tray", "notifications", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock"];
 
 export default function TopBar() {
   const live = useLive();
@@ -37,6 +37,7 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
   const { apps, fg } = useApps();
   const power = usePower();
   const audio = useAudio();
+  const net = useNet();
   const popup = usePopupState();
   const t = s.topbar;
 
@@ -55,7 +56,9 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
   const items = t.items
     .filter((i) => AVAILABLE.includes(i))
     .filter((i) => i !== "battery" || power?.hasBattery)
-    .filter((i) => i !== "volume" || audio?.available);
+    .filter((i) => i !== "volume" || audio?.available)
+    .filter((i) => i !== "bluetooth" || net?.bluetoothPresent)
+    .filter((i) => i !== "wifi" || net);
 
   const left = (
     <>
@@ -113,6 +116,24 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
             <Volume size={17} level={volumeWaves(audio)} muted={audio.muted || audio.level <= 0.001} />
           </Item>
         ) : null;
+      case "wifi":
+        return net ? (
+          <Item key={it} pressed={popup.open === "network"} label={netLabel(net)} onClick={(el) => popup.toggle("network", el)}>
+            {net.wifiPresent && (net.wifiConnected || !hasWired(net)) ? (
+              <Wifi size={17} level={wifiBars(net.signal)} off={net.wifiOn === false || !net.wifiConnected} />
+            ) : net.connectivity === "none" ? (
+              <Wifi size={17} off />
+            ) : (
+              <Ethernet size={16} />
+            )}
+          </Item>
+        ) : null;
+      case "bluetooth":
+        return net ? (
+          <Item key={it} pressed={popup.open === "bluetooth"} label={`Bluetooth ${net.bluetoothOn ? "on" : "off"}`} onClick={(el) => popup.toggle("bluetooth", el)}>
+            <Bluetooth size={16} off={!net.bluetoothOn} />
+          </Item>
+        ) : null;
       case "battery":
         return power ? (
           <Item key={it} pressed={popup.open === "battery"} label={`Battery ${power.percent ?? ""}%`} onClick={(el) => popup.toggle("battery", el, power)}>
@@ -121,7 +142,7 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
         ) : null;
       case "controlCenter":
         return (
-          <Item key={it} label="Quick settings" onClick={() => ipc.action("quick-settings")}>
+          <Item key={it} pressed={popup.open === "control-center"} label="Control Center" onClick={(el) => popup.toggle("control-center", el)}>
             <Switches size={16} />
           </Item>
         );
@@ -217,4 +238,13 @@ function Clock({ s }: { s: Settings }) {
       <span className="font-medium tabular-nums tracking-[-0.003em]">{text}</span>
     </Item>
   );
+}
+
+/** Connected by cable (or by something other than Wi-Fi). */
+const hasWired = (n: import("../lib/ipc").NetState) => n.connectivity !== "none" && !n.wifiConnected;
+
+function netLabel(n: import("../lib/ipc").NetState) {
+  if (n.wifiConnected) return `Wi-Fi: ${n.ssid}, ${n.signal}%`;
+  if (n.connectivity === "none") return "Not connected";
+  return n.connectivity === "internet" ? "Connected, internet access" : "Connected, no internet";
 }
