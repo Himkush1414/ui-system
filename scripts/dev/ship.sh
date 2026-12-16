@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # ship.sh — one change = one branch = one PR = one merge.
 #
-#   scripts/dev/ship.sh "<commit message>" [branch-slug]
+#   scripts/dev/ship.sh "<commit message>" [branch-slug] [-- path ...]
+#
+# With "-- path ..." only those paths are staged; everything else stays as is.
 #
 # 1. stages everything, 2. scans for secrets / personal data, 3. commits on a new
 # branch, 4. pushes it, 5. opens a PR, 6. squash-merges it into main, 7. syncs
@@ -19,8 +21,11 @@ AUTHOR_EMAIL="200754726+Himkush1414@users.noreply.github.com"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
-msg="${1:?usage: ship.sh \"commit message\" [branch-slug]}"
-slug="${2:-$(echo "$msg" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-48)}"
+msg="${1:?usage: ship.sh \"commit message\" [branch-slug] [-- path ...]}"
+paths=()
+if (( $# >= 2 )) && [[ "$2" != "--" ]]; then slug_arg="$2"; else slug_arg=""; fi
+for ((i=1; i<=$#; i++)); do if [[ "${!i}" == "--" ]]; then paths=("${@:i+1}"); break; fi; done
+slug="${slug_arg:-$(echo "$msg" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-48)}"
 branch="change/${slug}-$(date -u +%Y%m%d%H%M%S)"
 
 if [[ -z "${GITHUB_TOKEN:-}" ]]; then
@@ -45,7 +50,7 @@ gitauth() {
 json() { python3 -c "import sys,json; d=json.load(sys.stdin); print($1)"; }
 
 # ---------------------------------------------------------------- stage
-git add -A
+if (( ${#paths[@]} )); then git add -A -- "${paths[@]}"; else git add -A; fi
 if git diff --cached --quiet; then echo "ship: nothing to commit"; exit 0; fi
 
 # ---------------------------------------------------------------- scan
