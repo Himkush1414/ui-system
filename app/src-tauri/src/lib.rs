@@ -1,6 +1,8 @@
 //! UI System app entry point.
 
+pub mod apps;
 pub mod config;
+pub mod icons;
 pub mod monitors;
 pub mod names;
 pub mod shell;
@@ -12,6 +14,20 @@ pub fn run() {
     if std::env::args().any(|a| a == "--diagnose") {
         let mut d = tracker::diagnose();
         d["monitors"] = serde_json::to_value(monitors::list()).unwrap_or_default();
+        let pins = apps::pinned_defaults();
+        if std::env::args().any(|a| a == "--icons") {
+            let mut sources: Vec<String> = pins.iter().map(|p| p.icon.clone()).collect();
+            for a in d["apps"].as_array().cloned().unwrap_or_default() {
+                if let Some(src) = a["aumid"].as_str().or(a["exe"].as_str()) {
+                    sources.push(src.to_string());
+                }
+            }
+            d["icons"] = sources
+                .iter()
+                .map(|s| serde_json::json!({ "source": s, "png": icons::icon_png(s, 256).map(|p| p.to_string_lossy().into_owned()) }))
+                .collect();
+        }
+        d["pins"] = serde_json::to_value(pins).unwrap_or_default();
         println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
         return;
     }
@@ -28,6 +44,13 @@ pub fn run() {
             shell::shell_place,
             shell::shell_hit,
             tracker::tracker_state,
+            icons::app_icon,
+            apps::app_launch,
+            apps::app_reveal,
+            apps::window_activate,
+            apps::window_minimize,
+            apps::window_close,
+            apps::pinned_defaults,
         ])
         .setup(|app| {
             tracker::start(app.handle().clone());
