@@ -5,11 +5,11 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ipc } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
-import { useApps, useClock, useMonitor, usePopupState, usePower } from "../lib/shellHooks";
-import { BatteryPill, Bell, Chevron, Glyph, Switches } from "./parts/StatusIcons";
+import { useApps, useAudio, useClock, useMonitor, usePopupState, usePower, volumeWaves } from "../lib/shellHooks";
+import { BatteryPill, Bell, Chevron, Glyph, Switches, Volume } from "./parts/StatusIcons";
 
 /** Items that have a real backend in this build; others are not drawn. */
-const AVAILABLE: StatusItem[] = ["tray", "notifications", "battery", "controlCenter", "clock"];
+const AVAILABLE: StatusItem[] = ["tray", "notifications", "volume", "battery", "controlCenter", "clock"];
 
 export default function TopBar() {
   const live = useLive();
@@ -36,6 +36,7 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
   const h = Math.round((s.topbar.heightVh / 100) * height);
   const { apps, fg } = useApps();
   const power = usePower();
+  const audio = useAudio();
   const popup = usePopupState();
   const t = s.topbar;
 
@@ -51,7 +52,10 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
   lastName.current = name === "Desktop" ? "File Explorer" : name;
   const fgApp = useMemo(() => apps.find((a) => a.key === fg?.key), [apps, fg]);
 
-  const items = t.items.filter((i) => AVAILABLE.includes(i)).filter((i) => i !== "battery" || power?.hasBattery);
+  const items = t.items
+    .filter((i) => AVAILABLE.includes(i))
+    .filter((i) => i !== "battery" || power?.hasBattery)
+    .filter((i) => i !== "volume" || audio?.available);
 
   const left = (
     <>
@@ -97,6 +101,18 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
             <Bell size={16} />
           </Item>
         );
+      case "volume":
+        return audio ? (
+          <Item
+            key={it}
+            pressed={popup.open === "volume"}
+            label={`Volume ${Math.round(audio.level * 100)}%${audio.muted ? ", muted" : ""}`}
+            onClick={(el) => popup.toggle("volume", el)}
+            onWheel={(dy) => ipc.audioSet(Math.max(0, Math.min(1, audio.level + (dy < 0 ? 0.02 : -0.02))))}
+          >
+            <Volume size={17} level={volumeWaves(audio)} muted={audio.muted || audio.level <= 0.001} />
+          </Item>
+        ) : null;
       case "battery":
         return power ? (
           <Item key={it} pressed={popup.open === "battery"} label={`Battery ${power.percent ?? ""}%`} onClick={(el) => popup.toggle("battery", el, power)}>
@@ -161,6 +177,7 @@ function Item(props: {
   pad?: number;
   onClick?: (el: HTMLElement) => void;
   onContext?: (el: HTMLElement) => void;
+  onWheel?: (deltaY: number) => void;
 }) {
   return (
     <button
@@ -169,6 +186,7 @@ function Item(props: {
       className="group relative flex h-full items-center outline-none"
       style={{ paddingLeft: props.pad ?? 7, paddingRight: props.pad ?? 7 }}
       onClick={(e) => props.onClick?.(e.currentTarget)}
+      onWheel={props.onWheel ? (e) => props.onWheel!(e.deltaY) : undefined}
       onContextMenu={(e) => {
         e.preventDefault();
         props.onContext?.(e.currentTarget);

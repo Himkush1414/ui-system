@@ -9,6 +9,7 @@ export type Pin = { key: string; name: string; target: string; icon: string };
 export type PackInfo = { id: string; builtin: boolean; dir: string; theme: Record<string, unknown> };
 export type ViewMonitor = { index: number; id: string; primary: boolean; scale: number; width: number; height: number };
 export type PowerState = { hasBattery: boolean; percent: number | null; charging: boolean; pluggedIn: boolean; saver: boolean; secondsLeft: number | null };
+export type AudioState = { available: boolean; level: number; muted: boolean; device: string };
 export type PopupOpen = { kind: string; anchor: [number, number, number, number]; data: any; opener: string; backdrop: boolean; monitor: [number, number] };
 export type Config = {
   version: number;
@@ -40,7 +41,10 @@ export const ipc = {
   openSettingsPage: (page: string) => invoke("sys_open_settings", { page }),
   openUiSettings: () => invoke("settings_open"),
   power: () => invoke<PowerState>("power_state"),
+  audio: () => invoke<AudioState>("audio_state"),
+  audioSet: (level?: number, muted?: boolean) => invoke("audio_set", { level, muted }),
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),
+  popupTake: () => invoke<PopupOpen | null>("popup_take"),
   popupShow: (x: number, y: number, w: number, h: number, dark: boolean) => invoke("popup_show", { x, y, w, h, dark }),
   popupClose: (kind: string, opener: string) => invoke("popup_close", { kind, opener }),
   packAsset: (id: string, asset: string) => invoke<string>("theme_asset", { id, asset }),
