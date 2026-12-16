@@ -1,0 +1,42 @@
+{
+  "$schema": "../schema.json",
+  "id": "island",
+  "name": "Island",
+  "version": "1.0.0",
+  "author": "UI System",
+  "description": "A centre notch that blooms into a floating panel with clock, media, battery and quick toggles. Darker glass, livelier dock.",
+  "preview": "wallpaper.svg",
+  "appearance": { "mode": "dark", "accent": "#64D2FF", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
+  "dock": {
+    "enabled": true,
+    "position": "bottom",
+    "iconSizeVh": 5.4,
+    "magnification": { "enabled": true, "scale": 1.6, "range": 1.8 },
+    "autoHide": false,
+    "showRunningDots": true,
+    "showSeparator": true,
+    "showTrash": true,
+    "blur": 30,
+    "opacity": 0.55,
+    "radius": 0.46,
+    "gap": 0.28,
+    "padding": 0.26,
+    "edgeMarginVh": 0.9,
+    "tintDark": "24, 24, 28",
+    "tintLight": "236, 236, 240",
+    "bounce": true
+  },
+  "topbar": {
+    "mode": "island",
+    "heightVh": 2.4,
+    "fontSize": 13.5,
+    "showAppName": false,
+    "textShadow": true,
+    "items": ["wifi", "battery", "clock"],
+    "clock": { "showWeekday": true, "showDate": true, "showSeconds": false }
+  },
+  "island": { "width": 200, "height": 32, "expandedWidth": 440, "expandedHeight": 156 },
+  "animations": { "style": "spring", "speed": 1.0, "reduceMotion": false },
+  "surfaces": { "radius": 22, "opacity": 0.86, "blur": 40 },
+  "folders": { "enabled": true, "side": "right" }
+}

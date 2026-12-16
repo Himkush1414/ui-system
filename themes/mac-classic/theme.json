@@ -1,0 +1,41 @@
+{
+  "$schema": "../schema.json",
+  "id": "mac-classic",
+  "name": "Mac Classic",
+  "version": "1.0.0",
+  "author": "UI System",
+  "description": "The reference look: transparent top bar, floating glass dock with magnification, folders down the right edge.",
+  "preview": "wallpaper.svg",
+  "appearance": { "mode": "auto", "accent": "#0A84FF", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
+  "dock": {
+    "enabled": true,
+    "position": "bottom",
+    "iconSizeVh": 6.0,
+    "magnification": { "enabled": true, "scale": 1.33, "range": 1.5 },
+    "autoHide": false,
+    "showRunningDots": true,
+    "showSeparator": true,
+    "showTrash": true,
+    "blur": 24,
+    "opacity": 0.40,
+    "radius": 0.40,
+    "gap": 0.30,
+    "padding": 0.27,
+    "edgeMarginVh": 0.4,
+    "tintDark": "72, 72, 76",
+    "tintLight": "246, 246, 248",
+    "bounce": true
+  },
+  "topbar": {
+    "mode": "macbook",
+    "heightVh": 2.4,
+    "fontSize": 13.5,
+    "showAppName": true,
+    "textShadow": true,
+    "items": ["tray", "notifications", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"],
+    "clock": { "showWeekday": true, "showDate": true, "showSeconds": false }
+  },
+  "animations": { "style": "spring", "speed": 1.0, "reduceMotion": false },
+  "surfaces": { "radius": 14, "opacity": 0.78, "blur": 40 },
+  "folders": { "enabled": true, "side": "right" }
+}
