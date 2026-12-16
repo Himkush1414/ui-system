@@ -59,7 +59,7 @@ fn open(target: &str) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn sys_action(name: String) -> Result<(), String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_A, VK_B, VK_LWIN, VK_N, VK_TAB, VK_W};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_A, VK_B, VK_LWIN, VK_N, VK_P, VK_TAB, VK_W};
     let reason = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED;
     match name.as_str() {
         "start" => chord(&[VK_LWIN]),
@@ -68,6 +68,7 @@ pub async fn sys_action(name: String) -> Result<(), String> {
         "widgets" => chord(&[VK_LWIN, VK_W]),
         "task-view" => chord(&[VK_LWIN, VK_TAB]),
         "tray" => chord(&[VK_LWIN, VK_B]),
+        "project" => chord(&[VK_LWIN, VK_P]),
         "lock" => unsafe { LockWorkStation().map_err(|e| e.to_string())? },
         "sleep" => {
             enable_shutdown_privilege()?;
