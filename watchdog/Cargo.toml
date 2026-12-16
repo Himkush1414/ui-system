@@ -1,0 +1,26 @@
+[package]
+name = "ui-system-watchdog"
+description = "Brings the Windows taskbar back if UI System crashes or is killed, and owns the Ctrl+Alt+Shift+R restore hotkey."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ui-system-watchdog"
+path = "src/main.rs"
+
+[dependencies]
+uis-restore = { path = "../crates/uis-restore" }
+serde_json.workspace = true
+
+[dependencies.windows]
+version = "0.101.0"
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+]

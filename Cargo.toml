@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/uis-restore"]
-default-members = ["crates/uis-restore"]
+members = ["crates/uis-restore", "watchdog"]
+default-members = ["crates/uis-restore", "watchdog"]
 
 [workspace.package]
 version = "0.1.0"
