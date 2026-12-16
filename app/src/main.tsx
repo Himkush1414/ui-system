@@ -1,17 +1,23 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import "./styles.css";
 
-// Every window loads this bundle; `?view=` picks what it renders.
+// Every window loads this bundle; `?view=` picks what it renders. Views are
+// split so a dock window never loads Settings code.
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "settings";
 
-function Placeholder() {
-  return <div className="p-4 text-white/90 text-sm">UI System · {view}</div>;
+const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | null>> = {
+  dock: lazy(() => import("./views/Dock")),
+};
+
+function Fallback() {
+  return <div className="p-4 text-sm text-white/90">UI System · {view}</div>;
 }
 
+const View = views[view];
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Placeholder />
+    <Suspense fallback={null}>{View ? <View /> : <Fallback />}</Suspense>
   </React.StrictMode>,
 );
