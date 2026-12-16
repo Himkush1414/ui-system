@@ -158,3 +158,21 @@ pub fn shell_hit(window: WebviewWindow, rects: Vec<[f64; 4]>) -> Result<(), Stri
     }
     Ok(())
 }
+
+/// The cursor relative to this window, in CSS px. Pointer `leave` events from the
+/// WebView are not trustworthy while the window region changes, so views confirm
+/// with this before collapsing.
+#[tauri::command]
+pub fn shell_cursor(window: WebviewWindow) -> Option<[f64; 2]> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+    let m = monitors::by_index(monitor_index(window.label())?)?;
+    let hw = hwnd(&window)?;
+    let mut p = POINT::default();
+    let mut r = RECT::default();
+    unsafe {
+        GetCursorPos(&mut p).ok()?;
+        GetWindowRect(hw, &mut r).ok()?;
+    }
+    Some([(p.x - r.left) as f64 / m.scale, (p.y - r.top) as f64 / m.scale])
+}

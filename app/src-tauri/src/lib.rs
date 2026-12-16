@@ -11,6 +11,13 @@ pub mod tracker;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
+/// Frontend diagnostics into `logs\ui.log` (length-capped; never user content).
+#[tauri::command]
+fn ui_log(window: tauri::WebviewWindow, msg: String) {
+    let msg: String = msg.chars().take(400).collect();
+    uis_restore::log::line("ui", &format!("{}: {msg}", window.label()));
+}
+
 pub fn run() {
     if std::env::args().any(|a| a == "--diagnose") {
         let mut d = tracker::diagnose();
@@ -44,6 +51,7 @@ pub fn run() {
             shell::shell_monitor,
             shell::shell_place,
             shell::shell_hit,
+            shell::shell_cursor,
             tracker::tracker_state,
             icons::app_icon,
             apps::app_launch,
@@ -53,6 +61,7 @@ pub fn run() {
             apps::window_close,
             apps::pinned_defaults,
             themes::themes_list,
+            ui_log,
             themes::theme_asset,
         ])
         .setup(|app| {
