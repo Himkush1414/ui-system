@@ -6,6 +6,7 @@ pub mod icons;
 pub mod monitors;
 pub mod names;
 pub mod shell;
+pub mod themes;
 pub mod tracker;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
@@ -51,6 +52,8 @@ pub fn run() {
             apps::window_minimize,
             apps::window_close,
             apps::pinned_defaults,
+            themes::themes_list,
+            themes::theme_asset,
         ])
         .setup(|app| {
             tracker::start(app.handle().clone());
