@@ -1,0 +1,41 @@
+{
+  "$schema": "../schema.json",
+  "id": "minimal",
+  "name": "Minimal",
+  "version": "1.0.0",
+  "author": "UI System",
+  "description": "Quiet and compact: a slim status bar on the right, a smaller dock without magnification, and calmer motion.",
+  "preview": "wallpaper.svg",
+  "appearance": { "mode": "dark", "accent": "#8E8EF8", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
+  "dock": {
+    "enabled": true,
+    "position": "bottom",
+    "iconSizeVh": 4.4,
+    "magnification": { "enabled": false, "scale": 1.0, "range": 1.0 },
+    "autoHide": false,
+    "showRunningDots": true,
+    "showSeparator": false,
+    "showTrash": true,
+    "blur": 30,
+    "opacity": 0.62,
+    "radius": 0.32,
+    "gap": 0.26,
+    "padding": 0.24,
+    "edgeMarginVh": 0.8,
+    "tintDark": "16, 18, 24",
+    "tintLight": "242, 243, 247",
+    "bounce": false
+  },
+  "topbar": {
+    "mode": "right",
+    "heightVh": 2.2,
+    "fontSize": 13,
+    "showAppName": false,
+    "textShadow": true,
+    "items": ["volume", "wifi", "battery", "controlCenter", "clock"],
+    "clock": { "showWeekday": false, "showDate": false, "showSeconds": false }
+  },
+  "animations": { "style": "smooth", "speed": 0.9, "reduceMotion": false },
+  "surfaces": { "radius": 12, "opacity": 0.9, "blur": 30 },
+  "folders": { "enabled": false, "side": "right" }
+}
