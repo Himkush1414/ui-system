@@ -66,7 +66,9 @@ if [[ -z "$remote_main" ]]; then
 fi
 
 git branch -m "$branch" 2>/dev/null || git checkout -q -b "$branch"
-gitauth push -q "$REMOTE_URL" "HEAD:refs/heads/${branch}" 2>&1 | grep -vE "^remote:( |$)" || true
+if ! push_out="$(gitauth push -q "$REMOTE_URL" "HEAD:refs/heads/${branch}" 2>&1)"; then
+  echo "$push_out" | grep -vE '^remote:( |$)' >&2; echo "ship: push failed" >&2; exit 5
+fi
 
 body="$(python3 -c 'import json,sys; print(json.dumps({"title":sys.argv[1],"head":sys.argv[2],"base":"main","body":"Single change shipped by scripts/dev/ship.sh. Secret scan passed.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}))' "$msg" "$branch")"
 pr_json="$(api POST /pulls "$body")"
