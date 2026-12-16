@@ -32,8 +32,22 @@ pub fn wanted_monitors(app: &AppHandle) -> Vec<Monitor> {
     monitors::list().into_iter().filter(|m| mode != "primary" || m.primary).collect()
 }
 
+/// Close every shell window (Restore Windows / paused).
+pub fn close_all(app: &AppHandle) {
+    for (label, w) in app.webview_windows() {
+        if KINDS.iter().chain(["popup"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
+            let _ = w.destroy();
+        }
+    }
+}
+
 /// Create missing shell windows and close those whose monitor is gone.
+/// While UI System is paused (restore hotkey / Restore Windows) there are none.
 pub fn ensure(app: &AppHandle) {
+    if crate::safety::is_suspended() {
+        close_all(app);
+        return;
+    }
     let mons = wanted_monitors(app);
     let wanted: Vec<String> = mons
         .iter()
@@ -112,7 +126,7 @@ pub fn shell_place(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, visibl
     let hw = hwnd(&window).ok_or("no hwnd")?;
     let s = m.scale;
     unsafe {
-        if !visible {
+        if !visible || crate::appbar::is_fullscreen(&m.id) {
             let _ = ShowWindow(hw, SW_HIDE);
             return Ok(());
         }

@@ -1,10 +1,13 @@
 //! UI System app entry point.
 
+pub mod appbar;
 pub mod apps;
 pub mod config;
+pub mod hub;
 pub mod icons;
 pub mod monitors;
 pub mod names;
+pub mod safety;
 pub mod shell;
 pub mod themes;
 pub mod tracker;
@@ -52,6 +55,10 @@ pub fn run() {
             shell::shell_place,
             shell::shell_hit,
             shell::shell_cursor,
+            appbar::shell_reserve,
+            safety::safety_state,
+            safety::safety_restore,
+            safety::safety_resume,
             tracker::tracker_state,
             icons::app_icon,
             apps::app_launch,
@@ -65,15 +72,29 @@ pub fn run() {
             themes::theme_asset,
         ])
         .setup(|app| {
+            let autostart = std::env::args().any(|a| a == "--autostart");
+            if safety::is_suspended() && !autostart {
+                // Started by hand after a restore: the user wants it back.
+                let _ = std::fs::remove_file(safety::suspended_marker());
+                uis_restore::log::line("app", "resumed (started manually while paused)");
+            }
+            hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
             shell::ensure(app.handle());
-            if std::env::args().any(|a| a == "--settings") {
+            safety::start(app.handle().clone());
+            if std::env::args().any(|a| a == "--settings") || safety::is_suspended() && !autostart {
                 open_settings(app.handle());
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running UI System");
+        .build(tauri::generate_context!())
+        .expect("error while building UI System")
+        .run(|_app, event| match event {
+            // Last window closed: a shell app keeps running (paused state shows Settings only).
+            tauri::RunEvent::ExitRequested { code: None, api, .. } if !safety::is_suspended() => api.prevent_exit(),
+            tauri::RunEvent::Exit => safety::shutdown(),
+            _ => {}
+        });
 }
 
 pub fn open_settings(app: &tauri::AppHandle) {
