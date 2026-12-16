@@ -98,6 +98,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ui-system-watchdog"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "uis-restore",
+ "windows",
+]
+
+[[package]]
 name = "uis-restore"
 version = "0.1.0"
 dependencies = [
