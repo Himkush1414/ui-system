@@ -8,7 +8,9 @@ pub mod icons;
 pub mod monitors;
 pub mod names;
 pub mod safety;
+pub mod popup;
 pub mod shell;
+pub mod system;
 pub mod themes;
 pub mod tracker;
 
@@ -19,6 +21,11 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 fn ui_log(window: tauri::WebviewWindow, msg: String) {
     let msg: String = msg.chars().take(400).collect();
     uis_restore::log::line("ui", &format!("{}: {msg}", window.label()));
+}
+
+#[tauri::command]
+fn settings_open(app: tauri::AppHandle) {
+    open_settings(&app);
 }
 
 pub fn run() {
@@ -56,6 +63,12 @@ pub fn run() {
             shell::shell_hit,
             shell::shell_cursor,
             appbar::shell_reserve,
+            popup::popup_open,
+            popup::popup_close,
+            popup::popup_show,
+            system::actions::sys_action,
+            system::actions::sys_open_settings,
+            system::power::power_state,
             safety::safety_state,
             safety::safety_restore,
             safety::safety_resume,
@@ -69,6 +82,7 @@ pub fn run() {
             apps::pinned_defaults,
             themes::themes_list,
             ui_log,
+            settings_open,
             themes::theme_asset,
         ])
         .setup(|app| {
