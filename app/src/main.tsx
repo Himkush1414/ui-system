@@ -9,6 +9,8 @@ const view = params.get("view") ?? "settings";
 
 const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | null>> = {
   dock: lazy(() => import("./views/Dock")),
+  topbar: lazy(() => import("./views/TopBar")),
+  popup: lazy(() => import("./views/Popup")),
 };
 
 function Fallback() {

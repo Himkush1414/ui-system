@@ -1,0 +1,86 @@
+// Shared hooks for shell views (top bar, dock, island).
+import { useEffect, useRef, useState } from "react";
+import { ipc, on, type Foreground, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
+
+export function useMonitor(): ViewMonitor | null {
+  const [m, setM] = useState<ViewMonitor | null>(null);
+  useEffect(() => {
+    ipc.monitor().then(setM);
+    const un = on("displays-changed", () => ipc.monitor().then(setM));
+    return () => void un.then((f) => f());
+  }, []);
+  return m;
+}
+
+export function useApps(): { apps: RunningApp[]; fg: Foreground | null } {
+  const [apps, setApps] = useState<RunningApp[]>([]);
+  const [fg, setFg] = useState<Foreground | null>(null);
+  useEffect(() => {
+    ipc.tracker().then(([a, f]) => {
+      setApps(a);
+      setFg(f);
+    });
+    const u1 = on<RunningApp[]>("apps-changed", setApps);
+    const u2 = on<Foreground>("foreground-changed", setFg);
+    return () => {
+      u1.then((f) => f());
+      u2.then((f) => f());
+    };
+  }, []);
+  return { apps, fg };
+}
+
+export function usePower(): PowerState | null {
+  const [p, setP] = useState<PowerState | null>(null);
+  useEffect(() => {
+    ipc.power().then(setP);
+    const un = on<PowerState>("power-changed", setP);
+    return () => void un.then((f) => f());
+  }, []);
+  return p;
+}
+
+/** Current time, re-rendered exactly on the minute (or second) boundary. */
+export function useClock(seconds: boolean): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let t = 0;
+    const tick = () => {
+      const d = new Date();
+      setNow(d);
+      const ms = seconds ? 1000 - d.getMilliseconds() : 60000 - (d.getSeconds() * 1000 + d.getMilliseconds());
+      t = window.setTimeout(tick, ms + 5);
+    };
+    tick();
+    // After sleep or a clock change the timer may be late: resync on wake.
+    const un = on("power-changed", tick);
+    return () => {
+      clearTimeout(t);
+      un.then((f) => f());
+    };
+  }, [seconds]);
+  return now;
+}
+
+/** Which popup (opened by this window) is open, so its opener can show a pressed state. */
+export function usePopupState() {
+  const [open, setOpen] = useState<string | null>(null);
+  const closedAt = useRef<{ kind: string; at: number } | null>(null);
+  useEffect(() => {
+    const un = on<{ kind: string }>("popup-closed", ({ kind }) => {
+      closedAt.current = { kind, at: performance.now() };
+      setOpen((o) => (o === kind ? null : o));
+    });
+    return () => void un.then((f) => f());
+  }, []);
+  /** Open `kind` anchored at `el`, or do nothing if the same popup just closed
+   *  because this very click took its focus (a click on the opener toggles). */
+  const toggle = (kind: string, el: HTMLElement, data: unknown = null, offset: [number, number] = [0, 0]) => {
+    const c = closedAt.current;
+    if (c && c.kind === kind && performance.now() - c.at < 250) return;
+    const r = el.getBoundingClientRect();
+    setOpen(kind);
+    ipc.popupOpen(kind, [r.left + offset[0], r.top + offset[1], r.width, r.height], data);
+  };
+  return { open, toggle };
+}
