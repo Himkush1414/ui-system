@@ -1,6 +1,6 @@
 // Shared hooks for shell views (top bar, dock, island).
 import { useEffect, useRef, useState } from "react";
-import { ipc, on, type Foreground, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
+import { ipc, on, type AudioState, type Foreground, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
 
 export function useMonitor(): ViewMonitor | null {
   const [m, setM] = useState<ViewMonitor | null>(null);
@@ -84,3 +84,16 @@ export function usePopupState() {
   };
   return { open, toggle };
 }
+
+export function useAudio(): AudioState | null {
+  const [a, setA] = useState<AudioState | null>(null);
+  useEffect(() => {
+    ipc.audio().then(setA);
+    const un = on<AudioState>("audio-changed", setA);
+    return () => void un.then((f) => f());
+  }, []);
+  return a;
+}
+
+/** 0..3 waves for a volume level, like the system tray icon. */
+export const volumeWaves = (a: AudioState) => (a.muted || a.level <= 0.001 ? 0 : a.level < 0.34 ? 1 : a.level < 0.67 ? 2 : 3);

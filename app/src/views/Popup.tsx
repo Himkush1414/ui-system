@@ -4,6 +4,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, type PopupOpen, type PowerState } from "../lib/ipc";
+import { useAudio, volumeWaves } from "../lib/shellHooks";
+import { GlassSlider } from "./parts/GlassSlider";
+import { Volume } from "./parts/StatusIcons";
 import { applyCssVars, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
@@ -120,10 +123,15 @@ export default function Popup() {
   }, []);
 
   useEffect(() => {
-    const un = on<PopupOpen>("popup-open", (o) => {
+    const show = (o: PopupOpen | null) => {
+      if (!o) return;
       setConfirm(null);
       setP(o);
-    });
+    };
+    // The event carries the request; popup_take also clears it, and catches a
+    // request sent before this view was listening.
+    const un = on<PopupOpen>("popup-open", () => ipc.popupTake().then(show));
+    ipc.popupTake().then(show);
     const blur = () => close();
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("blur", blur);
@@ -135,18 +143,21 @@ export default function Popup() {
     };
   }, [close]);
 
-  // Measure, then place the window next to the opener.
-  useLayoutEffect(() => {
-    if (!p || !box.current) return;
-    const w = Math.ceil(box.current.offsetWidth);
-    const h = Math.ceil(box.current.offsetHeight);
-    const [ax, ay, aw, ah] = p.anchor;
-    const [mw, mh] = p.monitor;
+  // Measure, then place the window next to the opener; follow later size
+  // changes (content that loads asynchronously, a menu that grows).
+  const place = useCallback(() => {
+    const cur = openRef.current;
+    const el = box.current;
+    if (!cur || !el) return;
+    const w = Math.ceil(el.offsetWidth);
+    const h = Math.ceil(el.offsetHeight);
+    const [ax, ay, aw, ah] = cur.anchor;
+    const [mw, mh] = cur.monitor;
     let x: number, y: number;
-    if (confirm) {
+    if (confirmRef.current) {
       x = (mw - w) / 2;
       y = mh * 0.3;
-    } else if (p.opener.startsWith("dock")) {
+    } else if (cur.opener.startsWith("dock")) {
       x = ax + aw / 2 - w / 2;
       y = ay - h - 10;
     } else {
@@ -157,7 +168,17 @@ export default function Popup() {
     y = Math.max(4, Math.min(mh - h - 4, y));
     const dark = document.documentElement.dataset.theme !== "light";
     ipc.popupShow(x, y, w, h, dark);
-  }, [p, confirm]);
+  }, []);
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
+
+  useLayoutEffect(() => {
+    if (!p || !box.current) return;
+    place();
+    const ro = new ResizeObserver(() => place());
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [p, confirm, place]);
 
   if (!p) return null;
   const dark = document.documentElement.dataset.theme !== "light";
@@ -179,6 +200,8 @@ export default function Popup() {
             close();
           }}
         />
+      ) : p.kind === "volume" ? (
+        <SoundPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : (
         <Menu rows={menuFor(p)} dark={dark} onRun={(a) => (a.do === "confirm" ? setConfirm(a.what) : (run(a), close()))} />
       )}
@@ -267,5 +290,44 @@ function Btn(props: { children: ReactNode; onClick: () => void; primary?: boolea
     >
       {props.children}
     </button>
+  );
+}
+
+function SoundPanel({ dark, onRun }: { dark: boolean; onRun: (a: Action) => void }) {
+  const a = useAudio();
+  if (!a) return <div className="h-[120px] w-[286px]" />;
+  const muted = a.muted || a.level <= 0.001;
+  return (
+    <div className="w-[286px] pb-[5px] pt-[10px]">
+      <div className="flex items-baseline justify-between px-[14px]">
+        <span className="font-semibold">Sound</span>
+        <span className={`text-[12px] tabular-nums ${dark ? "text-white/50" : "text-black/45"}`}>{muted ? "Muted" : `${Math.round(a.level * 100)}%`}</span>
+      </div>
+      <div className="px-[14px] pb-[10px] pt-[8px]">
+        <GlassSlider
+          dark={dark}
+          label="Output volume"
+          value={a.muted ? 0 : a.level}
+          onChange={(v) => ipc.audioSet(v)}
+          icon={
+            <button type="button" aria-label={muted ? "Unmute" : "Mute"} className="pointer-events-auto flex" onPointerDown={(e) => e.stopPropagation()} onClick={() => ipc.audioSet(undefined, !a.muted)}>
+              <Volume size={15} level={volumeWaves(a)} muted={muted} />
+            </button>
+          }
+        />
+      </div>
+      <div className={`mx-[10px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />
+      <div className="px-[14px] pb-[2px] pt-[7px]">
+        <div className={`text-[11.5px] font-semibold ${dark ? "text-white/50" : "text-black/45"}`}>Output</div>
+        <div className="mt-[3px] flex items-center gap-[8px]">
+          <span className="flex size-[22px] items-center justify-center rounded-full text-white" style={{ background: "var(--uis-accent)" }}>
+            <Volume size={13} level={2} />
+          </span>
+          <span className="truncate">{a.device || "Default output"}</span>
+        </div>
+      </div>
+      <div className={`mx-[10px] mt-[7px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />
+      <Menu rows={[{ label: "Sound Settings…", action: { do: "settings", page: "ms-settings:sound" } }]} dark={dark} onRun={onRun} />
+    </div>
   );
 }
