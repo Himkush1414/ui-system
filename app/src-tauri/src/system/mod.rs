@@ -1,0 +1,5 @@
+//! Real system state and actions behind the top bar, control center and island.
+//! Every control here does the real thing or opens the matching Windows page.
+
+pub mod actions;
+pub mod power;
