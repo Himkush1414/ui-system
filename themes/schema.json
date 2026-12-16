@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Himkush1414/ui-system/themes/schema.json",
+  "title": "UI System UI pack",
+  "description": "A UI pack is themes/<id>/theme.json plus assets. Every property except id, name and version is optional; anything left out falls back to UI System's defaults. Sizes ending in Vh are % of the monitor height; dock proportions are multiples of the dock icon size.",
+  "type": "object",
+  "required": ["id", "name", "version"],
+  "additionalProperties": false,
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" },
+    "rgbTriplet": { "type": "string", "pattern": "^\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*$" },
+    "asset": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9_./-]+\\.(svg|png|jpg|jpeg|webp)$" },
+    "statusItem": { "enum": ["tray", "notifications", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock", "desktops"] }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$", "description": "Folder name; lowercase, digits and dashes." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "author": { "type": "string", "maxLength": 80 },
+    "description": { "type": "string", "maxLength": 300 },
+    "preview": { "$ref": "#/$defs/asset" },
+    "minAppVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["auto", "light", "dark"] },
+        "accent": { "$ref": "#/$defs/color" },
+        "textScale": { "type": "number", "minimum": 0.9, "maximum": 1.3 },
+        "wallpaper": { "oneOf": [{ "$ref": "#/$defs/asset" }, { "type": "null" }] }
+      }
+    },
+
+    "dock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "position": { "enum": ["bottom", "left", "right"] },
+        "iconSizeVh": { "type": "number", "minimum": 2.5, "maximum": 12 },
+        "magnification": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "scale": { "type": "number", "minimum": 1, "maximum": 2.2 },
+            "range": { "type": "number", "minimum": 0.6, "maximum": 4 }
+          }
+        },
+        "autoHide": { "type": "boolean" },
+        "showRunningDots": { "type": "boolean" },
+        "showSeparator": { "type": "boolean" },
+        "showTrash": { "type": "boolean" },
+        "blur": { "type": "number", "minimum": 0, "maximum": 80 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "radius": { "type": "number", "minimum": 0, "maximum": 0.6, "description": "Corner radius as a multiple of the icon size." },
+        "gap": { "type": "number", "minimum": 0, "maximum": 1 },
+        "padding": { "type": "number", "minimum": 0, "maximum": 1 },
+        "edgeMarginVh": { "type": "number", "minimum": 0, "maximum": 4 },
+        "tintDark": { "$ref": "#/$defs/rgbTriplet" },
+        "tintLight": { "$ref": "#/$defs/rgbTriplet" },
+        "bounce": { "type": "boolean" }
+      }
+    },
+
+    "topbar": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["macbook", "left", "right", "island", "hidden"] },
+        "heightVh": { "type": "number", "minimum": 1.8, "maximum": 4 },
+        "fontSize": { "type": "number", "minimum": 11, "maximum": 18 },
+        "showAppName": { "type": "boolean" },
+        "textShadow": { "type": "boolean" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/statusItem" }, "uniqueItems": true },
+        "clock": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "showWeekday": { "type": "boolean" },
+            "showDate": { "type": "boolean" },
+            "showSeconds": { "type": "boolean" }
+          }
+        }
+      }
+    },
+
+    "island": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "number", "minimum": 120, "maximum": 400 },
+        "height": { "type": "number", "minimum": 24, "maximum": 48 },
+        "expandedWidth": { "type": "number", "minimum": 300, "maximum": 720 },
+        "expandedHeight": { "type": "number", "minimum": 120, "maximum": 320 }
+      }
+    },
+
+    "animations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": { "enum": ["spring", "smooth", "snappy"] },
+        "speed": { "type": "number", "minimum": 0.5, "maximum": 2 },
+        "reduceMotion": { "type": "boolean" }
+      }
+    },
+
+    "surfaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Menus, control centre and other popups.",
+      "properties": {
+        "radius": { "type": "number", "minimum": 0, "maximum": 32 },
+        "opacity": { "type": "number", "minimum": 0.4, "maximum": 1 },
+        "blur": { "type": "number", "minimum": 0, "maximum": 80 }
+      }
+    },
+
+    "folders": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "side": { "enum": ["right", "left"] }
+      }
+    }
+  }
+}
