@@ -1,0 +1,42 @@
+# --- Secrets and personal data: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+# Reference material (video, extracted frames, personal screenshots)
+reference/
+/frames/
+*.mp4
+*.mov
+
+# --- Build output ---
+node_modules/
+dist/
+target/
+app/src-tauri/target/
+app/src-tauri/gen/schemas/
+*.tsbuildinfo
+build-out/
+release-out/
+
+# --- Local test artefacts ---
+test-artifacts/
+screenshots-local/
+*.log
+*.dmp
+
+# --- Editors / OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+
+# local publishing denylist
+.ship-denylist
