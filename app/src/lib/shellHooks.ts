@@ -1,6 +1,6 @@
 // Shared hooks for shell views (top bar, dock, island).
 import { useEffect, useRef, useState } from "react";
-import { ipc, on, type AudioState, type Foreground, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
+import { ipc, on, type AudioState, type Foreground, type NetState, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
 
 export function useMonitor(): ViewMonitor | null {
   const [m, setM] = useState<ViewMonitor | null>(null);
@@ -97,3 +97,23 @@ export function useAudio(): AudioState | null {
 
 /** 0..3 waves for a volume level, like the system tray icon. */
 export const volumeWaves = (a: AudioState) => (a.muted || a.level <= 0.001 ? 0 : a.level < 0.34 ? 1 : a.level < 0.67 ? 2 : 3);
+
+export function useNet(): NetState | null {
+  const [n, setN] = useState<NetState | null>(null);
+  useEffect(() => {
+    ipc.net().then(setN);
+    // Bursts of WLAN notifications: keep only the latest.
+    let t = 0;
+    const un = on<NetState>("net-changed", (s) => {
+      clearTimeout(t);
+      t = window.setTimeout(() => setN(s), 60);
+    });
+    return () => {
+      clearTimeout(t);
+      un.then((f) => f());
+    };
+  }, []);
+  return n;
+}
+
+export const wifiBars = (signal: number) => (signal > 66 ? 3 : signal > 33 ? 2 : signal > 0 ? 1 : 0);
