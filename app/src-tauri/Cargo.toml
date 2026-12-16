@@ -23,6 +23,7 @@ serde.workspace = true
 serde_json.workspace = true
 uis-restore = { path = "../../crates/uis-restore" }
 png = "0.18.1"
+base64 = "0.23.1"
 
 [dependencies.windows]
 version = "0.101.0"
