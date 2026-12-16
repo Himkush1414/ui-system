@@ -92,6 +92,13 @@ unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
         };
         HUB.store(h.0 as isize, Ordering::Release);
         TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::SeqCst);
+        // Battery percentage, power source and energy saver arrive as
+        // PBT_POWERSETTINGCHANGE, so the battery item never polls.
+        use windows::Win32::System::Power::RegisterPowerSettingNotification;
+        use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_POWER_SAVING_STATUS};
+        for g in [GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ACDC_POWER_SOURCE, GUID_POWER_SAVING_STATUS] {
+            let _ = RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(h.0), &g, DEVICE_NOTIFY_WINDOW_HANDLE);
+        }
         let _ = ready.send(());
 
         let mut msg = MSG::default();
@@ -184,7 +191,9 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 LRESULT(0)
             }
             WM_POWERBROADCAST => {
-                emit("power-changed");
+                if let Some(app) = APP.get() {
+                    let _ = app.emit("power-changed", crate::system::power::power_state());
+                }
                 LRESULT(1)
             }
             _ => DefWindowProcW(h, m, w, l),
