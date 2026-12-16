@@ -8,6 +8,7 @@
 //! monitor hide until it leaves.
 
 use crate::{hub, monitors, shell};
+
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager, WebviewWindow};
@@ -253,10 +254,11 @@ fn set_fullscreen(monitor: &str, on: bool) {
     for kind in ["topbar", "dock", "island"] {
         if let Some(w) = app.get_webview_window(&format!("{kind}-{}", m.index)) {
             let _ = w.emit("fullscreen", on);
-            if on {
-                let _ = w.hide();
-            } else {
-                let _ = w.show();
+            // Direct ShowWindow: tao's show/hide may re-apply its own styles.
+            if let Some(h) = shell::hwnd(&w) {
+                unsafe {
+                    let _ = ShowWindow(h, if on { SW_HIDE } else { SW_SHOWNOACTIVATE });
+                }
             }
         }
     }

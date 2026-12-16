@@ -11,10 +11,7 @@ use crate::monitors::{self, Monitor};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST,
-    SWP_NOACTIVATE, SWP_NOOWNERZORDER, SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-};
+use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const KINDS: [&str; 2] = ["topbar", "dock"];
 
@@ -55,11 +52,13 @@ pub fn ensure(app: &AppHandle) {
         .collect();
     for (label, w) in app.webview_windows() {
         let is_shell = KINDS.iter().chain(["popup"].iter()).any(|k| label.starts_with(&format!("{k}-")));
-        if is_shell && !wanted.contains(&label) && !label.starts_with("popup-") {
+        let wanted_popup = label.starts_with("popup-") && mons.iter().any(|m| label == format!("popup-{}", m.index));
+        if is_shell && !wanted.contains(&label) && !wanted_popup {
             let _ = w.destroy();
         }
     }
     for m in &mons {
+        crate::popup::ensure(app, m);
         for kind in KINDS {
             let label = format!("{kind}-{}", m.index);
             if app.get_webview_window(&label).is_none() {
@@ -86,12 +85,36 @@ pub fn create(app: &AppHandle, kind: &str, m: &Monitor) -> tauri::Result<Webview
         .visible(false)
         .build()?;
     if let Some(h) = hwnd(&w) {
-        unsafe {
-            let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-            SetWindowLongPtrW(h, GWL_EXSTYLE, ex | (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) as isize);
-        }
+        make_bare(h, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
     }
     Ok(w)
+}
+
+/// Turn a window into a bare popup: no caption, system menu or sizing frame.
+/// An undecorated window that still has WS_CAPTION gets a classic title bar
+/// painted over it whenever it is deactivated (WM_NCACTIVATE).
+pub fn make_bare(h: HWND, add_ex: WINDOW_EX_STYLE) {
+    unsafe {
+        let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
+        let strip = WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0 | WS_THICKFRAME.0;
+        SetWindowLongPtrW(h, GWL_STYLE, ((style & !strip) | WS_POPUP.0) as isize);
+        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex | add_ex.0 as isize);
+        let _ = windows::Win32::UI::Shell::SetWindowSubclass(h, Some(bare_proc), 0x5549, 0);
+        let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/// No non-client area, ever: the default handlers would otherwise paint a
+/// caption band into the (transparent) window when activation changes.
+unsafe extern "system" fn bare_proc(h: HWND, m: u32, w: windows::Win32::Foundation::WPARAM, l: windows::Win32::Foundation::LPARAM, _id: usize, _data: usize) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::Foundation::LRESULT;
+    match m {
+        WM_NCACTIVATE => LRESULT(1),
+        WM_NCPAINT => LRESULT(0),
+        WM_NCCALCSIZE if w.0 != 0 => LRESULT(0),
+        _ => unsafe { windows::Win32::UI::Shell::DefSubclassProc(h, m, w, l) },
+    }
 }
 
 /// Monitor info for the calling window, in CSS px (= physical px / scale).
