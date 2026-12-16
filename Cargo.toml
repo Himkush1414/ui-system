@@ -6,13 +6,11 @@ default-members = ["crates/uis-restore"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-license-file = "LICENSE"
 publish = false
 
 [workspace.dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-log = "0.4.35"
 
 [profile.release]
 opt-level = 3
