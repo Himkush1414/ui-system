@@ -23,6 +23,7 @@ export const ipc = {
   place: (x: number, y: number, w: number, h: number, visible = true) => invoke("shell_place", { x, y, w, h, visible }),
   hit: (rects: [number, number, number, number][]) => invoke("shell_hit", { rects }),
   cursor: () => invoke<[number, number] | null>("shell_cursor"),
+  reserve: (edge: "top" | "bottom" | "left" | "right", thickness: number) => invoke("shell_reserve", { edge, thickness }),
   tracker: () => invoke<[RunningApp[], Foreground]>("tracker_state"),
   icon: (source: string, size = 256) => invoke<string>("app_icon", { source, size }),
   launch: (target: string, args?: string) => invoke("app_launch", { target, args }),

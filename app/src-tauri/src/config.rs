@@ -109,7 +109,14 @@ pub fn get_config(cfg: tauri::State<'_, Config>) -> Value {
 
 #[tauri::command]
 pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -> Result<Value, String> {
-    cfg.update(&app, &patch)
+    let v = cfg.update(&app, &patch)?;
+    if patch.get("general").is_some() {
+        // Monitors, taskbar hiding, etc. take effect immediately.
+        crate::shell::ensure(&app);
+        let a = app.clone();
+        std::thread::spawn(move || crate::safety::sync(&a));
+    }
+    Ok(v)
 }
 
 #[cfg(test)]

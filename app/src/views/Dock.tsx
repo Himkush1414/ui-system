@@ -150,6 +150,12 @@ function DockSurface({ settings, mon, items, fg }: { settings: Settings; mon: Vi
     else ipc.place(mon.width - g.zoneH, 0, g.zoneH, mon.height);
   }, [pos, g.zoneH, mon]);
 
+  // Reserve the dock's edge so maximized windows stop above it (none when auto-hiding).
+  useEffect(() => {
+    const thickness = settings.dock.autoHide ? 0 : Math.ceil(g.margin * 2 + g.dockH);
+    ipc.reserve(pos, thickness);
+  }, [pos, g.margin, g.dockH, settings.dock.autoHide]);
+
   // Map (main, cross-from-edge) to window coordinates.
   const toXY = useCallback(
     (main: number, crossFromEdge: number): [number, number] =>
