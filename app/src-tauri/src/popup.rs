@@ -14,6 +14,10 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindo
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWM_WINDOW_CORNER_PREFERENCE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// The last open request per popup window, in case its view had not finished
+/// loading when the event was sent (first open right after start).
+static PENDING: std::sync::Mutex<Vec<(String, PopupOpen)>> = std::sync::Mutex::new(Vec::new());
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct PopupOpen {
@@ -103,19 +107,29 @@ pub fn popup_open(app: AppHandle, window: WebviewWindow, kind: String, anchor: [
     let idx = shell::monitor_index(window.label()).ok_or("not a shell window")?;
     let m = monitors::by_index(idx).ok_or("monitor gone")?;
     let popup = app.get_webview_window(&format!("popup-{idx}")).ok_or("popup window missing")?;
-    popup
-        .emit(
-            "popup-open",
-            PopupOpen {
-                kind,
-                anchor,
-                data,
-                opener: window.label().to_string(),
-                backdrop: has_backdrop(),
-                monitor: [m.width as f64 / m.scale, m.height as f64 / m.scale],
-            },
-        )
-        .map_err(|e| e.to_string())
+    let open = PopupOpen {
+        kind,
+        anchor,
+        data,
+        opener: window.label().to_string(),
+        backdrop: has_backdrop(),
+        monitor: [m.width as f64 / m.scale, m.height as f64 / m.scale],
+    };
+    {
+        let mut p = PENDING.lock().unwrap();
+        p.retain(|(l, _)| l != popup.label());
+        p.push((popup.label().to_string(), open.clone()));
+    }
+    popup.emit("popup-open", open).map_err(|e| e.to_string())
+}
+
+/// Called by the popup view when it mounts and on every open event: returns
+/// (and clears) the request waiting for it.
+#[tauri::command]
+pub fn popup_take(window: WebviewWindow) -> Option<PopupOpen> {
+    let mut p = PENDING.lock().unwrap();
+    let i = p.iter().position(|(l, _)| l == window.label())?;
+    Some(p.remove(i).1)
 }
 
 /// The popup view has laid itself out: place it (CSS px relative to its monitor)

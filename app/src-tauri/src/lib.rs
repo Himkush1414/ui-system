@@ -46,6 +46,11 @@ pub fn run() {
                 .collect();
         }
         d["pins"] = serde_json::to_value(pins).unwrap_or_default();
+        system::audio::start();
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        d["audio"] = serde_json::to_value(system::audio::audio_state()).unwrap_or_default();
+        d["power"] = serde_json::to_value(system::power::power_state()).unwrap_or_default();
+        d["windowsBuild"] = popup::windows_build().into();
         println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
         return;
     }
@@ -66,9 +71,12 @@ pub fn run() {
             popup::popup_open,
             popup::popup_close,
             popup::popup_show,
+            popup::popup_take,
             system::actions::sys_action,
             system::actions::sys_open_settings,
             system::power::power_state,
+            system::audio::audio_state,
+            system::audio::audio_set,
             safety::safety_state,
             safety::safety_restore,
             safety::safety_resume,
@@ -94,6 +102,7 @@ pub fn run() {
             }
             hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
+            system::audio::start();
             shell::ensure(app.handle());
             safety::start(app.handle().clone());
             if std::env::args().any(|a| a == "--settings") || safety::is_suspended() && !autostart {

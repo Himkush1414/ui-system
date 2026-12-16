@@ -24,11 +24,15 @@ serde_json.workspace = true
 uis-restore = { path = "../../crates/uis-restore" }
 png = "0.18.1"
 base64 = "0.23.1"
+windows-core = "0.101.0"
 
 [dependencies.windows]
 version = "0.101.0"
 features = [
   "Win32_Foundation",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Media_Audio",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_Storage_EnhancedStorage",
