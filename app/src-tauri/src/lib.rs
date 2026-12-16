@@ -2,11 +2,19 @@
 
 pub mod config;
 pub mod monitors;
+pub mod names;
 pub mod shell;
+pub mod tracker;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
+    if std::env::args().any(|a| a == "--diagnose") {
+        let mut d = tracker::diagnose();
+        d["monitors"] = serde_json::to_value(monitors::list()).unwrap_or_default();
+        println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // Launching UI System again opens its Settings.
@@ -19,8 +27,10 @@ pub fn run() {
             shell::shell_monitor,
             shell::shell_place,
             shell::shell_hit,
+            tracker::tracker_state,
         ])
         .setup(|app| {
+            tracker::start(app.handle().clone());
             shell::ensure(app.handle());
             if std::env::args().any(|a| a == "--settings") {
                 open_settings(app.handle());
