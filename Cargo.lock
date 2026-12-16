@@ -3522,6 +3522,7 @@ dependencies = [
 name = "ui-system"
 version = "0.1.0"
 dependencies = [
+ "png",
  "serde",
  "serde_json",
  "tauri",
