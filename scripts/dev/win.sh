@@ -11,9 +11,10 @@ winpath="$(wslpath -w "$root/$sub")"
 cmd="${1:?usage: win.sh [-C dir] '<powershell command>'}"
 cd /mnt/c   # avoid UNC cwd warnings
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "
-\$ErrorActionPreference = 'Stop'
+\$ErrorActionPreference = 'Continue'
 \$env:Path = \"\$env:USERPROFILE\\.cargo\\bin;\" + \$env:Path
 Set-Location -LiteralPath '$winpath'
 $cmd
+exit \$LASTEXITCODE
 " 2>&1 | tr -d '\r'
 exit "${PIPESTATUS[0]}"

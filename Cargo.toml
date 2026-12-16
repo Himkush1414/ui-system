@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/uis-restore"]
+default-members = ["crates/uis-restore"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "LICENSE"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+log = "0.4.35"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.release.package.ui-system-watchdog]
+opt-level = "s"
