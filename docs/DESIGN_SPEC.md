@@ -1,0 +1,352 @@
+# UI System — Design Specification
+
+Measured frame by frame from the reference recording (832 × 464, ≈53 fps variable
+frame rate, 6 019 frames, 114 s) and redrawn crisp. Every number below was read
+from gridded, nearest-neighbour zooms or computed from per-frame pixel analysis;
+nothing is traced or copied. Compression blur, ringing and banding visible in the
+recording are **not** part of the design.
+
+## 0. Units
+
+| Symbol | Meaning |
+|---|---|
+| `H`, `W` | height / width of the monitor's work area in physical px |
+| `vh`, `vw` | 1 % of `H` / `W` |
+| `s` | the dock's base icon size (see §1) — most dock metrics are multiples of `s` |
+| `@1080` | value in logical px on a 1920 × 1080 monitor at 100 % scaling |
+
+Conversion used throughout: 1 video px = 1080 / 464 = **2.328 px @1080**.
+At runtime everything is computed in logical px from `vh`/`vw`/`s`, then
+multiplied by the monitor's DPI scale (100 – 250 %). Nothing is a bitmap: icons are
+SVG or the app's own largest icon (256 px, downsampled by the GPU), so the UI is
+sharp at 4K and above.
+
+## 1. Dock (Mac Classic)
+
+### 1.1 Geometry at rest (frame 42, t = 1.0 s; frame 364, t = 7.2 s)
+
+| Property | Video px | Relative | @1080 |
+|---|---|---|---|
+| Base icon size `s` | 30 | **6.4 vh** | 69 (Settings default 64, range 32 – 128) |
+| Icon pitch | 39 | 1.30 `s` | 90 |
+| Gap between icons | 9 | **0.30 `s`** | 21 |
+| Padding left / right | 8 | 0.27 `s` | 19 |
+| Padding top | 8 | 0.27 `s` | 19 |
+| Padding bottom (dot lane) | 6 | 0.20 `s` | 14 |
+| Dock height | 44 | **1.47 `s`** | 101 |
+| Corner radius | 12 | **0.40 `s`** | 28 |
+| Distance from screen bottom | 1 – 2 | 0.4 vh | 6 |
+| Width | 767 for 19 apps + trash | content-sized, centred | — |
+
+Icons are squircles (superellipse, n ≈ 5) supplied by the icon itself; the dock
+never crops real app icons, it only adds a soft drop shadow
+`0 1px 2px rgba(0,0,0,.25)`.
+
+### 1.2 Material
+
+Solving the two-backdrop equation (black wallpaper → L≈35, white wallpaper →
+L≈160 inside the dock) gives an effective fill of **rgba(72, 72, 76, 0.40)** over a
+blurred backdrop.
+
+| Layer | Dark | Light |
+|---|---|---|
+| Backdrop | blur 24 px, saturate 160 % | same |
+| Fill | `rgba(72,72,76,.40)` | `rgba(246,246,248,.45)` |
+| Inner hairline (top edge brighter) | 1 px `rgba(255,255,255,.18)` | 1 px `rgba(255,255,255,.60)` |
+| Outer stroke | 0.5 px `rgba(0,0,0,.25)` | 0.5 px `rgba(0,0,0,.08)` |
+| Shadow | `0 10px 30px rgba(0,0,0,.25)` | `0 10px 30px rgba(0,0,0,.12)` |
+
+Windows implementation: the dock window uses DWM backdrop blur where available
+and a CSS `backdrop-filter` inside the WebView over the captured wallpaper, so the
+blur stays consistent at all DPI.
+
+### 1.3 Running indicator
+
+* Diameter 2 video px → **0.07 `s`**, min 4 px @1080.
+* Centred under the icon, centre **0.13 `s`** below the icon's bottom edge (inside the
+  bottom padding).
+* Colour dark: `rgba(255,255,255,.85)`; light: `rgba(0,0,0,.70)`.
+* Appears with a 160 ms fade when the first window of the app appears; disappears
+  with a 160 ms fade.
+
+### 1.4 Separator and Recycle Bin
+
+* Separator: 1 logical px wide, `1.0 s` tall, vertically centred on icons,
+  `rgba(255,255,255,.22)` (light: `rgba(0,0,0,.15)`), margin **0.45 `s`** each side.
+* Right of the separator: minimized-window thumbnails (if enabled), then the Recycle
+  Bin (empty / full glyph, drawn as our own SVG).
+
+### 1.5 Magnification (t = 8.2 – 12.6 s, 52.5 – 66.5 s, 70 – 98 s)
+
+Measured scales with the pointer on an icon:
+
+| Distance from pointer (pitches) | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| Measured scale | 1.33 | 1.27 | 1.15 | ≈1.05 |
+
+Model (fits within 1 px): `scale(d) = 1 + (M − 1) · exp(−d² / (2σ²))`, cutoff at
+`d = 3.5`, with **M = 1.33** and **σ = 1.5 pitches** for Mac Classic. `d` is continuous
+(pointer x minus icon centre, in pitches), so the wave follows the pointer smoothly.
+
+* Icons grow **upward** from a fixed baseline. The dock glass keeps its height
+  but **widens horizontally** to fit the scaled icons (32 → 8 px left edge in the
+  recording). Magnified icons overflow above the glass.
+* Entering the dock: magnification ramps in over **110 ms**, ease-out
+  `cubic-bezier(.25,.8,.25,1)` (40 → 37 → 32 → 26 → 22 → 18 → 16 px, frames 2843–2849).
+* Leaving the dock: ramps out over **110 ms**, ease-in-out `cubic-bezier(.4,0,.2,1)`
+  (16 → 18 → 20 → 27 → 33 → 39 → 40 px, frames 3609–3615).
+* While inside: no smoothing. Scale follows the pointer every frame
+  (requestAnimationFrame at the monitor's refresh rate).
+* Settings: strength (M, 1.0 – 2.0), range (σ, 0.8 – 3.0 pitches), off.
+
+### 1.6 Tooltip
+
+* Pill above the hovered (magnified) icon, horizontally centred on it.
+* Height 12 video px → **2.6 vh** (28 px @1080), radius = height / 2.
+* Horizontal padding 10 px @1080. Text: Inter 13 px, weight 500, `rgba(255,255,255,.92)`.
+* Fill `rgba(30,30,32,.82)` with blur 20 px, 1 px border `rgba(255,255,255,.12)`.
+* Gap between tooltip bottom and magnified icon top: **0.30 `s`**.
+* Appears without delay when hovering; 120 ms fade in, 80 ms fade out.
+
+### 1.7 Launch bounce (t = 54.44 – 62.87 s)
+
+* Period **700 ms**. Amplitude **0.40 `s`** (12 video px on a magnified icon).
+* Profile measured: rise 330 ms (decelerating), hang ~100 ms, fall 270 ms
+  (accelerating). Modelled as `y(t) = −A · sin(π · t / T)`, which is flat at the top
+  and fastest at the baseline.
+* Repeats until the app's first top-level window appears, max **12 bounces**
+  (8.4 s), then settles. A single bounce plays on "attention" (taskbar flash).
+
+### 1.8 Context menu (t = 81.6 s)
+
+* Opens above the icon, left edge aligned to the icon, gap **0.40 `s`** above the
+  magnified icon. Uses the menu material in §3.3.
+* Items: window list (titles), New window, Keep in Dock / Remove from Dock,
+  Open file location, Show all windows, Hide (minimize all), Quit (close all windows).
+* While the menu is open the pressed icon dims to 60 % brightness.
+
+### 1.9 Drag to reorder
+
+Not shown in the recording. Our design: lift after 4 px of movement, dragged
+icon follows the pointer at scale 1.1 with a larger shadow, the other icons slide
+apart with a 220 ms spring. Dropping outside the dock removes a pinned app, with a
+puff-of-smoke fade (opacity and scale 1 → 0.6 over 200 ms).
+
+## 2. Window animations
+
+| Event | Recording | Duration | Easing | Notes |
+|---|---|---|---|---|
+| App opens | t = 64.925 s | ≤ 1 frame | — | window appears at full size; content paints ~200 ms later |
+| Minimize (genie) | 68.457 – 68.910 s | **450 ms** | ease-in-out | bottom edge pinches toward the minimized slot first, then the whole window funnels in |
+| Restore from dock | 71.015 – 71.548 s | **530 ms** | ease-in-out | reverse genie |
+| Maximize (full screen) | 74.05 – 74.30 s | **250 ms** + 100 ms crossfade | ease-out | window scales to fill; desktop and dock slide left as a new space |
+
+On Windows, the windows belong to other processes, so UI System does not draw
+over them. Native minimize, maximize and restore animations stay in place.
+Genie-style minimize from the dock, and round caption buttons on the left, belong to
+the optional **Advanced module** (Windhawk, off by default, separate consent).
+
+## 3. Top bar
+
+### 3.1 Geometry (frame 810, t = 15.2 s)
+
+| Property | Video px | Relative | @1080 |
+|---|---|---|---|
+| Height | 11 | **2.4 vh** | 26 |
+| Text cap height | 4 – 5 | — | Inter 13.5 px |
+| Left inset to logo | 8 | 1.0 vw | 19 |
+| Logo glyph | 6 | — | 14 |
+| Logo → app name | 9 | — | 20 |
+| Between items | 8 – 9 | — | 20 |
+| Status-item pitch | 17 | **2.0 vw** | 39 |
+| Status glyph | 7 – 8 | — | 16 – 18 |
+| Battery pill | 13 × 6 | — | 30 × 14, radius 4.5 |
+| Right inset after clock | 6 | 0.7 vw | 14 |
+
+### 3.2 Look
+
+* **No background.** White text and glyphs, `text-shadow: 0 1px 3px rgba(0,0,0,.45),
+  0 0 1px rgba(0,0,0,.30)` so they read on any wallpaper. An optional "light
+  wallpaper" mode flips to `rgba(0,0,0,.85)` with a white glow.
+* Left: our four-square **UI** glyph, then the **bold** (700) active-app name. No fake
+  File/Edit menus.
+* Right (default order): tray access ˄, notifications, Bluetooth, volume, brightness,
+  Wi-Fi, battery pill, control centre, then `Wed 16 Dec 1:55 PM`
+  (`ddd D MMM h:mm A`, follows the Windows 12/24-hour setting).
+* Battery pill: rounded rect with the % inside (Inter 9 px bold). White when on
+  battery, green `#30D158` while charging, yellow `#FFD60A` with dark text in
+  battery saver (as in the recording), red `#FF453A` below 15 %.
+* Hover and pressed: pill highlight `rgba(255,255,255,.20)`, radius 6 px, height
+  22 px @1080, 100 ms fade.
+
+### 3.3 Menus (top-left menu, frame 1473, t = 27.6 s)
+
+| Property | Video px | @1080 |
+|---|---|---|
+| Width | 107 | **12.9 vw** ≈ 247 |
+| Top | 12 | bar height + 2 |
+| Row height | 10.5 | 24 |
+| Corner radius | 6 | 14 |
+| Content padding | 3 | 6 |
+| Separator | 1 | 1 px `rgba(255,255,255,.12)`, inset 10 px |
+| Highlight | blue pill inset 3, radius 4 | accent, inset 5 px, radius 6 px |
+| Shortcut column | right-aligned, 50 % alpha | same |
+
+Material: `rgba(40,40,42,.55)` + blur 40 px saturate 180 %, 1 px border
+`rgba(255,255,255,.12)`, shadow `0 12px 40px rgba(0,0,0,.35)`. While open, the logo
+carries the pill highlight. Opens in ≤ 1 frame (60 ms fade) and closes with a 180 ms
+fade.
+
+**Our menu content.** Left click on the logo opens the real Windows Start menu.
+Right click shows: About this PC · UI System Settings · Windows Settings · Task
+Manager · — · Sleep · Restart · Shut down · — · Lock · Sign out. Each item calls the
+real Windows action.
+
+### 3.4 Control centre (frame 1198, t = 22.5 s)
+
+* Anchored under the top bar at the right: 6 px below the bar, 10 px from the
+  screen edge.
+* **4-column grid**, unit **29 video px** (64 px @1080), gap **4 video px** (10 px)
+  → width ≈ 286 px @1080 (15 vw).
+* Tile shapes: 1×1 = circle; 2×1 = pill (radius = h / 2); 2×2 = squircle (radius 26 px);
+  4×1 sliders = pill.
+* Tiles float on an almost invisible panel. Each tile: fill `rgba(255,255,255,.10)`,
+  blur 30 px, 1 px border `rgba(255,255,255,.16)`, top highlight.
+* Active toggle: a white circle with the glyph in accent blue. Inactive:
+  `rgba(255,255,255,.14)` circle with a white glyph.
+* Layout: Wi-Fi · Bluetooth · Airplane mode (pills, left column) | Now Playing 2×2
+  (media controls) | Focus / Do not disturb · Night light · Battery saver |
+  Display brightness slider | Volume slider | Mute · Screen snip · Project | "Edit
+  controls" pill → our Settings.
+* Open: **230 ms**, ease-out `cubic-bezier(.2,.8,.2,1)`, opacity 0 → 1 with scale
+  0.96 → 1 from the top-right. Close: 160 ms fade.
+
+### 3.5 Widgets / notifications panel (t = 16.86 – 17.03 s)
+
+Slides in from the right edge, **180 ms** ease-out; closes in **150 ms**. Widgets are
+squircles, radius 22 px @1080, and use the tile material from §3.4. We show
+Windows notifications through the real Windows Notification Center
+(`ms-actioncenter:`) and never copy notification content.
+
+### 3.6 Confirmation card (password-prompt style, t = 40.2 s)
+
+The recording shows a locked-app prompt. **UI System never shows a password field,
+and never captures or stores passwords.** Lock calls `LockWorkStation`, and Windows'
+own secure sign-in screen handles credentials. We reuse only the card *style* for
+our own confirmations (for example "Restore Windows?"): width 17 vw (≈330 px), radius
+16 px, centred 56 px icon, title Inter 16 px/700, body 13 px/400 at 75 %, full-width
+pill buttons 30 px tall.
+
+## 4. Island mode (our design, not in the recording)
+
+* Collapsed notch: black pill, 200 × 32 px @1080 (scales with DPI), radius 16,
+  centred at the top, 6 px from the edge. Shows the time, plus a media glyph when
+  audio is playing.
+* Hover (after 120 ms dwell) expands to a curved floating panel, 440 × 156 px,
+  radius 38, `rgba(0,0,0,.92)`, with a subtle 1 px `rgba(255,255,255,.08)` rim. It holds
+  a large clock and date, media controls (previous / play-pause / next) with title and
+  artist from the Windows media session, the battery ring, and four quick toggles
+  (Wi-Fi, Bluetooth, Do not disturb, Night light) that do the real action.
+* Motion: a spring with response 0.38 s and damping 0.72 (slight overshoot). Content
+  fades in 90 ms after the shape starts. Collapse: spring response 0.30 s, damping 0.9.
+
+## 5. Desktops
+
+### 5.1 Switching (t = 13.235 – 13.80 s, 83.8 – 84.4 s)
+
+* **560 ms** total, fastest at the start: critically damped spring, response ≈ 0.35 s
+  (≈90 % complete at 350 ms).
+* The whole space (wallpaper, desktop icons, top bar) slides; **the dock stays
+  fixed**. A dark gap of 1.5 vw separates spaces.
+* On Windows, switching uses the native virtual-desktop switch, so Windows draws its
+  own slide. Our dock and top bar stay fixed and update the active desktop name.
+
+### 5.2 Overview (t = 85.8 – 91.5 s)
+
+* A spaces bar across the top. Collapsed: one row of name pills. On hover it expands
+  in **130 ms** to 16:9 thumbnails, **7.8 vw** wide, radius 7 px @1080, pitch 9.4 vw,
+  names (11 px) below.
+* The current desktop has a 2 px light accent ring. A "+" button at the far right
+  adds a desktop.
+* The empty centre reads "No Available Windows". Ours shows the windows on the
+  current desktop as cards, and a button that opens Windows Task View for the full
+  window grid.
+* Thumbnails show each desktop's wallpaper plus the icons of its windows. Windows on
+  other desktops are cloaked by Windows and cannot be captured live.
+
+## 6. Desktop folders (frame 5467, t = 101 s)
+
+| Property | Video px | Relative | @1080 |
+|---|---|---|---|
+| Folder icon | 25 wide | 5.4 vh | 58 |
+| Column pitch | 51 | **11 vh** | 119 |
+| First icon top | 20 | 4.3 vh | 46 |
+| Right margin (icon edge) | 3 | 0.4 vw | 8 |
+| Label | 4.5 cap | — | Inter 11 px/600, max 2 lines, centred, white with shadow |
+| Item count | — | — | Inter 10 px/500, 75 % alpha, e.g. "4 items" |
+
+Folders stack in a column down the right edge, then wrap into a second column to
+the left. Our folder glyph is our own SVG (rounded folder with a soft vertical
+gradient, tinted by the accent colour).
+
+## 7. Settings window (frame 5467, t = 101 s)
+
+| Property | Video px | Relative | @1080 |
+|---|---|---|---|
+| Window | 323 × 326 | 39 vw × 70 vh | 760 × 760 (min 720 × 560) |
+| Outer radius | 10 | — | 24 |
+| Sidebar | 98 wide, inset 3 | 30 % of window | 228, inset 8, radius 16 |
+| Sidebar row | 14 | — | 32 |
+| Sidebar icon | 7 | — | 20 squircle, colour-coded |
+| Selection | blue pill | — | accent, radius 8 |
+| Content card | radius 6 | — | radius 12, rows 48, inset dividers |
+| Header | centred icon + bold title + description | — | 48 px icon, 22 px/700 title |
+| Traffic lights | 6 diameter at (12, 10) | — | ours: round close / minimize / maximize, 12 px, top-left |
+
+Dark surfaces: window `#1E1E20`, sidebar `#2A2A2D` at 92 %, cards `#2C2C2E`,
+dividers `rgba(255,255,255,.08)`. Light: `#F5F5F7`, `#FFFFFF` at 80 %, `#FFFFFF`,
+`rgba(0,0,0,.08)`.
+
+## 8. Colour and type
+
+| Token | Dark | Light |
+|---|---|---|
+| accent (default) | `#0A84FF` | `#007AFF` |
+| destructive | `#FF453A` | `#FF3B30` |
+| success | `#30D158` | `#34C759` |
+| warning / saver | `#FFD60A` | `#FFCC00` |
+| text primary | `rgba(255,255,255,.92)` | `rgba(0,0,0,.88)` |
+| text secondary | `rgba(255,255,255,.55)` | `rgba(0,0,0,.50)` |
+
+Typeface: **Inter** (SIL OFL 1.1), bundled. Weights 400, 500, 600, 700, with
+`font-feature-settings: "cv11", "ss01"` and tabular numbers for the clock and
+battery. Text-size setting: 90 – 130 %.
+
+## 9. Motion summary
+
+| Token | Value |
+|---|---|
+| `dock.magnify.in` | 110 ms `cubic-bezier(.25,.8,.25,1)` |
+| `dock.magnify.out` | 110 ms `cubic-bezier(.4,0,.2,1)` |
+| `dock.bounce` | 700 ms period, `sin`, amplitude 0.40 s, ≤ 12 repeats |
+| `dock.tooltip` | 120 ms in / 80 ms out |
+| `dock.dot` | 160 ms fade |
+| `menu.open` / `menu.close` | 60 ms / 180 ms fade |
+| `cc.open` / `cc.close` | 230 ms `cubic-bezier(.2,.8,.2,1)` scale .96 → 1 / 160 ms |
+| `widgets.open` / `close` | 180 ms slide / 150 ms |
+| `overview.expand` | 130 ms |
+| `desktop.switch` | 560 ms critically damped spring (native on Windows) |
+| `island.expand` / `collapse` | spring 0.38 s / 0.72 damping, spring 0.30 s / 0.9 |
+| `window.minimize` / `restore` | 450 ms / 530 ms genie (Advanced module only) |
+
+The animation-speed setting multiplies every duration (0.5× – 2×). "Reduce motion"
+replaces movement and scaling with 120 ms opacity fades and turns magnification and
+bounce off. All animation runs on `requestAnimationFrame` at the monitor's refresh
+rate, and only while something is moving. There are no idle timers.
+
+## 10. Wallpapers
+
+Apple wallpapers are not used. UI System ships its own procedurally drawn vector
+wallpapers (SVG with gradients and blur), inspired only by the general mood of the
+recording: **Dune** (warm sand and slate folds), **Graphite** (dark looping
+ribbons), **Frost** (cool vertical light streaks). Users can pick any image.
