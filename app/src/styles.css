@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Design tokens from docs/DESIGN_SPEC.md. Themes override the CSS variables at runtime. */
+@theme {
+  --font-sans: "Inter Variable", "Segoe UI Variable", system-ui, sans-serif;
+  --color-accent: var(--uis-accent, #0a84ff);
+  --color-danger: #ff453a;
+  --color-ok: #30d158;
+  --color-warn: #ffd60a;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Shell windows are transparent; only the Settings window paints a background. */
+html, body, #root { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+* { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --uis-motion-scale: 0; }
+}
