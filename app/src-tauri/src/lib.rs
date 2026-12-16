@@ -1,18 +1,30 @@
 //! UI System app entry point.
 
 pub mod config;
+pub mod monitors;
+pub mod shell;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Launching UI System again opens its Settings.
             open_settings(app);
         }))
         .manage(config::Config::load())
-        .invoke_handler(tauri::generate_handler![config::get_config, config::set_config])
+        .invoke_handler(tauri::generate_handler![
+            config::get_config,
+            config::set_config,
+            shell::shell_monitor,
+            shell::shell_place,
+            shell::shell_hit,
+        ])
         .setup(|app| {
-            open_settings(app.handle());
+            shell::ensure(app.handle());
+            if std::env::args().any(|a| a == "--settings") {
+                open_settings(app.handle());
+            }
             Ok(())
         })
         .run(tauri::generate_context!())
