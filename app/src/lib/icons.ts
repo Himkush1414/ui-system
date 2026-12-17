@@ -32,7 +32,7 @@ export function useIcon(source: string | null | undefined): string | null {
  * visible part fills the same share of its tile. Cached per picture.
  */
 const FIT = new Map<string, { k: number; dx: number; dy: number }>();
-const FIT_TARGET = 0.86;
+const FIT_TARGET = 0.92;
 export function iconFit(url: string): Promise<{ k: number; dx: number; dy: number }> {
   const hit = FIT.get(url);
   if (hit) return Promise.resolve(hit);
@@ -45,7 +45,12 @@ export function iconFit(url: string): Promise<{ k: number; dx: number; dy: numbe
       const g = c.getContext("2d", { willReadFrequently: true });
       if (!g) return done({ k: 1, dx: 0, dy: 0 });
       g.drawImage(img, 0, 0, n, n);
-      const a = g.getImageData(0, 0, n, n).data;
+      let a: Uint8ClampedArray;
+      try {
+        a = g.getImageData(0, 0, n, n).data;
+      } catch {
+        return done({ k: 1, dx: 0, dy: 0 }); // unreadable picture: leave it as it is
+      }
       let x0 = n, y0 = n, x1 = -1, y1 = -1;
       for (let y = 0; y < n; y++)
         for (let x = 0; x < n; x++)
@@ -64,6 +69,9 @@ export function iconFit(url: string): Promise<{ k: number; dx: number; dy: numbe
       done(f);
     };
     img.onerror = () => done({ k: 1, dx: 0, dy: 0 });
+    // The icons come from the asset protocol (another origin): ask for CORS so
+    // the pixels can be read.
+    img.crossOrigin = "anonymous";
     img.src = url;
   });
 }

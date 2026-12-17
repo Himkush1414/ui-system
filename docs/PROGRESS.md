@@ -64,13 +64,23 @@ Where work stands, so it can resume after a pause ("continue").
    of the tile), per-app size from the icon's menu (tested Larger Icon, then reset).
    New glass trash drawing (empty/full). Its menu only opens the Recycle Bin: the
    Empty option and its native command are removed.
-3b. NEXT (user, 17 Dec): top-bar drop-downs: ~10 px gap below the bar (strip too),
-   clear of screen edges, cursor crosses the gap without closing; rich glass (concentric
-   curves, soft blur, bright edges, reflections, soft shadows; Controls stay box-less);
-   new Settings page "Top Right" with live preview: size Small/Medium/Large + slider,
-   gap, blur, transparency, edge shine, reflections, corner curve; choose/add/remove/
-   reorder top bar icons and panel controls; reset. Fits small screens; screenshot
-   each size over a window.
+3b. Top-bar drop-downs: done. Every popup except the Controls is one native glass box
+   (glass.rs: any corner radius, anti-aliased, blur inside the box only, rim, sheen,
+   soft shadow); rows and cards inside follow the box's curve. Clear gap below the bar
+   (10 px default, measured from the bar's bottom edge; the desktops strip too) and
+   from the screen edges; the cursor crosses it freely (popups close on focus loss
+   only). Size zooms all drop-downs and the Controls; small screens: boxes never
+   taller than the room below the bar (they scroll). Settings > Top Right: live
+   preview, size presets + slider, gap, blur, transparency, edge shine, reflections,
+   shadow, corner curve, Controls style, top bar icons and panel controls (show, hide,
+   reorder), Reset to Default.
+   * Tested: screenshots at Small, Medium, Large over an open window (boxes and the
+     Controls), strip gap. Fixed on the way: glass box re-measured when panels load
+     data later; the Controls measured with zoom.
+   * Not screenshotted: the Top Right page itself (the user was using the Settings
+     window at the time; not disturbed).
+   * Fix to #50: the dock's icon measuring could not read the pictures (asset
+     protocol = other origin), so icons were not evened out until now (CORS load).
 4. Desktop strip: no app logos; preview of the current app window over that desktop's
    wallpaper (in memory only); empty desktop shows only the wallpaper.
 5. Settings redesign: correct curves, glass sidebar and cards, more icons, settings

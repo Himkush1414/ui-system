@@ -49,7 +49,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const desktops = useDesktops();
   const deskCount = desktops?.desktops.length ?? 1;
   const strip = stripGeometry(width, deskCount);
-  const stripTop = h + 6;
+  const stripTop = h + s.topbar.dropdown.gap; // the same clear gap as every drop-down
   const stripX = Math.round((width - strip.w) / 2);
   const winH = stripTop + strip.h + 24; // room for the strip and its shadow
   const stripRect: Rect = [stripX, stripTop, strip.w, strip.h];
@@ -460,6 +460,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const bar = (
     <div
       ref={barEl}
+      data-bar
       className="fixed inset-x-0 top-0 flex select-none items-center text-white"
       style={{
         height: h,

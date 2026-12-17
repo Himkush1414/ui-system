@@ -107,7 +107,7 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
         return (
           <div
             key={i}
-            className={`mx-[5px] flex h-[24px] items-center gap-6 rounded-[6px] px-[9px] ${r.disabled ? (dark ? "text-white/35" : "text-black/35") : ""}`}
+            className={`mx-[5px] flex h-[24px] items-center gap-6 rounded-[var(--uis-row-r,6px)] px-[9px] ${r.disabled ? (dark ? "text-white/35" : "text-black/35") : ""}`}
             style={{ background: active ? "var(--uis-accent)" : undefined, color: active ? "#fff" : undefined }}
             onMouseEnter={() => setHi(i)}
             onClick={() => r.action && !r.disabled && onRun(r.action)}
@@ -131,7 +131,7 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
     let j = i + 1;
     for (; j < rows.length && !("cardEnd" in rows[j]); j++) inner.push(row(rows[j], j));
     out.push(
-      <div key={`card${i}`} className={`mx-[6px] my-[4px] rounded-[10px] pb-[4px] ${dark ? "bg-white/[.07]" : "bg-black/[.045]"}`}>
+      <div key={`card${i}`} className={`mx-[6px] my-[4px] rounded-[var(--uis-card-r,10px)] pb-[4px] ${dark ? "bg-white/[.07]" : "bg-black/[.045]"}`}>
         <div className="flex items-center gap-[9px] px-[10px] pb-[3px] pt-[7px]">
           <Picture src={r.card.picture} size={26} />
           <div className="min-w-0">

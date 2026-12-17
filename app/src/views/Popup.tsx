@@ -8,7 +8,7 @@ import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { FloatControls, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
 import { usePrivacy } from "../lib/shellHooks";
-import { applyCssVars, useLive } from "../lib/settings";
+import { applyCssVars, DEFAULTS, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
 const CONFIRM = {
@@ -140,7 +140,8 @@ function menuFor(p: PopupOpen): Row[] {
   }
 }
 
-const FLOAT = new URLSearchParams(location.search).has("float");
+/** Room around a glass box for its soft shadow. */
+const BOX_PAD = 18;
 
 export default function Popup() {
   const live = useLive();
@@ -202,67 +203,112 @@ export default function Popup() {
     const cur = openRef.current;
     const el = box.current;
     if (!cur || !el) return;
-    const w = Math.ceil(el.offsetWidth);
-    const h = Math.ceil(el.offsetHeight);
+    const dd = ddRef.current;
+    const gap = dd.gap;
     const [ax, ay, aw, ah] = cur.anchor;
     const [mw, mh] = cur.monitor;
+    const dark = document.documentElement.dataset.theme !== "light";
+    if (cur.kind === "controls" && !confirmRef.current) {
+      // Floating pieces: their right edge under the opener's and clear of the
+      // screen edge; the first row `gap` below the bar (the haze's faint outer
+      // part may lie over the bar).
+      // Rendered size (the Size setting zooms the content).
+      const rr = el.getBoundingClientRect();
+      const w = Math.ceil(rr.width);
+      const h = Math.ceil(rr.height);
+      const x = Math.min(ax + aw, mw - gap) - (w - 30);
+      const y = ay + ah + gap - 30;
+      return void ipc.popupShow(x, y, w, h, dark);
+    }
+    // A glass box: measured without its shadow margin.
+    const inner = el.firstElementChild as HTMLElement | null;
+    if (!inner) return;
+    const w = Math.ceil(inner.getBoundingClientRect().width);
+    const h = Math.ceil(inner.getBoundingClientRect().height);
     let x: number, y: number;
     if (confirmRef.current) {
       x = (mw - w) / 2;
       y = mh * 0.3;
-    } else if (FLOAT) {
-      // Floating pieces: their right edge under the opener's, the haze margin
-      // (transparent) allowed to run off the screen edge.
-      x = Math.min(ax + aw - w + 30, mw - w + 24);
-      // Only the faint outer part of the haze may lie over the bar.
-      y = ay + ah - 10;
     } else if (cur.opener.startsWith("dock")) {
-      // DESIGN_SPEC §1.8: beside the dock, left edge on the icon, 0.40 s away.
-      const { side = "bottom", gap = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
-      if (side === "left") [x, y] = [ax + aw + gap, ay];
-      else if (side === "right") [x, y] = [ax - w - gap, ay];
-      else [x, y] = [ax, ay - h - gap];
+      // DESIGN_SPEC §1.8: beside the dock, left edge on the icon.
+      const { side = "bottom", gap: g = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
+      if (side === "left") [x, y] = [ax + aw + g, ay];
+      else if (side === "right") [x, y] = [ax - w - g, ay];
+      else [x, y] = [ax, ay - h - g];
     } else {
+      // Below the top bar with a clear gap, left edge on the opener.
       x = ax;
-      y = ay + ah + 3;
+      y = ay + ah + gap;
     }
-    if (!FLOAT) {
-      x = Math.max(6, Math.min(mw - w - 6, x));
-      y = Math.max(4, Math.min(mh - h - 4, y));
-    }
-    const dark = document.documentElement.dataset.theme !== "light";
-    ipc.popupShow(x, y, w, h, dark);
+    x = Math.max(gap, Math.min(mw - w - gap, x));
+    y = Math.max(gap, Math.min(mh - h - gap, y));
+    ipc.popupShow(x - BOX_PAD, y - BOX_PAD, w + 2 * BOX_PAD, h + 2 * BOX_PAD, dark);
   }, []);
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
+  const dd = live?.settings.topbar.dropdown ?? DEFAULTS.topbar.dropdown;
+  const ddRef = useRef(dd);
+  ddRef.current = dd;
+
+  // The box's glass: one native piece the size of the box (blur inside it only),
+  // with the rim, sheen and soft shadow. The Controls draw their own pieces.
+  // Runs after every render and whenever the box resizes (panels that load
+  // their data after opening).
+  const syncGlass = useCallback(() => {
+    const p = openRef.current;
+    const dd = ddRef.current;
+    if (!p || (p.kind === "controls" && !confirmRef.current)) return;
+    const inner = box.current?.firstElementChild as HTMLElement | null;
+    if (!inner) return;
+    const r = inner.getBoundingClientRect();
+    const dark = document.documentElement.dataset.theme !== "light";
+    const tint: [number, number, number, number] = dark ? [32, 32, 36, dd.opacity] : [246, 246, 248, Math.min(0.95, dd.opacity + 0.15)];
+    ipc.glassItems(
+      [{ x: r.left, y: r.top, w: r.width, h: r.height, r: dd.radius * dd.size }],
+      { tint, stroke: dark ? [255, 255, 255, 0.1 + 0.14 * dd.edge] : [255, 255, 255, 0.55], blur: dd.blur, edge: dd.edge, reflection: dd.reflection, shadow: dd.shadow },
+      null,
+    );
+  }, []);
+  useLayoutEffect(() => syncGlass());
 
   useLayoutEffect(() => {
     if (!p || !box.current) return;
     place();
-    const ro = new ResizeObserver(() => place());
+    const ro = new ResizeObserver(() => (place(), syncGlass()));
     ro.observe(box.current);
+    if (box.current.firstElementChild) ro.observe(box.current.firstElementChild);
     return () => ro.disconnect();
-  }, [p, confirm, place]);
+  }, [p, confirm, place, syncGlass]);
 
   if (!p) return null;
   const dark = document.documentElement.dataset.theme !== "light";
-  // A floating popup (Controls) has no box: its pieces are glass of their own.
-  const fill = FLOAT ? "transparent" : p.backdrop ? (dark ? "rgba(36,36,38,.42)" : "rgba(246,246,248,.5)") : dark ? "rgba(40,40,42,.96)" : "rgba(246,246,248,.97)";
+  const floating = p.kind === "controls" && !confirm;
+  const [mw, mh] = p.monitor;
+  const radius = dd.radius * dd.size;
 
   return (
     <div
       ref={box}
       className={`absolute left-0 top-0 select-none ${dark ? "text-white/90" : "text-black/85"}`}
-      style={{
-        width: "max-content",
-        // A glass box: the system's blur behind (inside the window only), the
-        // fill, a sheen across the top and a bright inner edge.
-        background: FLOAT ? fill : `linear-gradient(180deg, rgba(255,255,255,${dark ? 0.07 : 0.22}) 0%, rgba(255,255,255,0) 34%), ${fill}`,
-        boxShadow: FLOAT ? undefined : `inset 0 1px 0 rgba(255,255,255,${dark ? 0.2 : 0.6}), inset 0 0 0 1px rgba(255,255,255,${dark ? 0.07 : 0.25})`,
-        borderRadius: FLOAT ? undefined : 8,
-        fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1),
-      }}
+      style={{ width: "max-content", padding: floating ? 0 : BOX_PAD, fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1) }}
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
+      {floating ? (
+        <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
+      ) : (
+      <div
+        className="overflow-y-auto overflow-x-hidden"
+        style={{
+          borderRadius: radius,
+          zoom: dd.size,
+          // Small screens: never taller than the room below the bar.
+          maxHeight: (mh - p.anchor[1] - p.anchor[3] - 2 * dd.gap) / dd.size,
+          maxWidth: (mw - 2 * dd.gap) / dd.size,
+          // Rows and cards inside follow the box's curve (concentric).
+          ["--uis-row-r" as string]: `${Math.max(4, dd.radius - 6)}px`,
+          ["--uis-card-r" as string]: `${Math.max(6, dd.radius - 6)}px`,
+        }}
+      >
       {confirm ? (
         <Confirm
           what={confirm}
@@ -281,14 +327,14 @@ export default function Popup() {
         <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "notifications" ? (
         <NotificationsPanel dark={dark} onRun={(a) => (run(a), close())} />
-      ) : p.kind === "controls" ? (
-        <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : p.kind === "privacy" ? (
         <PrivacyPanel dark={dark} state={privacy} onRun={(a) => (run(a), close())} />
       ) : p.kind === "control-center" ? (
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : (
         <Menu rows={menuFor(p)} dark={dark} onRun={(a) => (a.do === "confirm" ? setConfirm(a.what) : (run(a), close()))} />
+      )}
+      </div>
       )}
     </div>
   );
