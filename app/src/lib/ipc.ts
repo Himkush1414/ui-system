@@ -23,6 +23,7 @@ export type GlassTrack = {
   target: number; enterMs: number; exitMs: number; pointer: number | null;
 };
 
+export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; blur: number; edge: number; reflection: number };
 export type MediaState = { title: string | null; artist: string | null; playing: boolean; app: string | null };
 export type PrivacyState = { microphone: string[]; camera: string[]; location: string[] };
 
@@ -77,6 +78,10 @@ export const ipc = {
     invoke("glass_place", { rect, radius, panel, clip }),
   glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number) =>
     invoke("glass_style", { tint, stroke, blur, panel, edge, reflection }),
+  glassItems: (items: { x: number; y: number; w: number; h: number; r: number }[], look: GlassLook, haze: [number, number, number, number, number, number] | null, prefix?: string) =>
+    invoke("glass_items", { items, look, haze, prefix }),
+  brightness: () => invoke<number | null>("brightness_get"),
+  brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
   glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
   /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */

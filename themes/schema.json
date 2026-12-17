@@ -77,6 +77,14 @@
         "showAppName": { "type": "boolean" },
         "textShadow": { "type": "boolean" },
         "items": { "type": "array", "items": { "$ref": "#/$defs/statusItem" }, "uniqueItems": true },
+        "controls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "style": { "enum": ["glass", "normal"] },
+            "items": { "type": "array", "items": { "type": "string" } }
+          }
+        },
         "clock": {
           "type": "object",
           "additionalProperties": false,

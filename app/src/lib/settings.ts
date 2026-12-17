@@ -40,6 +40,14 @@ export const DEFAULTS = {
     textShadow: true,
     items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
     clock: { showWeekday: true, showDate: true, showSeconds: false },
+    /** The four-circles Controls: which controls, in order, and their look. */
+    controls: {
+      style: "glass" as "glass" | "normal",
+      items: [
+        "now-playing", "wifi", "bluetooth", "dnd", "sound", "brightness",
+        "snip", "screen-record", "live-captions", "voice-typing", "emoji", "clipboard", "magnifier", "cast",
+      ],
+    },
   },
   /** Hidden bars: how long the cursor rests at a screen edge before they come out. */
   reveal: { dockDelayMs: 0, topbarDelayMs: 400, desktopsDelayMs: 600, hideDelayMs: 350 },

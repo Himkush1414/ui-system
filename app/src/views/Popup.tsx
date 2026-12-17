@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
-import { ControlsPanel, PrivacyPanel } from "./parts/Controls";
+import { FloatControls, PrivacyPanel } from "./parts/Controls";
 import { usePrivacy } from "../lib/shellHooks";
 import { applyCssVars, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
@@ -133,6 +133,8 @@ function menuFor(p: PopupOpen): Row[] {
   }
 }
 
+const FLOAT = new URLSearchParams(location.search).has("float");
+
 export default function Popup() {
   const live = useLive();
   const privacy = usePrivacy();
@@ -201,6 +203,11 @@ export default function Popup() {
     if (confirmRef.current) {
       x = (mw - w) / 2;
       y = mh * 0.3;
+    } else if (FLOAT) {
+      // Floating pieces: their right edge under the opener's, the haze margin
+      // (transparent) allowed to run off the screen edge.
+      x = Math.min(ax + aw - w + 30, mw - w + 24);
+      y = ay + ah + 8 - 30;
     } else if (cur.opener.startsWith("dock")) {
       // DESIGN_SPEC §1.8: beside the dock, left edge on the icon, 0.40 s away.
       const { side = "bottom", gap = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
@@ -211,8 +218,10 @@ export default function Popup() {
       x = ax;
       y = ay + ah + 3;
     }
-    x = Math.max(6, Math.min(mw - w - 6, x));
-    y = Math.max(4, Math.min(mh - h - 4, y));
+    if (!FLOAT) {
+      x = Math.max(6, Math.min(mw - w - 6, x));
+      y = Math.max(4, Math.min(mh - h - 4, y));
+    }
     const dark = document.documentElement.dataset.theme !== "light";
     ipc.popupShow(x, y, w, h, dark);
   }, []);
@@ -229,7 +238,8 @@ export default function Popup() {
 
   if (!p) return null;
   const dark = document.documentElement.dataset.theme !== "light";
-  const fill = p.backdrop ? (dark ? "rgba(36,36,38,.42)" : "rgba(246,246,248,.5)") : dark ? "rgba(40,40,42,.96)" : "rgba(246,246,248,.97)";
+  // A floating popup (Controls) has no box: its pieces are glass of their own.
+  const fill = FLOAT ? "transparent" : p.backdrop ? (dark ? "rgba(36,36,38,.42)" : "rgba(246,246,248,.5)") : dark ? "rgba(40,40,42,.96)" : "rgba(246,246,248,.97)";
 
   return (
     <div
@@ -254,7 +264,7 @@ export default function Popup() {
       ) : p.kind === "bluetooth" ? (
         <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "controls" ? (
-        <ControlsPanel dark={dark} onRun={(a) => (run(a), close())} />
+        <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : p.kind === "privacy" ? (
         <PrivacyPanel dark={dark} state={privacy} onRun={(a) => (run(a), close())} />
       ) : p.kind === "control-center" ? (

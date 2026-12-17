@@ -342,3 +342,41 @@ export function PrivacyDots({ mic, cam, loc }: { mic: boolean; cam: boolean; loc
     </span>
   );
 }
+export function Plus({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <path d="M10 4v12M4 10h12" {...S} strokeWidth={1.8} />
+    </svg>
+  );
+}
+export function Minus({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <path d="M5 10h10" {...S} strokeWidth={2.2} />
+    </svg>
+  );
+}
+export function Lock({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="4" y="9" width="12" height="8.5" rx="2" {...S} />
+      <path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9" {...S} />
+    </svg>
+  );
+}
+export function NightLight({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="10" cy="10" r="3.6" {...S} />
+      <path d="M10 2.5v1.6M10 15.9v1.6M2.5 10h1.6M15.9 10h1.6M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M4.7 15.3l1.1-1.1M14.2 5.8l1.1-1.1" {...S} />
+    </svg>
+  );
+}
+export function Calculator({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="4" y="2.5" width="12" height="15" rx="2.2" {...S} />
+      <path d="M7 6h6M7 10h.01M10 10h.01M13 10h.01M7 13.5h.01M10 13.5h.01M13 13.5h.01" {...S} strokeWidth={1.8} />
+    </svg>
+  );
+}

@@ -59,7 +59,12 @@ pub fn windows_build() -> u32 {
     String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]).parse().unwrap_or(0)
 }
 
+/// Popups that float with no box: each item is its own piece of glass on a
+/// transparent window (no system backdrop, no window shadow); see glass_items.
+pub const FLOAT_KINDS: &[&str] = &["controls"];
+
 pub fn ensure(app: &AppHandle, m: &monitors::Monitor) {
+    ensure_float(app, m);
     let label = format!("popup-{}", m.index);
     if app.get_webview_window(&label).is_some() {
         return;
@@ -93,6 +98,37 @@ pub fn ensure(app: &AppHandle, m: &monitors::Monitor) {
     }
 }
 
+fn ensure_float(app: &AppHandle, m: &monitors::Monitor) {
+    let label = format!("float-{}", m.index);
+    if app.get_webview_window(&label).is_some() {
+        return;
+    }
+    let url = WebviewUrl::App(format!("index.html?view=popup&float=1&monitor={}", m.index).into());
+    let b = WebviewWindowBuilder::new(app, &label, url)
+        .title("UI System")
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(false)
+        .inner_size(10.0, 10.0);
+    match b.build() {
+        Ok(w) => {
+            if let Some(h) = shell::hwnd(&w) {
+                shell::make_bare(h, WS_EX_TOOLWINDOW);
+                unsafe {
+                    let pref = windows::Win32::Graphics::Dwm::DWMWCP_DONOTROUND;
+                    let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const _ as _, 4);
+                }
+            }
+        }
+        Err(e) => uis_restore::log::line("app", &format!("cannot create {label}: {e}")),
+    }
+}
+
 fn set_dark(w: &WebviewWindow, dark: bool) {
     if let Some(h) = shell::hwnd(w) {
         let v: i32 = dark as i32;
@@ -106,7 +142,8 @@ fn set_dark(w: &WebviewWindow, dark: bool) {
 pub fn popup_open(app: AppHandle, window: WebviewWindow, kind: String, anchor: [f64; 4], data: Value) -> Result<(), String> {
     let idx = shell::monitor_index(window.label()).ok_or("not a shell window")?;
     let m = monitors::by_index(idx).ok_or("monitor gone")?;
-    let popup = app.get_webview_window(&format!("popup-{idx}")).ok_or("popup window missing")?;
+    let which = if FLOAT_KINDS.contains(&kind.as_str()) { "float" } else { "popup" };
+    let popup = app.get_webview_window(&format!("{which}-{idx}")).ok_or("popup window missing")?;
     let open = PopupOpen {
         kind,
         anchor,

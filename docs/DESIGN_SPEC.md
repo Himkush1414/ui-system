@@ -174,9 +174,13 @@ the optional **Advanced module** (Windhawk, off by default, separate consent).
   notifications, Controls (four circles), Bluetooth, volume, brightness, Wi-Fi, battery
   pill, control centre, then `Wed 16 Dec 1:55 PM` (`ddd D MMM h:mm A`, follows the
   Windows 12/24-hour setting).
-* **Controls** (four circles; recording t = 46.9-51 s): a 4-column grid of clear glass
-  round buttons, unit 52 px, gap 10 px, a 2x2 Now Playing tile, wide pills with
-  wrapping labels. Ours: live captions, voice typing, screenshot, screen recording,
+* **Controls** (four circles; recording t = 46.9-51 s): controls float on their own,
+  no panel box: each is its own native glass (circle 52 px, 2x1 capsule, 2x2 tile with
+  radius 24; gap 12), over a light blur of what is behind that fades out over 30 px
+  with no edge (8 nested backdrop layers). Style switch: Glass (rim and sheen) or
+  Normal (plain, denser). The plus circle edits: minus badges remove, press and release
+  over another control to move, a gallery adds. Wi-Fi, Bluetooth, sound, brightness
+  (DDC/CI; hidden when the display does not offer it), Now Playing. Ours: live captions, voice typing, screenshot, screen recording,
   emoji, clipboard history, on-screen keyboard, magnifier, timer, cast, project,
   colour filters, left/right balance, do not disturb (Windows' own shortcuts, tools or
   Settings pages). The recording's Apple-only items (Recognise Music, Home scenes,
