@@ -56,7 +56,28 @@ static OWN_PID: OnceLock<u32> = OnceLock::new();
 static LAST: Mutex<(Vec<RunningApp>, Foreground)> = Mutex::new((Vec::new(), Foreground { hwnd: 0, key: None, name: String::new(), title: String::new() }));
 static NAMES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 static TRACKER_THREAD: OnceLock<u32> = OnceLock::new();
-const TIMER_ID: usize = 0x7A11;
+/// The coalescing timer's id. Thread timers ignore the id passed in unless it
+/// names an existing timer, so keep the one Windows returns.
+static TIMER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+const WM_REFRESH: u32 = WM_APP + 41;
+/// Ask the tracker thread to arm the dock-cover timer.
+pub const WM_ARM_COVER: u32 = WM_APP + 40;
+
+pub fn post_to_thread(msg: u32) {
+    if let Some(&tid) = TRACKER_THREAD.get() {
+        unsafe {
+            let _ = PostThreadMessageW(tid, msg, windows::Win32::Foundation::WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
+fn arm_timer() {
+    use std::sync::atomic::Ordering;
+    unsafe {
+        let id = SetTimer(None, TIMER.load(Ordering::SeqCst), 40, None);
+        TIMER.store(id, Ordering::SeqCst);
+    }
+}
 
 pub fn start(app: AppHandle) {
     let _ = APP.set(app);
@@ -76,12 +97,19 @@ pub fn start(app: AppHandle) {
             publish(true);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-                if msg.message == WM_TIMER && msg.wParam.0 == TIMER_ID {
-                    let _ = KillTimer(None, TIMER_ID);
-                    publish(false);
-                    continue;
+                match msg.message {
+                    WM_TIMER if msg.wParam.0 != 0 && msg.wParam.0 == TIMER.load(std::sync::atomic::Ordering::SeqCst) => {
+                        let _ = KillTimer(None, msg.wParam.0);
+                        TIMER.store(0, std::sync::atomic::Ordering::SeqCst);
+                        publish(false);
+                    }
+                    WM_TIMER if crate::dockcover::on_timer(msg.wParam.0) => {}
+                    WM_REFRESH => publish(false),
+                    WM_ARM_COVER => crate::dockcover::arm_here(),
+                    _ => {
+                        DispatchMessageW(&msg);
+                    }
                 }
-                DispatchMessageW(&msg);
             }
         })
         .expect("spawn tracker");
@@ -89,11 +117,7 @@ pub fn start(app: AppHandle) {
 
 /// Ask the tracker to re-publish (e.g. after a virtual-desktop switch).
 pub fn refresh() {
-    if let Some(&tid) = TRACKER_THREAD.get() {
-        unsafe {
-            let _ = PostThreadMessageW(tid, WM_TIMER, windows::Win32::Foundation::WPARAM(TIMER_ID), LPARAM(0));
-        }
-    }
+    post_to_thread(WM_REFRESH);
 }
 
 unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, hwnd: HWND, id_object: i32, id_child: i32, _: u32, _: u32) {
@@ -108,8 +132,12 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, hwnd: HWND, id_
         if event != EVENT_OBJECT_DESTROY && GetAncestor(hwnd, GA_ROOT) != hwnd {
             return;
         }
-        // Coalesce bursts: (re)arm a one-shot timer on this thread.
-        let _ = SetTimer(None, TIMER_ID, 40, None);
+        // Moves and resizes only matter to the dock's smart hide.
+        if event != EVENT_OBJECT_LOCATIONCHANGE {
+            // Coalesce bursts: (re)arm a one-shot timer on this thread.
+            arm_timer();
+        }
+        crate::dockcover::arm_here();
     }
 }
 
