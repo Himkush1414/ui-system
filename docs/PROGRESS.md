@@ -171,6 +171,26 @@ NEXT after C (user, 17 Dec): design reference PDF (the user's own, made with Cha
    Settings); add every setting it lists, say which Windows can't support. Full Light
    and Dark modes + Auto (follows Windows), readable text in both, UI System only (never
    the Windows theme). Screenshot each screen in both modes, compare, fix, ship.
+   STATUS (stopped 17 Dec at the user's request; branch "appearance", PR open, NOT merged):
+   - Done: PDF copied to reference\ (git-ignored) and all 12 pages read. It has no
+     pictures; its 10 links are Google Image searches, which were blocked (nothing seen).
+     Checked against the video + Apple HIG/Mac Help; DESIGN_SPEC section 12 lists the
+     corrections and every setting it names, with what Windows can't do.
+   - Code (typechecks, NOT screen-verified): Light/Dark for the top bar text and glass,
+     the dock name label, strip/bar glass; Auto follows Windows live; Appearance >
+     Accessibility (Increase Contrast, Reduce Transparency, Differentiate Without
+     Colour, Reduce Motion); General > Mouse/pointer rows open Windows' own settings;
+     secondary text 50-55 % -> 72 % and drop-down glass default 0.55 -> 0.75 (4.5:1);
+     Settings window radius 22 -> 24 (video). scripts/dev/ship.sh: NO_MERGE=1.
+   - Half-done: the screenshot pass. The first try captured only the user's own
+     maximized windows (bars hidden behind them); shots deleted. Popups opened but
+     were not yet reviewed in either mode.
+   - Left: review every screen in Light and Dark (dock, top bar, popups, Controls,
+     Notification Center, strip, Settings) when the user is away or on a test window
+     of our own; fix what reads badly; then merge the PR. Overview and screensaver
+     follow the same theme when built (F, G).
+   NEXT STEP: check out the "appearance" branch, restart the app, then screenshot it in
+   both modes (devpatch appearance.mode), then fix and merge.
 D. Polish: research macOS icons, menus, panels; make ours consistent (own art).
 
 ## Queued after that (from the user, 17 Dec)
