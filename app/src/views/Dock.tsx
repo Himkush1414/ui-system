@@ -7,7 +7,7 @@
 // list changes.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ipc, on, type Foreground, type Pin, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { ipc, on, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings } from "../lib/settings";
 import { useIcon } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
@@ -33,6 +33,17 @@ function useMonitor(): ViewMonitor | null {
   return m;
 }
 
+/** Recycle Bin contents, pushed by the hub whenever they change. */
+function useRecycle(): RecycleState | null {
+  const [r, setR] = useState<RecycleState | null>(null);
+  useEffect(() => {
+    ipc.recycle().then(setR);
+    const un = on<RecycleState>("recycle-changed", setR);
+    return () => void un.then((f) => f());
+  }, []);
+  return r;
+}
+
 /** Pinned items in the user's order, then running apps that are not pinned. */
 function buildItems(pins: Pin[], apps: RunningApp[], s: Settings): Item[] {
   const byKey = new Map(apps.map((a) => [a.key, a]));
@@ -55,6 +66,7 @@ export default function Dock() {
   const [apps, setApps] = useState<RunningApp[]>([]);
   const [fg, setFg] = useState<Foreground | null>(null);
   const [pins, setPins] = useState<Pin[] | null>(null);
+  const recycle = useRecycle();
 
   useEffect(() => {
     ipc.tracker().then(([a, f]) => {
@@ -81,7 +93,7 @@ export default function Dock() {
   }, [live?.settings]);
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
-  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} fg={fg} />;
+  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} fg={fg} trashFull={(recycle?.items ?? 0) > 0} />;
 }
 
 type Geo = {
@@ -110,7 +122,7 @@ function geometry(st: Settings, mon: ViewMonitor): Geo {
   };
 }
 
-function DockSurface({ settings, mon, items, fg }: { settings: Settings; mon: ViewMonitor; items: Item[]; fg: Foreground | null }) {
+function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settings; mon: ViewMonitor; items: Item[]; fg: Foreground | null; trashFull: boolean }) {
   const g = useMemo(() => geometry(settings, mon), [settings, mon]);
   const pos = settings.dock.position;
   const horizontal = pos === "bottom";
@@ -432,6 +444,7 @@ function DockSurface({ settings, mon, items, fg }: { settings: Settings; mon: Vi
             size={maxSize}
             elRef={(el) => void (itemEls.current[i] = el)}
             dotRef={(el) => void (dotEls.current[i] = el)}
+            trashFull={trashFull}
             showDot={settings.dock.showRunningDots && it.kind === "app" && !!it.app}
             dotSize={Math.max(4, 0.07 * g.s)}
             dark={dark}
@@ -457,7 +470,7 @@ function DockSurface({ settings, mon, items, fg }: { settings: Settings; mon: Vi
 }
 
 function DockIcon(props: {
-  item: Item; size: number; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
+  item: Item; size: number; trashFull: boolean; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: () => void;
 }) {
   const { item, size } = props;
@@ -474,7 +487,7 @@ function DockIcon(props: {
         onMouseLeave={(e) => e.currentTarget.style.removeProperty("filter")}
       >
         {item.kind === "trash" ? (
-          <TrashIcon size={size} full={false} />
+          <TrashIcon size={size} full={props.trashFull} />
         ) : src ? (
           <img src={src} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : (

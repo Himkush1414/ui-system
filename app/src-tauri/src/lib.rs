@@ -52,6 +52,7 @@ pub fn run() {
         d["audio"] = serde_json::to_value(system::audio::audio_state()).unwrap_or_default();
         d["power"] = serde_json::to_value(system::power::power_state()).unwrap_or_default();
         d["windowsBuild"] = popup::windows_build().into();
+        d["recycle"] = serde_json::to_value(system::recycle::query()).unwrap_or_default();
         d["net"] = serde_json::to_value(system::net::net_state()).unwrap_or_default();
         d["wifiNetworks"] = serde_json::to_value(system::net::wifi_networks().len()).unwrap_or_default();
         println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
@@ -85,6 +86,8 @@ pub fn run() {
             system::net::wifi_networks,
             system::net::wifi_connect,
             system::net::wifi_disconnect,
+            system::recycle::recycle_state,
+            system::recycle::recycle_empty,
             safety::safety_state,
             safety::safety_restore,
             safety::safety_resume,

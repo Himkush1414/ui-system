@@ -5,3 +5,4 @@ pub mod actions;
 pub mod audio;
 pub mod net;
 pub mod power;
+pub mod recycle;
