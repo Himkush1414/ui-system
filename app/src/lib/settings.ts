@@ -36,6 +36,8 @@ export const DEFAULTS = {
     items: ["tray", "notifications", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
     clock: { showWeekday: true, showDate: true, showSeconds: false },
   },
+  /** Hidden bars: how long the cursor rests at a screen edge before they come out. */
+  reveal: { dockDelayMs: 0, topbarDelayMs: 400, desktopsDelayMs: 600, hideDelayMs: 350 },
   island: { width: 200, height: 32, expandedWidth: 440, expandedHeight: 156 },
   animations: { style: "spring" as "spring" | "smooth" | "snappy", speed: 1, reduceMotion: false },
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },

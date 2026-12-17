@@ -1,6 +1,6 @@
 // Shared hooks for shell views (top bar, dock, island).
 import { useEffect, useRef, useState } from "react";
-import { ipc, on, type AudioState, type Foreground, type NetState, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
+import { ipc, on, onOwn, type AudioState, type Foreground, type NetState, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
 
 export function useMonitor(): ViewMonitor | null {
   const [m, setM] = useState<ViewMonitor | null>(null);
@@ -67,7 +67,7 @@ export function usePopupState() {
   const [open, setOpen] = useState<string | null>(null);
   const closedAt = useRef<{ kind: string; at: number } | null>(null);
   useEffect(() => {
-    const un = on<{ kind: string }>("popup-closed", ({ kind }) => {
+    const un = onOwn<{ kind: string }>("popup-closed", ({ kind }) => {
       closedAt.current = { kind, at: performance.now() };
       setOpen((o) => (o === kind ? null : o));
     });

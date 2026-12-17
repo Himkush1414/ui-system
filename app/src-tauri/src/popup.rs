@@ -120,7 +120,8 @@ pub fn popup_open(app: AppHandle, window: WebviewWindow, kind: String, anchor: [
         p.retain(|(l, _)| l != popup.label());
         p.push((popup.label().to_string(), open.clone()));
     }
-    popup.emit("popup-open", open).map_err(|e| e.to_string())
+    // Only that popup window (`emit` on a window reaches every window).
+    popup.emit_to(tauri::EventTarget::webview_window(popup.label()), "popup-open", open).map_err(|e| e.to_string())
 }
 
 /// Called by the popup view when it mounts and on every open event: returns
@@ -169,7 +170,5 @@ pub fn popup_close(app: AppHandle, window: WebviewWindow, kind: String, opener: 
             let _ = ShowWindow(h, SW_HIDE);
         }
     }
-    if let Some(o) = app.get_webview_window(&opener) {
-        let _ = o.emit("popup-closed", PopupClosed { kind });
-    }
+    let _ = app.emit_to(tauri::EventTarget::webview_window(&opener), "popup-closed", PopupClosed { kind });
 }

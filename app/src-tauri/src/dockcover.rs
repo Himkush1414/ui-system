@@ -1,4 +1,4 @@
-//! Smart hide: is any real window touching the dock's area?
+//! Smart hide: is any real window touching the dock's (or the top bar's) area?
 //!
 //! Each dock tells us its area at rest (the glass plus the gap to the screen
 //! edge, physical px). Window events from the tracker's hook thread (show, hide,
@@ -10,14 +10,14 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 use windows::core::BOOL;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// Dock window label -> (area in physical screen px, last reported covered state).
-static AREAS: Mutex<Option<HashMap<String, (RECT, Option<bool>)>>> = Mutex::new(None);
+/// Window label -> (area in physical screen px, last covered state, report it again).
+static AREAS: Mutex<Option<HashMap<String, (RECT, Option<bool>, bool)>>> = Mutex::new(None);
 static TIMER: AtomicUsize = AtomicUsize::new(0);
 
 /// The dock reports its area at rest: CSS px relative to its monitor.
@@ -34,8 +34,10 @@ pub fn dock_area(window: tauri::WebviewWindow, x: f64, y: f64, w: f64, h: f64) -
     {
         let mut a = AREAS.lock().unwrap();
         let map = a.get_or_insert_with(HashMap::new);
-        // A new area: report again even if the answer is unchanged.
-        map.insert(window.label().to_string(), (r, None));
+        // A new area: report again even if the answer is unchanged, but keep the
+        // last answer for `dock_covered` meanwhile (a reloading view asks at once).
+        let last = map.get(window.label()).and_then(|(_, c, _)| *c);
+        map.insert(window.label().to_string(), (r, last, true));
     }
     arm();
     Ok(())
@@ -44,7 +46,7 @@ pub fn dock_area(window: tauri::WebviewWindow, x: f64, y: f64, w: f64, h: f64) -
 /// The dock asks for the current answer (after loading or reloading).
 #[tauri::command]
 pub fn dock_covered(window: tauri::WebviewWindow) -> bool {
-    AREAS.lock().unwrap().as_ref().and_then(|m| m.get(window.label())).and_then(|(_, c)| *c).unwrap_or(false)
+    AREAS.lock().unwrap().as_ref().and_then(|m| m.get(window.label())).and_then(|(_, c, _)| *c).unwrap_or(false)
 }
 
 /// Arm the check timer on the tracker thread (thread timers get their id from
@@ -138,19 +140,19 @@ fn compute() {
             return;
         }
         let wins = covering_windows();
-        for (label, (area, last)) in map.iter_mut() {
+        for (label, (area, last, again)) in map.iter_mut() {
             let covered = wins.iter().any(|w| intersects(w, area));
-            if *last != Some(covered) {
+            if *last != Some(covered) || *again {
                 *last = Some(covered);
+                *again = false;
                 changes.push((label.clone(), covered));
             }
         }
     }
     let Some(app) = crate::hub::app() else { return };
     for (label, covered) in changes {
-        if let Some(w) = app.get_webview_window(&label) {
-            let _ = w.emit("dock-covered", covered);
-        }
+        // Only that window (`emit` on a window reaches every window).
+        let _ = app.emit_to(tauri::EventTarget::webview_window(&label), "dock-covered", covered);
     }
 }
 

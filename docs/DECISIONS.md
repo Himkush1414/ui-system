@@ -42,10 +42,14 @@ bottom of each section.
   monitor: top bar, dock, and one reusable popup window for menus and control
   centre. Settings is created on demand and destroyed on close, which keeps idle RAM
   low.
-* **D-022 · Reserving screen space with AppBars.** The top bar and the dock (unless
-  auto-hidden) register as AppBars (`SHAppBarMessage ABM_NEW / ABM_SETPOS`), so
-  Windows itself shrinks the work area and maximized windows never sit under them.
-  `ABN_FULLSCREENAPP` drives hiding in fullscreen apps, so no polling is needed.
+* **D-022 · Nothing reserves screen space.** The top bar and the dock float over
+  windows: on an empty desktop they show; when a window touches their area (maximized
+  ones included) they slide away, so showing or hiding never resizes or moves a
+  window. The cursor resting at a screen edge brings them out over the window
+  (`edges.rs`: a `GetCursorPos` check at 60 Hz, only while a bar is covered; hidden
+  bars have an empty window region and catch no clicks). The top bar stays registered
+  as a zero-thickness AppBar only so `ABN_FULLSCREENAPP` still hides the bars in
+  full-screen apps. (Superseded: the top bar and dock reserved space as AppBars.)
 * **D-023 · Hiding the taskbar.** The current taskbar auto-hide state is backed up
   first. Then auto-hide is set (so the taskbar releases its work area) and
   `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` are hidden with `SW_HIDE`. A WinEvent
