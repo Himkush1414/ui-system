@@ -5,6 +5,7 @@ pub mod apps;
 pub mod autostart;
 pub mod config;
 pub mod dockcover;
+pub mod glass;
 pub mod hub;
 pub mod icons;
 pub mod monitors;
@@ -67,7 +68,18 @@ pub fn run() {
         return;
     }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Debug builds only: apply a settings patch exactly as the Settings
+            // window does, so live updates can be tested without touching the screen.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-config-patch") {
+                if let Some(patch) = args.get(i + 1).and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok()) {
+                    let cfg = tauri::Manager::state::<config::Config>(app);
+                    let _ = config::set_config(app.clone(), cfg, patch);
+                }
+                return;
+            }
+            let _ = &args;
             // Launching UI System again opens its Settings.
             open_settings(app);
         }))
@@ -100,6 +112,10 @@ pub fn run() {
             safety::uis_set_enabled,
             tracker::tracker_state,
             dockcover::dock_area,
+            glass::glass_place,
+            glass::glass_style,
+            glass::glass_slide,
+            glass::glass_track,
             dockcover::dock_covered,
             icons::app_icon,
             apps::app_launch,
