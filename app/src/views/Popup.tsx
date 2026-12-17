@@ -27,7 +27,25 @@ export type DockAppMenu = {
 };
 
 /** "Page - Google Chrome" -> "Page" (the card already says which browser). */
-const pageTitle = (t: string) => t.replace(/ - (Google Chrome|Chrome|Brave|Microsoft\u200b? Edge|Microsoft Edge|Chromium)( - [^-]*)?$/, "");
+const isBrowser = (exe?: string | null) => !!exe && /\\(chrome|brave|msedge|chromium|vivaldi|opera)\.exe$/i.test(exe);
+
+/** A profile's name, short: no "(…)" parts or e-mail, at most 18 letters. */
+function shortName(n: string) {
+  const s = n.replace(/\([^)]*\)/g, "").replace(/\S+@\S+/g, "").replace(/\s+/g, " ").trim() || "Profile";
+  return s.length > 18 ? `${s.slice(0, 17).trimEnd()}…` : s;
+}
+
+/** A window's title without the app's name after it, at most 40 letters. */
+function cleanTitle(t: string, app: string) {
+  const parts = t.split(/ [-–—|] /);
+  const a = app.toLowerCase();
+  if (parts.length > 1) {
+    const last = parts[parts.length - 1].toLowerCase();
+    if (last.includes(a) || a.includes(last)) parts.pop();
+  }
+  const s = parts.join(" – ").trim() || app;
+  return s.length > 40 ? `${s.slice(0, 39).trimEnd()}…` : s;
+}
 
 function menuFor(p: PopupOpen): Row[] {
   switch (p.kind) {
@@ -64,34 +82,31 @@ function menuFor(p: PopupOpen): Row[] {
       const d = p.data as DockAppMenu;
       const wins = d.windows;
       const hwnds = wins.map((w) => w.hwnd);
-      const winRow = (w: Win, picture?: string | null): Row => ({
-        label: (picture !== undefined ? pageTitle(w.title) : w.title) || d.name,
+      const winRow = (w: Win): Row => ({
+        label: cleanTitle(w.title, d.name),
         action: { do: "activate", hwnd: w.hwnd },
         mark: w.hwnd === d.fgHwnd ? "check" : w.minimized ? "dot" : undefined,
-        picture,
       });
       let rows: Row[];
       const profs = d.profiles;
-      if (profs && profs.some(Boolean)) {
-        // A browser: one card per profile (picture and name), its windows inside,
-        // each with the picture beside the title.
-        const groups = new Map<string, { prof: BrowserProfile; wins: Win[] }>();
-        const loose: Win[] = [];
+      if (isBrowser(d.exe) || profs?.some(Boolean)) {
+        // A browser: one row per profile, its picture and a short name only (no
+        // window or tab titles). Click brings that profile's window forward;
+        // click again (menu reopened) goes to its next window.
+        const groups = new Map<string, { name: string; pic: string | null; hwnds: number[] }>();
         wins.forEach((w, i) => {
-          const pr = profs[i];
-          if (!pr) return void loose.push(w);
-          const g = groups.get(pr.id) ?? { prof: pr, wins: [] };
-          g.wins.push(w);
-          groups.set(pr.id, g);
+          const pr = profs?.[i];
+          const id = pr?.id ?? "";
+          const g = groups.get(id) ?? { name: pr ? shortName(pr.name) : groups.size || profs?.some(Boolean) ? "Other Windows" : d.name, pic: pr?.picture ? fileUrl(pr.picture) : null, hwnds: [] };
+          g.hwnds.push(w.hwnd);
+          groups.set(id, g);
         });
-        rows = [];
-        for (const { prof, wins: ws } of groups.values()) {
-          const pic = prof.picture ? fileUrl(prof.picture) : null;
-          rows.push({ card: { name: prof.name, picture: pic, sub: `${ws.length} window${ws.length === 1 ? "" : "s"}` } });
-          for (const w of ws) rows.push(winRow(w, pic));
-          rows.push({ cardEnd: true });
-        }
-        for (const w of loose) rows.push(winRow(w));
+        rows = [...groups.values()].map((g) => ({
+          label: g.name,
+          picture: g.pic,
+          action: { do: "cycle", hwnds: g.hwnds, fg: d.fgHwnd ?? null },
+          mark: d.fgHwnd != null && g.hwnds.includes(d.fgHwnd) ? "check" : undefined,
+        }));
       } else rows = wins.map((w) => winRow(w));
       if (rows.length) rows.push({ sep: true });
       rows.push({ label: wins.length ? "New Window" : "Open", action: { do: "launch", target: d.target } });

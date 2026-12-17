@@ -1,5 +1,6 @@
 // Menu rows and the real actions behind them, shared by every popup.
 import React, { useEffect, useState } from "react";
+import { cycleTarget } from "../../lib/cycle";
 import { ipc, type Pin } from "../../lib/ipc";
 
 export type Action =
@@ -10,6 +11,8 @@ export type Action =
   | { do: "quit"; hwnds: number[] }
   | { do: "reveal"; path: string }
   | { do: "activate"; hwnd: number }
+  /** A browser profile's windows: the first, or the one after `fg` if it is one of them. */
+  | { do: "cycle"; hwnds: number[]; fg: number | null }
   | { do: "launch"; target: string }
   | { do: "show-all" | "hide"; hwnds: number[] }
   | { do: "pin"; pin: Pin }
@@ -45,6 +48,10 @@ export async function run(a: Action) {
       return ipc.reveal(a.path);
     case "activate":
       return ipc.activate(a.hwnd);
+    case "cycle": {
+      const h = cycleTarget(a.hwnds, a.fg);
+      return h === undefined ? undefined : ipc.activate(h);
+    }
     case "launch":
       return ipc.launch(a.target);
     case "show-all":
