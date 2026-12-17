@@ -85,7 +85,7 @@ export const ipc = {
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
   glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
   /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */
-  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0) => invoke("edge_watch", { id, rect, delayMs }),
+  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0, freeHands = false) => invoke("edge_watch", { id, rect, delayMs, freeHands }),
   desktops: () => invoke<DesktopsState>("desktops_state"),
   desktopsOf: (hwnds: number[]) => invoke<string[]>("desktops_of", { hwnds }),
   /** Each desktop's wallpaper, shrunk to `width` px in memory (nothing saved). */
@@ -106,7 +106,7 @@ export const ipc = {
   recycle: () => invoke<RecycleState>("recycle_state"),
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),
   popupTake: () => invoke<PopupOpen | null>("popup_take"),
-  popupShow: (x: number, y: number, w: number, h: number, dark: boolean) => invoke("popup_show", { x, y, w, h, dark }),
+  popupShow: (x: number, y: number, w: number, h: number, dark: boolean, activate = true) => invoke("popup_show", { x, y, w, h, dark, activate }),
   popupClose: (kind: string, opener: string) => invoke("popup_close", { kind, opener }),
   packAsset: (id: string, asset: string) => invoke<string>("theme_asset", { id, asset }),
 };

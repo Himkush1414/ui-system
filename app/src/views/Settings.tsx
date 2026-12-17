@@ -531,6 +531,17 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s.`} t={t}>
           <Slider t={t} min={100} max={1500} step={50} value={s.reveal.hideDelayMs} onChange={(v) => setOverride(["reveal", "hideDelayMs"], v)} ends={["Quick", "1.5 s"]} />
         </Row>
+        <Row
+          label="Notification Center from the right edge"
+          hint={s.dock.position === "right" ? "Off while the dock is on the right." : "Rest the cursor at the right edge: notifications, calendar, clocks, Now Playing. Move away to close."}
+          t={t}
+          disabled={s.dock.position === "right"}
+        >
+          <Toggle value={s.reveal.rightEdge} onChange={(v) => setOverride(["reveal", "rightEdge"], v)} />
+        </Row>
+        <Row label="Wait before it comes out" hint={`${(s.reveal.rightEdgeMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.reveal.rightEdge || s.dock.position === "right"}>
+          <Slider t={t} min={100} max={1500} step={50} value={s.reveal.rightEdgeMs} onChange={(v) => setOverride(["reveal", "rightEdgeMs"], v)} ends={["Soon", "1.5 s"]} />
+        </Row>
       </Card>
       <SectionTitle t={t}>Clock</SectionTitle>
       <Card t={t}>

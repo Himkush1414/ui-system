@@ -433,3 +433,14 @@ lensing.
   window) as a live DWM thumbnail, fitted inside 80 % x 78 % of the card, centred.
   Shown after the drop, removed before the lift (DWM thumbnails cannot follow CSS
   motion or be clipped to a rounded rect).
+
+## Notification Center (right edge)
+
+* Trigger: cursor still on the right edge for 0.4 s (setting), from the bar's bottom
+  + 8 px to 56 px above the screen bottom; no mouse button held; no fullscreen app;
+  never when the dock is on the right.
+* Panel: one native glass box, 340 px wide (x Size), 10 px from the right edge and
+  below the bar; widgets are cards (radius = box radius - 6) with a top sheen and a
+  bright top edge: clock + 3 cities, Notifications, month calendar, Now Playing.
+* Shown without activation (SWP_NOACTIVATE); closes 0.28 s after the cursor leaves
+  the window, on Escape (once clicked) or when something else is clicked.

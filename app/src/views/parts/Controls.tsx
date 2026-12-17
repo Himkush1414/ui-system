@@ -153,7 +153,7 @@ function Piece({ c, children, editing, onRemove, onClick, drag }: { c: Ctl; chil
   );
 }
 
-function NowPlaying() {
+export function NowPlaying() {
   const [m, setM] = useState<MediaState | null>(null);
   useEffect(() => {
     ipc.media().then(setM);

@@ -22,6 +22,8 @@ struct Strip {
     /// Physical screen px: left, top, right, bottom (exclusive).
     rect: [i32; 4],
     delay: Duration,
+    /// Only a rest with no mouse button held counts (not while dragging).
+    free_hands: bool,
     since: Option<Instant>,
     fired: bool,
 }
@@ -33,7 +35,8 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 /// Watch strip `id`: `rect` in CSS px relative to this window's monitor, and
 /// report a rest of `delay_ms` there; `None` stops watching it.
 #[tauri::command]
-pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4]>, delay_ms: f64) -> Result<(), String> {
+pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4]>, delay_ms: f64, free_hands: Option<bool>) -> Result<(), String> {
+    let free_hands = free_hands.unwrap_or(false);
     let label = window.label().to_string();
     let mut g = STRIPS.lock().unwrap();
     let map = g.get_or_insert_with(HashMap::new);
@@ -52,9 +55,12 @@ pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4
     ];
     let delay = Duration::from_millis(delay_ms.max(0.0) as u64);
     match map.get_mut(&key) {
-        Some(st) if st.rect == r => st.delay = delay,
+        Some(st) if st.rect == r => {
+            st.delay = delay;
+            st.free_hands = free_hands;
+        }
         _ => {
-            map.insert(key, Strip { label, id, rect: r, delay, since: None, fired: false });
+            map.insert(key, Strip { label, id, rect: r, delay, free_hands, since: None, fired: false });
         }
     }
     drop(g);
@@ -69,6 +75,7 @@ fn run() {
         std::thread::sleep(Duration::from_millis(16));
         let mut p = POINT::default();
         let ok = unsafe { GetCursorPos(&mut p).is_ok() };
+        let held = buttons_held();
         let mut events: Vec<(String, &'static str, String)> = Vec::new();
         {
             let mut g = STRIPS.lock().unwrap();
@@ -80,7 +87,7 @@ fn run() {
             let now = Instant::now();
             for st in map.values_mut() {
                 let [l, t, r, b] = st.rect;
-                let inside = ok && p.x >= l && p.x < r && p.y >= t && p.y < b;
+                let inside = ok && p.x >= l && p.x < r && p.y >= t && p.y < b && !(st.free_hands && held);
                 if inside {
                     let since = *st.since.get_or_insert(now);
                     if !st.fired && now - since >= st.delay {
@@ -104,6 +111,12 @@ fn run() {
         }
     }
     RUNNING.store(false, Ordering::SeqCst);
+}
+
+/// Is any mouse button down (a drag or a press in progress)?
+fn buttons_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } as u16 & 0x8000 != 0)
 }
 
 /// A window went away.
