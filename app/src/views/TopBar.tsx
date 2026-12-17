@@ -403,7 +403,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         );
       case "notifications":
         return (
-          <Item key={it} label="Notifications" onClick={() => ipc.action("notifications")}>
+          <Item key={it} pressed={popup.open === "notifications"} label="Notifications" onClick={(el) => popup.toggle("notifications", el)}>
             <Bell size={16} />
           </Item>
         );
