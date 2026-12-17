@@ -85,11 +85,23 @@ export default function Settings() {
   if (!live) return null;
   const dark = document.documentElement.dataset.theme !== "light";
   const t = dark ? DARK : LIGHT;
+  // The window is glass: Windows' acrylic blurs what is behind; over it the
+  // dock's tint, a little stronger (at least 62 %) so text stays readable, and
+  // the same edge light and reflection.
+  const d = live.settings.dock;
+  const [tr, tg, tb] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
+  const base = dark ? [30, 30, 33] : [242, 242, 246];
+  const mix = (i: number) => Math.round(base[i] * 0.6 + [tr, tg, tb][i] * 0.4);
+  const alpha = Math.max(0.62, Math.min(0.94, d.opacity + 0.35));
+  const glass = {
+    background: `linear-gradient(180deg, rgba(255,255,255,${0.09 * d.reflection}) 0%, rgba(255,255,255,0) 28%), rgba(${mix(0)},${mix(1)},${mix(2)},${alpha})`,
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,${0.28 * d.edge}), inset 0 0 0 1px rgba(255,255,255,${0.07 * d.edge})`,
+  };
 
   return (
-    <div className="flex h-full select-none text-[13px]" style={{ background: t.window, color: t.text, fontSize: 13 * live.settings.appearance.textScale }}>
+    <div className="flex h-full select-none text-[13px]" style={{ ...glass, color: t.text, fontSize: 13 * live.settings.appearance.textScale }}>
       {/* Sidebar */}
-      <aside className="m-[8px] mr-0 flex w-[228px] shrink-0 flex-col rounded-[16px] p-[10px] pt-0" style={{ background: t.sidebar }}>
+      <aside className="m-[8px] mr-0 flex w-[228px] shrink-0 flex-col rounded-[12px] p-[10px] pt-0" style={{ background: t.sidebar, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
         <div className="flex h-[44px] shrink-0 items-center gap-[8px] pl-[6px]" data-tauri-drag-region>
           <TrafficLights />
         </div>
@@ -178,7 +190,7 @@ function PowerCard({ safety, t }: { safety: SafetyState | null; t: Theme }) {
     }
   };
   return (
-    <section className="flex items-center gap-[16px] rounded-[14px] px-[18px] py-[16px]" style={{ background: t.card }}>
+    <section className="flex items-center gap-[16px] rounded-[12px] px-[18px] py-[16px]" style={{ background: t.card }}>
       <img src={logoUrl} width={44} height={44} alt="" draggable={false} />
       <div className="min-w-0 flex-1">
         <div className="text-[17px] font-bold">UI System is {safety ? (on ? "On" : "Off") : "…"}</div>
@@ -282,7 +294,7 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
     <button
       type="button"
       onClick={() => !active && ipc.setConfig({ theme: pack.id })}
-      className="overflow-hidden rounded-[14px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+      className="overflow-hidden rounded-[12px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
       style={{ background: t.card, boxShadow: active ? "0 0 0 2px var(--uis-accent)" : `0 0 0 1px ${t.divider}` }}
     >
       <div className="relative aspect-[16/9] w-full" style={{ background: t.field }}>
@@ -321,11 +333,17 @@ function DockPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Size" t={t}>
           <Slider t={t} min={3.5} max={10} step={0.1} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} ends={["Small", "Large"]} />
         </Row>
-        <Row label="Tint" t={t}>
-          <Slider t={t} min={0.1} max={0.9} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Clear", "Solid"]} />
+        <Row label="Glass" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Ultraclear", "Tinted"]} />
         </Row>
-        <Row label="Blur" t={t}>
+        <Row label="Frost" t={t}>
           <Slider t={t} min={0} max={24} step={1} value={Math.min(24, d.blur)} onChange={(v) => set(["blur"], v)} ends={["Clear", "Frosted"]} />
+        </Row>
+        <Row label="Edge light" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={d.edge} onChange={(v) => set(["edge"], v)} ends={["None", "Bright"]} />
+        </Row>
+        <Row label="Reflection" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={d.reflection} onChange={(v) => set(["reflection"], v)} ends={["None", "Strong"]} />
         </Row>
       </Card>
       <SectionTitle t={t}>Shape</SectionTitle>
@@ -543,12 +561,12 @@ function AboutPage({ t }: { t: Theme }) {
 
 type Theme = typeof DARK;
 const DARK = {
-  window: "#1E1E20", sidebar: "rgba(42,42,45,.92)", card: "#2C2C2E", field: "rgba(255,255,255,.08)",
+  window: "transparent", sidebar: "rgba(255,255,255,.05)", card: "rgba(255,255,255,.075)", field: "rgba(255,255,255,.08)",
   divider: "rgba(255,255,255,.08)", text: "rgba(255,255,255,.92)", secondary: "rgba(255,255,255,.55)",
   switchOff: "rgba(255,255,255,.16)", knob: "#fff", button: "rgba(255,255,255,.14)",
 };
 const LIGHT: Theme = {
-  window: "#F5F5F7", sidebar: "rgba(255,255,255,.8)", card: "#FFFFFF", field: "rgba(0,0,0,.05)",
+  window: "transparent", sidebar: "rgba(255,255,255,.4)", card: "rgba(255,255,255,.66)", field: "rgba(0,0,0,.05)",
   divider: "rgba(0,0,0,.08)", text: "rgba(0,0,0,.88)", secondary: "rgba(0,0,0,.5)",
   switchOff: "rgba(0,0,0,.12)", knob: "#fff", button: "rgba(0,0,0,.06)",
 };

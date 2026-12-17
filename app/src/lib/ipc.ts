@@ -75,8 +75,8 @@ export const ipc = {
   openPacksFolder: () => invoke("themes_open_user_dir"),
   glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
     invoke("glass_place", { rect, radius, panel, clip }),
-  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string) =>
-    invoke("glass_style", { tint, stroke, blur, panel }),
+  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number) =>
+    invoke("glass_style", { tint, stroke, blur, panel, edge, reflection }),
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
   glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
   /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */

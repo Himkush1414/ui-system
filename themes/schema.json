@@ -55,6 +55,8 @@
         "showTrash": { "type": "boolean" },
         "blur": { "type": "number", "minimum": 0, "maximum": 80 },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "edge": { "type": "number", "minimum": 0, "maximum": 1 },
+        "reflection": { "type": "number", "minimum": 0, "maximum": 1 },
         "radius": { "type": "number", "minimum": 0, "maximum": 0.6, "description": "Corner radius as a multiple of the icon size." },
         "gap": { "type": "number", "minimum": 0, "maximum": 1 },
         "padding": { "type": "number", "minimum": 0, "maximum": 1 },

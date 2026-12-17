@@ -190,14 +190,17 @@ pub fn open_settings(app: &tauri::AppHandle) {
         return;
     }
     // DESIGN_SPEC §7: 760 × 760, our own traffic lights, rounded corners.
-    let dark = windows_dark();
-    let bg = if dark { tauri::window::Color(0x1E, 0x1E, 0x20, 255) } else { tauri::window::Color(0xF5, 0xF5, 0xF7, 255) };
+    // Transparent over Windows' own acrylic (a real DWM blur of what is behind);
+    // the page adds the tint, edge light and reflection.
+    let bg = tauri::window::Color(0, 0, 0, 0);
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
         .title("UI System")
         .inner_size(760.0, 760.0)
         .min_inner_size(720.0, 560.0)
         .decorations(false)
         .shadow(true)
+        .transparent(true)
+        .effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build())
         .background_color(bg)
         .center()
         .build()
@@ -216,21 +219,3 @@ pub fn open_settings(app: &tauri::AppHandle) {
     }
 }
 
-/// Windows "app mode" is dark (so Settings opens without a light flash).
-fn windows_dark() -> bool {
-    use windows::Win32::System::Registry::*;
-    let mut v = 1u32;
-    let mut len = 4u32;
-    let r = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
-            windows::core::w!("AppsUseLightTheme"),
-            RRF_RT_REG_DWORD,
-            None,
-            Some(&mut v as *mut u32 as *mut _),
-            Some(&mut len),
-        )
-    };
-    r.is_ok() && v == 0
-}

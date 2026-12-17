@@ -32,12 +32,32 @@ Where work stands, so it can resume after a pause ("continue").
    * Not tested: the live privacy indicator (it would mean turning on the user's
      microphone or camera: ask first); Now Playing was not looked at (it can show a
      browser tab's title).
-4. **Next.** Glass and Settings: thick glass slab (bright edges, reflections, subtle refraction,
-   blur); slider from ultraclear to fully tinted, plus edge and reflection strength;
-   Settings window with the same glass and consistent curves, readable text.
-5. Any screen: any resolution, aspect ratio, scaling and multiple monitors, tested
-   without changing Windows display settings.
-6. Measure motion; one PR per step; report what couldn't be tested.
+4. **Glass and Settings.** Done (first pass). Dock glass is a slab: bright inner rim
+   (strongest at the top), sheen across the top, faint caustic along the bottom.
+   Settings > Dock: Glass (Ultraclear-Tinted), Frost, Edge light, Reflection. Settings
+   window: Windows' acrylic (real DWM blur) under the dock's tint (at least 62 %) and
+   the same edge light; radii unified to 12 (cards, sidebar), 8 (fields).
+   * Found: the dock's host-backdrop blur is weak (text behind stays almost readable).
+     To fix in the next round's dock item.
+5. Any screen: superseded by the next round's quality item (sharp up to 8K).
+6. Superseded by the next round.
+
+## Next round (from the user, 17 Dec)
+
+0. Research macOS 27.3 Control Center, Dock, Liquid Glass (values into DESIGN_SPEC).
+1. Four-circles panel: floating glass circles/tiles (Wi-Fi, Bluetooth, sound,
+   brightness, now playing, more), no panel box, soft blur fading out with no edge;
+   Glass/Normal style switch; plus circle to add; remove and rearrange.
+2. Network, sound, notifications popups: same blurred background and glass icons.
+3. Dock: real blur, reflections, bright edges, soft shadow; same visual size for all
+   icons; icon size slider and per-app size; glass trash (empty/full), click opens the
+   Recycle Bin only, never empties it.
+4. Desktop strip: no app logos; preview of the current app window over that desktop's
+   wallpaper (in memory only); empty desktop shows only the wallpaper.
+5. Settings redesign: correct curves, glass sidebar and cards, more icons, settings
+   for all of the above.
+6. Quality: sharp up to 8K, smooth at the refresh rate; screenshot every screen,
+   compare with research, fix; say what Windows cannot do.
 
 Still owed from the previous round: the mouse-button drag gesture to switch desktops
 (default middle button; left = empty desktop only, right, side button, off; Off removes

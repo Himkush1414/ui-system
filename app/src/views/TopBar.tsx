@@ -325,7 +325,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   // Native glass for the strip: same look as the dock.
   useEffect(() => {
     const tint = (dark ? s.dock.tintDark : s.dock.tintLight).split(",").map((v) => Number(v.trim()));
-    ipc.glassStyle([tint[0], tint[1], tint[2], Math.max(0.35, s.dock.opacity)], dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1], s.dock.blur, "strip");
+    ipc.glassStyle([tint[0], tint[1], tint[2], Math.max(0.35, s.dock.opacity)], dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1], s.dock.blur, "strip", s.dock.edge, s.dock.reflection);
     if (!S.stripOpen) ipc.glassSlide(0, -(strip.h + 6), 0, "strip");
     // Over a window the bar gets frosted glass of its own (its text is white).
     ipc.glassStyle([28, 28, 30, 0.5], [255, 255, 255, 0], s.dock.blur, "bar");
