@@ -1,6 +1,6 @@
 // Menu rows and the real actions behind them, shared by every popup.
 import { useEffect, useState } from "react";
-import { ipc } from "../../lib/ipc";
+import { ipc, type Pin } from "../../lib/ipc";
 
 export type Action =
   | { do: "sys"; name: string }
@@ -9,12 +9,18 @@ export type Action =
   | { do: "minimize" | "close"; hwnd: number }
   | { do: "quit"; hwnds: number[] }
   | { do: "reveal"; path: string }
+  | { do: "activate"; hwnd: number }
+  | { do: "launch"; target: string }
+  | { do: "show-all" | "hide"; hwnds: number[] }
+  | { do: "pin"; pin: Pin }
+  | { do: "unpin"; key: string }
+  | { do: "empty-trash" }
   | { do: "confirm"; what: "restart" | "shutdown" | "signout" };
 
 export type Row =
   | { sep: true }
   | { header: string; sub?: string }
-  | { label: string; action?: Action; hint?: string; disabled?: boolean };
+  | { label: string; action?: Action; hint?: string; disabled?: boolean; mark?: "check" | "dot" };
 
 export async function run(a: Action) {
   switch (a.do) {
@@ -33,11 +39,35 @@ export async function run(a: Action) {
       return;
     case "reveal":
       return ipc.reveal(a.path);
+    case "activate":
+      return ipc.activate(a.hwnd);
+    case "launch":
+      return ipc.launch(a.target);
+    case "show-all":
+      // Oldest first, so the most recent window ends up in front.
+      for (const h of [...a.hwnds].reverse()) await ipc.activate(h).catch(() => {});
+      return;
+    case "hide":
+      for (const h of a.hwnds) await ipc.minimize(h).catch(() => {});
+      return;
+    case "pin": {
+      const pins = (await ipc.config()).pinned ?? [];
+      if (!pins.some((p) => p.key === a.pin.key)) await ipc.setConfig({ pinned: [...pins, a.pin] });
+      return;
+    }
+    case "unpin": {
+      const pins = (await ipc.config()).pinned ?? [];
+      await ipc.setConfig({ pinned: pins.filter((p) => p.key !== a.key) });
+      return;
+    }
+    case "empty-trash":
+      return ipc.recycleEmpty();
   }
 }
 
 export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun: (a: Action) => void }) {
   const [hi, setHi] = useState(-1);
+  const marks = rows.some((r) => "label" in r && r.mark);
   const actionable = rows.map((r, i) => ("label" in r && r.action && !r.disabled ? i : -1)).filter((i) => i >= 0);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -74,7 +104,8 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
             onMouseEnter={() => setHi(i)}
             onClick={() => r.action && !r.disabled && onRun(r.action)}
           >
-            <span className="flex-1 whitespace-nowrap">{r.label}</span>
+            {marks && <span className="-mr-[14px] w-[10px] shrink-0 text-center text-[11px] leading-none">{r.mark === "check" ? "✓" : r.mark === "dot" ? "◆" : ""}</span>}
+            <span className="max-w-[360px] flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{r.label}</span>
             {r.hint && <span className={`whitespace-nowrap text-[12px] ${active ? "text-white/75" : dark ? "text-white/40" : "text-black/40"}`}>{r.hint}</span>}
           </div>
         );

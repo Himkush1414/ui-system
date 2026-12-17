@@ -3,7 +3,7 @@
 // it closes when it loses focus, on Escape, or after an item runs.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ipc, on, type PopupOpen, type PowerState } from "../lib/ipc";
+import { ipc, on, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { applyCssVars, useLive } from "../lib/settings";
@@ -14,6 +14,11 @@ const CONFIRM = {
   shutdown: { title: "Shut down now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Shut Down" },
   signout: { title: "Sign out now?", body: "Your apps will close and you will return to the sign-in screen.", button: "Sign Out" },
 } as const;
+
+/** What the dock sends with a right click on an app. */
+export type DockAppMenu = {
+  name: string; target: string; exe: string | null; pinned: boolean; pin: Pin; windows: Win[]; fgHwnd: number | null;
+};
 
 function menuFor(p: PopupOpen): Row[] {
   switch (p.kind) {
@@ -44,6 +49,36 @@ function menuFor(p: PopupOpen): Row[] {
         { sep: true },
         { label: "Show in File Explorer", action: d.exe ? { do: "reveal", path: d.exe } : undefined, disabled: !d.exe },
         { label: "Task Manager", action: { do: "sys", name: "task-manager" } },
+      ];
+    }
+    case "dock-app": {
+      const d = p.data as DockAppMenu;
+      const wins = d.windows;
+      const hwnds = wins.map((w) => w.hwnd);
+      const rows: Row[] = wins.map((w) => ({
+        label: w.title || d.name,
+        action: { do: "activate", hwnd: w.hwnd },
+        mark: w.hwnd === d.fgHwnd ? "check" : w.minimized ? "dot" : undefined,
+      }));
+      if (rows.length) rows.push({ sep: true });
+      rows.push({ label: wins.length ? "New Window" : "Open", action: { do: "launch", target: d.target } });
+      rows.push({ sep: true });
+      rows.push(d.pinned ? { label: "Remove from Dock", action: { do: "unpin", key: d.pin.key } } : { label: "Keep in Dock", action: { do: "pin", pin: d.pin } });
+      rows.push({ label: "Open File Location", action: d.exe ? { do: "reveal", path: d.exe } : undefined, disabled: !d.exe });
+      if (wins.length) {
+        rows.push({ sep: true });
+        rows.push({ label: "Show All Windows", action: { do: "show-all", hwnds } });
+        rows.push({ label: "Hide", action: { do: "hide", hwnds } });
+        rows.push({ label: "Quit", action: { do: "quit", hwnds } });
+      }
+      return rows;
+    }
+    case "dock-trash": {
+      const d = p.data as { items: number };
+      return [
+        { label: "Open", action: { do: "launch", target: "shell:RecycleBinFolder" } },
+        { sep: true },
+        { label: "Empty Recycle Bin…", action: { do: "empty-trash" }, disabled: d.items === 0 },
       ];
     }
     case "battery": {
@@ -123,8 +158,11 @@ export default function Popup() {
       x = (mw - w) / 2;
       y = mh * 0.3;
     } else if (cur.opener.startsWith("dock")) {
-      x = ax + aw / 2 - w / 2;
-      y = ay - h - 10;
+      // DESIGN_SPEC §1.8: beside the dock, left edge on the icon, 0.40 s away.
+      const { side = "bottom", gap = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
+      if (side === "left") [x, y] = [ax + aw + gap, ay];
+      else if (side === "right") [x, y] = [ax - w - gap, ay];
+      else [x, y] = [ax, ay - h - gap];
     } else {
       x = ax;
       y = ay + ah + 3;
