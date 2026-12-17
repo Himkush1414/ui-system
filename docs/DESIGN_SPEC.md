@@ -186,9 +186,11 @@ the optional **Advanced module** (Windhawk, off by default, separate consent).
   Settings pages). The recording's Apple-only items (Recognise Music, Home scenes,
   hearing) have no Windows equivalent and are left out.
 * **Every other popup** (network, sound, Bluetooth, notifications, menus, control
-  centre): a rounded glass box. The system's acrylic blur inside the box only, the
-  fill, a sheen across the top (white 0.07 dark / 0.22 light, gone by 34 %), a bright
-  inner top edge; icons are small glass lenses (light from above, accent when on).
+  centre): one native glass box (same material as the dock): radius 16 (Corner
+  curve 6-26), blur inside the box only, tint 32,32,36 at 0.55 (dark), rim and sheen
+  (Edge shine 0.8, Reflections 0.6), soft shadow (0.7) in an 18 px margin. Rows inside
+  use radius - 6 (concentric). 10 px clear gap below the bar and from screen edges.
+  Icons are small glass lenses (light from above, accent when on).
 * **Privacy indicator** (macOS 27.3): coloured dots while an app uses the microphone
   (orange), camera (green) or location (violet), read from Windows' capability
   consent store; click lists the apps and links to the privacy pages.

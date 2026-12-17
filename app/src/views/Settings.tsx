@@ -10,16 +10,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { ipc, on, type PackInfo, type SafetyState } from "../lib/ipc";
+import { CATALOG } from "./parts/Controls";
 import { applyCssVars, useLive, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
-type Page = "general" | "packs" | "dock" | "topbar" | "appearance" | "motion" | "about";
+type Page = "general" | "packs" | "dock" | "topbar" | "topright" | "appearance" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
   { id: "general", label: "General", color: "#8E8E93", glyph: <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-3 1 2h-2l1-2Zm0 13-1-2h2l-1 2ZM3.5 10l2-1v2l-2-1Zm13 0-2 1V9l2 1Z" /> },
   { id: "packs", label: "UI Packs", color: "#BF5AF2", glyph: <path d="M4 5h5v5H4zM11 5h5v5h-5zM4 12h5v4H4zM11 12h5v4h-5z" /> },
   { id: "dock", label: "Dock", color: "#0A84FF", glyph: <path d="M3 12.5h14a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1Zm2-6h3v4H5zm4.5 0h3v4h-3zm4.5 0h3v4h-3z" /> },
   { id: "topbar", label: "Top Bar", color: "#30D158", glyph: <path d="M2 4h16v3H2zm2 6h12v1.5H4zm0 3.5h8V15H4z" /> },
+  { id: "topright", label: "Top Right", color: "#5E5CE6", glyph: <path d="M3 4h14v2.5H3zM10.5 8.5h6.5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z" /> },
   { id: "appearance", label: "Appearance", color: "#FF9F0A", glyph: <path d="M10 3a7 7 0 1 0 0 14V3Z" /> },
   { id: "motion", label: "Animations", color: "#FF375F", glyph: <path d="M3 14c3 0 3-8 7-8s4 8 7 8v2c-4 0-4-8-7-8s-3 8-7 8v-2Z" /> },
   { id: "about", label: "About", color: "#64D2FF", glyph: <path d="M9 9h2v6H9zm0-4h2v2H9z" /> },
@@ -138,6 +140,7 @@ export default function Settings() {
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} />}
             {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
+            {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
@@ -404,14 +407,6 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
   const b = s.topbar;
   const set = (k: string[], v: unknown) => setOverride(["topbar", ...k], v);
   const mode = b.mode === "island" ? "hidden" : b.mode;
-  const toggleItem = (id: StatusItem, on: boolean) => {
-    // Keep the designed order: rebuild from the full list.
-    const want = new Set(b.items);
-    if (on) want.add(id);
-    else want.delete(id);
-    const order = [...STATUS_ITEMS.map((x) => x.id), ...b.items.filter((x) => !STATUS_ITEMS.some((y) => y.id === x))];
-    set(["items"], order.filter((x) => want.has(x)));
-  };
   return (
     <>
       <Header title="Top Bar" t={t}>
@@ -435,11 +430,7 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Status icons</SectionTitle>
       <Card t={t}>
-        {STATUS_ITEMS.map((it) => (
-          <Row key={it.id} label={it.label} t={t} disabled={mode === "hidden"}>
-            <Toggle value={b.items.includes(it.id)} onChange={(v) => toggleItem(it.id, v)} />
-          </Row>
-        ))}
+        <Row label="Choose, add, remove and reorder the icons on the right" hint="On the Top Right page, with the look of everything that drops down." t={t} />
       </Card>
       <SectionTitle t={t}>Showing and hiding</SectionTitle>
       <Card t={t}>
@@ -588,6 +579,161 @@ function Header({ title, children, t }: { title: string; children: ReactNode; t:
         {children}
       </p>
     </div>
+  );
+}
+
+// ------------------------------------------------------------- top right
+const SIZES: [string, number][] = [["Small", 0.9], ["Medium", 1], ["Large", 1.15]];
+
+/** A list to choose, add, remove and reorder: shown ones first, in order. */
+function OrderList({ ids, all, onChange, t }: { ids: string[]; all: { id: string; label: string }[]; onChange: (ids: string[]) => void; t: Theme }) {
+  const label = (id: string) => all.find((a) => a.id === id)?.label ?? id;
+  const shown = ids.filter((id) => all.some((a) => a.id === id));
+  const hidden = all.filter((a) => !shown.includes(a.id)).map((a) => a.id);
+  const move = (i: number, d: number) => {
+    const n = [...shown];
+    const j = i + d;
+    if (j < 0 || j >= n.length) return;
+    [n[i], n[j]] = [n[j], n[i]];
+    onChange(n);
+  };
+  const btn = "flex size-[24px] items-center justify-center rounded-[6px] text-[12px] disabled:opacity-25";
+  return (
+    <>
+      {shown.map((id, i) => (
+        <Row key={id} label={label(id)} t={t}>
+          <div className="flex items-center gap-[4px]">
+            <button type="button" aria-label={`Move ${label(id)} up`} className={btn} style={{ background: t.field }} disabled={i === 0} onClick={() => move(i, -1)}>
+              ↑
+            </button>
+            <button type="button" aria-label={`Move ${label(id)} down`} className={btn} style={{ background: t.field }} disabled={i === shown.length - 1} onClick={() => move(i, 1)}>
+              ↓
+            </button>
+            <span className="w-[6px]" />
+            <Toggle value onChange={() => onChange(shown.filter((x) => x !== id))} />
+          </div>
+        </Row>
+      ))}
+      {hidden.map((id) => (
+        <Row key={id} label={label(id)} t={t}>
+          <Toggle value={false} onChange={() => onChange([...shown, id])} />
+        </Row>
+      ))}
+    </>
+  );
+}
+
+/** Live preview: a scrap of wallpaper (our own gradient and shapes), the bar,
+ *  a glass box and floating controls drawn with the current values. */
+function DropPreview({ s, dark }: { s: S; dark: boolean }) {
+  const dd = s.topbar.dropdown;
+  const k = 0.82; // preview scale
+  const tint = dark ? `rgba(32,32,36,${dd.opacity})` : `rgba(246,246,248,${Math.min(0.95, dd.opacity + 0.15)})`;
+  const glass = (r: number) => ({
+    borderRadius: r,
+    backdropFilter: `blur(${(dd.blur / 24) * 14}px) saturate(1.5)`,
+    background: `linear-gradient(180deg, rgba(255,255,255,${0.3 * dd.reflection}) 0%, rgba(255,255,255,0) 30%, rgba(255,255,255,0) 85%, rgba(255,255,255,${0.1 * dd.reflection}) 100%), ${tint}`,
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,${0.7 * dd.edge}), inset 0 0 0 1px rgba(255,255,255,${0.1 + 0.14 * dd.edge}), 0 ${8 * dd.shadow}px ${22 * dd.shadow}px rgba(0,0,0,${0.35 * dd.shadow})`,
+  });
+  const z = dd.size * k;
+  return (
+    <div className="relative h-[250px] overflow-hidden rounded-[12px]" style={{ background: "linear-gradient(135deg, #2b2d6e 0%, #8a3f7c 45%, #e0905e 100%)" }}>
+      {/* shapes, so the blur shows */}
+      <div className="absolute left-[38%] top-[34px] size-[120px] rounded-full" style={{ background: "#ffd166" }} />
+      <div className="absolute right-[6%] top-[110px] h-[18px] w-[260px] -rotate-6 rounded-full" style={{ background: "#06d6a0" }} />
+      <div className="absolute right-[24%] top-[40px] h-[150px] w-[10px] rotate-12 rounded-full" style={{ background: "#fff" }} />
+      {/* the bar */}
+      <div className="absolute inset-x-0 top-0 flex h-[22px] items-center justify-end gap-[12px] px-[12px] text-[10.5px] font-semibold text-white" style={{ background: "rgba(0,0,0,.28)" }}>
+        <span>◔</span>
+        <span>◎</span>
+        <span>◉</span>
+        <span>Thu 17 Dec 3:40 pm</span>
+      </div>
+      {/* a glass box under the bar, the gap above it */}
+      <div className="absolute right-[14px] w-[190px] p-[10px] text-white" style={{ top: 22 + dd.gap * k, zoom: z, ...glass(dd.radius) }}>
+        <div className="text-[12px] font-semibold">Sound</div>
+        <div className="mt-[8px] h-[16px] rounded-full" style={{ background: "rgba(255,255,255,.25)" }}>
+          <div className="h-full w-[62%] rounded-full bg-white" />
+        </div>
+        <div className="mt-[8px] rounded-[var(--r)] px-[6px] py-[4px] text-[11px]" style={{ ["--r" as string]: `${Math.max(4, dd.radius - 6)}px`, background: "var(--uis-accent)" }}>
+          Headphones
+        </div>
+      </div>
+      {/* floating controls, no box */}
+      <div className="absolute left-[16px] flex gap-[8px]" style={{ top: 22 + dd.gap * k, zoom: z }}>
+        <div className="size-[44px]" style={glass(22)} />
+        <div className="size-[44px]" style={glass(22)} />
+        <div className="h-[44px] w-[96px]" style={glass(22)} />
+      </div>
+    </div>
+  );
+}
+
+function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
+  const dd = s.topbar.dropdown;
+  const set = (k: string, v: unknown) => setOverride(["topbar", "dropdown", k], v);
+  const sizeName = SIZES.reduce((a, b) => (Math.abs(b[1] - dd.size) < Math.abs(a[1] - dd.size) ? b : a))[0];
+  const reset = async () => {
+    await setOverride(["topbar", "dropdown"], null);
+    await setOverride(["topbar", "controls"], null);
+    await setOverride(["topbar", "items"], null);
+  };
+  return (
+    <>
+      <Header title="Top Right" t={t}>
+        Everything that drops down from the top bar: the glass boxes, the floating Controls and the desktops strip, and the icons on the right.
+      </Header>
+      <DropPreview s={s} dark={dark} />
+      <SectionTitle t={t}>Size and spacing</SectionTitle>
+      <Card t={t}>
+        <Row label="Size" t={t}>
+          <Segmented t={t} value={sizeName} options={SIZES.map(([n]) => [n, n] as [string, string])} onChange={(v) => set("size", SIZES.find((x) => x[0] === v)![1])} />
+        </Row>
+        <Row label="" t={t}>
+          <Slider t={t} min={0.8} max={1.3} step={0.01} value={dd.size} onChange={(v) => set("size", v)} ends={["Smaller", "Larger"]} />
+        </Row>
+        <Row label="Gap from the top bar" hint={`${Math.round(dd.gap)} px, also kept from the screen edges.`} t={t}>
+          <Slider t={t} min={0} max={24} step={1} value={dd.gap} onChange={(v) => set("gap", v)} ends={["None", "Wide"]} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Glass</SectionTitle>
+      <Card t={t}>
+        <Row label="Blur" t={t}>
+          <Slider t={t} min={0} max={24} step={1} value={dd.blur} onChange={(v) => set("blur", v)} ends={["Clear", "Frosted"]} />
+        </Row>
+        <Row label="Transparency" t={t}>
+          <Slider t={t} min={0.15} max={0.95} step={0.01} value={dd.opacity} onChange={(v) => set("opacity", v)} ends={["Clear", "Tinted"]} />
+        </Row>
+        <Row label="Edge shine" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={dd.edge} onChange={(v) => set("edge", v)} ends={["None", "Bright"]} />
+        </Row>
+        <Row label="Reflections" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={dd.reflection} onChange={(v) => set("reflection", v)} ends={["None", "Strong"]} />
+        </Row>
+        <Row label="Shadow" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={dd.shadow} onChange={(v) => set("shadow", v)} ends={["None", "Soft"]} />
+        </Row>
+        <Row label="Corner curve" t={t}>
+          <Slider t={t} min={6} max={26} step={1} value={dd.radius} onChange={(v) => set("radius", v)} ends={["Tight", "Round"]} />
+        </Row>
+        <Row label="Controls style" hint="The four-circles panel floats with no box either way." t={t}>
+          <Segmented t={t} value={s.topbar.controls.style} options={[["glass", "Glass"], ["normal", "Normal"]]} onChange={(v) => setOverride(["topbar", "controls", "style"], v)} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Top bar icons</SectionTitle>
+      <Card t={t}>
+        <OrderList ids={s.topbar.items} all={STATUS_ITEMS} onChange={(v) => setOverride(["topbar", "items"], v)} t={t} />
+      </Card>
+      <SectionTitle t={t}>Controls in the four-circles panel</SectionTitle>
+      <Card t={t}>
+        <OrderList ids={s.topbar.controls.items} all={CATALOG.map((c) => ({ id: c.id, label: c.label.replace(/ \(.*\)$/, "") }))} onChange={(v) => setOverride(["topbar", "controls", "items"], v)} t={t} />
+      </Card>
+      <div className="mt-[16px] flex justify-end">
+        <button type="button" className="h-[28px] rounded-[8px] px-[14px] text-[13px] font-medium" style={{ background: t.button }} onClick={reset}>
+          Reset to Default
+        </button>
+      </div>
+    </>
   );
 }
 

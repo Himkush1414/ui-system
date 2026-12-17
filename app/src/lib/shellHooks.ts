@@ -79,8 +79,12 @@ export function usePopupState() {
     const c = closedAt.current;
     if (c && c.kind === kind && performance.now() - c.at < 250) return;
     const r = el.getBoundingClientRect();
+    // In the top bar the anchor reaches down to the bar's bottom edge, so the
+    // gap below it is measured from the bar, not from the icon.
+    const bar = el.closest("[data-bar]")?.getBoundingClientRect();
+    const h = bar ? bar.bottom - r.top : r.height;
     setOpen(kind);
-    ipc.popupOpen(kind, [r.left + offset[0], r.top + offset[1], r.width, r.height], data);
+    ipc.popupOpen(kind, [r.left + offset[0], r.top + offset[1], r.width, h], data);
   };
   return { open, toggle };
 }

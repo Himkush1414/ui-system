@@ -1,7 +1,8 @@
-//! Popups (menus, control center, confirmations): one pre-created hidden window
-//! per monitor, so opening is instant. The window is sized to the popup itself
-//! and uses the system acrylic backdrop (real blur of what is behind it) with
-//! rounded corners. Clicking anywhere else takes focus away and closes it.
+//! Popups (menus, control center, confirmations): one pre-created hidden,
+//! transparent window per monitor, so opening is instant. The window is sized to
+//! the popup plus room for its shadow; the box itself is native glass drawn by
+//! glass.rs (real blur inside the box only). Clicking anywhere else takes focus
+//! away and closes it.
 //!
 //! Flow: opener -> `popup_open` (emit to the popup view) -> the view lays out
 //! and measures -> `popup_show(rect)` places, shows and focuses the window.
@@ -9,9 +10,8 @@
 use crate::{monitors, shell};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
-use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWM_WINDOW_CORNER_PREFERENCE};
+use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// The last open request per popup window, in case its view had not finished
@@ -59,44 +59,11 @@ pub fn windows_build() -> u32 {
     String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1)]).parse().unwrap_or(0)
 }
 
-/// Popups that float with no box: each item is its own piece of glass on a
-/// transparent window (no system backdrop, no window shadow); see glass_items.
-/// Only the Controls (four circles). Every other popup is a rounded glass box.
-pub const FLOAT_KINDS: &[&str] = &["controls"];
-
+/// Every popup now shows in the transparent window: the Controls as floating
+/// pieces, everything else as one native glass box (any corner radius,
+/// anti-aliased, blur inside the box only, rim, sheen and soft shadow).
 pub fn ensure(app: &AppHandle, m: &monitors::Monitor) {
     ensure_float(app, m);
-    let label = format!("popup-{}", m.index);
-    if app.get_webview_window(&label).is_some() {
-        return;
-    }
-    let url = WebviewUrl::App(format!("index.html?view=popup&monitor={}", m.index).into());
-    let mut b = WebviewWindowBuilder::new(app, &label, url)
-        .title("UI System")
-        .decorations(false)
-        .transparent(true)
-        .shadow(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .visible(false)
-        .inner_size(10.0, 10.0);
-    if has_backdrop() {
-        b = b.effects(EffectsBuilder::new().effect(Effect::Acrylic).build());
-    }
-    match b.build() {
-        Ok(w) => {
-            if let Some(h) = shell::hwnd(&w) {
-                shell::make_bare(h, WS_EX_TOOLWINDOW);
-                unsafe {
-                    let pref: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
-                    let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const _ as _, 4);
-                }
-            }
-        }
-        Err(e) => uis_restore::log::line("app", &format!("cannot create {label}: {e}")),
-    }
 }
 
 fn ensure_float(app: &AppHandle, m: &monitors::Monitor) {
@@ -143,8 +110,7 @@ fn set_dark(w: &WebviewWindow, dark: bool) {
 pub fn popup_open(app: AppHandle, window: WebviewWindow, kind: String, anchor: [f64; 4], data: Value) -> Result<(), String> {
     let idx = shell::monitor_index(window.label()).ok_or("not a shell window")?;
     let m = monitors::by_index(idx).ok_or("monitor gone")?;
-    let which = if FLOAT_KINDS.contains(&kind.as_str()) { "float" } else { "popup" };
-    let popup = app.get_webview_window(&format!("{which}-{idx}")).ok_or("popup window missing")?;
+    let popup = app.get_webview_window(&format!("float-{idx}")).ok_or("popup window missing")?;
     let open = PopupOpen {
         kind,
         anchor,

@@ -23,7 +23,7 @@ export type GlassTrack = {
   target: number; enterMs: number; exitMs: number; pointer: number | null;
 };
 
-export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; blur: number; edge: number; reflection: number };
+export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; blur: number; edge: number; reflection: number; shadow?: number };
 export type MediaState = { title: string | null; artist: string | null; playing: boolean; app: string | null };
 export type PrivacyState = { microphone: string[]; camera: string[]; location: string[] };
 

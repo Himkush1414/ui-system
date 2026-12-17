@@ -425,6 +425,9 @@ pub struct Look {
     pub blur: f32,
     pub edge: f32,
     pub reflection: f32,
+    /// Soft shadow under each piece, 0-1.
+    #[serde(default)]
+    pub shadow: f32,
 }
 
 impl State {
@@ -478,6 +481,9 @@ pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: L
                 }
                 for (st_, a) in g.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
                     let _ = st_.SetColor(white(a));
+                }
+                for (_, _, b) in &g.shadow {
+                    let _ = b.SetColor(rgba([0.0, 0.0, 0.0, 0.045 * look.shadow.clamp(0.0, 1.0)]));
                 }
                 let _ = g.root.SetOpacity(1.0);
             }

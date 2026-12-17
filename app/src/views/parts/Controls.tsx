@@ -33,7 +33,7 @@ const sys = (name: string): Action => ({ do: "sys", name });
 const page = (p: string): Action => ({ do: "settings", page: p });
 
 /** Every control there is. Small = circle, medium = 2x1 capsule, large = 2x2 tile. */
-const CATALOG: Ctl[] = [
+export const CATALOG: Ctl[] = [
   { id: "now-playing", label: "Now Playing", size: "l" },
   { id: "wifi", label: "Wi-Fi", size: "s" },
   { id: "bluetooth", label: "Bluetooth", size: "s" },
@@ -119,7 +119,7 @@ export function FloatFrame({ dark, children, onClose, text = false, width }: { d
     <div
       ref={root}
       className={`${dark ? "text-white" : "text-black/85"} [text-shadow:0_1px_2px_rgba(0,0,0,.2)]`}
-      style={{ padding: PAD, width }}
+      style={{ padding: PAD, width, zoom: live?.settings.topbar.dropdown.size ?? 1 }}
       onScrollCapture={() => setTick((t) => t + 1)}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >

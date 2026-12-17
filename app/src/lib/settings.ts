@@ -46,6 +46,11 @@ export const DEFAULTS = {
     textShadow: true,
     items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
     clock: { showWeekday: true, showDate: true, showSeconds: false },
+    /** Everything that drops down from the top bar (and the dock's menus):
+     *  glass boxes. Size scales the contents; gap is the clear space below the
+     *  bar (and from screen edges); radius the box's corner curve, rows inside
+     *  follow it (concentric). */
+    dropdown: { size: 1, gap: 10, blur: 24, opacity: 0.55, edge: 0.8, reflection: 0.6, radius: 16, shadow: 0.7 },
     /** The four-circles Controls: which controls, in order, and their look. */
     controls: {
       style: "glass" as "glass" | "normal",
