@@ -12,7 +12,7 @@ import { Bell, Bluetooth, Ethernet, Gear, Mirror, Moon, Saver, Switches, Volume,
 
 type PanelProps = { dark: boolean; onRun: (a: Action) => void };
 
-const sub = (dark: boolean) => (dark ? "text-white/55" : "text-black/50");
+const sub = (dark: boolean) => (dark ? "text-white/[.72]" : "text-black/[.72]");
 const Hr = ({ dark, className = "" }: { dark: boolean; className?: string }) => <div className={`mx-[10px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"} ${className}`} />;
 
 /** iOS-style switch, accent when on. */
