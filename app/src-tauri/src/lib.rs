@@ -4,6 +4,7 @@ pub mod appbar;
 pub mod apps;
 pub mod autostart;
 pub mod config;
+pub mod dockcover;
 pub mod hub;
 pub mod icons;
 pub mod monitors;
@@ -98,6 +99,8 @@ pub fn run() {
             safety::safety_state,
             safety::uis_set_enabled,
             tracker::tracker_state,
+            dockcover::dock_area,
+            dockcover::dock_covered,
             icons::app_icon,
             apps::app_launch,
             apps::app_reveal,

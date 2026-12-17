@@ -58,6 +58,8 @@ export const ipc = {
   safety: () => invoke<SafetyState>("safety_state"),
   setEnabled: (on: boolean) => invoke<SafetyState>("uis_set_enabled", { on }),
   openPacksFolder: () => invoke("themes_open_user_dir"),
+  dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
+  dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),
   recycleEmpty: () => invoke("recycle_empty"),
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),

@@ -192,6 +192,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     pending: null as { order: string[]; until: number } | null, // order after a drop, until the config catches up
     puff: null as { key: string; start: number } | null,
     suppressClick: false,
+    covered: false, // a window touches the dock's area (from Rust)
+    revealed: false, // the cursor brought the dock out over that window
+    hidden: false, // currently slid away
+    hideTimer: 0,
   });
 
   // Rest widths along the main axis.
@@ -221,8 +225,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   // glass rectangle (plus the tooltip while it shows) whenever it changes.
   // Only an active drag claims the whole strip (the pointer is captured then).
   type Rect = [number, number, number, number];
+  const stripRef = useRef<Rect>([0, 0, 0, 0]);
+  const toEdgeRef = useRef((r: Rect): Rect => r);
   const lastHit = useRef("");
   const sendHit = useCallback((rects: Rect[]) => {
+    // Slid away: only a 2 px strip at the screen edge, along the dock, stays live.
+    if (st.current.hidden) rects = [stripRef.current];
+    // Brought out over a window from the screen edge: the gap between the glass
+    // and the edge belongs to the dock too, or the cursor at the edge falls through.
+    else if (st.current.revealed && rects.length) rects = [toEdgeRef.current(rects[0]), ...rects.slice(1)];
     const key = rects.map((r) => r.map((v) => Math.round(v)).join(",")).join(";");
     if (key === lastHit.current) return;
     lastHit.current = key;
@@ -234,12 +245,57 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       pos === "bottom" ? [start, H - to, len, to - from] : pos === "left" ? [from, start, to - from, len] : [W - to, start, to - from, len],
     [pos, W, H],
   );
+  toEdgeRef.current = ([x, y, w, h]: Rect): Rect => (pos === "bottom" ? [x, y, w, H - y] : pos === "left" ? [0, y, x + w, h] : [x, y, W - x, h]);
   const glassRect = useCallback((start: number, len: number, thick: number) => band(start, len, g.margin, g.margin + thick), [band, g.margin]);
   const tipRect = (tip: HTMLElement, x: number, y: number): Rect => {
     const w = tip.offsetWidth;
     const h = tip.offsetHeight;
     return pos === "bottom" ? [x - w / 2, y - h, w, h] : pos === "left" ? [x, y - h / 2, w, h] : [x - w, y - h / 2, w, h];
   };
+
+  // ---------------------------------------------------------------- smart hide
+  // The dock stays out while no window touches its area. When one does it
+  // slides away; the cursor at that screen edge brings it out over the window,
+  // and it slides away again when the cursor leaves.
+  const wrapEl = useRef<HTMLDivElement>(null);
+  const restArea = band(restStart, restLen, 0, g.margin + g.dockH);
+  stripRef.current = band(restStart, restLen, 0, 2);
+  const origin: [number, number] = pos === "bottom" ? [0, mon.height - H] : pos === "left" ? [0, 0] : [mon.width - W, 0];
+  const areaKey = [...restArea, ...origin].map(Math.round).join(",");
+  useEffect(() => {
+    const [x, y, w, h] = restArea;
+    ipc.dockArea(x + origin[0], y + origin[1], w, h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaKey]);
+  const applyHidden = useCallback(() => {
+    const S = st.current;
+    const hide = S.covered && !S.revealed && !S.hovering && !S.menu && !S.drag?.active;
+    if (hide === S.hidden) return;
+    S.hidden = hide;
+    const el = wrapEl.current;
+    if (el) {
+      const off = g.margin + g.dockH + (g.M - 1) * g.s + 30; // fully past the edge, shadow included
+      const reduce = settings.animations.reduceMotion;
+      const ms = Math.round((hide ? 260 : 220) / settings.animations.speed);
+      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms cubic-bezier(.3,.7,.25,1)`;
+      if (reduce) el.style.opacity = hide ? "0" : "1";
+      else el.style.transform = !hide ? "none" : pos === "bottom" ? `translate3d(0, ${off}px, 0)` : pos === "left" ? `translate3d(${-off}px, 0, 0)` : `translate3d(${off}px, 0, 0)`;
+    }
+    lastHit.current = "";
+    kickRef.current();
+  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed]);
+  const kickRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const S = st.current;
+    const set = (c: boolean) => {
+      S.covered = c;
+      if (!c) S.revealed = false;
+      applyHidden();
+    };
+    ipc.dockCovered().then(set);
+    const un = on<boolean>("dock-covered", set);
+    return () => void un.then((f) => f());
+  }, [applyHidden]);
 
   // ---------------------------------------------------------------- frame
   // The loop always runs the latest `frame`: a loop started before a re-render
@@ -512,6 +568,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   );
 
   frameRef.current = frame;
+  kickRef.current = () => {
+    const S = st.current;
+    if (!S.raf) S.raf = requestAnimationFrame(tick);
+  };
 
   const kick = useCallback(() => {
     const S = st.current;
@@ -545,6 +605,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       const main = horizontal ? e.clientX : e.clientY;
       const cross = pos === "bottom" ? H - e.clientY : pos === "left" ? e.clientX : W - e.clientX;
       if (S.drag && e.pointerId === S.drag.pointerId) return dragMove(S.drag, main, cross);
+      if (S.hidden || S.hideTimer) {
+        // At the edge over a covering window: come out.
+        clearTimeout(S.hideTimer);
+        S.hideTimer = 0;
+        if (S.hidden) {
+          S.revealed = true;
+          applyHidden();
+        }
+      }
       if (!S.hovering) {
         if (!inActiveArea(main, cross)) return;
         S.hovering = true;
@@ -557,22 +626,39 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       S.cross = cross;
       kick();
     };
+    // Revealed over a window and the cursor has gone: slide away again shortly.
+    const scheduleHide = () => {
+      if (!S.covered || !S.revealed) return applyHidden();
+      clearTimeout(S.hideTimer);
+      S.hideTimer = window.setTimeout(async () => {
+        S.hideTimer = 0;
+        if (S.hovering || S.menu || S.drag?.active) return;
+        if (await cursorInside()) return;
+        S.revealed = false;
+        applyHidden();
+      }, 350);
+    };
     const leave = () => {
       if (!S.hovering || S.menu) return;
       S.hovering = false;
       ramp(0);
+      scheduleHide();
     };
     // The WebView reports a spurious leave when the window region changes;
     // ask the system where the cursor really is before collapsing.
-    const maybeLeave = async () => {
-      if (!S.hovering || S.menu || S.drag?.active) return;
+    const cursorInside = async () => {
       const c = await ipc.cursor();
-      if (!c) return leave();
+      if (!c) return false;
       const [x, y] = c;
       const main = horizontal ? x : y;
       const cross = pos === "bottom" ? H - y : pos === "left" ? x : W - x;
-      const inside = x >= 0 && y >= 0 && x <= W && y <= H && inActiveArea(main, cross);
-      if (!inside) leave();
+      return x >= 0 && y >= 0 && x <= W && y <= H && inActiveArea(main, cross);
+    };
+    const maybeLeave = async () => {
+      if (S.menu || S.drag?.active) return;
+      if (await cursorInside()) return;
+      if (S.hovering) leave();
+      else if (S.revealed) scheduleHide();
     };
     const dragMove = (D: Drag, main: number, cross: number) => {
       S.pointer = main;
@@ -757,6 +843,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
 
   return (
     <div className="fixed inset-0 overflow-hidden" style={{ width: W, height: H }}>
+      <div ref={wrapEl} className="absolute inset-0" style={{ willChange: "transform" }}>
       <div
         ref={glassEl}
         className="absolute left-0 top-0"
@@ -815,6 +902,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           willChange: "transform, opacity",
         }}
       />
+      </div>
     </div>
   );
 }
