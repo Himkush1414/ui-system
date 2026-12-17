@@ -8,7 +8,7 @@
 // list changes.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ipc, on, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings } from "../lib/settings";
 import { useIcon } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
@@ -237,8 +237,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const toEdgeRef = useRef((r: Rect): Rect => r);
   const lastHit = useRef("");
   const sendHit = useCallback((rects: Rect[]) => {
-    // Slid away: only a 2 px strip at the screen edge, along the dock, stays live.
-    if (st.current.hidden && st.current.hideDone) rects = [stripRef.current];
+    // Slid away: nothing is clickable (a window's edge pixels stay usable); the
+    // cursor resting at the screen edge is noticed natively (edges.rs).
+    if (st.current.hidden && st.current.hideDone) rects = [];
     // Brought out over a window from the screen edge: the gap between the glass
     // and the edge belongs to the dock too, or the cursor at the edge falls through.
     else if (st.current.revealed && rects.length) rects = [toEdgeRef.current(rects[0]), ...rects.slice(1)];
@@ -273,6 +274,23 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   stripRef.current = band(restStart, restLen, 0, 2);
   const origin: [number, number] = pos === "bottom" ? [0, mon.height - H] : pos === "left" ? [0, 0] : [mon.width - W, 0];
   const areaKey = [...restArea, ...origin].map(Math.round).join(",");
+  const edgeStrip = (): Rect => {
+    const [x, y, w, h] = stripRef.current;
+    return [x + origin[0], y + origin[1], w, h];
+  };
+  // Tell the top bar on this monitor when the dock is out because of the
+  // cursor (it comes out too) and while the pointer is on it (it stays).
+  const lastHold = useRef("");
+  const syncHold = () => {
+    const S = st.current;
+    const hold = { mon: mon.index, revealed: S.revealed && !S.hidden, active: S.revealed || S.hovering || S.menu };
+    const key = JSON.stringify(hold);
+    if (key === lastHold.current) return;
+    lastHold.current = key;
+    ipc.broadcast("dock-hold", hold);
+  };
+  const syncHoldRef = useRef(syncHold);
+  syncHoldRef.current = syncHold;
   useEffect(() => {
     const [x, y, w, h] = restArea;
     ipc.dockArea(x + origin[0], y + origin[1], w, h);
@@ -311,11 +329,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         if (reduce) ipc.glassSlide(dx, dy, 0);
         S.hideDone = true;
         lastHit.current = "";
+        ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs);
         kickRef.current();
       }, ms + 20);
+    if (!hide) ipc.edgeWatch("dock", null);
+    syncHoldRef.current();
     lastHit.current = "";
     kickRef.current();
-  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, areaKey]);
   const kickRef = useRef<() => void>(() => {});
   useEffect(() => {
     const S = st.current;
@@ -324,10 +346,30 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       if (!c) S.revealed = false;
       applyHidden();
     };
-    ipc.dockCovered().then(set);
-    const un = on<boolean>("dock-covered", set);
-    return () => void un.then((f) => f());
+    let heard = false; // the event is newer than the reply if it arrives first
+    ipc.dockCovered().then((c) => heard || set(c));
+    const un = onOwn<boolean>("dock-covered", (c) => ((heard = true), set(c)));
+    // The cursor rested at the screen edge: come out over the window.
+    const unHit = onOwn<string>("edge-hit", (id) => {
+      if (id !== "dock" || !S.hidden) return;
+      S.revealed = true;
+      applyHidden();
+    });
+    // It left the edge strip: if it did not come onto the dock, go again.
+    const unLeft = onOwn<string>("edge-left", (id) => {
+      if (id === "dock") setTimeout(() => maybeLeaveRef.current(), 30);
+    });
+    return () => {
+      for (const u of [un, unHit, unLeft]) void u.then((f) => f());
+    };
   }, [applyHidden]);
+  // Hidden and the strip moved (dock resized, settings): watch the new one.
+  useEffect(() => {
+    const S = st.current;
+    if (S.hidden && S.hideDone) ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaKey, settings.reveal.dockDelayMs]);
+  useEffect(() => () => void ipc.edgeWatch("dock", null), []);
 
   // ---------------------------------------------------------------- glass
   // The glass itself is native (Windows composition, see glass.rs): real
@@ -680,6 +722,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     S.rampTarget = target;
     S.rampStart = performance.now();
     trackRef.current(target);
+    syncHoldRef.current();
     kick();
   };
 
@@ -729,7 +772,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         if (await cursorInside()) return;
         S.revealed = false;
         applyHidden();
-      }, 350);
+      }, settings.reveal.hideDelayMs);
     };
     const leave = () => {
       if (!S.hovering || S.menu) return;
@@ -834,7 +877,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const maybeLeaveRef = useRef<() => void>(() => {});
   const [menuKey, setMenuKey] = useState<string | null>(null);
   useEffect(() => {
-    const un = on("popup-closed", () => {
+    const un = onOwn("popup-closed", () => {
       const S = st.current;
       if (!S.menu) return;
       S.menu = false;

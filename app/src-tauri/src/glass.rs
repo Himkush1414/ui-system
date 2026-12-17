@@ -47,11 +47,21 @@ thread_local! {
 
 pub struct State {
     compositor: Compositor,
-    wins: HashMap<isize, Glass>,
+    wins: HashMap<isize, Win>,
+}
+
+/// One composition target per window; a window may hold several glass panels
+/// (the top bar: the bar itself and the desktops strip), each sliding on its own.
+struct Win {
+    _target: DesktopWindowTarget,
+    top: ContainerVisual,
+    panels: HashMap<String, Glass>,
 }
 
 struct Glass {
-    _target: DesktopWindowTarget,
+    /// Stays put; may clip the panel to a fixed rectangle of the window.
+    outer: ContainerVisual,
+    /// Slides.
     root: ContainerVisual,
     glass: ContainerVisual,
     clip_geom: CompositionRoundedRectangleGeometry,
@@ -122,6 +132,10 @@ fn rgba(c: [f32; 4]) -> Color {
 
 impl State {
     fn create(&mut self, hwnd: isize) -> windows::core::Result<&mut Glass> {
+        self.panel(hwnd, "main")
+    }
+
+    fn panel(&mut self, hwnd: isize, id: &str) -> windows::core::Result<&mut Glass> {
         if !self.wins.contains_key(&hwnd) {
             let c = &self.compositor;
             unsafe {
@@ -132,9 +146,20 @@ impl State {
             }
             let interop: ICompositorDesktopInterop = c.cast()?;
             let target = unsafe { interop.CreateDesktopWindowTarget(HWND(hwnd as *mut _), false)? };
+            let top = c.CreateContainerVisual()?;
+            top.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            target.SetRoot(&top)?;
+            self.wins.insert(hwnd, Win { _target: target, top, panels: HashMap::new() });
+        }
+        let win = self.wins.get_mut(&hwnd).unwrap();
+        if !win.panels.contains_key(id) {
+            let c = &self.compositor;
+            let outer = c.CreateContainerVisual()?;
+            outer.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            win.top.Children()?.InsertAtTop(&outer)?;
             let root = c.CreateContainerVisual()?;
             root.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
-            target.SetRoot(&root)?;
+            outer.Children()?.InsertAtTop(&root)?;
 
             let glass = c.CreateContainerVisual()?;
             let clip_geom = c.CreateRoundedRectangleGeometry()?;
@@ -159,12 +184,9 @@ impl State {
             stroke.Shapes()?.Append(&shape)?;
             root.Children()?.InsertAtTop(&stroke)?;
 
-            self.wins.insert(
-                hwnd,
-                Glass { _target: target, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush },
-            );
+            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush });
         }
-        Ok(self.wins.get_mut(&hwnd).unwrap())
+        Ok(win.panels.get_mut(id).unwrap())
     }
 }
 
@@ -196,14 +218,27 @@ fn hwnd_of(window: &tauri::WebviewWindow) -> Result<isize, String> {
 
 /// Where the glass is: a rectangle and corner radius in CSS px of this window.
 #[tauri::command]
-pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f64) -> Result<(), String> {
+pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f64, panel: Option<String>, clip: Option<[f64; 4]>) -> Result<(), String> {
+    let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
     let s = scale_of(&window);
     let [x, y, w, hh] = rect.map(|v| (v * s) as f32);
     let r = (radius * s) as f32;
+    let clip = clip.map(|c| c.map(|v| (v * s) as f32));
     run(move |st| {
-        if let Ok(g) = st.create(h) {
+        let compositor = st.compositor.clone();
+        if let Ok(g) = st.panel(h, &panel) {
             let _ = g.place(x, y, w, hh, r);
+            // A fixed window of the window the panel shows through, as it slides.
+            let _ = match clip {
+                Some([cx, cy, cw, ch]) => (|| -> windows::core::Result<()> {
+                    let geom = compositor.CreateRectangleGeometry()?;
+                    geom.SetOffset(Vector2 { x: cx, y: cy })?;
+                    geom.SetSize(Vector2 { x: cw.max(0.0), y: ch.max(0.0) })?;
+                    g.outer.SetClip(&compositor.CreateGeometricClipWithGeometry(&geom)?)
+                })(),
+                None => g.outer.SetClip(None),
+            };
         }
     });
     Ok(())
@@ -214,10 +249,11 @@ pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f
 /// sharp pixels of other windows), so the Blur setting fades that frosted
 /// backdrop in over the clear view: 0 is clear glass, 24 (the default) fully frosted.
 #[tauri::command]
-pub async fn glass_style(window: tauri::WebviewWindow, tint: [f32; 4], stroke: [f32; 4], blur: f32) -> Result<(), String> {
+pub async fn glass_style(window: tauri::WebviewWindow, tint: [f32; 4], stroke: [f32; 4], blur: f32, panel: Option<String>) -> Result<(), String> {
+    let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
     run(move |st| {
-        if let Ok(g) = st.create(h) {
+        if let Ok(g) = st.panel(h, &panel) {
             let _ = g.tint_brush.SetColor(rgba(tint));
             let _ = g.stroke_brush.SetColor(rgba(stroke));
             let _ = g.blur.SetOpacity((blur / 24.0).clamp(0.0, 1.0));
@@ -229,13 +265,16 @@ pub async fn glass_style(window: tauri::WebviewWindow, tint: [f32; 4], stroke: [
 /// Slide the whole glass by (dx, dy) CSS px over `ms` (smart hide), with the
 /// same ease-in-out curve as the page's CSS (`cubic-bezier(.4,0,.2,1)`).
 #[tauri::command]
-pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64) -> Result<(), String> {
+pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64, panel: Option<String>, from: Option<[f64; 2]>) -> Result<(), String> {
+    let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
     let s = scale_of(&window);
     let to = Vector3 { x: (dx * s) as f32, y: (dy * s) as f32, z: 0.0 };
+    // Start from here (one call, so it cannot race a separate "jump" call).
+    let from = from.map(|[fx, fy]| Vector3 { x: (fx * s) as f32, y: (fy * s) as f32, z: 0.0 });
     run(move |st| {
         let compositor = st.compositor.clone();
-        if let Ok(g) = st.create(h) {
+        if let Ok(g) = st.panel(h, &panel) {
             if ms <= 0.0 {
                 let _ = g.root.StopAnimation(&HSTRING::from("Offset"));
                 let _ = g.root.SetOffset(to);
@@ -243,6 +282,11 @@ pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64
             }
             let anim = || -> windows::core::Result<()> {
                 let a = compositor.CreateVector3KeyFrameAnimation()?;
+                if let Some(f) = from {
+                    let _ = g.root.StopAnimation(&HSTRING::from("Offset"));
+                    g.root.SetOffset(f)?;
+                    a.InsertKeyFrame(0.0, f)?;
+                }
                 let ease = compositor.CreateCubicBezierEasingFunction(Vector2 { x: 0.4, y: 0.0 }, Vector2 { x: 0.2, y: 1.0 })?;
                 a.InsertKeyFrameWithEasingFunction(1.0, to, &ease)?;
                 a.SetDuration(TimeSpan { duration: (ms * 10_000.0) as i64 })?;

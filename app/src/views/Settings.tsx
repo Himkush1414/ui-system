@@ -412,6 +412,21 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
           </Row>
         ))}
       </Card>
+      <SectionTitle t={t}>Showing and hiding</SectionTitle>
+      <Card t={t}>
+        <Row label="Show the top bar when the cursor rests at the top" hint={`After ${(s.reveal.topbarDelayMs / 1000).toFixed(2)} s. The top bar and the dock float over windows and slide away when one touches them.`} t={t} disabled={mode === "hidden"}>
+          <Slider t={t} min={0} max={1500} step={50} value={s.reveal.topbarDelayMs} onChange={(v) => setOverride(["reveal", "topbarDelayMs"], v)} ends={["Now", "1.5 s"]} />
+        </Row>
+        <Row label="Then drop the desktops strip from the top centre" hint={`${(s.reveal.desktopsDelayMs / 1000).toFixed(2)} s longer.`} t={t} disabled={mode !== "macbook"}>
+          <Slider t={t} min={100} max={2000} step={50} value={s.reveal.desktopsDelayMs} onChange={(v) => setOverride(["reveal", "desktopsDelayMs"], v)} ends={["Soon", "2 s"]} />
+        </Row>
+        <Row label="Show the dock when the cursor reaches its edge" hint={`After ${(s.reveal.dockDelayMs / 1000).toFixed(2)} s. The top bar comes out with it.`} t={t}>
+          <Slider t={t} min={0} max={1000} step={25} value={s.reveal.dockDelayMs} onChange={(v) => setOverride(["reveal", "dockDelayMs"], v)} ends={["Now", "1 s"]} />
+        </Row>
+        <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s.`} t={t}>
+          <Slider t={t} min={100} max={1500} step={50} value={s.reveal.hideDelayMs} onChange={(v) => setOverride(["reveal", "hideDelayMs"], v)} ends={["Quick", "1.5 s"]} />
+        </Row>
+      </Card>
       <SectionTitle t={t}>Clock</SectionTitle>
       <Card t={t}>
         <Row label="Show the day of the week" t={t}>

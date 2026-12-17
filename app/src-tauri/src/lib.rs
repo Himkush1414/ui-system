@@ -5,6 +5,7 @@ pub mod apps;
 pub mod autostart;
 pub mod config;
 pub mod dockcover;
+pub mod edges;
 pub mod glass;
 pub mod hub;
 pub mod icons;
@@ -55,6 +56,7 @@ pub fn run() {
         d["audio"] = serde_json::to_value(system::audio::audio_state()).unwrap_or_default();
         d["power"] = serde_json::to_value(system::power::power_state()).unwrap_or_default();
         d["windowsBuild"] = popup::windows_build().into();
+        d["desktops"] = serde_json::to_value(system::desktops::desktops_state()).unwrap_or_default();
         d["recycle"] = serde_json::to_value(system::recycle::query()).unwrap_or_default();
         d["net"] = serde_json::to_value(system::net::net_state()).unwrap_or_default();
         d["wifiNetworks"] = serde_json::to_value(system::net::wifi_networks().len()).unwrap_or_default();
@@ -116,6 +118,11 @@ pub fn run() {
             glass::glass_style,
             glass::glass_slide,
             glass::glass_track,
+            edges::edge_watch,
+            system::desktops::desktops_state,
+            system::desktops::desktops_of,
+            system::desktops::desktops_switch,
+            system::desktops::desktops_step,
             dockcover::dock_covered,
             icons::app_icon,
             apps::app_launch,
@@ -135,6 +142,7 @@ pub fn run() {
             tracker::start(app.handle().clone());
             system::audio::start();
             system::net::start();
+            system::desktops::start();
             shell::ensure(app.handle());
             safety::start(app.handle().clone());
             // Opened by hand (Start menu, desktop shortcut): show Settings. Only

@@ -69,11 +69,13 @@ static FULLSCREEN: Mutex<BTreeMap<String, bool>> = Mutex::new(BTreeMap::new());
 pub fn shell_reserve(window: WebviewWindow, edge: String, thickness: f64) -> Result<(), String> {
     let edge = Edge::parse(&edge).ok_or("bad edge")?;
     let m = monitors::by_index(shell::monitor_index(window.label()).ok_or("not a shell window")?).ok_or("monitor gone")?;
-    let px = (thickness.max(0.0) * m.scale).round() as i32;
     let kind = window.label().split('-').next().unwrap_or("");
-    // Only the top bar reserves space. The dock floats over windows and never
-    // pushes, resizes or moves them (it hides when a window covers its area).
+    // Nothing reserves space any more: the top bar and the dock float over
+    // windows and slide away when one touches them, so showing or hiding never
+    // resizes or moves a window. The top bar stays registered with zero
+    // thickness, only to hear about full-screen apps (ABN_FULLSCREENAPP).
     let edge = if kind == "topbar" { edge } else { return Ok(()) };
+    let present = thickness > 0.0;
     let mut wants = WANTS.lock().unwrap();
     // Remove this view's previous reservation on other edges (e.g. dock moved).
     let own_edges: &[Edge] = if kind == "dock" { &[Edge::Bottom, Edge::Left, Edge::Right] } else { &[Edge::Top] };
@@ -82,8 +84,8 @@ pub fn shell_reserve(window: WebviewWindow, edge: String, thickness: f64) -> Res
             wants.remove(&(m.id.clone(), *e));
         }
     }
-    if px > 0 {
-        wants.insert((m.id.clone(), edge), px);
+    if present {
+        wants.insert((m.id.clone(), edge), 0);
     } else {
         wants.remove(&(m.id.clone(), edge));
     }

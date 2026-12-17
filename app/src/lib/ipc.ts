@@ -1,6 +1,7 @@
 // Typed bridge to the Rust side.
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 export type Win = { hwnd: number; title: string; minimized: boolean; onCurrentDesktop: boolean };
 export type RunningApp = { key: string; aumid: string | null; exe: string | null; name: string; windows: Win[] };
@@ -21,6 +22,8 @@ export type GlassTrack = {
   margin: number; dockH: number; radius: number; pos: "bottom" | "left" | "right"; w: number; h: number;
   target: number; enterMs: number; exitMs: number; pointer: number | null;
 };
+
+export type DesktopsState = { desktops: { id: string; name: string }[]; current: number | null };
 
 export type RecycleState = { items: number; bytes: number };
 export type WifiNetwork = { ssid: string; signal: number; secure: boolean; connected: boolean; saved: boolean };
@@ -65,10 +68,20 @@ export const ipc = {
   safety: () => invoke<SafetyState>("safety_state"),
   setEnabled: (on: boolean) => invoke<SafetyState>("uis_set_enabled", { on }),
   openPacksFolder: () => invoke("themes_open_user_dir"),
-  glassPlace: (rect: [number, number, number, number], radius: number) => invoke("glass_place", { rect, radius }),
-  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number) => invoke("glass_style", { tint, stroke, blur }),
+  glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
+    invoke("glass_place", { rect, radius, panel, clip }),
+  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string) =>
+    invoke("glass_style", { tint, stroke, blur, panel }),
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
-  glassSlide: (dx: number, dy: number, ms: number) => invoke("glass_slide", { dx, dy, ms }),
+  glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
+  /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */
+  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0) => invoke("edge_watch", { id, rect, delayMs }),
+  desktops: () => invoke<DesktopsState>("desktops_state"),
+  desktopsOf: (hwnds: number[]) => invoke<string[]>("desktops_of", { hwnds }),
+  desktopSwitch: (index: number) => invoke("desktops_switch", { index }),
+  desktopStep: (dir: number) => invoke("desktops_step", { dir }),
+  /** Tell every view (the dock tells the top bar on its monitor when it is out). */
+  broadcast: <T,>(event: string, payload: T) => emit(event, payload),
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
   dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),
@@ -82,6 +95,12 @@ export const ipc = {
 
 export function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
   return listen<T>(event, (e) => cb(e.payload));
+}
+
+/** An event sent to this window only (Rust `emit_to`); `on` hears every window's. */
+export function onOwn<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
+  const me = getCurrentWebviewWindow();
+  return me.listen<T>(event, (e) => cb(e.payload));
 }
 
 /** Local file path → URL the WebView may load (asset protocol). */

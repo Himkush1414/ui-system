@@ -3,7 +3,7 @@
 // it closes when it loses focus, on Escape, or after an item runs.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ipc, on, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
+import { ipc, onOwn, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { applyCssVars, useLive } from "../lib/settings";
@@ -130,7 +130,7 @@ export default function Popup() {
     };
     // The event carries the request; popup_take also clears it, and catches a
     // request sent before this view was listening.
-    const un = on<PopupOpen>("popup-open", () => ipc.popupTake().then(show));
+    const un = onOwn<PopupOpen>("popup-open", () => ipc.popupTake().then(show));
     ipc.popupTake().then(show);
     const blur = () => close();
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();

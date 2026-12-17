@@ -2,10 +2,11 @@
 // Left: glyph (Start), bold active app name. Right: status items and clock.
 // Every item does the real thing or opens the matching Windows page.
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { ipc } from "../lib/ipc";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ipc, on, onOwn } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
 import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, volumeWaves, wifiBars } from "../lib/shellHooks";
+import { DesktopStrip, stripGeometry, useDesktops } from "./parts/DesktopStrip";
 import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, Glyph, Switches, Volume, Wifi } from "./parts/StatusIcons";
 
 /** Items that have a real backend in this build; others are not drawn. */
@@ -20,7 +21,7 @@ export default function TopBar() {
   if (!live || !mon) return null;
   const mode = live.settings.topbar.mode;
   if (mode === "hidden" || mode === "island") return <Gone />;
-  return <Bar s={live.settings} width={mon.width} height={mon.height} />;
+  return <Bar s={live.settings} width={mon.width} height={mon.height} monIndex={mon.index} />;
 }
 
 /** Hidden: give the space back and stay out of the way. */
@@ -32,7 +33,10 @@ function Gone() {
   return null;
 }
 
-function Bar({ s, width, height }: { s: Settings; width: number; height: number }) {
+const SLIDE_MS = 300;
+const STRIP_MS = 220;
+
+function Bar({ s, width, height, monIndex }: { s: Settings; width: number; height: number; monIndex: number }) {
   const h = Math.round((s.topbar.heightVh / 100) * height);
   const { apps, fg } = useApps();
   const power = usePower();
@@ -41,11 +45,290 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
   const popup = usePopupState();
   const t = s.topbar;
 
+  const desktops = useDesktops();
+  const deskCount = desktops?.desktops.length ?? 1;
+  const strip = stripGeometry(width, deskCount);
+  const stripTop = h + 6;
+  const stripX = Math.round((width - strip.w) / 2);
+  const winH = stripTop + strip.h + 24; // room for the strip and its shadow
+  const stripRect: Rect = [stripX, stripTop, strip.w, strip.h];
+  const dark = document.documentElement.dataset.theme !== "light";
+
+  // ------------------------------------------------------------ smart hide
+  // Like the dock: shown on an empty desktop, slides away when a window touches
+  // it (maximized windows included: nothing reserves space, so showing or
+  // hiding never resizes or moves a window), and comes out over the window when
+  // the cursor rests at the top edge, or reaches the bottom edge (with the dock).
+  // Resting longer at the top centre drops the desktops strip below it.
+  type Rect = [number, number, number, number];
+  const barEl = useRef<HTMLDivElement>(null);
+  const stripEl = useRef<HTMLDivElement>(null);
+  const [stripOpen, setStripOpen] = useState(false);
+  const S = useRef({
+    covered: false,
+    hidden: false,
+    hideDone: false,
+    holds: new Set<string>(),
+    stripOpen: false,
+    dockActive: false,
+    hideTimer: 0,
+    slideTimer: 0,
+    centreTimer: 0,
+    stripAnimTil: 0,
+    popupOpen: false,
+  }).current;
+  S.popupOpen = popup.open !== null;
+  const r = s.reveal;
+  const ms = Math.round(SLIDE_MS / s.animations.speed);
+  const reduce = s.animations.reduceMotion;
+  // The quiet middle of the bar, away from its items.
+  const leftEnd = useRef(0);
+  const rightStart = useRef(width);
+  const centre = (): [number, number] => {
+    const a = Math.max(leftEnd.current + 24, width * 0.3);
+    const b = Math.min(rightStart.current - 24, width * 0.7);
+    return b - a > 40 ? [a, b] : [width * 0.4, width * 0.6];
+  };
+
+  const sendHit = () => {
+    if (S.hidden && S.hideDone) return void ipc.hit([]);
+    const rects: Rect[] = [[0, 0, width, h]];
+    if (S.stripOpen) rects.push(stripRect);
+    ipc.hit(rects);
+  };
+  const watchEdges = () => {
+    if (!S.covered) {
+      for (const id of ["top", "centre", "bottom"]) ipc.edgeWatch(id, null);
+      return;
+    }
+    // While covered: the bottom edge brings the bar out with the dock, the top
+    // edge brings it out, and resting on at the top centre drops the strip (the
+    // cursor resting there makes no pointer events, so this is watched natively).
+    const [a, b] = centre();
+    ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs);
+    ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs);
+    ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs);
+  };
+  const apply = () => {
+    const hide = S.covered && S.holds.size === 0 && !S.stripOpen && !S.popupOpen;
+    if (hide === S.hidden) return;
+    S.hidden = hide;
+    S.hideDone = false;
+    clearTimeout(S.slideTimer);
+    barGlass();
+    const el = barEl.current;
+    if (el) {
+      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms cubic-bezier(.4,0,.2,1), opacity ${ms}ms ease`;
+      if (reduce) el.style.opacity = hide ? "0" : "1";
+      else el.style.transform = hide ? `translate3d(0, ${-(h + 8)}px, 0)` : "none";
+    }
+    if (hide)
+      S.slideTimer = window.setTimeout(() => {
+        if (!S.hidden) return;
+        S.hideDone = true;
+        sendHit();
+      }, ms + 20);
+    sendHit();
+  };
+  /** The bar's own glass: only while it is out over a window. */
+  const lastBarGlass = useRef("");
+  const barGlass = () => {
+    const on = S.covered && !S.hidden;
+    const key = `${on}:${width}:${h}`;
+    if (key === lastBarGlass.current) return;
+    const first = !lastBarGlass.current;
+    lastBarGlass.current = key;
+    ipc.glassPlace([0, 0, width, h], 0, "bar");
+    ipc.glassSlide(0, on ? 0 : -(h + 8), first || reduce ? 0 : ms, "bar");
+  };
+  /** The cursor may have left the bar (and strip): check, then let go. */
+  const maybeHide = (delay = r.hideDelayMs) => {
+    clearTimeout(S.hideTimer);
+    S.hideTimer = window.setTimeout(async () => {
+      S.hideTimer = 0;
+      const c = await ipc.cursor();
+      const inBar = !!c && c[1] >= 0 && c[1] <= h + 2 && c[0] >= 0 && c[0] <= width;
+      const [x, y, w, hh] = stripRect;
+      const inStrip = !!c && S.stripOpen && c[0] >= x - 8 && c[0] <= x + w + 8 && c[1] >= h && c[1] <= y + hh + 8;
+      if (inBar || inStrip) {
+        S.holds.add("hover");
+        return;
+      }
+      S.holds.delete("hover");
+      S.holds.delete("top");
+      if (!S.dockActive) S.holds.delete("bottom");
+      if (S.stripOpen) closeStrip();
+      apply();
+    }, delay);
+  };
+
+  // ------------------------------------------------------------ desktops strip
+  const openStrip = () => {
+    if (S.stripOpen || deskCount < 1 || s.topbar.mode !== "macbook") return;
+    S.stripOpen = true;
+    S.holds.add("hover");
+    apply();
+    // The drop starts once the cards are on the page (at once if still there).
+    if (stripMounted.current) dropStrip();
+    else setStripOpen(true);
+  };
+  const stripMounted = useRef(false);
+  stripMounted.current = stripOpen;
+  const dropStrip = () => {
+    const off = -(strip.h + 6);
+    const dur = reduce ? 0 : Math.round(STRIP_MS / s.animations.speed);
+    // The native glass under the strip drops with it, clipped to the strip's
+    // place so it never shows behind the bar on its way down.
+    ipc.glassPlace(stripRect, Math.round(strip.cardW * 0.09), "strip", [stripX - 2, stripTop, strip.w + 4, strip.h + 2]);
+    ipc.glassSlide(0, 0, dur, "strip", [0, off]);
+    S.stripAnimTil = performance.now() + dur + 30;
+    sendHit();
+    const el = stripEl.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.transform = `translate3d(0, ${off}px, 0)`;
+      void el.offsetHeight;
+      el.style.transition = `transform ${dur}ms cubic-bezier(.2,.8,.2,1)`;
+      el.style.transform = "none";
+    }
+  };
+  const dropRef = useRef(dropStrip);
+  dropRef.current = dropStrip;
+  useLayoutEffect(() => {
+    if (stripOpen && S.stripOpen) dropRef.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stripOpen]);
+  const closeStrip = () => {
+    if (!S.stripOpen) return;
+    S.stripOpen = false;
+    const off = -(strip.h + 6);
+    const dur = reduce ? 0 : Math.round((STRIP_MS * 0.8) / s.animations.speed);
+    ipc.glassSlide(0, off, dur, "strip");
+    const el = stripEl.current;
+    if (el) {
+      el.style.transition = `transform ${dur}ms cubic-bezier(.4,0,.6,1)`;
+      el.style.transform = `translate3d(0, ${off}px, 0)`;
+    }
+    window.setTimeout(() => {
+      if (S.stripOpen) return;
+      setStripOpen(false);
+      sendHit();
+    }, dur + 10);
+  };
+  const pick = (i: number) => {
+    closeStrip();
+    S.holds.delete("hover");
+    S.holds.delete("top");
+    ipc.desktopSwitch(i);
+    maybeHide();
+  };
+
   useEffect(() => {
-    ipc.place(0, 0, width, h);
-    ipc.hit([[0, 0, width, h]]);
-    ipc.reserve("top", h);
-  }, [width, h]);
+    ipc.place(0, 0, width, winH);
+    ipc.reserve("top", h); // registers for full-screen notices only (no space)
+    ipc.dockArea(0, 0, width, h);
+    sendHit();
+    watchEdges();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width, h, winH]);
+  useEffect(() => {
+    watchEdges();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.topbarDelayMs, r.desktopsDelayMs, r.dockDelayMs]);
+  useEffect(() => {
+    apply();
+    if (!S.popupOpen) maybeHide();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popup.open]);
+  // Latest handlers, for listeners subscribed once.
+  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r });
+  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r };
+  useEffect(() => {
+    const set = (c: boolean) => {
+      S.covered = c;
+      if (!c) S.holds.clear();
+      F.current.apply();
+      F.current.barGlass();
+      F.current.watchEdges();
+    };
+    // The event is newer than the reply if it arrives first.
+    let heard = false;
+    ipc.dockCovered().then((c) => heard || set(c));
+    const uns = [
+      onOwn<boolean>("dock-covered", (c) => ((heard = true), set(c))),
+      onOwn<string>("edge-hit", (id) => {
+        clearTimeout(S.hideTimer);
+        if (id === "top") S.holds.add("top");
+        else if (id === "bottom") S.holds.add("bottom");
+        else if (id === "centre") {
+          S.holds.add("top");
+          F.current.openStrip();
+        }
+        F.current.apply();
+      }),
+      onOwn<string>("edge-left", (id) => {
+        if (id === "bottom" && S.dockActive) return; // stays while the dock is out
+        if (id === "centre") return;
+        if (id === "top") S.holds.delete("top");
+        if (id === "bottom") S.holds.delete("bottom");
+        F.current.maybeHide();
+      }),
+      on<{ mon: number; revealed: boolean; active: boolean }>("dock-hold", (d) => {
+        if (d.mon !== monIndex) return;
+        S.dockActive = d.active;
+        if (d.revealed) {
+          clearTimeout(S.hideTimer);
+          S.holds.add("bottom");
+          F.current.apply();
+        } else if (!d.active && S.holds.has("bottom")) {
+          S.holds.delete("bottom");
+          F.current.maybeHide();
+        }
+      }),
+    ];
+    // Over the bar: stay. Resting at the very top of its quiet middle: the strip.
+    const move = (e: PointerEvent) => {
+      clearTimeout(S.hideTimer);
+      if (S.covered) S.holds.add("hover");
+      const [a, b] = F.current.centre();
+      const atTop = e.clientY <= 1.5 && e.clientX >= a && e.clientX <= b;
+      if (atTop && !S.centreTimer && !S.stripOpen) S.centreTimer = window.setTimeout(() => ((S.centreTimer = 0), F.current.openStrip()), F.current.r.desktopsDelayMs);
+      else if (!atTop && S.centreTimer) {
+        clearTimeout(S.centreTimer);
+        S.centreTimer = 0;
+      }
+    };
+    const leave = () => {
+      clearTimeout(S.centreTimer);
+      S.centreTimer = 0;
+      if (performance.now() < S.stripAnimTil) return; // the region changing, not the pointer
+      F.current.maybeHide(S.stripOpen ? 250 : F.current.r.hideDelayMs);
+    };
+    window.addEventListener("pointermove", move);
+    document.documentElement.addEventListener("pointerleave", leave);
+    window.addEventListener("blur", leave);
+    return () => {
+      for (const u of uns) void u.then((f) => f());
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      window.removeEventListener("blur", leave);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monIndex]);
+  useEffect(
+    () => () => {
+      for (const id of ["top", "centre", "bottom"]) ipc.edgeWatch(id, null);
+    },
+    [],
+  );
+  // Native glass for the strip: same look as the dock.
+  useEffect(() => {
+    const tint = (dark ? s.dock.tintDark : s.dock.tintLight).split(",").map((v) => Number(v.trim()));
+    ipc.glassStyle([tint[0], tint[1], tint[2], Math.max(0.35, s.dock.opacity)], dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1], s.dock.blur, "strip");
+    if (!S.stripOpen) ipc.glassSlide(0, -(strip.h + 6), 0, "strip");
+    // Over a window the bar gets frosted glass of its own (its text is white).
+    ipc.glassStyle([28, 28, 30, 0.5], [255, 255, 255, 0], s.dock.blur, "bar");
+  }, [dark, s.dock.tintDark, s.dock.tintLight, s.dock.opacity, s.dock.blur, strip.h]);
 
   // The app name follows the foreground window; our own windows don't count.
   const lastName = useRef("File Explorer");
@@ -154,8 +437,9 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
   });
 
   const mode = t.mode;
-  return (
+  const bar = (
     <div
+      ref={barEl}
       className="fixed inset-x-0 top-0 flex select-none items-center text-white"
       style={{
         height: h,
@@ -182,12 +466,28 @@ function Bar({ s, width, height }: { s: Settings; width: number; height: number 
         </>
       ) : (
         <>
-          <div className="flex items-center">{left}</div>
+          <div className="flex items-center" ref={(el) => void (el && (leftEnd.current = el.getBoundingClientRect().right))}>
+            {left}
+          </div>
           <div className="flex-1" />
-          <div className="flex items-center">{right}</div>
+          <div className="flex items-center" ref={(el) => void (el && (rightStart.current = el.getBoundingClientRect().left))}>
+            {right}
+          </div>
         </>
       )}
     </div>
+  );
+  return (
+    <>
+      {bar}
+      {desktops && (stripOpen || S.stripOpen) && (
+        <div className="fixed overflow-hidden" style={{ left: stripX, top: stripTop, width: strip.w, height: strip.h }}>
+          <div ref={stripEl} style={{ transform: `translate3d(0, ${-(strip.h + 6)}px, 0)` }}>
+            <DesktopStrip state={desktops} apps={apps} width={width} open={stripOpen} dark={dark} onPick={pick} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

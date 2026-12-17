@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod audio;
+pub mod desktops;
 pub mod net;
 pub mod power;
 pub mod recycle;

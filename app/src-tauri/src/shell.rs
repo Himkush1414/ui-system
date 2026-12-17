@@ -35,6 +35,7 @@ pub fn close_all(app: &AppHandle) {
         if KINDS.iter().chain(["popup"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
             crate::dockcover::forget(&label);
             crate::glass::forget(&w);
+            crate::edges::forget(w.label());
             let _ = w.destroy();
         }
     }
@@ -58,6 +59,7 @@ pub fn ensure(app: &AppHandle) {
         if is_shell && !wanted.contains(&label) && !wanted_popup {
             crate::dockcover::forget(&label);
             crate::glass::forget(&w);
+            crate::edges::forget(w.label());
             let _ = w.destroy();
         }
     }
