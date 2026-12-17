@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
-import { FloatControls, FloatFrame, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
+import { FloatControls, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
 import { usePrivacy } from "../lib/shellHooks";
 import { applyCssVars, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
@@ -246,7 +246,15 @@ export default function Popup() {
     <div
       ref={box}
       className={`absolute left-0 top-0 select-none ${dark ? "text-white/90" : "text-black/85"}`}
-      style={{ width: "max-content", background: fill, fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1) }}
+      style={{
+        width: "max-content",
+        // A glass box: the system's blur behind (inside the window only), the
+        // fill, a sheen across the top and a bright inner edge.
+        background: FLOAT ? fill : `linear-gradient(180deg, rgba(255,255,255,${dark ? 0.07 : 0.22}) 0%, rgba(255,255,255,0) 34%), ${fill}`,
+        boxShadow: FLOAT ? undefined : `inset 0 1px 0 rgba(255,255,255,${dark ? 0.2 : 0.6}), inset 0 0 0 1px rgba(255,255,255,${dark ? 0.07 : 0.25})`,
+        borderRadius: FLOAT ? undefined : 8,
+        fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1),
+      }}
     >
       {confirm ? (
         <Confirm
@@ -259,19 +267,13 @@ export default function Popup() {
           }}
         />
       ) : p.kind === "volume" ? (
-        <FloatFrame dark={dark} onClose={close} text>
-          <SoundPanel dark={dark} onRun={(a) => (run(a), close())} />
-        </FloatFrame>
+        <SoundPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "network" ? (
-        <FloatFrame dark={dark} onClose={close} text>
-          <NetworkPanel dark={dark} onRun={(a) => (run(a), close())} />
-        </FloatFrame>
+        <NetworkPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "bluetooth" ? (
-        <FloatFrame dark={dark} onClose={close} text>
-          <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
-        </FloatFrame>
+        <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "notifications" ? (
-        <NotificationsPanel dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
+        <NotificationsPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "controls" ? (
         <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : p.kind === "privacy" ? (

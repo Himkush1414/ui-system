@@ -33,6 +33,19 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
   );
 }
 
+/** A glass icon: a small lens of light over the box's blur. On: the accent
+ *  colour seen through the same glass. Drawn in the page (the box's own blur is
+ *  the system's; nothing outside the box is blurred). */
+export function glassIcon(on: boolean) {
+  return {
+    color: on ? "#fff" : undefined,
+    background: on
+      ? "linear-gradient(180deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,0) 55%), var(--uis-accent)"
+      : "linear-gradient(180deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.08) 55%, rgba(255,255,255,.14) 100%)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.12), 0 0 0 .5px rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.22)",
+  } as const;
+}
+
 /** Round icon button: accent when on, glass when off. */
 function Circle({ on, children, onClick, label, size = 28 }: { on: boolean; children: ReactNode; onClick?: () => void; label: string; size?: number }) {
   return (
@@ -41,9 +54,8 @@ function Circle({ on, children, onClick, label, size = 28 }: { on: boolean; chil
       aria-label={label}
       aria-pressed={on}
       onClick={onClick}
-      data-glass={size / 2}
-      className={`flex shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 ${on ? "text-white" : "bg-white/[.16]"}`}
-      style={{ width: size, height: size, background: on ? "var(--uis-accent)" : undefined }}
+      className="flex shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150"
+      style={{ width: size, height: size, ...glassIcon(on) }}
     >
       {children}
     </button>

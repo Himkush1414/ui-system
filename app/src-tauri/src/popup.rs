@@ -61,7 +61,8 @@ pub fn windows_build() -> u32 {
 
 /// Popups that float with no box: each item is its own piece of glass on a
 /// transparent window (no system backdrop, no window shadow); see glass_items.
-pub const FLOAT_KINDS: &[&str] = &["controls", "volume", "network", "bluetooth", "notifications"];
+/// Only the Controls (four circles). Every other popup is a rounded glass box.
+pub const FLOAT_KINDS: &[&str] = &["controls"];
 
 pub fn ensure(app: &AppHandle, m: &monitors::Monitor) {
     ensure_float(app, m);

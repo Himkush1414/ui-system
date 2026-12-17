@@ -12,6 +12,7 @@ import { useIcon } from "../../lib/icons";
 import { useAudio, useNet, volumeWaves } from "../../lib/shellHooks";
 import { DEFAULTS, useLive } from "../../lib/settings";
 import { GlassSlider } from "./GlassSlider";
+import { glassIcon } from "./Panels";
 import type { Action } from "./menu";
 import {
   Balance, Bell, Bluetooth, Calculator, Captions, Cast, Clipboard, Filters, Keyboard, Lock, Magnifier, Mic, Minus, Mirror, Moon,
@@ -366,23 +367,23 @@ export function PrivacyPanel({ dark, onRun, state }: Props & { state: PrivacySta
 
 /** The bell: Windows keeps notifications to its own notification center (apps
  *  cannot read them unless packaged with that permission), so this opens it,
- *  with the related switches beside it. */
-export function NotificationsPanel({ dark, onRun, onClose }: Props & { onClose: () => void }) {
+ *  with its settings beside it. A glass box like the other popups. */
+export function NotificationsPanel({ dark, onRun }: Props) {
   const rows: [ReactNode, string, Action][] = [
-    [<Bell size={17} />, "Notification Center", sys("notifications")],
-    [<Moon size={16} />, "Do Not Disturb and Notification Settings…", page("ms-settings:notifications")],
+    [<Bell size={16} />, "Notification Center", sys("notifications")],
+    [<Moon size={15} />, "Do Not Disturb and Notification Settings…", page("ms-settings:notifications")],
   ];
   return (
-    <FloatFrame dark={dark} onClose={onClose} text width={270}>
-      <div className="px-[4px] pb-[6px] text-[13px] font-semibold">Notifications</div>
+    <div className="w-[300px] px-[6px] pb-[6px] pt-[10px]">
+      <div className="px-[8px] pb-[6px] font-semibold">Notifications</div>
       {rows.map(([icon, label, act]) => (
-        <button key={label} type="button" onClick={() => onRun(act)} className="flex w-full items-center gap-[10px] rounded-[10px] px-[4px] py-[5px] text-left outline-none hover:bg-white/[.08]">
-          <span data-glass={16} className="flex size-[32px] shrink-0 items-center justify-center rounded-full">
+        <button key={label} type="button" onClick={() => onRun(act)} className={`flex w-full items-center gap-[10px] rounded-[8px] px-[8px] py-[5px] text-left outline-none ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
+          <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
             {icon}
           </span>
-          <span className="text-[13px]">{label}</span>
+          <span>{label}</span>
         </button>
       ))}
-    </FloatFrame>
+    </div>
   );
 }
