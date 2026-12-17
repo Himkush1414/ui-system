@@ -18,7 +18,12 @@ export const DEFAULTS = {
     showSeparator: true,
     showTrash: true,
     blur: 24,
+    /** Glass: 0 ultraclear .. 1 fully tinted (the tint's opacity). */
     opacity: 0.4,
+    /** Light caught by the slab's edges, 0-1. */
+    edge: 0.6,
+    /** Reflection across the glass, 0-1. */
+    reflection: 0.55,
     radius: 0.4,
     gap: 0.3,
     padding: 0.27,

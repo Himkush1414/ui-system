@@ -411,9 +411,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const tint = dark ? settings.dock.tintDark : settings.dock.tintLight;
   useEffect(() => {
     const [r, gr, b] = tint.split(",").map((v) => Number(v.trim()));
-    const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1];
-    ipc.glassStyle([r, gr, b, settings.dock.opacity], stroke, settings.dock.blur);
-  }, [tint, dark, settings.dock.opacity, settings.dock.blur]);
+    const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.10 + 0.14 * settings.dock.edge] : [0, 0, 0, 0.1];
+    ipc.glassStyle([r, gr, b, settings.dock.opacity], stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection);
+  }, [tint, dark, settings.dock.opacity, settings.dock.blur, settings.dock.edge, settings.dock.reflection]);
   useEffect(() => () => void (lastGlass.current = ""), []);
 
   // ---------------------------------------------------------------- frame

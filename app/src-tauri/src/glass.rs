@@ -70,6 +70,27 @@ struct Glass {
     stroke: ShapeVisual,
     stroke_geom: CompositionRoundedRectangleGeometry,
     stroke_brush: CompositionColorBrush,
+    /// Reflection: light across the top of the slab and a faint caustic along
+    /// the bottom, where light bends through the thickness of the glass.
+    sheen: [CompositionColorGradientStop; 4],
+    /// Bright inner rim, the light caught by the slab's edges.
+    rim_geom: CompositionRoundedRectangleGeometry,
+    rim: [CompositionColorGradientStop; 3],
+}
+
+const WHITE0: Color = Color { R: 255, G: 255, B: 255, A: 0 };
+
+fn gradient(c: &Compositor, stops: &[f32]) -> windows::core::Result<(CompositionLinearGradientBrush, Vec<CompositionColorGradientStop>)> {
+    let b = c.CreateLinearGradientBrush()?;
+    b.SetStartPoint(Vector2 { x: 0.0, y: 0.0 })?;
+    b.SetEndPoint(Vector2 { x: 0.0, y: 1.0 })?;
+    let mut out = Vec::new();
+    for &o in stops {
+        let st = c.CreateColorGradientStopWithOffsetAndColor(o, WHITE0)?;
+        b.ColorStops()?.Append(&st)?;
+        out.push(st);
+    }
+    Ok((b, out))
 }
 
 fn start() -> &'static Q {
@@ -173,6 +194,11 @@ impl State {
             tint.SetBrush(&tint_brush)?;
             glass.Children()?.InsertAtTop(&blur)?;
             glass.Children()?.InsertAtTop(&tint)?;
+            let (sheen_brush, sheen) = gradient(c, &[0.0, 0.22, 0.62, 1.0])?;
+            let sheen_v = c.CreateSpriteVisual()?;
+            sheen_v.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            sheen_v.SetBrush(&sheen_brush)?;
+            glass.Children()?.InsertAtTop(&sheen_v)?;
             root.Children()?.InsertAtTop(&glass)?;
 
             let stroke = c.CreateShapeVisual()?;
@@ -182,9 +208,17 @@ impl State {
             shape.SetStrokeBrush(&stroke_brush)?;
             shape.SetStrokeThickness(1.0)?;
             stroke.Shapes()?.Append(&shape)?;
+            let rim_geom = c.CreateRoundedRectangleGeometry()?;
+            let rim_shape = c.CreateSpriteShapeWithGeometry(&rim_geom)?;
+            let (rim_brush, rim) = gradient(c, &[0.0, 0.5, 1.0])?;
+            rim_shape.SetStrokeBrush(&rim_brush)?;
+            rim_shape.SetStrokeThickness(1.25)?;
+            stroke.Shapes()?.Append(&rim_shape)?;
             root.Children()?.InsertAtTop(&stroke)?;
 
-            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush });
+            let four = |v: Vec<CompositionColorGradientStop>| -> [CompositionColorGradientStop; 4] { v.try_into().ok().unwrap() };
+            let three = |v: Vec<CompositionColorGradientStop>| -> [CompositionColorGradientStop; 3] { v.try_into().ok().unwrap() };
+            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush, sheen: four(sheen), rim_geom, rim: three(rim) });
         }
         Ok(win.panels.get_mut(id).unwrap())
     }
@@ -204,12 +238,22 @@ impl Glass {
         self.stroke_geom.SetOffset(Vector2 { x: 0.5, y: 0.5 })?;
         self.stroke_geom.SetSize(Vector2 { x: (w - 1.0).max(0.0), y: (h - 1.0).max(0.0) })?;
         self.stroke_geom.SetCornerRadius(Vector2 { x: (r - 0.5).max(0.0), y: (r - 0.5).max(0.0) })?;
+        // The rim runs just inside the hairline.
+        let i = 1.6;
+        self.rim_geom.SetOffset(Vector2 { x: i, y: i })?;
+        self.rim_geom.SetSize(Vector2 { x: (w - 2.0 * i).max(0.0), y: (h - 2.0 * i).max(0.0) })?;
+        self.rim_geom.SetCornerRadius(Vector2 { x: (r - i).max(0.0), y: (r - i).max(0.0) })?;
         Ok(())
     }
 }
 
 fn scale_of(window: &tauri::WebviewWindow) -> f64 {
-    crate::shell::monitor_index(window.label()).and_then(crate::monitors::by_index).map(|m| m.scale).unwrap_or(1.0)
+    // Shell windows: their monitor's scale. Others (Settings): the window's own.
+    crate::shell::monitor_index(window.label())
+        .and_then(crate::monitors::by_index)
+        .map(|m| m.scale)
+        .or_else(|| window.scale_factor().ok())
+        .unwrap_or(1.0)
 }
 
 fn hwnd_of(window: &tauri::WebviewWindow) -> Result<isize, String> {
@@ -249,14 +293,35 @@ pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f
 /// sharp pixels of other windows), so the Blur setting fades that frosted
 /// backdrop in over the clear view: 0 is clear glass, 24 (the default) fully frosted.
 #[tauri::command]
-pub async fn glass_style(window: tauri::WebviewWindow, tint: [f32; 4], stroke: [f32; 4], blur: f32, panel: Option<String>) -> Result<(), String> {
+///
+/// `edge` (0-1) is how much light the slab's edges catch (a bright inner rim,
+/// strongest at the top); `reflection` (0-1) the sheen across the top and the
+/// faint caustic along the bottom. Both default to 0 (flat glass).
+pub async fn glass_style(
+    window: tauri::WebviewWindow,
+    tint: [f32; 4],
+    stroke: [f32; 4],
+    blur: f32,
+    panel: Option<String>,
+    edge: Option<f32>,
+    reflection: Option<f32>,
+) -> Result<(), String> {
     let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
+    let e = edge.unwrap_or(0.0).clamp(0.0, 1.0);
+    let rf = reflection.unwrap_or(0.0).clamp(0.0, 1.0);
+    let white = |a: f32| rgba([255.0, 255.0, 255.0, a]);
     run(move |st| {
         if let Ok(g) = st.panel(h, &panel) {
             let _ = g.tint_brush.SetColor(rgba(tint));
             let _ = g.stroke_brush.SetColor(rgba(stroke));
             let _ = g.blur.SetOpacity((blur / 24.0).clamp(0.0, 1.0));
+            for (s, a) in g.sheen.iter().zip([0.30 * rf, 0.07 * rf, 0.0, 0.10 * rf]) {
+                let _ = s.SetColor(white(a));
+            }
+            for (s, a) in g.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
+                let _ = s.SetColor(white(a));
+            }
         }
     });
     Ok(())
