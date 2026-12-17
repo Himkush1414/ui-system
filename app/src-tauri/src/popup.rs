@@ -140,7 +140,10 @@ pub fn popup_take(window: WebviewWindow) -> Option<PopupOpen> {
 /// The popup view has laid itself out: place it (CSS px relative to its monitor)
 /// and give it focus so keys work and a click elsewhere closes it.
 #[tauri::command]
-pub fn popup_show(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, dark: bool) -> Result<(), String> {
+pub fn popup_show(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, dark: bool, activate: Option<bool>) -> Result<(), String> {
+    // A panel that comes out on its own (the right edge) must not take the
+    // keyboard from the app the person is typing in.
+    let activate = activate.unwrap_or(true);
     let m = monitors::by_index(shell::monitor_index(window.label()).ok_or("not a popup")?).ok_or("monitor gone")?;
     let hw = shell::hwnd(&window).ok_or("no hwnd")?;
     let s = m.scale;
@@ -153,12 +156,16 @@ pub fn popup_show(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, dark: b
             m.y + (y * s).round() as i32,
             (w * s).round() as i32,
             (h * s).round() as i32,
-            SWP_SHOWWINDOW,
+            if activate { SWP_SHOWWINDOW } else { SWP_SHOWWINDOW | SWP_NOACTIVATE },
         )
         .map_err(|e| e.to_string())?;
-        let _ = SetForegroundWindow(hw);
+        if activate {
+            let _ = SetForegroundWindow(hw);
+        }
     }
-    let _ = window.set_focus();
+    if activate {
+        let _ = window.set_focus();
+    }
     Ok(())
 }
 

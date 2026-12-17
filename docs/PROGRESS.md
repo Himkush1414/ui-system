@@ -130,9 +130,18 @@ A. Chrome/Brave dock popup: done. For browsers (Chrome, Brave, Edge, Chromium,
      titles; cycling logic (src/lib/cycle.ts) visits every window and comes back.
    * Not tested by click on real browser windows (you were using Brave; real profile
      names may not go into screenshots).
-B. Right edge panel (Notification Center): rest ~0.4 s at the right edge -> glass panel
-   with notifications, calendar, widgets; moving away closes. Not while a mouse button
-   is held or in fullscreen; Settings: delay, Off; disabled when the dock is on the right.
+B. Right edge panel (Notification Center): done. Rest 0.4 s (Settings > Top Bar:
+   on/off and 0.1-1.5 s) on the right edge, between the bar and 56 px above the bottom
+   (corners left free for hot corners) -> a glass box against the edge below the bar:
+   time and date with London / New York / Tokyo, Notifications (Windows' own list and
+   its settings: unpackaged apps cannot read notifications), a month calendar (locale's
+   first weekday, today marked, previous / next / Today), Now Playing. It comes out
+   without taking the keyboard from the app in front; moving away closes it (0.28 s
+   grace). Not while a mouse button is held (edges.rs `free_hands`), not over a
+   fullscreen app, off when the dock is on the right.
+   * Tested: rest at the edge opens it (screenshot); moving away closes it.
+   * Not tested: holding a mouse button at the edge and a fullscreen app (both would
+     need input into your own windows).
 C. Grab to switch desktops (empty desktop only): hold left/right still ~0.35 s ->
    grabbing hand; drag left/right switches. Quick right click = normal menu, quick left
    click/immediate drag = normal. No menu after a long press. Cursor always restored,

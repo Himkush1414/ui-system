@@ -48,6 +48,25 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
 
   const desktops = useDesktops();
   const deskCount = desktops?.desktops.length ?? 1;
+
+  // Notification Center: rest at the right edge (not in its corners, not with
+  // a mouse button held, not over a fullscreen app, not when the dock lives on
+  // that edge) and the panel comes out.
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const un = onOwn<boolean>("fullscreen", setFullscreen);
+    return () => void un.then((f) => f());
+  }, []);
+  const rightOn = s.reveal.rightEdge && s.dock.position !== "right" && !fullscreen && height > 0;
+  useEffect(() => {
+    if (!rightOn) return void ipc.edgeWatch("right", null);
+    ipc.edgeWatch("right", [width - 2, h + 8, 2, Math.max(40, height - h - 56)], s.reveal.rightEdgeMs, true);
+    const un = onOwn<string>("edge-hit", (id) => id === "right" && void ipc.popupOpen("notification-center", [width - 1, 0, 1, h], null));
+    return () => {
+      void un.then((f) => f());
+      ipc.edgeWatch("right", null);
+    };
+  }, [rightOn, width, height, h, s.reveal.rightEdgeMs]);
   const strip = stripGeometry(width, deskCount);
   const stripTop = h + s.topbar.dropdown.gap; // the same clear gap as every drop-down
   const stripX = Math.round((width - strip.w) / 2);
@@ -277,6 +296,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const uns = [
       onOwn<boolean>("dock-covered", (c) => ((heard = true), set(c))),
       onOwn<string>("edge-hit", (id) => {
+        if (id === "right") return; // the Notification Center (below)
         clearTimeout(S.hideTimer);
         if (id === "top") S.holds.add("top");
         else if (id === "bottom") S.holds.add("bottom");
@@ -287,6 +307,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         F.current.apply();
       }),
       onOwn<string>("edge-left", (id) => {
+        if (id === "right") return;
         if (id === "bottom" && S.dockActive) return; // stays while the dock is out
         if (id === "centre") return;
         if (id === "top") S.holds.delete("top");

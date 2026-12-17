@@ -7,6 +7,7 @@ import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, typ
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { FloatControls, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
+import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
 import { applyCssVars, DEFAULTS, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
@@ -203,12 +204,25 @@ export default function Popup() {
     ipc.popupTake().then(show);
     const blur = () => close();
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    // The right-edge panel goes when the cursor moves away from it (a short
+    // grace so a quick wobble past its edge does not close it).
+    let leaveT = 0;
+    const leave = () => {
+      if (openRef.current?.kind !== "notification-center") return;
+      leaveT = window.setTimeout(close, 280);
+    };
+    const enter = () => window.clearTimeout(leaveT);
     window.addEventListener("blur", blur);
     window.addEventListener("keydown", key);
+    document.documentElement.addEventListener("pointerleave", leave);
+    document.documentElement.addEventListener("pointerenter", enter);
     return () => {
       un.then((f) => f());
+      window.clearTimeout(leaveT);
       window.removeEventListener("blur", blur);
       window.removeEventListener("keydown", key);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      document.documentElement.removeEventListener("pointerenter", enter);
     };
   }, [close]);
 
@@ -250,6 +264,11 @@ export default function Popup() {
       if (side === "left") [x, y] = [ax + aw + g, ay];
       else if (side === "right") [x, y] = [ax - w - g, ay];
       else [x, y] = [ax, ay - h - g];
+    } else if (cur.kind === "notification-center") {
+      // Against the right edge, below the bar. The window's clear margin runs
+      // past the screen edge, so the resting cursor is already inside it.
+      x = mw - w - gap;
+      y = ay + ah + gap;
     } else {
       // Below the top bar with a clear gap, left edge on the opener.
       x = ax;
@@ -257,7 +276,8 @@ export default function Popup() {
     }
     x = Math.max(gap, Math.min(mw - w - gap, x));
     y = Math.max(gap, Math.min(mh - h - gap, y));
-    ipc.popupShow(x - BOX_PAD, y - BOX_PAD, w + 2 * BOX_PAD, h + 2 * BOX_PAD, dark);
+    // Out on its own (right edge): shown without taking the keyboard.
+    ipc.popupShow(x - BOX_PAD, y - BOX_PAD, w + 2 * BOX_PAD, h + 2 * BOX_PAD, dark, cur.kind !== "notification-center");
   }, []);
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -344,6 +364,8 @@ export default function Popup() {
         <NotificationsPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "privacy" ? (
         <PrivacyPanel dark={dark} state={privacy} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "notification-center" ? (
+        <NotificationCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "control-center" ? (
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : (
