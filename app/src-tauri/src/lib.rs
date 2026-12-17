@@ -194,17 +194,18 @@ pub fn open_settings(app: &tauri::AppHandle) {
         return;
     }
     // DESIGN_SPEC §7: 760 × 760, our own traffic lights, rounded corners.
-    // Transparent over Windows' own acrylic (a real DWM blur of what is behind);
-    // the page adds the tint, edge light and reflection.
+    // A clear window; the page lays our native glass (glass.rs: real blur of
+    // what is behind, tint, edge light, reflection, soft shadow, 22 px curve)
+    // inside an 18 px margin that holds the shadow. Windows' acrylic and
+    // rounding would cap the curve at 8 px, so both are off.
     let bg = tauri::window::Color(0, 0, 0, 0);
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
         .title("UI System")
-        .inner_size(760.0, 760.0)
-        .min_inner_size(720.0, 560.0)
+        .inner_size(760.0 + 36.0, 760.0 + 36.0)
+        .min_inner_size(720.0 + 36.0, 560.0 + 36.0)
         .decorations(false)
-        .shadow(true)
+        .shadow(false)
         .transparent(true)
-        .effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build())
         .background_color(bg)
         .center()
         .build()
@@ -212,7 +213,7 @@ pub fn open_settings(app: &tauri::AppHandle) {
         Ok(w) => {
             if let Some(h) = shell::hwnd(&w) {
                 use windows::Win32::Graphics::Dwm::*;
-                let pref = DWMWCP_ROUND;
+                let pref = DWMWCP_DONOTROUND;
                 unsafe {
                     let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const _ as _, 4);
                 }

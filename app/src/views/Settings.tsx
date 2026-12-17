@@ -6,7 +6,7 @@
 // follow live. Changes to a pack are stored as `overrides`, so switching packs
 // or resetting never loses the pack itself.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { ipc, on, type PackInfo, type SafetyState } from "../lib/ipc";
@@ -26,6 +26,21 @@ const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
   { id: "motion", label: "Animations", color: "#FF375F", glyph: <path d="M3 14c3 0 3-8 7-8s4 8 7 8v2c-4 0-4-8-7-8s-3 8-7 8v-2Z" /> },
   { id: "about", label: "About", color: "#64D2FF", glyph: <path d="M9 9h2v6H9zm0-4h2v2H9z" /> },
 ];
+
+const FRAME_MARGIN = 18;
+const FRAME_RADIUS = 22;
+
+/** Words each page answers to in the sidebar search. */
+const KEYWORDS: Record<Page, string> = {
+  general: "on off start login startup safety files uninstall dark light restore",
+  packs: "theme pack look wallpaper style",
+  dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
+  topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
+  topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
+  appearance: "accent colour color text size scale dark light transparency",
+  motion: "animations speed motion reduce",
+  about: "version uninstall about logo",
+};
 
 const ACCENTS = [
   ["Blue", "#0A84FF"], ["Purple", "#BF5AF2"], ["Pink", "#FF375F"], ["Red", "#FF453A"],
@@ -68,6 +83,16 @@ export default function Settings() {
   const live = useLive();
   const safety = useSafety();
   const [page, setPage] = useState<Page>("general");
+  const [query, setQuery] = useState("");
+  const frame = useRef<HTMLDivElement>(null);
+  const [maxed, setMaxed] = useState(false);
+  useEffect(() => {
+    const w = getCurrentWindow();
+    const check = () => void w.isMaximized().then(setMaxed);
+    check();
+    const un = w.onResized(check);
+    return () => void un.then((f) => f());
+  }, []);
 
   useEffect(() => {
     if (live) applyCssVars(live.settings);
@@ -84,31 +109,80 @@ export default function Settings() {
     return () => m.removeEventListener("change", f);
   }, [live]);
 
-  if (!live) return null;
   const dark = document.documentElement.dataset.theme !== "light";
+  // The window is native glass (glass.rs, like the dock): the real blur of what
+  // is behind, the dock's tint a little stronger (at least 62 %) so text stays
+  // readable, edge light, reflection and a soft shadow, with a 22 px corner
+  // curve (Windows' own acrylic windows only get 8 px). Maximized: square.
+  const M = maxed ? 0 : FRAME_MARGIN;
+  const R = maxed ? 0 : FRAME_RADIUS;
+  const d = live?.settings.dock;
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el || !d) return;
+    const sync = () => {
+      const r = el.getBoundingClientRect();
+      const [tr, tg, tb] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
+      const base = dark ? [30, 30, 33] : [242, 242, 246];
+      const mix = (i: number) => Math.round(base[i] * 0.6 + [tr, tg, tb][i] * 0.4);
+      const alpha = Math.max(0.62, Math.min(0.94, d.opacity + 0.35));
+      void ipc.glassItems(
+        [{ x: r.left, y: r.top, w: r.width, h: r.height, r: R }],
+        { tint: [mix(0), mix(1), mix(2), alpha], stroke: dark ? [255, 255, 255, 0.14] : [255, 255, 255, 0.6], blur: 24, edge: d.edge, reflection: d.reflection, shadow: maxed ? 0 : 0.8 },
+        null,
+      );
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [d, dark, R, maxed]);
+
+  if (!live) return null;
   const t = dark ? DARK : LIGHT;
-  // The window is glass: Windows' acrylic blurs what is behind; over it the
-  // dock's tint, a little stronger (at least 62 %) so text stays readable, and
-  // the same edge light and reflection.
-  const d = live.settings.dock;
-  const [tr, tg, tb] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
-  const base = dark ? [30, 30, 33] : [242, 242, 246];
-  const mix = (i: number) => Math.round(base[i] * 0.6 + [tr, tg, tb][i] * 0.4);
-  const alpha = Math.max(0.62, Math.min(0.94, d.opacity + 0.35));
-  const glass = {
-    background: `linear-gradient(180deg, rgba(255,255,255,${0.09 * d.reflection}) 0%, rgba(255,255,255,0) 28%), rgba(${mix(0)},${mix(1)},${mix(2)},${alpha})`,
-    boxShadow: `inset 0 1px 0 rgba(255,255,255,${0.28 * d.edge}), inset 0 0 0 1px rgba(255,255,255,${0.07 * d.edge})`,
-  };
+  const q = query.trim().toLowerCase();
+  const pages = q ? PAGES.filter((p) => `${p.label} ${KEYWORDS[p.id]}`.toLowerCase().includes(q)) : PAGES;
 
   return (
-    <div className="flex h-full select-none text-[13px]" style={{ ...glass, color: t.text, fontSize: 13 * live.settings.appearance.textScale }}>
-      {/* Sidebar */}
-      <aside className="m-[8px] mr-0 flex w-[228px] shrink-0 flex-col rounded-[12px] p-[10px] pt-0" style={{ background: t.sidebar, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+    <div className="h-full" style={{ padding: M }} onPointerDown={(e) => e.target === e.currentTarget && resizeFrom(e)}>
+    <div ref={frame} className="flex h-full select-none overflow-hidden text-[13px]" style={{ borderRadius: R, color: t.text, fontSize: 13 * live.settings.appearance.textScale }}>
+      {/* Sidebar: a glass panel floating inside the window, concentric with it */}
+      <aside
+        className="m-[9px] mr-0 flex w-[228px] shrink-0 flex-col p-[10px] pt-0"
+        style={{
+          borderRadius: Math.max(8, R - 9),
+          background: `linear-gradient(180deg, ${dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.55)"} 0%, ${t.sidebar} 40%)`,
+          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.9)"}, inset 0 0 0 1px ${t.divider}, 0 4px 16px rgba(0,0,0,${dark ? 0.18 : 0.06})`,
+        }}
+      >
         <div className="flex h-[44px] shrink-0 items-center gap-[8px] pl-[6px]" data-tauri-drag-region>
           <TrafficLights />
         </div>
-        <nav className="mt-[4px] flex flex-col gap-[2px]">
-          {PAGES.map((p) => {
+        <label className="mb-[8px] flex h-[28px] shrink-0 items-center gap-[6px] rounded-[8px] px-[8px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+          <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke={t.secondary} strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <circle cx="8.5" cy="8.5" r="5.5" />
+            <path d="m13 13 4.5 4.5" />
+          </svg>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && pages[0]) setPage(pages[0].id);
+              if (e.key === "Escape") setQuery("");
+            }}
+            placeholder="Search"
+            aria-label="Search settings"
+            className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:opacity-60"
+            style={{ color: t.text }}
+          />
+        </label>
+        <nav className="flex min-h-0 flex-col gap-[2px] overflow-y-auto">
+          {pages.length === 0 && (
+            <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
+              No results
+            </div>
+          )}
+          {pages.map((p) => {
             const sel = p.id === page;
             return (
               <button
@@ -118,7 +192,7 @@ export default function Settings() {
                 className="flex h-[32px] items-center gap-[9px] rounded-[8px] px-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
                 style={{ background: sel ? "var(--uis-accent)" : undefined, color: sel ? "#fff" : undefined }}
               >
-                <span className="flex h-[20px] w-[20px] items-center justify-center rounded-[6px]" style={{ background: p.color }}>
+                <span className="flex h-[20px] w-[20px] items-center justify-center rounded-[6px]" style={{ background: `linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 60%), ${p.color}`, boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,.15)" }}>
                   <svg width="14" height="14" viewBox="0 0 20 20" fill="#fff">
                     {p.glyph}
                   </svg>
@@ -148,7 +222,18 @@ export default function Settings() {
         </div>
       </main>
     </div>
+    </div>
   );
+}
+
+/** The window's clear margin (room for the glass's shadow) resizes it. */
+function resizeFrom(e: React.PointerEvent) {
+  const el = e.currentTarget as HTMLElement;
+  const r = el.getBoundingClientRect();
+  const m = FRAME_MARGIN + 4;
+  const n = e.clientY < r.top + m, s = e.clientY > r.bottom - m, w = e.clientX < r.left + m, east = e.clientX > r.right - m;
+  const dir = n ? (w ? "NorthWest" : east ? "NorthEast" : "North") : s ? (w ? "SouthWest" : east ? "SouthEast" : "South") : w ? "West" : east ? "East" : null;
+  if (dir) void getCurrentWindow().startResizeDragging(dir as never);
 }
 
 // ------------------------------------------------------------------ chrome
@@ -561,23 +646,39 @@ function AboutPage({ t }: { t: Theme }) {
 
 type Theme = typeof DARK;
 const DARK = {
-  window: "transparent", sidebar: "rgba(255,255,255,.05)", card: "rgba(255,255,255,.075)", field: "rgba(255,255,255,.08)",
+  window: "transparent", sidebar: "rgba(255,255,255,.05)", card: "rgba(255,255,255,.075)", cardTop: "rgba(255,255,255,.11)", edge: "rgba(255,255,255,.14)", selected: "rgba(255,255,255,.2)", field: "rgba(255,255,255,.08)",
   divider: "rgba(255,255,255,.08)", text: "rgba(255,255,255,.92)", secondary: "rgba(255,255,255,.55)",
   switchOff: "rgba(255,255,255,.16)", knob: "#fff", button: "rgba(255,255,255,.14)",
 };
 const LIGHT: Theme = {
-  window: "transparent", sidebar: "rgba(255,255,255,.4)", card: "rgba(255,255,255,.66)", field: "rgba(0,0,0,.05)",
+  window: "transparent", sidebar: "rgba(255,255,255,.4)", card: "rgba(255,255,255,.66)", cardTop: "rgba(255,255,255,.85)", edge: "rgba(255,255,255,.9)", selected: "#fff", field: "rgba(0,0,0,.05)",
   divider: "rgba(0,0,0,.08)", text: "rgba(0,0,0,.88)", secondary: "rgba(0,0,0,.5)",
   switchOff: "rgba(0,0,0,.12)", knob: "#fff", button: "rgba(0,0,0,.06)",
 };
 
 function Header({ title, children, t }: { title: string; children: ReactNode; t: Theme }) {
+  const pg = PAGES.find((p) => p.label === title);
   return (
-    <div className="mb-[14px]">
-      <h1 className="text-[22px] font-bold">{title}</h1>
-      <p className="mt-[3px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
-        {children}
-      </p>
+    <div className="mb-[14px] flex items-start gap-[14px]">
+      {pg && (
+        <span
+          className="flex size-[44px] shrink-0 items-center justify-center rounded-[11px]"
+          style={{
+            background: `linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,0) 55%), ${pg.color}`,
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 0.5px rgba(0,0,0,.2), 0 3px 10px rgba(0,0,0,.22)",
+          }}
+        >
+          <svg width="28" height="28" viewBox="0 0 20 20" fill="#fff" aria-hidden>
+            {pg.glyph}
+          </svg>
+        </span>
+      )}
+      <div className="min-w-0">
+        <h1 className="text-[22px] font-bold leading-[1.2]">{title}</h1>
+        <p className="mt-[3px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
+          {children}
+        </p>
+      </div>
     </div>
   );
 }
@@ -640,6 +741,7 @@ function DropPreview({ s, dark }: { s: S; dark: boolean }) {
     <div className="relative h-[250px] overflow-hidden rounded-[12px]" style={{ background: "linear-gradient(135deg, #2b2d6e 0%, #8a3f7c 45%, #e0905e 100%)" }}>
       {/* shapes, so the blur shows */}
       <div className="absolute left-[38%] top-[34px] size-[120px] rounded-full" style={{ background: "#ffd166" }} />
+      <div className="absolute right-[60px] top-[44px] size-[64px] rounded-full" style={{ background: "#ef476f" }} />
       <div className="absolute right-[6%] top-[110px] h-[18px] w-[260px] -rotate-6 rounded-full" style={{ background: "#06d6a0" }} />
       <div className="absolute right-[24%] top-[40px] h-[150px] w-[10px] rotate-12 rounded-full" style={{ background: "#fff" }} />
       {/* the bar */}
@@ -747,7 +849,10 @@ function SectionTitle({ children, t }: { children: ReactNode; t: Theme }) {
 
 function Card({ children, t }: { children: ReactNode; t: Theme }) {
   return (
-    <div className="mt-[14px] overflow-hidden rounded-[12px] [&>*+*]:border-t" style={{ background: t.card, borderColor: t.divider }}>
+    <div
+      className="mt-[14px] overflow-hidden rounded-[13px] [&>*+*]:border-t"
+      style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, borderColor: t.divider, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}` }}
+    >
       {/* row dividers are inset; see Row */}
       {children}
     </div>
@@ -790,14 +895,14 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
 
 function Segmented<T extends string>({ value, options, onChange, t }: { value: T; options: [T, string][]; onChange: (v: T) => void; t: Theme }) {
   return (
-    <div className="flex shrink-0 rounded-[8px] p-[2px]" style={{ background: t.field }}>
+    <div className="flex shrink-0 rounded-[9px] p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
       {options.map(([v, label]) => (
         <button
           key={v}
           type="button"
           onClick={() => onChange(v)}
-          className="h-[24px] rounded-[6px] px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-          style={v === value ? { background: t.card, boxShadow: "0 1px 3px rgba(0,0,0,.2)" } : { color: t.secondary }}
+          className="h-[24px] rounded-[7px] px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+          style={v === value ? { background: t.selected, boxShadow: `inset 0 1px 0 ${t.edge}, 0 1px 3px rgba(0,0,0,.2)` } : { color: t.secondary }}
         >
           {label}
         </button>

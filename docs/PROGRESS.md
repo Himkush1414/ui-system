@@ -92,8 +92,16 @@ Where work stands, so it can resume after a pause ("continue").
      minimized; previews gone when the strip closes.
    * Windows can't: round the corners of a DWM thumbnail or move it with a CSS
      animation, so previews appear after the drop and leave before the lift, square.
-5. Settings redesign: correct curves, glass sidebar and cards, more icons, settings
-   for all of the above.
+5. Settings redesign: done. The window is our native glass (real blur, tint, edge
+   light, reflection, soft shadow) with a 22 px curve in a clear margin that resizes
+   it (Windows' acrylic is off: it caps corners at 8 px); maximized = square. Inset
+   glass sidebar (concentric 13 px) with a search field (page names + keywords);
+   44 px page icons in every header; cards and segmented controls with sheen, bright
+   top edge and concentric curves. Settings for the round's features: Dock (glass,
+   shadow, icon size), Top Right (drop-downs, controls, icons).
+   * Tested: screenshots of General and Top Right over the desktop.
+   * Not tested by click: the search field (you were using the PC; the test's safety
+     check refused to type), resizing from the margin.
 6. Quality: sharp up to 8K, smooth at the refresh rate; screenshot every screen,
    compare with research, fix; say what Windows cannot do.
 
