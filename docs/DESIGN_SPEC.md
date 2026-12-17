@@ -315,13 +315,16 @@ gradient, tinted by the accent colour).
 | Property | Video px | Relative | @1080 |
 |---|---|---|---|
 | Window | 323 × 326 | 39 vw × 70 vh | 760 × 760 (min 720 × 560) |
-| Outer radius | 10 | — | 24 |
-| Sidebar | 98 wide, inset 3 | 30 % of window | 228, inset 8, radius 16 |
+| Outer radius | 10 | — | 22 (our native glass; Windows' acrylic would cap it at 8) |
+| Frame | — | — | clear 18 px margin holds the glass's soft shadow and resizes the window; maximized: square, no margin |
+| Sidebar | 98 wide, inset 3 | 30 % of window | 228, inset 9, radius 13 (concentric), glass: top sheen, bright top edge, hairline, soft shadow |
+| Search | — | — | 28 high, radius 8, under the traffic lights; filters pages by name and keywords, Enter opens the first |
 | Sidebar row | 14 | — | 32 |
 | Sidebar icon | 7 | — | 20 squircle, colour-coded |
 | Selection | blue pill | — | accent, radius 8 |
-| Content card | radius 6 | — | radius 12, rows 48, inset dividers |
-| Header | centred icon + bold title + description | — | 48 px icon, 22 px/700 title |
+| Content card | radius 6 | — | radius 13, rows 48, inset dividers, top sheen, bright top edge, hairline |
+| Header | centred icon + bold title + description | — | 44 px page icon (radius 11, sheen, shadow) beside a 22 px/700 title |
+| Segmented | — | — | radius 9 outside, 7 inside (2 px padding) |
 | Traffic lights | 6 diameter at (12, 10) | — | ours: round close / minimize / maximize, 12 px, top-left |
 
 Dark surfaces: window `#1E1E20`, sidebar `#2A2A2D` at 92 %, cards `#2C2C2E`,
