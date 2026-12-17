@@ -94,6 +94,8 @@ export const ipc = {
   desktopsThumbs: (cards: [number, number, number, number][]) => invoke<boolean[]>("desktops_thumbs", { cards }),
   desktopSwitch: (index: number) => invoke("desktops_switch", { index }),
   desktopStep: (dir: number) => invoke("desktops_step", { dir }),
+  /** Grab the empty desktop to switch desktops: on with this hold time, or off (null removes the hook). */
+  grab: (holdMs: number | null) => invoke("grab_set", { holdMs }),
   /** Tell every view (the dock tells the top bar on its monitor when it is out). */
   broadcast: <T,>(event: string, payload: T) => emit(event, payload),
   /** Browser profile of each window (name and picture only; profiles.rs). */

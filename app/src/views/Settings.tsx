@@ -543,6 +543,15 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
           <Slider t={t} min={100} max={1500} step={50} value={s.reveal.rightEdgeMs} onChange={(v) => setOverride(["reveal", "rightEdgeMs"], v)} ends={["Soon", "1.5 s"]} />
         </Row>
       </Card>
+      <SectionTitle t={t}>Desktops</SectionTitle>
+      <Card t={t}>
+        <Row label="Grab the desktop to switch desktops" hint="On the empty desktop, hold the left or right button still, then drag left or right. Quick clicks and the right-click menu work as always." t={t}>
+          <Toggle value={s.gestures.grabDesktop} onChange={(v) => setOverride(["gestures", "grabDesktop"], v)} />
+        </Row>
+        <Row label="Hold before the hand appears" hint={`${(s.gestures.holdMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.gestures.grabDesktop}>
+          <Slider t={t} min={200} max={1000} step={50} value={s.gestures.holdMs} onChange={(v) => setOverride(["gestures", "holdMs"], v)} ends={["Short", "1 s"]} />
+        </Row>
+      </Card>
       <SectionTitle t={t}>Clock</SectionTitle>
       <Card t={t}>
         <Row label="Show the day of the week" t={t}>

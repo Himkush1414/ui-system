@@ -66,6 +66,7 @@ export const DEFAULTS = {
   animations: { style: "spring" as "spring" | "smooth" | "snappy", speed: 1, reduceMotion: false },
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },
   folders: { enabled: true, side: "right" as "right" | "left" },
+  gestures: { grabDesktop: true, holdMs: 350 },
 };
 
 export type Settings = typeof DEFAULTS;

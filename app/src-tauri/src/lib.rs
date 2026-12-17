@@ -8,6 +8,7 @@ pub mod dockcover;
 pub mod edges;
 pub mod profiles;
 pub mod glass;
+pub mod grab;
 pub mod hub;
 pub mod icons;
 pub mod monitors;
@@ -91,6 +92,15 @@ pub fn run() {
             }
             // Debug builds only: every view measures its frame times for the
             // given milliseconds and writes a summary to ui.log.
+            // Debug builds only: the desktop-grab gesture's dry run (my own test
+            // window stands in for the desktop; switches are only logged).
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-grab-dry-run") {
+                let on = args.get(i + 1).map(|v| v == "on").unwrap_or(true);
+                grab::DRY_RUN.store(on, std::sync::atomic::Ordering::SeqCst);
+                uis_restore::log::line("app", &format!("grab: dry run {}", if on { "on" } else { "off" }));
+                return;
+            }
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-frames") {
                 let ms: u64 = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(3000);
@@ -151,6 +161,7 @@ pub fn run() {
             system::desktops::desktops_state,
             system::desktops::desktops_of,
             system::desktops::desktops_walls,
+            grab::grab_set,
             system::desktops::desktops_thumbs,
             system::desktops::desktops_switch,
             system::desktops::desktops_step,
