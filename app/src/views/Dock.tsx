@@ -110,18 +110,32 @@ type Geo = {
   radius: number; M: number; sigma: number; zoneH: number; sepW: number; tipH: number;
 };
 
-function geometry(st: Settings, mon: ViewMonitor): Geo {
+/** Sum of the magnification curve over whole pitches: how many extra icon
+ *  widths the dock gains at full magnification, per unit of (M - 1). */
+function magnifyExtent(sigma: number) {
+  let e = 0;
+  for (let k = -Math.ceil(3.5 * sigma); k <= Math.ceil(3.5 * sigma); k++) e += Math.exp(-(k * k) / (2 * sigma * sigma));
+  return e;
+}
+
+function geometry(st: Settings, mon: ViewMonitor, icons: number, separators: number): Geo {
   const d = st.dock;
-  const s = Math.round(Math.min(160, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
+  const M = d.magnification.enabled ? d.magnification.scale : 1;
+  const mainLen = d.position === "bottom" ? mon.width : mon.height;
+  // Too many icons for the screen: shrink them so the dock, fully magnified,
+  // still fits with a small margin at both ends (side docks also clear the top bar).
+  const avail = mainLen - 16 - (d.position === "bottom" ? 0 : 2 * 32);
+  const perS = (icons + (M - 1) * magnifyExtent(d.magnification.range)) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
+  const fit = perS > 0 ? Math.floor(avail / perS) : 160;
+  const s = Math.round(Math.min(160, fit, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
   const pad = d.padding * s;
   const padBottom = Math.max(0.2 * s, 8);
   const dockH = s + pad + padBottom;
-  const M = d.magnification.enabled ? d.magnification.scale : 1;
   const margin = (d.edgeMarginVh / 100) * mon.height;
   const tipH = 28;
-  // Room above the dock for magnified icons and their tooltip, and for an icon
-  // dragged off the dock with its "Remove" label.
-  const head = Math.max(Math.max((M - 1) * s, d.bounce ? 0.45 * s : 0) + 0.3 * s + tipH + 12, 2.2 * s + tipH);
+  // Room above the dock: the glass grows with magnified icons, the tooltip sits
+  // above it, a bounce hops 0.4 s, and a dragged icon needs its "Remove" label.
+  const head = Math.max((M - 1) * s + 0.3 * s + tipH + 12, d.bounce ? 0.45 * s : 0, 2.2 * s + tipH);
   return {
     s, pad, padBottom, dockH, margin, M,
     pitchGap: d.gap * s,
@@ -142,7 +156,9 @@ type Drag = {
 
 function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[]; pins: Pin[]; fg: Foreground | null; trashItems: number }) {
   const { settings, mon, items, pins, fg, trashItems } = props;
-  const g = useMemo(() => geometry(settings, mon), [settings, mon]);
+  const iconCount = items.filter((i) => i.kind !== "separator").length;
+  const sepCount = items.length - iconCount;
+  const g = useMemo(() => geometry(settings, mon, iconCount, sepCount), [settings, mon, iconCount, sepCount]);
   const pos = settings.dock.position;
   const horizontal = pos === "bottom";
   const W = horizontal ? mon.width : g.zoneH;
@@ -176,7 +192,6 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     pending: null as { order: string[]; until: number } | null, // order after a drop, until the config catches up
     puff: null as { key: string; start: number } | null,
     suppressClick: false,
-    restRect: [0, 0, 0, 0] as [number, number, number, number],
   });
 
   // Rest widths along the main axis.
@@ -187,18 +202,13 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const restStart = (mainLen - restLen) / 2;
   const maxSize = g.s * g.M;
 
-  // Place the window (a strip along the dock edge) and reserve the edge.
+  // Place the window: a strip along the dock edge. The dock never reserves
+  // screen space and never moves or resizes other windows; only the top bar does.
   useEffect(() => {
     if (pos === "bottom") ipc.place(0, mon.height - g.zoneH, mon.width, g.zoneH);
     else if (pos === "left") ipc.place(0, 0, g.zoneH, mon.height);
     else ipc.place(mon.width - g.zoneH, 0, g.zoneH, mon.height);
   }, [pos, g.zoneH, mon]);
-
-  // Reserve the dock's edge so maximized windows stop above it (none when auto-hiding).
-  useEffect(() => {
-    const thickness = settings.dock.autoHide ? 0 : Math.ceil(g.margin * 2 + g.dockH);
-    ipc.reserve(pos, thickness);
-  }, [pos, g.margin, g.dockH, settings.dock.autoHide]);
 
   // Map (main, cross-from-edge) to window coordinates.
   const toXY = useCallback(
@@ -207,23 +217,29 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     [pos, W, H],
   );
 
-  const setRegion = useCallback(
-    (expanded: boolean) => {
-      const S = st.current;
-      if (expanded) {
-        ipc.hit([[0, 0, W, H]]);
-        return;
-      }
-      const [a, b] = toXY(restStart, g.margin + g.dockH);
-      const [c, d] = toXY(restStart + restLen, g.margin);
-      const rect: [number, number, number, number] = [Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)];
-      S.restRect = rect;
-      ipc.hit([rect]);
-    },
-    [W, H, toXY, restStart, restLen, g],
+  // Click-through everywhere except what is drawn: the frame loop sends the
+  // glass rectangle (plus the tooltip while it shows) whenever it changes.
+  // Only an active drag claims the whole strip (the pointer is captured then).
+  type Rect = [number, number, number, number];
+  const lastHit = useRef("");
+  const sendHit = useCallback((rects: Rect[]) => {
+    const key = rects.map((r) => r.map((v) => Math.round(v)).join(",")).join(";");
+    if (key === lastHit.current) return;
+    lastHit.current = key;
+    ipc.hit(rects);
+  }, []);
+  /** Window rect for a span along the dock and a range of distance from the screen edge. */
+  const band = useCallback(
+    (start: number, len: number, from: number, to: number): Rect =>
+      pos === "bottom" ? [start, H - to, len, to - from] : pos === "left" ? [from, start, to - from, len] : [W - to, start, to - from, len],
+    [pos, W, H],
   );
-
-  useEffect(() => setRegion(st.current.hovering), [setRegion]);
+  const glassRect = useCallback((start: number, len: number, thick: number) => band(start, len, g.margin, g.margin + thick), [band, g.margin]);
+  const tipRect = (tip: HTMLElement, x: number, y: number): Rect => {
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    return pos === "bottom" ? [x - w / 2, y - h, w, h] : pos === "left" ? [x, y - h / 2, w, h] : [x - w, y - h / 2, w, h];
+  };
 
   // ---------------------------------------------------------------- frame
   // The loop always runs the latest `frame`: a loop started before a re-render
@@ -266,14 +282,17 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         start = S.pointer - f * total;
       }
       start = Math.max(4, Math.min(mainLen - total - 4, start));
+      // The glass grows with the icons: never an icon outside it.
+      const thick = Math.max(g.dockH, Math.max(...lens) + g.pad + g.padBottom);
 
       // Glass.
       const gl = glassEl.current;
       if (gl) {
-        if (pos === "bottom") gl.style.transform = `translate3d(${start}px, ${H - g.margin - g.dockH}px, 0)`;
+        if (pos === "bottom") gl.style.transform = `translate3d(${start}px, ${H - g.margin - thick}px, 0)`;
         else if (pos === "left") gl.style.transform = `translate3d(${g.margin}px, ${start}px, 0)`;
-        else gl.style.transform = `translate3d(${W - g.margin - g.dockH}px, ${start}px, 0)`;
+        else gl.style.transform = `translate3d(${W - g.margin - thick}px, ${start}px, 0)`;
         gl.style[horizontal ? "width" : "height"] = `${total}px`;
+        gl.style[horizontal ? "height" : "width"] = `${thick}px`;
       }
       S.glass = [start, total];
 
@@ -281,6 +300,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       let c = start + g.pad;
       let anyBounce = false;
       let hovered = -1;
+      const hops: Rect[] = []; // bouncing icons rise above the glass: keep them visible
       items.forEach((it, i) => {
         const el = itemEls.current[i];
         const len = lens[i];
@@ -306,6 +326,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             const [x, y] = toXY(c + len / 2, g.margin + g.padBottom + lift);
             const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
             el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${scale})`;
+            if (lift > 0) hops.push(band(c, len, g.margin, g.margin + g.padBottom + lift + len));
             const dot = dotEls.current[i];
             if (dot) {
               const [dx, dy] = toXY(c + len / 2, g.margin + g.padBottom * 0.42);
@@ -319,6 +340,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
 
       // Tooltip above (or beside) the hovered icon.
       const tip = tipEl.current;
+      let tipAt: Rect | null = null;
       if (tip) {
         if (hovered >= 0 && S.amount > 0.2 && !S.menu) {
           const it = items[hovered];
@@ -327,13 +349,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           let cc = start + g.pad;
           for (let i = 0; i < hovered; i++) cc += lens[i] + gaps[i];
           const len = lens[hovered];
-          const [x, y] = toXY(cc + len / 2, g.margin + g.padBottom + len + 0.3 * g.s);
+          const [x, y] = toXY(cc + len / 2, g.margin + thick + 0.15 * g.s);
           const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
           tip.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin}`;
           tip.style.opacity = "1";
+          tipAt = tipRect(tip, x, y);
         } else tip.style.opacity = "0";
       }
       S.hovered = hovered;
+      sendHit([glassRect(start, total, thick), ...(tipAt ? [tipAt] : []), ...hops]);
 
       const ramping = k < 1;
       if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1)) S.raf = requestAnimationFrame(tick);
@@ -407,6 +431,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           else if (pos === "left") gl.style.transform = `translate3d(${g.margin}px, ${glassStart}px, 0)`;
           else gl.style.transform = `translate3d(${W - g.margin - g.dockH}px, ${glassStart}px, 0)`;
           gl.style[horizontal ? "width" : "height"] = `${glassLen}px`;
+          gl.style[horizontal ? "height" : "width"] = `${g.dockH}px`;
         }
 
         const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
@@ -466,6 +491,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           } else tip.style.opacity = "0";
         }
 
+        sendHit(D ? [[0, 0, W, H]] : [glassRect(glassStart, glassLen, g.dockH)]);
         S.sliding = moving;
         if (S.puff && !moving) {
           // Done. If the app is still running it shows up in place among the running apps.
@@ -482,7 +508,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         }
       }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, settings.animations.reduceMotion, settings.animations.speed],
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, sendHit, glassRect, band, settings.animations.reduceMotion, settings.animations.speed],
   );
 
   frameRef.current = frame;
@@ -522,7 +548,6 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       if (!S.hovering) {
         if (!inActiveArea(main, cross)) return;
         S.hovering = true;
-        setRegion(true);
         ramp(1);
       } else if (!inActiveArea(main, cross)) {
         leave();
@@ -535,7 +560,6 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const leave = () => {
       if (!S.hovering || S.menu) return;
       S.hovering = false;
-      setRegion(false);
       ramp(0);
     };
     // The WebView reports a spurious leave when the window region changes;
@@ -562,7 +586,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         S.bounces.delete(D.key);
         S.amount = S.rampFrom = S.rampTarget = 0;
         S.hovering = true;
-        setRegion(true);
+        sendHit([[0, 0, W, H]]);
       }
       D.outside = cross > g.margin + g.dockH + 0.6 * g.s;
       kick();

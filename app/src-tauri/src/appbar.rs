@@ -71,6 +71,9 @@ pub fn shell_reserve(window: WebviewWindow, edge: String, thickness: f64) -> Res
     let m = monitors::by_index(shell::monitor_index(window.label()).ok_or("not a shell window")?).ok_or("monitor gone")?;
     let px = (thickness.max(0.0) * m.scale).round() as i32;
     let kind = window.label().split('-').next().unwrap_or("");
+    // Only the top bar reserves space. The dock floats over windows and never
+    // pushes, resizes or moves them (it hides when a window covers its area).
+    let edge = if kind == "topbar" { edge } else { return Ok(()) };
     let mut wants = WANTS.lock().unwrap();
     // Remove this view's previous reservation on other edges (e.g. dock moved).
     let own_edges: &[Edge] = if kind == "dock" { &[Edge::Bottom, Edge::Left, Edge::Right] } else { &[Edge::Top] };
