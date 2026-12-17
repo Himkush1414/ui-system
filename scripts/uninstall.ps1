@@ -1,0 +1,121 @@
+# UI System uninstaller (per user, no admin).
+#
+#   irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
+#
+# 1. Puts Windows back exactly as it was (taskbar and everything else UI System
+#    changed), from the backup taken before the first change.
+# 2. Removes only what UI System added: its program folder, its shortcuts, its
+#    Run values, its Apps & features entry, its settings and its caches.
+# Your own files, apps, shortcuts and settings are never touched. A pack you
+# added yourself to %APPDATA%\UISystem\themes is kept.
+# Safe to run more than once, and when UI System is not installed.
+
+& {
+$ErrorActionPreference = 'Stop'
+$Dir = Join-Path $env:LOCALAPPDATA 'Programs\UISystem'
+$Manifest = Join-Path $Dir 'install.json'
+$Exe = Join-Path $Dir 'ui-system.exe'
+$Watchdog = Join-Path $Dir 'ui-system-watchdog.exe'
+$Config = Join-Path $env:APPDATA 'UISystem'
+$Cache = Join-Path $env:LOCALAPPDATA 'UISystem'
+$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISystem'
+$problems = @()
+
+function Say($m) { Write-Host "UI System: $m" }
+function Ours($path) { $path -and $path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }
+
+$m = $null
+if (Test-Path $Manifest) { $m = Get-Content $Manifest -Raw | ConvertFrom-Json }
+
+# ------------------------------------------------------------ 1. stop and restore
+$app = Get-Process ui-system -ErrorAction SilentlyContinue | Where-Object { Ours $_.Path }
+if ($app) {
+  Say 'closing UI System'
+  $app | Stop-Process -Force   # its watchdog restores Windows at once
+  Start-Sleep -Milliseconds 1500
+}
+$restored = $false
+if (Test-Path $Watchdog) {
+  & $Watchdog --restore | Out-Null
+  $restored = ($LASTEXITCODE -eq 0)
+}
+if (-not $restored) {
+  # No watchdog to run: restore the taskbar directly from the backup.
+  Add-Type -Namespace UisUn -Name T -MemberDefinition @'
+[DllImport("user32.dll")] public static extern System.IntPtr FindWindowW([MarshalAs(UnmanagedType.LPWStr)] string c, System.IntPtr w);
+[DllImport("user32.dll")] public static extern System.IntPtr FindWindowExW(System.IntPtr p, System.IntPtr a, [MarshalAs(UnmanagedType.LPWStr)] string c, System.IntPtr w);
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int n);
+[StructLayout(LayoutKind.Sequential)] public struct ABD { public int cb; public System.IntPtr hWnd; public uint msg; public uint edge; public int l, t, r, b; public System.IntPtr lParam; }
+[DllImport("shell32.dll")] public static extern System.UIntPtr SHAppBarMessage(uint m, ref ABD d);
+'@
+  $h = [UisUn.T]::FindWindowW('Shell_TrayWnd', [IntPtr]::Zero)
+  if ($h -ne [IntPtr]::Zero) { [void][UisUn.T]::ShowWindow($h, 5) }
+  $s = [IntPtr]::Zero
+  while (($s = [UisUn.T]::FindWindowExW([IntPtr]::Zero, $s, 'Shell_SecondaryTrayWnd', [IntPtr]::Zero)) -ne [IntPtr]::Zero) { [void][UisUn.T]::ShowWindow($s, 5) }
+  $bk = Join-Path $Config 'backup.json'
+  if (Test-Path $bk) {
+    $b = Get-Content $bk -Raw | ConvertFrom-Json
+    if ($b.taskbar) {
+      $d = New-Object UisUn.T+ABD
+      $d.cb = [Runtime.InteropServices.Marshal]::SizeOf($d); $d.hWnd = $h
+      $d.lParam = [IntPtr]([int]$(if ($b.taskbar.autohide) { 1 } else { 2 }))   # ABS_AUTOHIDE / ABS_ALWAYSONTOP
+      [void][UisUn.T]::SHAppBarMessage(10, [ref]$d)   # ABM_SETSTATE
+    }
+    $restored = $true
+  } else { $restored = $true }   # nothing was ever changed
+}
+Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue | Where-Object { Ours $_.Path } | Stop-Process -Force -ErrorAction SilentlyContinue
+if ($restored) { Say 'Windows is restored' } else { $problems += 'restore reported a problem (see %LOCALAPPDATA%\UISystem\logs)' }
+
+# ------------------------------------------------------------ 2. what UI System added
+# Shortcuts: only ours (listed in the manifest, or named "UI System" and pointing at our exe).
+$shell = New-Object -ComObject WScript.Shell
+$lnks = @()
+if ($m) { $lnks += @($m.shortcuts) }
+$lnks += @((Join-Path ([Environment]::GetFolderPath('Programs')) 'UI System.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'UI System.lnk'))
+foreach ($l in ($lnks | Select-Object -Unique)) {
+  if ($l -and (Test-Path -LiteralPath $l)) {
+    if (Ours $shell.CreateShortcut($l).TargetPath) { Remove-Item -LiteralPath $l -Force; Say "removed shortcut $l" }
+  }
+}
+# Run values: only ones that start our programs.
+foreach ($name in 'UISystem', 'UISystemRecover') {
+  $v = (Get-ItemProperty $RunKey -Name $name -ErrorAction SilentlyContinue).$name
+  if ($v -and $v -like "*$Dir*") { Remove-ItemProperty $RunKey -Name $name -Force; Say "removed start-up entry $name" }
+}
+# Apps & features entry: only ours.
+if (Test-Path $UninstallKey) {
+  if (Ours (Get-ItemProperty $UninstallKey).InstallLocation) { Remove-Item $UninstallKey -Recurse -Force; Say 'removed Apps & features entry' }
+}
+# Program folder: the files the installer put there, then the folder if empty.
+if (Test-Path $Dir) {
+  Push-Location $env:TEMP   # never sit inside the folder being removed
+  if ($m) { foreach ($f in $m.files) { Remove-Item -LiteralPath (Join-Path $Dir $f) -Force -ErrorAction SilentlyContinue } }
+  else { foreach ($f in 'ui-system.exe', 'ui-system-watchdog.exe', 'uninstall.ps1', 'LICENSE', 'README.md') { Remove-Item -LiteralPath (Join-Path $Dir $f) -Force -ErrorAction SilentlyContinue }; Remove-Item -LiteralPath (Join-Path $Dir 'themes') -Recurse -Force -ErrorAction SilentlyContinue }
+  Remove-Item -LiteralPath $Manifest -Force -ErrorAction SilentlyContinue
+  Get-ChildItem $Dir -Recurse -Directory -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending | Where-Object { -not (Get-ChildItem $_.FullName -Force) } | Remove-Item -Force
+  if (-not (Get-ChildItem $Dir -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $Dir -Force; Say "removed $Dir" }
+  else { $problems += "$Dir still holds files UI System did not install; they were left alone" }
+  Pop-Location
+}
+# Settings: our files only. The backup goes only once Windows is restored.
+if (Test-Path $Config) {
+  $ownFiles = 'config.json', 'config.corrupt.json', 'config.tmp', 'suspended', 'backup.tmp', 'backup.corrupt.json'
+  if ($restored) { $ownFiles += 'backup.json' } else { $problems += 'kept backup.json so Windows can still be restored' }
+  foreach ($f in $ownFiles) { Remove-Item -LiteralPath (Join-Path $Config $f) -Force -ErrorAction SilentlyContinue }
+  $packs = Join-Path $Config 'themes'
+  if ((Test-Path $packs) -and -not (Get-ChildItem $packs -Force)) { Remove-Item -LiteralPath $packs -Force }
+  if (-not (Get-ChildItem $Config -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $Config -Force }
+  else { Say "kept $Config (it holds packs or files you added)" }
+}
+# Caches and logs: generated by UI System only.
+if (Test-Path $Cache) {
+  foreach ($sub in 'icons', 'logs') { Remove-Item -LiteralPath (Join-Path $Cache $sub) -Recurse -Force -ErrorAction SilentlyContinue }
+  Remove-Item -LiteralPath (Join-Path $Cache 'watchdog.json') -Force -ErrorAction SilentlyContinue
+  if (-not (Get-ChildItem $Cache -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $Cache -Force }
+}
+
+if ($problems) { $problems | ForEach-Object { Say "note: $_" } }
+Say 'uninstalled. Your files and apps were not touched.'
+}
