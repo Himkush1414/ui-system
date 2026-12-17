@@ -361,3 +361,53 @@ Apple wallpapers are not used. UI System ships its own procedurally drawn vector
 wallpapers (SVG with gradients and blur), inspired only by the general mood of the
 recording: **Dune** (warm sand and slate folds), **Graphite** (dark looping
 ribbons), **Frost** (cool vertical light streaks). Users can pick any image.
+
+## 11. Glass (research, macOS 27.3 Golden Gate, Dec 2026)
+
+Public sources only (Apple's WWDC25 sessions "Meet Liquid Glass" and "Get to know the
+new design system", Apple newsroom, 9to5Mac, MacRumors, Macworld). No Apple assets:
+values and rules, drawn again by us.
+
+**Material.** Glass shows the content behind it blurred, under a tint; it defines
+its shape by *lensing* (light bent at the edges), *specular highlights* (light from
+the environment catching the rim) and an adaptive *shadow* (stronger over busy
+content such as text, weaker over plain light backgrounds). Bigger shapes read as
+thicker glass: deeper shadow, stronger edge light, softer scatter. Golden Gate adds a
+darker outer edge and brighter highlights for depth.
+
+**Variants.** *Regular* (default) adapts its tint to what is behind. *Clear* is
+permanently more transparent and needs a dimming layer for legibility. Never mix the two in one group.
+
+**Transparency slider** (System Settings > Appearance): one control for all glass,
+three notches (clearest, medium = default, most opaque) with values between them.
+The Dock changes most along it, from wallpaper clearly visible to an opaque, defined
+material. Ours: Settings > Dock > Glass (0 ultraclear .. 1 tinted, default 0.4).
+
+**Curves.** Windows share one radius, 20 pt (Tahoe used 26, earlier macOS 10).
+Concentric rule: a nested shape's radius = its container's radius minus the inset
+(never larger than the container's). Large controls are capsules (radius = height/2);
+small and medium controls are rounded rectangles.
+
+**Control Center.** Controls in three tile sizes: small 1x1 (a circle with an
+icon), medium 2x1, large 2x2 (Now Playing, sliders). *Edit Controls* opens a
+gallery to add any control (search, categories), drag to rearrange, remove without
+losing it; a plus button adds controls.
+
+**Our numbers** (Windows, CSS px at 100 %; scale with the display):
+
+| Part | Value |
+|---|---|
+| Backdrop blur | Windows' host backdrop (DWM's own strong blur; measured: 8 px stripes behind the dock fade from 127 to under 5 levels of contrast) |
+| Tint, dark / light | 72,72,76 / 246,246,248 at the Glass setting (0.4) |
+| Edge light | inner rim 1.25 px, 1.6 px inside the hairline; white 0.70 x Edge at the top, 0.10 at the middle, 0.32 at the bottom |
+| Reflection | sheen white 0.30 x Reflection at the top, 0.07 at 22 %, 0 at 62 %, 0.10 at the bottom edge |
+| Hairline | white 0.10 + 0.14 x Edge (dark), black 0.10 (light) |
+| Radii | window 8 (Windows' own rounding, which keeps the system shadow); sidebar and cards 12; fields 8; controls capsule |
+| Control Center unit | 52 px circle, gap 10, medium 2x1, large 2x2 |
+
+**What Windows cannot do.** Real refraction (bending the picture behind the glass)
+needs a displacement effect on the backdrop. Windows gives apps the blurred backdrop
+but no way to distort it: the effects pipeline is not available outside Win2D, and it
+crashed the compositor process in our test. So our glass blurs, tints and lights its
+edges, but does not refract. The bright rim and the bottom caustic are lighting, not
+lensing.
