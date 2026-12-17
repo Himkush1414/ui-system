@@ -11,6 +11,7 @@ import { ipc, on, type Foreground, type Pin, type RecycleState, type RunningApp,
 import { applyCssVars, useLive, type Settings } from "../lib/settings";
 import { useIcon } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
+import type { DockAppMenu } from "./Popup";
 
 type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null };
 type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string };
@@ -33,6 +34,9 @@ function useMonitor(): ViewMonitor | null {
   return m;
 }
 
+/** Packaged and web apps are launched (and pinned) by their AppUserModelID. */
+const isPackaged = (a: RunningApp) => !!a.aumid && (a.aumid.includes("!") || a.aumid.includes("_crx_"));
+
 /** Recycle Bin contents, pushed by the hub whenever they change. */
 function useRecycle(): RecycleState | null {
   const [r, setR] = useState<RecycleState | null>(null);
@@ -51,7 +55,8 @@ function buildItems(pins: Pin[], apps: RunningApp[], s: Settings): Item[] {
   const pinned = new Set(pins.map((p) => p.key));
   for (const a of apps) {
     if (pinned.has(a.key)) continue;
-    items.push({ kind: "app", key: a.key, name: a.name, icon: a.aumid && (a.aumid.includes("!") || a.aumid.includes("_crx_")) ? a.aumid : (a.exe ?? a.key), target: a.exe, pinned: false, app: a });
+    const packaged = isPackaged(a);
+    items.push({ kind: "app", key: a.key, name: a.name, icon: packaged ? a.aumid! : (a.exe ?? a.key), target: packaged ? `shell:AppsFolder\\${a.aumid}` : a.exe, pinned: false, app: a });
   }
   if (s.dock.showTrash) {
     if (s.dock.showSeparator) items.push({ kind: "separator", key: "§separator" });
@@ -93,7 +98,7 @@ export default function Dock() {
   }, [live?.settings]);
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
-  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} fg={fg} trashFull={(recycle?.items ?? 0) > 0} />;
+  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
 type Geo = {
@@ -122,7 +127,7 @@ function geometry(st: Settings, mon: ViewMonitor): Geo {
   };
 }
 
-function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settings; mon: ViewMonitor; items: Item[]; fg: Foreground | null; trashFull: boolean }) {
+function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Settings; mon: ViewMonitor; items: Item[]; fg: Foreground | null; trashItems: number }) {
   const g = useMemo(() => geometry(settings, mon), [settings, mon]);
   const pos = settings.dock.position;
   const horizontal = pos === "bottom";
@@ -147,6 +152,8 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
     raf: 0,
     hovered: -1,
     bounces: new Map<string, { start: number; stopAt: number | null }>(),
+    menu: false, // a context menu is open: hold the hover state
+    closedMenu: null as { key: string; at: number } | null,
     restRect: [0, 0, 0, 0] as [number, number, number, number],
   });
 
@@ -280,7 +287,7 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
       // Tooltip above (or beside) the hovered icon.
       const tip = tipEl.current;
       if (tip) {
-        if (hovered >= 0 && S.amount > 0.2) {
+        if (hovered >= 0 && S.amount > 0.2 && !S.menu) {
           const it = items[hovered];
           const label = it.kind === "separator" ? "" : it.name;
           if (tip.textContent !== label) tip.textContent = label;
@@ -329,6 +336,7 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
       return cross >= 0 && cross <= top && main >= restStart - g.s * (g.M - 1) * 2 && main <= restStart + restLen + g.s * (g.M - 1) * 2;
     };
     const move = (e: PointerEvent) => {
+      if (S.menu) return;
       const main = horizontal ? e.clientX : e.clientY;
       const cross = pos === "bottom" ? H - e.clientY : pos === "left" ? e.clientX : W - e.clientX;
       if (!S.hovering) {
@@ -345,7 +353,7 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
       kick();
     };
     const leave = () => {
-      if (!S.hovering) return;
+      if (!S.hovering || S.menu) return;
       S.hovering = false;
       setRegion(false);
       ramp(0);
@@ -353,7 +361,7 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
     // The WebView reports a spurious leave when the window region changes;
     // ask the system where the cursor really is before collapsing.
     const maybeLeave = async () => {
-      if (!S.hovering) return;
+      if (!S.hovering || S.menu) return;
       const c = await ipc.cursor();
       if (!c) return leave();
       const [x, y] = c;
@@ -362,6 +370,7 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
       const inside = x >= 0 && y >= 0 && x <= W && y <= H && inActiveArea(main, cross);
       if (!inside) leave();
     };
+    maybeLeaveRef.current = maybeLeave;
     window.addEventListener("pointermove", move);
     document.documentElement.addEventListener("pointerleave", maybeLeave);
     window.addEventListener("blur", maybeLeave);
@@ -371,6 +380,52 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
       window.removeEventListener("blur", maybeLeave);
     };
   });
+
+  // ---------------------------------------------------------------- menus
+  const maybeLeaveRef = useRef<() => void>(() => {});
+  const [menuKey, setMenuKey] = useState<string | null>(null);
+  useEffect(() => {
+    const un = on("popup-closed", () => {
+      const S = st.current;
+      if (!S.menu) return;
+      S.menu = false;
+      kick();
+      setMenuKey((k) => {
+        if (k) S.closedMenu = { key: k, at: performance.now() };
+        return null;
+      });
+      maybeLeaveRef.current();
+    });
+    return () => void un.then((f) => f());
+  }, []);
+
+  const contextMenu = (it: Item, el: HTMLElement) => {
+    if (it.kind === "separator") return;
+    const S = st.current;
+    // The right click that closed this icon's menu (by taking focus) must not reopen it.
+    if (S.closedMenu && S.closedMenu.key === it.key && performance.now() - S.closedMenu.at < 250) return;
+    const r = el.getBoundingClientRect();
+    const [ox, oy] = pos === "bottom" ? [0, mon.height - H] : pos === "left" ? [0, 0] : [mon.width - W, 0];
+    const anchor: [number, number, number, number] = [r.left + ox, r.top + oy, r.width, r.height];
+    const placement = { side: pos, gap: 0.4 * g.s };
+    S.menu = true;
+    setMenuKey(it.key);
+    kick(); // hides the tooltip
+    if (it.kind === "trash") return void ipc.popupOpen("dock-trash", anchor, { ...placement, items: trashItems });
+    const a = it.app;
+    const target = it.target ?? it.key;
+    const data: DockAppMenu & typeof placement = {
+      ...placement,
+      name: it.name,
+      target,
+      exe: a?.exe ?? (/\.exe$/i.test(it.icon) ? it.icon : null),
+      pinned: it.pinned,
+      pin: { key: it.key, name: it.name, target, icon: it.icon },
+      windows: a?.windows ?? [],
+      fgHwnd: fg?.hwnd ?? null,
+    };
+    ipc.popupOpen("dock-app", anchor, data);
+  };
 
   // ---------------------------------------------------------------- bounce
   const runningKeys = useMemo(() => new Set(items.filter((i): i is AppItem => i.kind === "app" && !!i.app).map((i) => i.key)), [items]);
@@ -444,7 +499,9 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
             size={maxSize}
             elRef={(el) => void (itemEls.current[i] = el)}
             dotRef={(el) => void (dotEls.current[i] = el)}
-            trashFull={trashFull}
+            trashFull={trashItems > 0}
+            dim={menuKey === it.key}
+            onContextMenu={(el) => contextMenu(it, el)}
             showDot={settings.dock.showRunningDots && it.kind === "app" && !!it.app}
             dotSize={Math.max(4, 0.07 * g.s)}
             dark={dark}
@@ -470,7 +527,7 @@ function DockSurface({ settings, mon, items, fg, trashFull }: { settings: Settin
 }
 
 function DockIcon(props: {
-  item: Item; size: number; trashFull: boolean; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
+  item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: () => void;
 }) {
   const { item, size } = props;
@@ -479,12 +536,13 @@ function DockIcon(props: {
     <>
       <div
         ref={props.elRef}
-        className="absolute left-0 top-0 cursor-default"
-        style={{ width: size, height: size, transformOrigin: props.origin, willChange: "transform" }}
+        className="absolute left-0 top-0 cursor-default active:brightness-[.6]"
+        style={{ width: size, height: size, transformOrigin: props.origin, willChange: "transform", filter: props.dim ? "brightness(.6)" : undefined }}
         onClick={props.onClick}
-        onMouseDown={(e) => e.currentTarget.style.setProperty("filter", "brightness(.6)")}
-        onMouseUp={(e) => e.currentTarget.style.removeProperty("filter")}
-        onMouseLeave={(e) => e.currentTarget.style.removeProperty("filter")}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          props.onContextMenu(e.currentTarget);
+        }}
       >
         {item.kind === "trash" ? (
           <TrashIcon size={size} full={props.trashFull} />

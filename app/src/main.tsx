@@ -17,6 +17,13 @@ function Fallback() {
   return <div className="p-4 text-sm text-white/90">UI System · {view}</div>;
 }
 
+// No browser context menu (Back, Reload, Inspect…) anywhere in the shell;
+// text fields keep theirs for cut/copy/paste.
+window.addEventListener("contextmenu", (e) => {
+  const t = e.target as HTMLElement | null;
+  if (!t?.closest("input, textarea, [contenteditable=true]")) e.preventDefault();
+});
+
 const View = views[view];
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
