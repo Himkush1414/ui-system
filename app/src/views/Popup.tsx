@@ -22,6 +22,8 @@ export type DockAppMenu = {
   name: string; target: string; exe: string | null; pinned: boolean; pin: Pin; windows: Win[]; fgHwnd: number | null;
   /** Filled in here before the popup shows: each window's browser profile. */
   profiles?: (BrowserProfile | null)[];
+  /** This app's own icon size in the dock (1 = as the others). */
+  scale?: number;
 };
 
 /** "Page - Google Chrome" -> "Page" (the card already says which browser). */
@@ -96,6 +98,10 @@ function menuFor(p: PopupOpen): Row[] {
       rows.push({ sep: true });
       rows.push(d.pinned ? { label: "Remove from Dock", action: { do: "unpin", key: d.pin.key } } : { label: "Keep in Dock", action: { do: "pin", pin: d.pin } });
       rows.push({ label: "Open File Location", action: d.exe ? { do: "reveal", path: d.exe } : undefined, disabled: !d.exe });
+      rows.push({ sep: true });
+      rows.push({ label: "Larger Icon", action: { do: "icon-scale", key: d.pin.key, by: 0.08 } });
+      rows.push({ label: "Smaller Icon", action: { do: "icon-scale", key: d.pin.key, by: -0.08 } });
+      if (d.scale !== undefined && Math.abs(d.scale - 1) > 0.001) rows.push({ label: "Default Icon Size", action: { do: "icon-scale", key: d.pin.key, by: 0 } });
       if (wins.length) {
         rows.push({ sep: true });
         rows.push({ label: "Show All Windows", action: { do: "show-all", hwnds } });
@@ -105,11 +111,12 @@ function menuFor(p: PopupOpen): Row[] {
       return rows;
     }
     case "dock-trash": {
+      // Open only: UI System never empties the Recycle Bin.
       const d = p.data as { items: number };
       return [
-        { label: "Open", action: { do: "launch", target: "shell:RecycleBinFolder" } },
+        { header: "Recycle Bin", sub: d.items === 0 ? "Empty" : d.items === 1 ? "1 item" : `${d.items} items` },
         { sep: true },
-        { label: "Empty Recycle Bin…", action: { do: "empty-trash" }, disabled: d.items === 0 },
+        { label: "Open", action: { do: "launch", target: "shell:RecycleBinFolder" } },
       ];
     }
     case "battery": {

@@ -41,21 +41,6 @@ pub fn recycle_state() -> RecycleState {
     s
 }
 
-/// Empty every Recycle Bin. Windows shows its own confirmation and progress.
-#[tauri::command]
-pub async fn recycle_empty() -> Result<(), String> {
-    // SHEmptyRecycleBin blocks while its dialog is up; keep it off the IPC thread.
-    tauri::async_runtime::spawn_blocking(|| {
-        let r = unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), 0) };
-        refresh();
-        // E_UNEXPECTED / S_FALSE when the bin was already empty or the user said no.
-        r.map_err(|e| e.message())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .or(Ok(()))
-}
-
 /// Re-count and tell the views if anything changed.
 pub fn refresh() {
     let s = query();

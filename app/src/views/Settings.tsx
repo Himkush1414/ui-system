@@ -330,8 +330,14 @@ function DockPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Position on screen" t={t}>
           <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
         </Row>
-        <Row label="Size" t={t}>
+        <Row label="Icon size" t={t}>
           <Slider t={t} min={3.5} max={10} step={0.1} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} ends={["Small", "Large"]} />
+        </Row>
+        <Row label="Same visual size for every icon" t={t}>
+          <Toggle value={d.evenIcons} onChange={(v) => set(["evenIcons"], v)} />
+        </Row>
+        <Row label={`Per-app sizes${Object.keys(d.appScale).length ? ` (${Object.keys(d.appScale).length} set)` : ""}`} t={t}>
+          <span className="text-[12px]" style={{ color: t.secondary }}>Right-click an icon: Larger / Smaller Icon</span>
         </Row>
         <Row label="Glass" t={t}>
           <Slider t={t} min={0} max={1} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Ultraclear", "Tinted"]} />
@@ -344,6 +350,9 @@ function DockPage({ s, t }: { s: S; t: Theme }) {
         </Row>
         <Row label="Reflection" t={t}>
           <Slider t={t} min={0} max={1} step={0.01} value={d.reflection} onChange={(v) => set(["reflection"], v)} ends={["None", "Strong"]} />
+        </Row>
+        <Row label="Shadow" t={t}>
+          <Slider t={t} min={0} max={1} step={0.01} value={d.shadow} onChange={(v) => set(["shadow"], v)} ends={["None", "Soft"]} />
         </Row>
       </Card>
       <SectionTitle t={t}>Shape</SectionTitle>

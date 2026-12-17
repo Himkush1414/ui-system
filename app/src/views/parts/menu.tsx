@@ -14,7 +14,8 @@ export type Action =
   | { do: "show-all" | "hide"; hwnds: number[] }
   | { do: "pin"; pin: Pin }
   | { do: "unpin"; key: string }
-  | { do: "empty-trash" }
+  /** Per-app dock icon size: grow or shrink by `by`; 0 resets. */
+  | { do: "icon-scale"; key: string; by: number }
   | { do: "confirm"; what: "restart" | "shutdown" | "signout" };
 
 export type Row =
@@ -58,13 +59,18 @@ export async function run(a: Action) {
       if (!pins.some((p) => p.key === a.pin.key)) await ipc.setConfig({ pinned: [...pins, a.pin] });
       return;
     }
+    case "icon-scale": {
+      const cfg = await ipc.config();
+      const cur = ((cfg.overrides as { dock?: { appScale?: Record<string, number> } } | undefined)?.dock?.appScale ?? {})[a.key] ?? 1;
+      const v = a.by === 0 ? 1 : Math.max(0.7, Math.min(1.3, Math.round((cur + a.by) * 100) / 100));
+      await ipc.setConfig({ overrides: { dock: { appScale: { [a.key]: v } } } });
+      return;
+    }
     case "unpin": {
       const pins = (await ipc.config()).pinned ?? [];
       await ipc.setConfig({ pinned: pins.filter((p) => p.key !== a.key) });
       return;
     }
-    case "empty-trash":
-      return ipc.recycleEmpty();
   }
 }
 

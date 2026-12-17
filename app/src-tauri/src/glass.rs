@@ -89,7 +89,12 @@ struct Glass {
     /// Bright inner rim, the light caught by the slab's edges.
     rim_geom: CompositionRoundedRectangleGeometry,
     rim: [CompositionColorGradientStop; 3],
+    /// Soft shadow under the slab: faint rounded layers, each a little larger and
+    /// lower (light from above). Off (transparent) unless the style asks for it.
+    shadow: Vec<(SpriteVisual, CompositionRoundedRectangleGeometry, CompositionColorBrush)>,
 }
+
+const SHADOW_LAYERS: usize = 6;
 
 const WHITE0: Color = Color { R: 255, G: 255, B: 255, A: 0 };
 
@@ -195,6 +200,16 @@ impl State {
             root.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
             outer.Children()?.InsertAtTop(&root)?;
 
+            let mut shadow = Vec::new();
+            for _ in 0..SHADOW_LAYERS {
+                let v = c.CreateSpriteVisual()?;
+                let b = c.CreateColorBrushWithColor(Color { R: 0, G: 0, B: 0, A: 0 })?;
+                v.SetBrush(&b)?;
+                let geo = c.CreateRoundedRectangleGeometry()?;
+                v.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
+                root.Children()?.InsertAtTop(&v)?;
+                shadow.push((v, geo, b));
+            }
             let glass = c.CreateContainerVisual()?;
             let clip_geom = c.CreateRoundedRectangleGeometry()?;
             glass.SetClip(&c.CreateGeometricClipWithGeometry(&clip_geom)?)?;
@@ -231,7 +246,7 @@ impl State {
 
             let four = |v: Vec<CompositionColorGradientStop>| -> [CompositionColorGradientStop; 4] { v.try_into().ok().unwrap() };
             let three = |v: Vec<CompositionColorGradientStop>| -> [CompositionColorGradientStop; 3] { v.try_into().ok().unwrap() };
-            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush, sheen: four(sheen), rim_geom, rim: three(rim) });
+            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush, sheen: four(sheen), rim_geom, rim: three(rim), shadow });
         }
         Ok(win.panels.get_mut(id).unwrap())
     }
@@ -251,6 +266,14 @@ impl Glass {
         self.stroke_geom.SetOffset(Vector2 { x: 0.5, y: 0.5 })?;
         self.stroke_geom.SetSize(Vector2 { x: (w - 1.0).max(0.0), y: (h - 1.0).max(0.0) })?;
         self.stroke_geom.SetCornerRadius(Vector2 { x: (r - 0.5).max(0.0), y: (r - 0.5).max(0.0) })?;
+        for (k, (v, g, _)) in self.shadow.iter().enumerate() {
+            let i = 1.6 * (k + 1) as f32;
+            let dy = 1.1 * (k + 1) as f32;
+            let _ = v.SetOffset(Vector3 { x: x - i, y: y - i + dy, z: 0.0 });
+            let _ = v.SetSize(Vector2 { x: w + 2.0 * i, y: h + 2.0 * i });
+            let _ = g.SetSize(Vector2 { x: w + 2.0 * i, y: h + 2.0 * i });
+            let _ = g.SetCornerRadius(Vector2 { x: r + i, y: r + i });
+        }
         // The rim runs just inside the hairline.
         let i = 1.6;
         self.rim_geom.SetOffset(Vector2 { x: i, y: i })?;
@@ -318,11 +341,13 @@ pub async fn glass_style(
     panel: Option<String>,
     edge: Option<f32>,
     reflection: Option<f32>,
+    shadow: Option<f32>,
 ) -> Result<(), String> {
     let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
     let e = edge.unwrap_or(0.0).clamp(0.0, 1.0);
     let rf = reflection.unwrap_or(0.0).clamp(0.0, 1.0);
+    let sh = shadow.unwrap_or(0.0).clamp(0.0, 1.0);
     let white = |a: f32| rgba([255.0, 255.0, 255.0, a]);
     run(move |st| {
         if let Ok(g) = st.panel(h, &panel) {
@@ -334,6 +359,9 @@ pub async fn glass_style(
             }
             for (s, a) in g.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
                 let _ = s.SetColor(white(a));
+            }
+            for (_, _, b) in &g.shadow {
+                let _ = b.SetColor(rgba([0.0, 0.0, 0.0, 0.045 * sh]));
             }
         }
     });

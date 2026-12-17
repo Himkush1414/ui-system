@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings } from "../lib/settings";
-import { useIcon } from "../lib/icons";
+import { useIcon, useIconFit } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
 import type { DockAppMenu } from "./Popup";
 
@@ -259,7 +259,12 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   // bouncing) everything the dock can draw: the glass at full extension, icons
   // risen above it and the tooltip. Switching between them happens on enter and
   // after the exit animation, never per frame (each change is a native call).
-  const restRect = useMemo(() => band(restStart, restLen, g.margin, g.margin + g.dockH), [band, restStart, restLen, g]);
+  // At rest the region also holds the soft shadow: 10 px along the dock, down to
+  // 9 px towards the screen edge (light from above), 4 px on the open side.
+  const restRect = useMemo(() => {
+    const sh = settings.dock.shadow > 0 ? 1 : 0;
+    return band(restStart - 10 * sh, restLen + 20 * sh, Math.max(0, g.margin - 9 * sh), g.margin + g.dockH + 4 * sh);
+  }, [band, restStart, restLen, g, settings.dock.shadow]);
   const activeRect = useMemo(() => {
     const ext = Math.max((g.M - 1) * (g.s + g.pitchGap) * g.reach * 0.5, 0) + 90; // + room for a long tooltip at an end
     return band(restStart - ext, restLen + 2 * ext, g.margin, g.margin + g.hoverH);
@@ -412,8 +417,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   useEffect(() => {
     const [r, gr, b] = tint.split(",").map((v) => Number(v.trim()));
     const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.10 + 0.14 * settings.dock.edge] : [0, 0, 0, 0.1];
-    ipc.glassStyle([r, gr, b, settings.dock.opacity], stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection);
-  }, [tint, dark, settings.dock.opacity, settings.dock.blur, settings.dock.edge, settings.dock.reflection]);
+    ipc.glassStyle([r, gr, b, settings.dock.opacity], stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, settings.dock.shadow);
+  }, [tint, dark, settings.dock.opacity, settings.dock.blur, settings.dock.edge, settings.dock.reflection, settings.dock.shadow]);
   useEffect(() => () => void (lastGlass.current = ""), []);
 
   // ---------------------------------------------------------------- frame
@@ -915,6 +920,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       pin: { key: it.key, name: it.name, target, icon: it.icon },
       windows: a?.windows ?? [],
       fgHwnd: fg?.hwnd ?? null,
+      scale: settings.dock.appScale[it.key] ?? 1,
     };
     ipc.popupOpen("dock-app", anchor, data);
   };
@@ -1017,6 +1023,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             dark={dark}
             origin={pos === "bottom" ? "50% 100%" : pos === "left" ? "0% 50%" : "100% 50%"}
             onClick={() => click(it)}
+            even={settings.dock.evenIcons}
+            scale={settings.dock.appScale[it.key] ?? 1}
           />
         ),
       )}
@@ -1042,9 +1050,13 @@ function DockIcon(props: {
   item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: () => void;
+  /** Even out icon margins; per-app size. */
+  even: boolean; scale: number;
 }) {
   const { item, size } = props;
   const src = useIcon(item.kind === "app" ? item.icon : null);
+  const fit = useIconFit(props.even ? src : null);
+  const k = fit.k * props.scale;
   return (
     <>
       <div
@@ -1061,7 +1073,19 @@ function DockIcon(props: {
         {item.kind === "trash" ? (
           <TrashIcon size={size} full={props.trashFull} />
         ) : src ? (
-          <img src={src} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+          <img
+            src={src}
+            width={size}
+            height={size}
+            draggable={false}
+            alt=""
+            style={{
+              width: size,
+              height: size,
+              filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))",
+              transform: k !== 1 || fit.dx || fit.dy ? `translate(${fit.dx * size}px, ${fit.dy * size}px) scale(${k})` : undefined,
+            }}
+          />
         ) : (
           <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />
         )}

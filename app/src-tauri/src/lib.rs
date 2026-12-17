@@ -124,7 +124,6 @@ pub fn run() {
             system::net::wifi_connect,
             system::net::wifi_disconnect,
             system::recycle::recycle_state,
-            system::recycle::recycle_empty,
             safety::safety_state,
             safety::uis_set_enabled,
             tracker::tracker_state,

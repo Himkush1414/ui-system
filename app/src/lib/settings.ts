@@ -24,6 +24,12 @@ export const DEFAULTS = {
     edge: 0.6,
     /** Reflection across the glass, 0-1. */
     reflection: 0.55,
+    /** Soft shadow under the dock, 0-1. */
+    shadow: 0.6,
+    /** All icons drawn at the same visual size (their margins evened out). */
+    evenIcons: true,
+    /** Per-app icon size, by dock key: 0.7-1.3 (1 = as the others). */
+    appScale: {} as Record<string, number>,
     radius: 0.4,
     gap: 0.3,
     padding: 0.27,
