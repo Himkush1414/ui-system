@@ -63,6 +63,7 @@ features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
   "Foundation_Numerics",
+  "Media_Control",
   "System",
   "UI",
   "UI_Composition",

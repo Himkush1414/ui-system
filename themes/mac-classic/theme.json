@@ -32,7 +32,7 @@
     "fontSize": 13.5,
     "showAppName": true,
     "textShadow": true,
-    "items": ["tray", "notifications", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"],
+    "items": ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"],
     "clock": { "showWeekday": true, "showDate": true, "showSeconds": false }
   },
   "animations": { "style": "spring", "speed": 1.0, "reduceMotion": false },

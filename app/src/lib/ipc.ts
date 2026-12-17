@@ -23,6 +23,9 @@ export type GlassTrack = {
   target: number; enterMs: number; exitMs: number; pointer: number | null;
 };
 
+export type MediaState = { title: string | null; artist: string | null; playing: boolean; app: string | null };
+export type PrivacyState = { microphone: string[]; camera: string[]; location: string[] };
+
 export type BrowserProfile = { id: string; name: string; picture: string | null };
 
 export type DesktopsState = { desktops: { id: string; name: string }[]; current: number | null };
@@ -86,6 +89,9 @@ export const ipc = {
   broadcast: <T,>(event: string, payload: T) => emit(event, payload),
   /** Browser profile of each window (name and picture only; profiles.rs). */
   windowProfiles: (hwnds: number[]) => invoke<(BrowserProfile | null)[]>("window_profiles", { hwnds }),
+  media: () => invoke<MediaState>("media_state"),
+  mediaKey: (key: "play-pause" | "next" | "previous") => invoke<MediaState>("media_key", { key }),
+  privacy: () => invoke<PrivacyState>("privacy_state"),
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
   dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),

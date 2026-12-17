@@ -5,12 +5,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ipc, on, onOwn } from "../lib/ipc";
 import { applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
-import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, volumeWaves, wifiBars } from "../lib/shellHooks";
+import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, usePrivacy, volumeWaves, wifiBars } from "../lib/shellHooks";
 import { DesktopStrip, stripGeometry, useDesktops } from "./parts/DesktopStrip";
-import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, Glyph, Switches, Volume, Wifi } from "./parts/StatusIcons";
+import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, FourCircles, Glyph, PrivacyDots, Switches, Volume, Wifi } from "./parts/StatusIcons";
 
 /** Items that have a real backend in this build; others are not drawn. */
-const AVAILABLE: StatusItem[] = ["tray", "notifications", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock"];
+const AVAILABLE: StatusItem[] = ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock"];
 
 export default function TopBar() {
   const live = useLive();
@@ -43,6 +43,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const audio = useAudio();
   const net = useNet();
   const popup = usePopupState();
+  const privacy = usePrivacy();
   const t = s.topbar;
 
   const desktops = useDesktops();
@@ -341,7 +342,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     .filter((i) => i !== "battery" || power?.hasBattery)
     .filter((i) => i !== "volume" || audio?.available)
     .filter((i) => i !== "bluetooth" || net?.bluetoothPresent)
-    .filter((i) => i !== "wifi" || net);
+    .filter((i) => i !== "wifi" || net)
+    // The privacy indicator shows only while an app is using something.
+    .filter((i) => i !== "privacy" || (privacy && (privacy.microphone.length || privacy.camera.length || privacy.location.length)));
 
   const left = (
     <>
@@ -379,6 +382,23 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         return (
           <Item key={it} label="Show hidden icons" onClick={() => ipc.action("tray")}>
             <Chevron size={16} />
+          </Item>
+        );
+      case "privacy":
+        return privacy ? (
+          <Item
+            key={it}
+            pressed={popup.open === "privacy"}
+            label={`In use: ${[privacy.microphone.length && "microphone", privacy.camera.length && "camera", privacy.location.length && "location"].filter(Boolean).join(", ")}`}
+            onClick={(el) => popup.toggle("privacy", el)}
+          >
+            <PrivacyDots mic={privacy.microphone.length > 0} cam={privacy.camera.length > 0} loc={privacy.location.length > 0} />
+          </Item>
+        ) : null;
+      case "controls":
+        return (
+          <Item key={it} pressed={popup.open === "controls"} label="Controls" onClick={(el) => popup.toggle("controls", el)}>
+            <FourCircles size={16} />
           </Item>
         );
       case "notifications":

@@ -4,6 +4,8 @@
 pub mod actions;
 pub mod audio;
 pub mod desktops;
+pub mod media;
 pub mod net;
 pub mod power;
+pub mod privacy;
 pub mod recycle;

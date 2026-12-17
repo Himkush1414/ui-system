@@ -31,8 +31,10 @@ const ACCENTS = [
 ] as const;
 
 const STATUS_ITEMS: { id: StatusItem; label: string }[] = [
+  { id: "privacy", label: "Privacy indicator (an app is using the microphone, camera or location)" },
   { id: "tray", label: "Hidden icons (tray)" },
   { id: "notifications", label: "Notifications" },
+  { id: "controls", label: "Controls (captions, voice typing, screenshot, media and more)" },
   { id: "bluetooth", label: "Bluetooth" },
   { id: "volume", label: "Volume" },
   { id: "wifi", label: "Network" },

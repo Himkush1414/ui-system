@@ -215,3 +215,130 @@ export function BatteryPill({ percent, charging, saver, height = 14 }: { percent
     </svg>
   );
 }
+
+// ------------------------------------------------------------ Controls panel
+const S = { stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+/** Four circles: the Controls item in the top bar. */
+export function FourCircles({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="6" cy="6" r="3" {...S} />
+      <circle cx="14" cy="6" r="3" {...S} />
+      <circle cx="6" cy="14" r="3" {...S} />
+      <circle cx="14" cy="14" r="3" {...S} />
+    </svg>
+  );
+}
+export function Captions({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="2.5" y="4.5" width="15" height="11" rx="2.5" {...S} />
+      <path d="M5.5 9.5h3M10.5 9.5h4M5.5 12.5h6M13 12.5h1.5" {...S} />
+    </svg>
+  );
+}
+export function Mic({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="7.2" y="2.5" width="5.6" height="9.5" rx="2.8" {...S} />
+      <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" {...S} />
+    </svg>
+  );
+}
+export function Snip({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <path d="M3 7V4.5A1.5 1.5 0 0 1 4.5 3H7M13 3h2.5A1.5 1.5 0 0 1 17 4.5V7M17 13v2.5a1.5 1.5 0 0 1-1.5 1.5H13M7 17H4.5A1.5 1.5 0 0 1 3 15.5V13" {...S} />
+      <path d="M7.5 10h5M10 7.5v5" {...S} />
+    </svg>
+  );
+}
+export function Record({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="10" cy="10" r="7" {...S} />
+      <circle cx="10" cy="10" r="3.2" fill="currentColor" />
+    </svg>
+  );
+}
+export function Smile({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="10" cy="10" r="7" {...S} />
+      <path d="M7 11.8a3.6 3.6 0 0 0 6 0" {...S} />
+      <circle cx="7.6" cy="8.2" r="1" fill="currentColor" />
+      <circle cx="12.4" cy="8.2" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+export function Clipboard({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="4" y="4" width="12" height="13.5" rx="2.2" {...S} />
+      <rect x="7.2" y="2.5" width="5.6" height="3.2" rx="1.2" {...S} />
+      <path d="M7 10h6M7 13h4" {...S} />
+    </svg>
+  );
+}
+export function Keyboard({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="2" y="5" width="16" height="10" rx="2.2" {...S} />
+      <path d="M5 8.2h.01M8 8.2h.01M11 8.2h.01M14 8.2h.01M6 12h8" {...S} strokeWidth={1.8} />
+    </svg>
+  );
+}
+export function Magnifier({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="8.5" cy="8.5" r="5.5" {...S} />
+      <path d="m12.6 12.6 4.4 4.4M6.3 8.5h4.4M8.5 6.3v4.4" {...S} />
+    </svg>
+  );
+}
+export function Timer({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="10" cy="11" r="6.5" {...S} />
+      <path d="M10 11V7.5M8 2.5h4M15 5l1.2-1.2" {...S} />
+    </svg>
+  );
+}
+export function Cast({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <path d="M2.5 7V5.5A1.5 1.5 0 0 1 4 4h12a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 16 16h-4.5" {...S} />
+      <path d="M2.5 10.5a5.5 5.5 0 0 1 5.5 5.5M2.5 13.2A2.8 2.8 0 0 1 5.3 16" {...S} />
+      <circle cx="2.8" cy="16" r=".9" fill="currentColor" />
+    </svg>
+  );
+}
+export function Filters({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <circle cx="10" cy="10" r="7" {...S} />
+      <path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" />
+    </svg>
+  );
+}
+export function Balance({ size, className }: P) {
+  return (
+    <svg {...box(size)} className={className}>
+      <rect x="2.5" y="5" width="15" height="10" rx="2.2" {...S} />
+      <path d="M10 5v10" {...S} />
+      <rect x="4.5" y="7" width="3.5" height="6" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
+/** Privacy indicator dots: microphone (orange), camera (green), location (violet). */
+export function PrivacyDots({ mic, cam, loc }: { mic: boolean; cam: boolean; loc: boolean }) {
+  const dot = (c: string) => <span className="size-[7px] rounded-full" style={{ background: c, boxShadow: "0 0 0 1px rgba(0,0,0,.25)" }} />;
+  return (
+    <span className="flex items-center gap-[3px] rounded-full bg-black/25 px-[5px] py-[3px]">
+      {mic && dot("#FF9F0A")}
+      {cam && dot("#30D158")}
+      {loc && dot("#BF5AF2")}
+    </span>
+  );
+}

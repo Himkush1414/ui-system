@@ -10,7 +10,7 @@
     "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" },
     "rgbTriplet": { "type": "string", "pattern": "^\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*$" },
     "asset": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[A-Za-z0-9_./-]+\\.(svg|png|jpg|jpeg|webp)$" },
-    "statusItem": { "enum": ["tray", "notifications", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock", "desktops"] }
+    "statusItem": { "enum": ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock", "desktops"] }
   },
   "properties": {
     "$schema": { "type": "string" },

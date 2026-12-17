@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 
 export type StatusItem =
-  | "tray" | "notifications" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
+  | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
 
 export const DEFAULTS = {
   appearance: { mode: "auto" as "auto" | "light" | "dark", accent: "#0A84FF", textScale: 1, wallpaper: null as string | null },
@@ -33,7 +33,7 @@ export const DEFAULTS = {
     fontSize: 13.5,
     showAppName: true,
     textShadow: true,
-    items: ["tray", "notifications", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
+    items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
     clock: { showWeekday: true, showDate: true, showSeconds: false },
   },
   /** Hidden bars: how long the cursor rests at a screen edge before they come out. */
