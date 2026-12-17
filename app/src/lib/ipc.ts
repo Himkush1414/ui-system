@@ -88,6 +88,10 @@ export const ipc = {
   edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0) => invoke("edge_watch", { id, rect, delayMs }),
   desktops: () => invoke<DesktopsState>("desktops_state"),
   desktopsOf: (hwnds: number[]) => invoke<string[]>("desktops_of", { hwnds }),
+  /** Each desktop's wallpaper, shrunk to `width` px in memory (nothing saved). */
+  desktopsWalls: (width: number) => invoke<{ image: string | null; color: string | null }[]>("desktops_walls", { width }),
+  /** Live DWM previews of each desktop's front window inside these card rects (CSS px); [] removes them. */
+  desktopsThumbs: (cards: [number, number, number, number][]) => invoke<boolean[]>("desktops_thumbs", { cards }),
   desktopSwitch: (index: number) => invoke("desktops_switch", { index }),
   desktopStep: (dir: number) => invoke("desktops_step", { dir }),
   /** Tell every view (the dock tells the top bar on its monitor when it is out). */

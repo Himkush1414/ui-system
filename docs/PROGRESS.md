@@ -81,8 +81,17 @@ Where work stands, so it can resume after a pause ("continue").
      window at the time; not disturbed).
    * Fix to #50: the dock's icon measuring could not read the pictures (asset
      protocol = other origin), so icons were not evened out until now (CORS load).
-4. Desktop strip: no app logos; preview of the current app window over that desktop's
-   wallpaper (in memory only); empty desktop shows only the wallpaper.
+4. Desktop strip: done. Each card shows that desktop's wallpaper (its own picture
+   from Windows' per-desktop setting, else the shared one, else the solid colour;
+   shrunk in memory with WIC, kept only in this process) and, once the strip has
+   dropped, a live DWM thumbnail of the window in front on that desktop (Windows draws
+   it into our window; no pixels are copied or saved). Minimized windows don't count;
+   an empty desktop shows only its wallpaper. No app logos.
+   * Tested: 4 desktops, per-desktop wallpapers; preview of Brave on another (cloaked)
+     desktop; my own Notepad on the current desktop appears when restored and not when
+     minimized; previews gone when the strip closes.
+   * Windows can't: round the corners of a DWM thumbnail or move it with a CSS
+     animation, so previews appear after the drop and leave before the lift, square.
 5. Settings redesign: correct curves, glass sidebar and cards, more icons, settings
    for all of the above.
 6. Quality: sharp up to 8K, smooth at the refresh rate; screenshot every screen,

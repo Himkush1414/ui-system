@@ -421,3 +421,12 @@ but no way to distort it: the effects pipeline is not available outside Win2D, a
 crashed the compositor process in our test. So our glass blurs, tints and lights its
 edges, but does not refract. The bright rim and the bottom caustic are lighting, not
 lensing.
+
+## Desktops strip cards
+
+* Card = the desktop's wallpaper (cover), radius 0.047 x card width; current card
+  ringed white 2 px. No app logos.
+* The front window on that desktop (top of the z-order, not minimized, not a tool
+  window) as a live DWM thumbnail, fitted inside 80 % x 78 % of the card, centred.
+  Shown after the drop, removed before the lift (DWM thumbnails cannot follow CSS
+  motion or be clipped to a rounded rect).
