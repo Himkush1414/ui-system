@@ -25,6 +25,31 @@ window.addEventListener("contextmenu", (e) => {
   if (!t?.closest("input, textarea, [contenteditable=true]")) e.preventDefault();
 });
 
+// Debug builds: `--dev-frames <ms>` makes every view time its frames (motion
+// quality check) and log a summary: median interval (= refresh), 95th
+// percentile, worst, and frames that took over 1.5 refreshes (visible stutter).
+if (import.meta.env.DEV) {
+  void import("./lib/ipc").then(({ ipc, on }) =>
+    on<number>("dev-frames", (ms) => {
+      const t: number[] = [];
+      const end = performance.now() + ms;
+      const step = (now: number) => {
+        t.push(now);
+        if (now < end) requestAnimationFrame(step);
+        else {
+          const d = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b);
+          if (!d.length) return;
+          const q = (p: number) => d[Math.min(d.length - 1, Math.floor(p * d.length))];
+          const med = q(0.5);
+          const slow = d.filter((v) => v > med * 1.5).length;
+          void ipc.log(`frames ${view}${location.search.match(/idx=(\d+)/)?.[1] ?? ""}: n=${d.length} median=${med.toFixed(2)}ms p95=${q(0.95).toFixed(2)} max=${d[d.length - 1].toFixed(1)} over1.5x=${slow}`);
+        }
+      };
+      requestAnimationFrame(step);
+    }),
+  );
+}
+
 const View = views[view];
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
