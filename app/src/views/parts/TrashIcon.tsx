@@ -1,47 +1,98 @@
-// Recycle Bin icon: our own drawing (frosted glass bin), crisp at any size.
+// Recycle Bin icon: our own drawing of a glass bin, crisp at any size. A clear,
+// slightly frosted cylinder seen a little from above: elliptical rim, vertical
+// ribs, a specular streak down the left and light pooled at the base. Full: paper
+// shows through the glass and crumpled sheets rise above the rim.
+import { useId } from "react";
+
 export function TrashIcon({ size, full }: { size: number; full: boolean }) {
+  const id = useId().replace(/:/g, "");
+  const g = (n: string) => `${n}-${id}`;
+  const u = (n: string) => `url(#${g(n)})`;
+  // Body outline: rim ellipse at y 26 (rx 40, ry 9), base ellipse at y 114 (rx 33, ry 7).
+  const body = "M24 26 L31 112 A33 7 0 0 0 97 112 L104 26 A40 9 0 0 1 24 26 Z";
   return (
     <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden="true">
       <defs>
-        <linearGradient id="tb-body" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#c9ced6" stopOpacity=".55" />
-          <stop offset=".22" stopColor="#f4f6f9" stopOpacity=".85" />
-          <stop offset=".55" stopColor="#dfe3e9" stopOpacity=".6" />
-          <stop offset="1" stopColor="#aeb4be" stopOpacity=".7" />
+        <linearGradient id={g("glass")} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#dfe6ee" stopOpacity=".62" />
+          <stop offset=".16" stopColor="#ffffff" stopOpacity=".5" />
+          <stop offset=".45" stopColor="#e9eef4" stopOpacity=".26" />
+          <stop offset=".82" stopColor="#d4dbe4" stopOpacity=".34" />
+          <stop offset="1" stopColor="#b9c2cd" stopOpacity=".6" />
         </linearGradient>
-        <linearGradient id="tb-rim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#c3c8d0" />
+        <linearGradient id={g("depth")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#0b1220" stopOpacity=".05" />
+          <stop offset="1" stopColor="#0b1220" stopOpacity=".2" />
         </linearGradient>
-        <linearGradient id="tb-shade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity=".18" />
+        <linearGradient id={g("rim")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".95" />
+          <stop offset="1" stopColor="#c9d1db" stopOpacity=".9" />
         </linearGradient>
+        <radialGradient id={g("inside")} cx=".5" cy=".5" r=".5">
+          <stop offset="0" stopColor="#5b6573" stopOpacity=".55" />
+          <stop offset="1" stopColor="#8d97a5" stopOpacity=".35" />
+        </radialGradient>
+        <linearGradient id={g("streak")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".95" />
+          <stop offset=".7" stopColor="#ffffff" stopOpacity=".25" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={g("pool")} cx=".5" cy=".5" r=".5">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".55" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        <clipPath id={g("clip")}>
+          <path d={body} />
+        </clipPath>
       </defs>
-      {/* body: gently tapered */}
-      <path d="M26 30 H102 L95 112 Q94.4 118 88 118 H40 Q33.6 118 33 112 Z" fill="url(#tb-body)" />
-      <path d="M26 30 H102 L95 112 Q94.4 118 88 118 H40 Q33.6 118 33 112 Z" fill="url(#tb-shade)" />
-      {/* ribs */}
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const x0 = 38 + i * 10.4;
-        const x1 = 41.5 + i * 9;
-        return <path key={i} d={`M${x0} 40 L${x1} 108`} stroke="#ffffff" strokeOpacity=".55" strokeWidth="2.2" strokeLinecap="round" />;
-      })}
+
+      {/* soft contact shadow */}
+      <ellipse cx="64" cy="117" rx="36" ry="6" fill="#000" opacity=".18" />
+
+      {/* the far wall inside the bin */}
+      <ellipse cx="64" cy="26" rx="38" ry="8" fill={u("inside")} />
+
+      {/* paper, seen through the glass */}
       {full && (
-        <g strokeLinejoin="round">
-          {/* a sheet standing up at the back, then crumpled wads on top */}
-          <path d="M60 30 L57 4 Q57 2 59 2 L83 5 Q85 5.4 84.6 7.4 L80 30 Z" fill="#fbfbf8" stroke="#b9bab3" strokeWidth="1.4" />
-          <path d="M62 11 L79 13 M61.5 17 L78 19" stroke="#c9cac3" strokeWidth="1.3" strokeLinecap="round" />
-          <path d="M30 31 C27 20 37 12 46 15 C52 9 64 13 63 22 C66 27 63 31 60 31 Z" fill="#f4f4f1" stroke="#b4b5ae" strokeWidth="1.4" />
-          <path d="M39 19 L45 24 M50 16 L52 23 M56 21 L53 27" stroke="#acada6" strokeWidth="1.3" strokeLinecap="round" />
-          <path d="M70 31 C69 22 78 16 86 19 C93 16 101 23 97 31 Z" fill="#efefeb" stroke="#b4b5ae" strokeWidth="1.4" />
-          <path d="M79 22 L84 27 M90 22 L88 28" stroke="#acada6" strokeWidth="1.3" strokeLinecap="round" />
+        <g clipPath={u("clip")} opacity=".8">
+          <path d="M30 60 C40 50 56 56 64 50 C74 56 90 48 100 58 L97 112 A33 7 0 0 1 31 112 Z" fill="#f2f2ee" />
+          <path d="M38 72 L52 80 M60 66 L66 78 M76 70 L88 64 M44 92 L58 96 M70 90 L84 98" stroke="#c4c5bf" strokeWidth="1.6" strokeLinecap="round" />
         </g>
       )}
-      {/* rim */}
-      <rect x="22" y="24" width="84" height="10" rx="5" fill="url(#tb-rim)" />
-      <rect x="22" y="24" width="84" height="10" rx="5" fill="none" stroke="#9aa1ab" strokeOpacity=".6" strokeWidth="1" />
-      <path d="M33 112 Q33.6 118 40 118 H88 Q94.4 118 95 112" fill="none" stroke="#8c939e" strokeOpacity=".6" strokeWidth="1.5" />
+
+      {/* glass body */}
+      <path d={body} fill={u("glass")} />
+      <path d={body} fill={u("depth")} />
+
+      {/* ribs, following the taper */}
+      <g clipPath={u("clip")} stroke="#ffffff" strokeOpacity=".42" strokeWidth="1.6" strokeLinecap="round">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+          const t = (i + 1) / 8;
+          const top = 24 + 80 * t;
+          const bot = 31 + 66 * t;
+          return <path key={i} d={`M${top} ${36 - 6 * Math.sin(Math.PI * t)} L${bot} ${110 + 6 * Math.sin(Math.PI * t)}`} />;
+        })}
+      </g>
+
+      {/* light: a streak down the left, a pool at the base */}
+      <path d="M33 34 L38 106" stroke={u("streak")} strokeWidth="5" strokeLinecap="round" />
+      <ellipse cx="64" cy="108" rx="22" ry="4" fill={u("pool")} />
+
+      {/* paper rising above the rim */}
+      {full && (
+        <g strokeLinejoin="round">
+          <path d="M58 28 L55 6 Q55 4 57 4 L80 7 Q82 7.4 81.6 9.4 L78 28 Z" fill="#fbfbf8" stroke="#b9bab3" strokeWidth="1.3" />
+          <path d="M60 13 L77 15 M59.5 19 L76 21" stroke="#c9cac3" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M32 28 C29 19 38 12 46 15 C52 10 63 14 62 22 C65 26 62 29 59 29 Z" fill="#f4f4f1" stroke="#b4b5ae" strokeWidth="1.3" />
+          <path d="M40 19 L45 24 M50 16 L52 23" stroke="#acada6" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M71 29 C70 21 79 16 86 19 C93 16 100 22 96 29 Z" fill="#efefeb" stroke="#b4b5ae" strokeWidth="1.3" />
+        </g>
+      )}
+
+      {/* rim: a glass lip catching the light */}
+      <ellipse cx="64" cy="26" rx="40" ry="9" fill="none" stroke={u("rim")} strokeWidth="4" />
+      <path d="M26 24 A40 9 0 0 1 102 24" fill="none" stroke="#ffffff" strokeOpacity=".9" strokeWidth="1.3" />
+      <path d={body} fill="none" stroke="#8e98a6" strokeOpacity=".45" strokeWidth="1" />
     </svg>
   );
 }

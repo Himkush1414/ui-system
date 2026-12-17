@@ -24,3 +24,58 @@ export function useIcon(source: string | null | undefined): string | null {
   }, [source]);
   return url;
 }
+
+/**
+ * Equal visual size: app icons come with different empty margins (a square
+ * that fills its tile, a gear with room around it). Measure the opaque part of
+ * the picture once and return how much to scale and shift it so every icon's
+ * visible part fills the same share of its tile. Cached per picture.
+ */
+const FIT = new Map<string, { k: number; dx: number; dy: number }>();
+const FIT_TARGET = 0.86;
+export function iconFit(url: string): Promise<{ k: number; dx: number; dy: number }> {
+  const hit = FIT.get(url);
+  if (hit) return Promise.resolve(hit);
+  return new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const n = 64;
+      const c = document.createElement("canvas");
+      c.width = c.height = n;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      if (!g) return done({ k: 1, dx: 0, dy: 0 });
+      g.drawImage(img, 0, 0, n, n);
+      const a = g.getImageData(0, 0, n, n).data;
+      let x0 = n, y0 = n, x1 = -1, y1 = -1;
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++)
+          if (a[(y * n + x) * 4 + 3] > 24) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+      if (x1 < 0) return done({ k: 1, dx: 0, dy: 0 });
+      const content = Math.max(x1 - x0 + 1, y1 - y0 + 1) / n;
+      const k = Math.max(0.78, Math.min(1.4, FIT_TARGET / content));
+      // Centre the visible part (in tile fractions, after scaling).
+      const f = { k, dx: (0.5 - (x0 + x1 + 1) / 2 / n) * k, dy: (0.5 - (y0 + y1 + 1) / 2 / n) * k };
+      FIT.set(url, f);
+      done(f);
+    };
+    img.onerror = () => done({ k: 1, dx: 0, dy: 0 });
+    img.src = url;
+  });
+}
+
+export function useIconFit(url: string | null): { k: number; dx: number; dy: number } {
+  const [f, setF] = useState(() => (url && FIT.get(url)) || { k: 1, dx: 0, dy: 0 });
+  useEffect(() => {
+    let alive = true;
+    if (url) iconFit(url).then((v) => alive && setF(v));
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return f;
+}

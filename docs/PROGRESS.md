@@ -57,9 +57,20 @@ Where work stands, so it can resume after a pause ("continue").
    windows confirmed all four. The bell opens our box with Windows' notification
    center and settings (only packaged apps with that permission can read
    notifications, so we do not list them).
-3. Dock: real blur, reflections, bright edges, soft shadow; same visual size for all
-   icons; icon size slider and per-app size; glass trash (empty/full), click opens the
-   Recycle Bin only, never empties it.
+3. Dock: done. Measured over our own striped window: Frost 0 leaves stripe contrast
+   63, Frost 22 6.5, 24 none (below 24 a little of the sharp view shows through; that
+   is the Clear-Frosted slider). Soft native shadow (Shadow slider; at 1, white below
+   the dock darkens 255 -> 195 fading over 12 px). Icons evened out (visible part 86 %
+   of the tile), per-app size from the icon's menu (tested Larger Icon, then reset).
+   New glass trash drawing (empty/full). Its menu only opens the Recycle Bin: the
+   Empty option and its native command are removed.
+3b. NEXT (user, 17 Dec): top-bar drop-downs: ~10 px gap below the bar (strip too),
+   clear of screen edges, cursor crosses the gap without closing; rich glass (concentric
+   curves, soft blur, bright edges, reflections, soft shadows; Controls stay box-less);
+   new Settings page "Top Right" with live preview: size Small/Medium/Large + slider,
+   gap, blur, transparency, edge shine, reflections, corner curve; choose/add/remove/
+   reorder top bar icons and panel controls; reset. Fits small screens; screenshot
+   each size over a window.
 4. Desktop strip: no app logos; preview of the current app window over that desktop's
    wallpaper (in memory only); empty desktop shows only the wallpaper.
 5. Settings redesign: correct curves, glass sidebar and cards, more icons, settings

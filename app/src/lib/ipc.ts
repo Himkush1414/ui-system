@@ -76,8 +76,8 @@ export const ipc = {
   openPacksFolder: () => invoke("themes_open_user_dir"),
   glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
     invoke("glass_place", { rect, radius, panel, clip }),
-  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number) =>
-    invoke("glass_style", { tint, stroke, blur, panel, edge, reflection }),
+  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number, shadow?: number) =>
+    invoke("glass_style", { tint, stroke, blur, panel, edge, reflection, shadow }),
   glassItems: (items: { x: number; y: number; w: number; h: number; r: number }[], look: GlassLook, haze: [number, number, number, number, number, number, number] | null, prefix?: string) =>
     invoke("glass_items", { items, look, haze, prefix }),
   brightness: () => invoke<number | null>("brightness_get"),
@@ -100,7 +100,6 @@ export const ipc = {
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
   dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),
-  recycleEmpty: () => invoke("recycle_empty"),
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),
   popupTake: () => invoke<PopupOpen | null>("popup_take"),
   popupShow: (x: number, y: number, w: number, h: number, dark: boolean) => invoke("popup_show", { x, y, w, h, dark }),
