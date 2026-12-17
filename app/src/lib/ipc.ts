@@ -23,6 +23,8 @@ export type GlassTrack = {
   target: number; enterMs: number; exitMs: number; pointer: number | null;
 };
 
+export type BrowserProfile = { id: string; name: string; picture: string | null };
+
 export type DesktopsState = { desktops: { id: string; name: string }[]; current: number | null };
 
 export type RecycleState = { items: number; bytes: number };
@@ -82,6 +84,8 @@ export const ipc = {
   desktopStep: (dir: number) => invoke("desktops_step", { dir }),
   /** Tell every view (the dock tells the top bar on its monitor when it is out). */
   broadcast: <T,>(event: string, payload: T) => emit(event, payload),
+  /** Browser profile of each window (name and picture only; profiles.rs). */
+  windowProfiles: (hwnds: number[]) => invoke<(BrowserProfile | null)[]>("window_profiles", { hwnds }),
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
   dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),

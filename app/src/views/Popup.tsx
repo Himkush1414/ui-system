@@ -3,7 +3,7 @@
 // it closes when it loses focus, on Escape, or after an item runs.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ipc, onOwn, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
+import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { applyCssVars, useLive } from "../lib/settings";
@@ -18,7 +18,12 @@ const CONFIRM = {
 /** What the dock sends with a right click on an app. */
 export type DockAppMenu = {
   name: string; target: string; exe: string | null; pinned: boolean; pin: Pin; windows: Win[]; fgHwnd: number | null;
+  /** Filled in here before the popup shows: each window's browser profile. */
+  profiles?: (BrowserProfile | null)[];
 };
+
+/** "Page - Google Chrome" -> "Page" (the card already says which browser). */
+const pageTitle = (t: string) => t.replace(/ - (Google Chrome|Chrome|Brave|Microsoft\u200b? Edge|Microsoft Edge|Chromium)( - [^-]*)?$/, "");
 
 function menuFor(p: PopupOpen): Row[] {
   switch (p.kind) {
@@ -55,11 +60,35 @@ function menuFor(p: PopupOpen): Row[] {
       const d = p.data as DockAppMenu;
       const wins = d.windows;
       const hwnds = wins.map((w) => w.hwnd);
-      const rows: Row[] = wins.map((w) => ({
-        label: w.title || d.name,
+      const winRow = (w: Win, picture?: string | null): Row => ({
+        label: (picture !== undefined ? pageTitle(w.title) : w.title) || d.name,
         action: { do: "activate", hwnd: w.hwnd },
         mark: w.hwnd === d.fgHwnd ? "check" : w.minimized ? "dot" : undefined,
-      }));
+        picture,
+      });
+      let rows: Row[];
+      const profs = d.profiles;
+      if (profs && profs.some(Boolean)) {
+        // A browser: one card per profile (picture and name), its windows inside,
+        // each with the picture beside the title.
+        const groups = new Map<string, { prof: BrowserProfile; wins: Win[] }>();
+        const loose: Win[] = [];
+        wins.forEach((w, i) => {
+          const pr = profs[i];
+          if (!pr) return void loose.push(w);
+          const g = groups.get(pr.id) ?? { prof: pr, wins: [] };
+          g.wins.push(w);
+          groups.set(pr.id, g);
+        });
+        rows = [];
+        for (const { prof, wins: ws } of groups.values()) {
+          const pic = prof.picture ? fileUrl(prof.picture) : null;
+          rows.push({ card: { name: prof.name, picture: pic, sub: `${ws.length} window${ws.length === 1 ? "" : "s"}` } });
+          for (const w of ws) rows.push(winRow(w, pic));
+          rows.push({ cardEnd: true });
+        }
+        for (const w of loose) rows.push(winRow(w));
+      } else rows = wins.map((w) => winRow(w));
       if (rows.length) rows.push({ sep: true });
       rows.push({ label: wins.length ? "New Window" : "Open", action: { do: "launch", target: d.target } });
       rows.push({ sep: true });
@@ -123,8 +152,20 @@ export default function Popup() {
   }, []);
 
   useEffect(() => {
-    const show = (o: PopupOpen | null) => {
+    const show = async (o: PopupOpen | null) => {
       if (!o) return;
+      // A browser in the dock: learn each window's profile first (fast; never
+      // more than 0.4 s), so the popup appears once, at its final size.
+      if (o.kind === "dock-app") {
+        const d = o.data as DockAppMenu;
+        if (d.windows.length && d.profiles === undefined) {
+          const profiles = await Promise.race([
+            ipc.windowProfiles(d.windows.map((w) => w.hwnd)).catch(() => undefined),
+            new Promise<undefined>((r) => setTimeout(() => r(undefined), 400)),
+          ]);
+          o = { ...o, data: { ...d, profiles } };
+        }
+      }
       setConfirm(null);
       setP(o);
     };

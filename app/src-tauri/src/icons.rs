@@ -36,7 +36,22 @@ fn cache_path(source: &str) -> PathBuf {
 
 /// Icon PNG path for `source` (exe, lnk, folder or AUMID), extracting it if needed.
 pub fn icon_png(source: &str, size: i32) -> Result<PathBuf, String> {
-    let out = cache_path(&format!("{source}@{size}"));
+    icon_png_at(source, size, cache_path(&format!("{source}@{size}")))
+}
+
+/// Like `icon_png`, for a picture file that may change (a browser profile picture):
+/// the cache follows the file's modification time.
+pub fn icon_png_fresh(path: &str, size: i32) -> Result<PathBuf, String> {
+    let mtime = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    icon_png_at(path, size, cache_path(&format!("{path}@{size}@{mtime}")))
+}
+
+fn icon_png_at(source: &str, size: i32, out: PathBuf) -> Result<PathBuf, String> {
     if out.exists() {
         return Ok(out);
     }

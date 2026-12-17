@@ -6,6 +6,7 @@ pub mod autostart;
 pub mod config;
 pub mod dockcover;
 pub mod edges;
+pub mod profiles;
 pub mod glass;
 pub mod hub;
 pub mod icons;
@@ -74,6 +75,20 @@ pub fn run() {
             // Debug builds only: apply a settings patch exactly as the Settings
             // window does, so live updates can be tested without touching the screen.
             #[cfg(debug_assertions)]
+            // Debug builds only: open a popup on the first dock with made-up data
+            // (`{"kind":..,"anchor":[x,y,w,h],"data":..}`), to check a layout
+            // without the user's own data on screen.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-popup") {
+                if let Some(v) = args.get(i + 1).and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok()) {
+                    if let Some(dock) = tauri::Manager::get_webview_window(app, "dock-0") {
+                        let anchor: [f64; 4] = serde_json::from_value(v["anchor"].clone()).unwrap_or([900.0, 1000.0, 60.0, 60.0]);
+                        let kind = v["kind"].as_str().unwrap_or("dock-app").to_string();
+                        let _ = popup::popup_open(app.clone(), dock, kind, anchor, v["data"].clone());
+                    }
+                }
+                return;
+            }
             if let Some(i) = args.iter().position(|a| a == "--dev-config-patch") {
                 if let Some(patch) = args.get(i + 1).and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok()) {
                     let cfg = tauri::Manager::state::<config::Config>(app);
@@ -119,6 +134,7 @@ pub fn run() {
             glass::glass_slide,
             glass::glass_track,
             edges::edge_watch,
+            profiles::window_profiles,
             system::desktops::desktops_state,
             system::desktops::desktops_of,
             system::desktops::desktops_switch,

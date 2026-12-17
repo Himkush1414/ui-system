@@ -16,9 +16,14 @@ Where work stands, so it can resume after a pause ("continue").
    * Not tested on this PC: clicking a desktop in the strip (it would switch the
      user's desktop: ask first); the empty-desktop case (needs no window over the bars).
    * Island mode has no view yet: the bar and the strip are off in that mode.
-2. Chrome/Brave profile cards in the dock popup (only profile name and picture; never
-   cookies, passwords, history; never in the repo or screenshots). **Next.**
-3. Top bar extras: the four-circles icon in the video and what it opens (say so if the
+2. **Chrome/Brave profiles in the dock popup.** Done. `profiles.rs` reads only each
+   window's shell properties (what the browser tells the taskbar: profile folder,
+   "Name - Chrome", the profile picture's .ico); no browser file is opened except that
+   picture. The popup shows one card per profile (picture, name, window count) with its
+   windows inside, each with the picture beside the title.
+   * Tested: real Chrome (7 windows, 7 profiles, 7 pictures) and Brave (1/1/1) by
+     counts only; the layout with made-up profiles via the debug-only `--dev-popup` hook.
+3. **Next.** Top bar extras: the four-circles icon in the video and what it opens (say so if the
    video doesn't show it); macOS 27.3 menu bar research; useful items with real
    Windows actions; our own artwork only.
 4. Glass and Settings: thick glass slab (bright edges, reflections, subtle refraction,
@@ -39,4 +44,6 @@ the hook; normal clicks unchanged), and the quality pass at 100-200 % scaling.
   UI System's own (root window owner check).
 * Never switch, create, close or rearrange the user's virtual desktops in tests.
 * Config changes for tests go through the debug-only `--dev-config-patch` and are
-  reverted afterwards.
+  reverted afterwards. Layout checks that would show the user's own data (browser
+  profiles, window titles) use made-up data through the debug-only `--dev-popup`.
+* PowerShell variable names ignore case: never use `$y` and `$Y` in the same script.
