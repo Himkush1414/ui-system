@@ -105,18 +105,13 @@ export default function Dock() {
   return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
+/** Widest tooltip; longer names end in an ellipsis. */
+const TIP_MAX_W = 220;
+
 type Geo = {
   s: number; pitchGap: number; pad: number; padBottom: number; dockH: number; margin: number;
-  radius: number; M: number; sigma: number; zoneH: number; sepW: number; tipH: number;
+  radius: number; M: number; reach: number; zoneH: number; hoverH: number; sepW: number; tipH: number;
 };
-
-/** Sum of the magnification curve over whole pitches: how many extra icon
- *  widths the dock gains at full magnification, per unit of (M - 1). */
-function magnifyExtent(sigma: number) {
-  let e = 0;
-  for (let k = -Math.ceil(3.5 * sigma); k <= Math.ceil(3.5 * sigma); k++) e += Math.exp(-(k * k) / (2 * sigma * sigma));
-  return e;
-}
 
 function geometry(st: Settings, mon: ViewMonitor, icons: number, separators: number): Geo {
   const d = st.dock;
@@ -125,7 +120,11 @@ function geometry(st: Settings, mon: ViewMonitor, icons: number, separators: num
   // Too many icons for the screen: shrink them so the dock, fully magnified,
   // still fits with a small margin at both ends (side docks also clear the top bar).
   const avail = mainLen - 16 - (d.position === "bottom" ? 0 : 2 * 32);
-  const perS = (icons + (M - 1) * magnifyExtent(d.magnification.range)) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
+  // Half-width of the magnification bump, in pitches: "range" 1.5 → 3, so the
+  // hovered icon and two neighbours each side grow. Full magnification adds
+  // (M - 1) · reach pitches to the dock's length.
+  const reach = 2 * d.magnification.range;
+  const perS = (icons + (M - 1) * reach) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
   const fit = perS > 0 ? Math.floor(avail / perS) : 160;
   const s = Math.round(Math.min(160, fit, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
   const pad = d.padding * s;
@@ -133,14 +132,18 @@ function geometry(st: Settings, mon: ViewMonitor, icons: number, separators: num
   const dockH = s + pad + padBottom;
   const margin = (d.edgeMarginVh / 100) * mon.height;
   const tipH = 28;
-  // Room above the dock: the glass grows with magnified icons, the tooltip sits
-  // above it, a bounce hops 0.4 s, and a dragged icon needs its "Remove" label.
-  const head = Math.max((M - 1) * s + 0.3 * s + tipH + 12, d.bounce ? 0.45 * s : 0, 2.2 * s + tipH);
+  // Above the glass: magnified (or bouncing) icons rise out of it with the
+  // tooltip above them; a dragged icon needs room for its "Remove" label.
+  // Beside a side dock the tooltip's width counts, not its height.
+  const tipRoom = d.position === "bottom" ? tipH : TIP_MAX_W;
+  const hoverH = padBottom + Math.max(M * s, d.bounce ? 1.42 * s : s) + 0.15 * s + tipRoom + 4;
+  const head = Math.max(hoverH - dockH, 2.2 * s + tipH);
   return {
     s, pad, padBottom, dockH, margin, M,
     pitchGap: d.gap * s,
     radius: d.radius * s,
-    sigma: d.magnification.range,
+    reach,
+    hoverH,
     zoneH: Math.ceil(margin + dockH + head),
     sepW: Math.max(1, 0.45 * s * 2 + 1),
     tipH,
@@ -246,12 +249,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     [pos, W, H],
   );
   toEdgeRef.current = ([x, y, w, h]: Rect): Rect => (pos === "bottom" ? [x, y, w, H - y] : pos === "left" ? [0, y, x + w, h] : [x, y, W - x, h]);
-  const glassRect = useCallback((start: number, len: number, thick: number) => band(start, len, g.margin, g.margin + thick), [band, g.margin]);
-  const tipRect = (tip: HTMLElement, x: number, y: number): Rect => {
-    const w = tip.offsetWidth;
-    const h = tip.offsetHeight;
-    return pos === "bottom" ? [x - w / 2, y - h, w, h] : pos === "left" ? [x, y - h / 2, w, h] : [x - w, y - h / 2, w, h];
-  };
+  // The two regions: the glass at rest, and while active (hovered, magnifying,
+  // bouncing) everything the dock can draw: the glass at full extension, icons
+  // risen above it and the tooltip. Switching between them happens on enter and
+  // after the exit animation, never per frame (each change is a native call).
+  const restRect = useMemo(() => band(restStart, restLen, g.margin, g.margin + g.dockH), [band, restStart, restLen, g]);
+  const activeRect = useMemo(() => {
+    const ext = Math.max((g.M - 1) * (g.s + g.pitchGap) * g.reach * 0.5, 0) + 90; // + room for a long tooltip at an end
+    return band(restStart - ext, restLen + 2 * ext, g.margin, g.margin + g.hoverH);
+  }, [band, restStart, restLen, g]);
 
   // ---------------------------------------------------------------- smart hide
   // The dock stays out while no window touches its area. When one does it
@@ -315,51 +321,59 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       if (S.drag?.active || S.pending || S.puff || S.sliding) return dragFrame(now);
       S.last = now;
 
+      // Magnification is a smooth map from rest positions to drawn positions
+      // that keeps the point under the pointer fixed: each stretch of the dock
+      // grows by the integral of a raised-cosine bump centred on the pointer, so
+      // only the hovered icon and about two neighbours on each side grow. Icon
+      // edges, gaps and glass ends all go through the same map: the glass
+      // always encloses every icon and extends smoothly at both ends, and the
+      // pointer can never get past an end (the end moves away from it).
       const pitch = g.s + g.pitchGap;
-      const scales = items.map(() => 1);
-      if (S.pointer !== null && S.amount > 0 && g.M > 1) {
-        let c = restStart + g.pad;
-        items.forEach((it, i) => {
-          const w = widths[i];
-          if (it.kind !== "separator") {
-            const d = (S.pointer! - (c + w / 2)) / pitch;
-            if (Math.abs(d) < g.sigma * 3.5) scales[i] = 1 + (g.M - 1) * S.amount * Math.exp(-(d * d) / (2 * g.sigma * g.sigma));
-          }
-          c += w + (it.kind === "separator" || items[i + 1]?.kind === "separator" ? 0 : g.pitchGap);
-        });
-      }
-      // Lengths with magnification; keep the pointer's relative spot fixed.
-      const lens = items.map((it, i) => (it.kind === "separator" ? widths[i] : widths[i] * scales[i]));
-      const gaps = items.map((it, i) => (i === items.length - 1 || it.kind === "separator" || items[i + 1]?.kind === "separator" ? 0 : g.pitchGap * (scales[i] + scales[i + 1]) / 2));
-      const total = lens.reduce((a, b) => a + b, 0) + gaps.reduce((a, b) => a + b, 0) + 2 * g.pad;
-      let start = restStart;
-      if (S.pointer !== null && S.amount > 0) {
-        const f = Math.min(1, Math.max(0, (S.pointer - restStart) / restLen));
-        start = S.pointer - f * total;
-      }
-      start = Math.max(4, Math.min(mainLen - total - 4, start));
-      // The glass grows with the icons: never an icon outside it.
-      const thick = Math.max(g.dockH, Math.max(...lens) + g.pad + g.padBottom);
+      const A = (g.M - 1) * S.amount;
+      const R = g.reach;
+      const p = S.pointer ?? restStart;
+      const map = (u: number) => {
+        if (A <= 0) return u;
+        const d = (u - p) / pitch;
+        const a = Math.min(Math.abs(d), R);
+        return u + Math.sign(d) * A * pitch * (a / 2 + (R / (2 * Math.PI)) * Math.sin((Math.PI * a) / R));
+      };
+      let start = map(restStart);
+      let end = map(restStart + restLen);
+      const shift = Math.max(0, 4 - start) - Math.max(0, end - (mainLen - 4));
+      start += shift;
+      end += shift;
+      const total = end - start;
+      // At rest, edges sit on whole device pixels (crisp); in motion, no snapping.
+      const dpr = window.devicePixelRatio || 1;
+      const still = S.amount === 0 && S.bounces.size === 0;
+      const px = still ? (v: number) => Math.round(v * dpr) / dpr : (v: number) => v;
 
-      // Glass.
+      // Glass: the dock's thickness never changes; magnified icons rise above it.
       const gl = glassEl.current;
       if (gl) {
-        if (pos === "bottom") gl.style.transform = `translate3d(${start}px, ${H - g.margin - thick}px, 0)`;
-        else if (pos === "left") gl.style.transform = `translate3d(${g.margin}px, ${start}px, 0)`;
-        else gl.style.transform = `translate3d(${W - g.margin - thick}px, ${start}px, 0)`;
-        gl.style[horizontal ? "width" : "height"] = `${total}px`;
-        gl.style[horizontal ? "height" : "width"] = `${thick}px`;
+        const [x, y] = toXY(px(start), g.margin + g.dockH);
+        const [gx, gy] = pos === "bottom" ? [x, y] : pos === "left" ? [g.margin, px(start)] : [W - g.margin - g.dockH, px(start)];
+        gl.style.transform = `translate3d(${gx}px, ${gy}px, 0)`;
+        gl.style[horizontal ? "width" : "height"] = `${px(end) - px(start)}px`;
+        gl.style[horizontal ? "height" : "width"] = `${g.dockH}px`;
       }
       S.glass = [start, total];
 
       // Items.
-      let c = start + g.pad;
       let anyBounce = false;
       let hovered = -1;
-      const hops: Rect[] = []; // bouncing icons rise above the glass: keep them visible
+      let hoveredAt: [number, number] = [0, 0]; // drawn centre and length
+      let u = restStart + g.pad;
       items.forEach((it, i) => {
+        const w = widths[i];
+        const gapNext = gapAfter(it, items[i + 1]);
+        const gapPrev = i > 0 ? gapAfter(items[i - 1], it) : 2 * g.pad; // the first icon owns the end padding
+        const l = map(u) + shift;
+        const r = map(u + w) + shift;
+        const centre = (l + r) / 2;
+        const len = it.kind === "separator" ? w : r - l;
         const el = itemEls.current[i];
-        const len = lens[i];
         if (el) {
           let lift = 0;
           const b = S.bounces.get(it.key);
@@ -373,47 +387,47 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             }
           }
           if (it.kind === "separator") {
-            const [x, y] = toXY(c + len / 2, g.margin + g.padBottom + g.s / 2);
+            const [x, y] = toXY(px(centre), g.margin + g.padBottom + g.s / 2);
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
           } else {
-            const scale = len / maxSize;
-            S.cur.set(it.key, c + len / 2);
+            S.cur.set(it.key, centre);
             el.style.opacity = "";
-            const [x, y] = toXY(c + len / 2, g.margin + g.padBottom + lift);
+            const [x, y] = toXY(px(centre), g.margin + g.padBottom + lift);
             const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
-            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${scale})`;
-            if (lift > 0) hops.push(band(c, len, g.margin, g.margin + g.padBottom + lift + len));
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / maxSize})`;
             const dot = dotEls.current[i];
             if (dot) {
-              const [dx, dy] = toXY(c + len / 2, g.margin + g.padBottom * 0.42);
+              const [dx, dy] = toXY(px(centre), g.margin + g.padBottom * 0.42);
               dot.style.transform = `translate3d(${dx}px, ${dy}px, 0) translate(-50%, -50%)`;
             }
-            if (S.pointer !== null && S.hovering && S.pointer >= c - gaps[i - 1 >= 0 ? i - 1 : 0] / 2 && S.pointer <= c + len + gaps[i] / 2) hovered = i;
+            // Hovered: the pointer is within this icon's share of the dock (rest
+            // coordinates; the map keeps order and the pointer's point fixed).
+            const shareNext = i === items.length - 1 ? 2 * g.pad : gapNext; // the last icon owns the end padding
+            if (S.pointer !== null && S.hovering && S.pointer >= u - gapPrev / 2 && S.pointer <= u + w + shareNext / 2) {
+              hovered = i;
+              hoveredAt = [centre, len];
+            }
           }
         }
-        c += len + gaps[i];
+        u += w + gapNext;
       });
 
-      // Tooltip above (or beside) the hovered icon.
+      // Tooltip above (or beside) the hovered icon, on whole pixels so the text stays sharp.
       const tip = tipEl.current;
-      let tipAt: Rect | null = null;
       if (tip) {
         if (hovered >= 0 && S.amount > 0.2 && !S.menu) {
           const it = items[hovered];
           const label = it.kind === "separator" ? "" : it.name;
           if (tip.textContent !== label) tip.textContent = label;
-          let cc = start + g.pad;
-          for (let i = 0; i < hovered; i++) cc += lens[i] + gaps[i];
-          const len = lens[hovered];
-          const [x, y] = toXY(cc + len / 2, g.margin + thick + 0.15 * g.s);
+          const [x, y] = toXY(hoveredAt[0], g.margin + g.padBottom + hoveredAt[1] + 0.15 * g.s);
           const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
-          tip.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin}`;
+          tip.style.transform = `translate3d(${Math.round(x * dpr) / dpr}px, ${Math.round(y * dpr) / dpr}px, 0) ${origin}`;
           tip.style.opacity = "1";
-          tipAt = tipRect(tip, x, y);
         } else tip.style.opacity = "0";
       }
       S.hovered = hovered;
-      sendHit([glassRect(start, total, thick), ...(tipAt ? [tipAt] : []), ...hops]);
+      // The window region only changes between rest and active: never per frame.
+      sendHit([S.hovering || S.amount > 0 || anyBounce ? activeRect : restRect]);
 
       const ramping = k < 1;
       if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1)) S.raf = requestAnimationFrame(tick);
@@ -547,7 +561,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           } else tip.style.opacity = "0";
         }
 
-        sendHit(D ? [[0, 0, W, H]] : [glassRect(glassStart, glassLen, g.dockH)]);
+        sendHit(D ? [[0, 0, W, H]] : [activeRect]);
         S.sliding = moving;
         if (S.puff && !moving) {
           // Done. If the app is still running it shows up in place among the running apps.
@@ -555,6 +569,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           S.puff = null;
         }
         if (D || moving || S.pending) S.raf = requestAnimationFrame(tick);
+        else if (!S.hovering) S.raf = requestAnimationFrame(tick); // one normal frame: back to the rest region
         else if (S.hovering) {
           // Settled with the pointer still on the dock: magnification ramps back in.
           S.amount = S.rampFrom = 0;
@@ -564,7 +579,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         }
       }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, sendHit, glassRect, band, settings.animations.reduceMotion, settings.animations.speed],
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, sendHit, activeRect, restRect, settings.animations.reduceMotion, settings.animations.speed],
   );
 
   frameRef.current = frame;
@@ -596,9 +611,11 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   useEffect(() => {
     const S = st.current;
     const inActiveArea = (main: number, cross: number) => {
-      // Glass plus the magnified icons above it.
-      const top = g.margin + g.dockH + (S.amount > 0 ? (g.M - 1) * g.s + 6 : 0);
-      return cross >= 0 && cross <= top && main >= restStart - g.s * (g.M - 1) * 2 && main <= restStart + restLen + g.s * (g.M - 1) * 2;
+      // The glass plus the magnified icons rising above it. Along the dock, the
+      // rest extent: the magnification map keeps the pointer's spot fixed, so
+      // this is exactly where the drawn glass is under the pointer.
+      const top = Math.max(g.margin + g.dockH, g.margin + g.padBottom + g.s * (1 + (g.M - 1) * S.amount) + 4);
+      return cross >= 0 && cross <= top && main >= restStart && main <= restStart + restLen;
     };
     const move = (e: PointerEvent) => {
       if (S.menu) return;
@@ -892,9 +909,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       )}
       <div
         ref={tipEl}
-        className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full px-[10px] text-[13px] font-medium leading-[28px] text-white/92"
+        className="pointer-events-none absolute left-0 top-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-[10px] text-[13px] font-medium leading-[28px] text-white/92"
         style={{
           height: g.tipH,
+          maxWidth: TIP_MAX_W,
           opacity: 0,
           transition: "opacity 120ms ease-out",
           background: "rgba(30,30,32,.82)",
