@@ -51,7 +51,10 @@ Where work stands, so it can resume after a pause ("continue").
    (was:) Four-circles panel: floating glass circles/tiles (Wi-Fi, Bluetooth, sound,
    brightness, now playing, more), no panel box, soft blur fading out with no edge;
    Glass/Normal style switch; plus circle to add; remove and rearrange.
-2. Network, sound, notifications popups: same blurred background and glass icons.
+2. Network, sound, notifications popups: done (float like the Controls, tinted haze
+   for text, glass icon circles). The bell opens our popup with Windows' notification
+   center and settings: Windows lets only packaged apps with that permission read
+   notifications, so we do not list them ourselves.
 3. Dock: real blur, reflections, bright edges, soft shadow; same visual size for all
    icons; icon size slider and per-app size; glass trash (empty/full), click opens the
    Recycle Bin only, never empties it.

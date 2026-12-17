@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
-import { FloatControls, PrivacyPanel } from "./parts/Controls";
+import { FloatControls, FloatFrame, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
 import { usePrivacy } from "../lib/shellHooks";
 import { applyCssVars, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
@@ -207,7 +207,8 @@ export default function Popup() {
       // Floating pieces: their right edge under the opener's, the haze margin
       // (transparent) allowed to run off the screen edge.
       x = Math.min(ax + aw - w + 30, mw - w + 24);
-      y = ay + ah + 8 - 30;
+      // Only the faint outer part of the haze may lie over the bar.
+      y = ay + ah - 10;
     } else if (cur.opener.startsWith("dock")) {
       // DESIGN_SPEC §1.8: beside the dock, left edge on the icon, 0.40 s away.
       const { side = "bottom", gap = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
@@ -258,11 +259,19 @@ export default function Popup() {
           }}
         />
       ) : p.kind === "volume" ? (
-        <SoundPanel dark={dark} onRun={(a) => (run(a), close())} />
+        <FloatFrame dark={dark} onClose={close} text>
+          <SoundPanel dark={dark} onRun={(a) => (run(a), close())} />
+        </FloatFrame>
       ) : p.kind === "network" ? (
-        <NetworkPanel dark={dark} onRun={(a) => (run(a), close())} />
+        <FloatFrame dark={dark} onClose={close} text>
+          <NetworkPanel dark={dark} onRun={(a) => (run(a), close())} />
+        </FloatFrame>
       ) : p.kind === "bluetooth" ? (
-        <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
+        <FloatFrame dark={dark} onClose={close} text>
+          <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
+        </FloatFrame>
+      ) : p.kind === "notifications" ? (
+        <NotificationsPanel dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : p.kind === "controls" ? (
         <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : p.kind === "privacy" ? (

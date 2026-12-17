@@ -41,6 +41,7 @@ function Circle({ on, children, onClick, label, size = 28 }: { on: boolean; chil
       aria-label={label}
       aria-pressed={on}
       onClick={onClick}
+      data-glass={size / 2}
       className={`flex shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 ${on ? "text-white" : "bg-white/[.16]"}`}
       style={{ width: size, height: size, background: on ? "var(--uis-accent)" : undefined }}
     >

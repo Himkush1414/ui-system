@@ -69,6 +69,64 @@ function look(style: "glass" | "normal", dark: boolean, d: typeof DEFAULTS.dock)
     : { tint: dark ? [44, 44, 48, 0.78] : [250, 250, 252, 0.8], stroke: dark ? [255, 255, 255, 0.08] : [0, 0, 0, 0.08], blur: 24, edge: 0, reflection: 0 };
 }
 
+/** Is the element inside the visible part of every scrolling box around it? */
+function visible(el: HTMLElement, root: HTMLElement): boolean {
+  const r = el.getBoundingClientRect();
+  for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+    if (p.scrollHeight > p.clientHeight + 1 && getComputedStyle(p).overflowY !== "visible") {
+      const b = p.getBoundingClientRect();
+      if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * A floating popup: no box. A light blur of what is behind, tinted for `text`
+ * panels, fading out with no edge; every [data-glass] element inside becomes its
+ * own native glass (data-glass = corner radius). Clicking empty space closes.
+ */
+export function FloatFrame({ dark, children, onClose, text = false, width }: { dark: boolean; children: ReactNode; onClose: () => void; text?: boolean; width?: number }) {
+  const live = useLive();
+  const root = useRef<HTMLDivElement>(null);
+  const style = live?.settings.topbar.controls.style ?? DEFAULTS.topbar.controls.style;
+  const d = live?.settings.dock ?? DEFAULTS.dock;
+  const [tick, setTick] = useState(0);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const items = [...el.querySelectorAll<HTMLElement>("[data-glass]")]
+      .filter((g) => visible(g, el))
+      .map((g) => {
+        const r = g.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height, r: Number(g.dataset.glass) };
+      });
+    const lk = look(style, dark, d);
+    const tint = text ? (dark ? 0.5 : 0.55) : style === "glass" ? 0 : 0.12;
+    ipc.glassItems(items, lk, [0, 0, el.offsetWidth, el.offsetHeight, text ? 0.96 : style === "glass" ? 0.8 : 0.9, PAD, tint]);
+  });
+  // Content that moves without a re-render (scrolling lists, late layout).
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setTick((t) => t + 1));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  void tick;
+  return (
+    <div
+      ref={root}
+      className={`${dark ? "text-white" : "text-black/85"} [text-shadow:0_1px_2px_rgba(0,0,0,.2)]`}
+      style={{ padding: PAD, width }}
+      onScrollCapture={() => setTick((t) => t + 1)}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      {children}
+    </div>
+  );
+}
+
 function Piece({ c, children, editing, onRemove, onClick, drag }: { c: Ctl; children: ReactNode; editing: boolean; onRemove?: () => void; onClick?: () => void; drag?: Record<string, unknown> }) {
   return (
     <div className={`relative ${span(c.size)}`} {...drag}>
@@ -157,23 +215,10 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
   const [bright, setBright] = useBrightness();
   const [editing, setEditing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
   const cfg = live?.settings.topbar.controls ?? DEFAULTS.topbar.controls;
-  const d = live?.settings.dock ?? DEFAULTS.dock;
   const ids = cfg.items.filter((id) => BY_ID.has(id));
   const save = (patch: Partial<typeof cfg>) => ipc.setConfig({ overrides: { topbar: { controls: patch } } });
   const shown = ids.filter((id) => (id !== "wifi" || net?.wifiPresent) && (id !== "bluetooth" || net?.bluetoothPresent) && (id !== "brightness" || bright !== null || editing));
-
-  // Each [data-glass] element gets its own native glass; the haze sits behind all.
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const items = [...el.querySelectorAll<HTMLElement>("[data-glass]")].map((g) => {
-      const r = g.getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width, h: r.height, r: Number(g.dataset.glass) };
-    });
-    ipc.glassItems(items, look(cfg.style, dark, d), [0, 0, el.offsetWidth, el.offsetHeight, cfg.style === "glass" ? 0.8 : 0.9, PAD]);
-  });
 
   const move = (from: string, to: string) => {
     if (from === to) return;
@@ -239,15 +284,8 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
   };
   const on = (c: Ctl) => (c.id === "wifi" && net?.wifiOn) || (c.id === "bluetooth" && net?.bluetoothOn);
   const missing = CATALOG.filter((c) => !ids.includes(c.id));
-  const fg = dark ? "text-white" : "text-black/85";
-
   return (
-    <div
-      ref={root}
-      className={`${fg} [text-shadow:0_1px_2px_rgba(0,0,0,.25)]`}
-      style={{ padding: PAD, width: 4 * UNIT + 3 * GAP + 2 * PAD }}
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <FloatFrame dark={dark} onClose={onClose} width={4 * UNIT + 3 * GAP + 2 * PAD}>
       <div className="grid grid-cols-4" style={{ gap: GAP, gridAutoRows: UNIT }}>
         {shown.map((id) => {
           const c = BY_ID.get(id)!;
@@ -287,7 +325,7 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
           ))}
         </div>
       </div>
-    </div>
+    </FloatFrame>
   );
 }
 
@@ -323,5 +361,28 @@ export function PrivacyPanel({ dark, onRun, state }: Props & { state: PrivacySta
         Privacy & security settings…
       </button>
     </div>
+  );
+}
+
+/** The bell: Windows keeps notifications to its own notification center (apps
+ *  cannot read them unless packaged with that permission), so this opens it,
+ *  with the related switches beside it. */
+export function NotificationsPanel({ dark, onRun, onClose }: Props & { onClose: () => void }) {
+  const rows: [ReactNode, string, Action][] = [
+    [<Bell size={17} />, "Notification Center", sys("notifications")],
+    [<Moon size={16} />, "Do Not Disturb and Notification Settings…", page("ms-settings:notifications")],
+  ];
+  return (
+    <FloatFrame dark={dark} onClose={onClose} text width={270}>
+      <div className="px-[4px] pb-[6px] text-[13px] font-semibold">Notifications</div>
+      {rows.map(([icon, label, act]) => (
+        <button key={label} type="button" onClick={() => onRun(act)} className="flex w-full items-center gap-[10px] rounded-[10px] px-[4px] py-[5px] text-left outline-none hover:bg-white/[.08]">
+          <span data-glass={16} className="flex size-[32px] shrink-0 items-center justify-center rounded-full">
+            {icon}
+          </span>
+          <span className="text-[13px]">{label}</span>
+        </button>
+      ))}
+    </FloatFrame>
   );
 }

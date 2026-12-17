@@ -66,7 +66,7 @@ struct Haze {
     /// faint; together they build up towards the middle and fade out at the edges.
     /// (A gradient mask over the backdrop would be smoother, but Windows does not
     /// render the host backdrop through a mask brush.)
-    layers: Vec<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
+    layers: Vec<(SpriteVisual, CompositionRoundedRectangleGeometry, CompositionColorBrush)>,
 }
 
 const HAZE_LAYERS: usize = 8;
@@ -410,8 +410,14 @@ impl State {
                 v.SetBrush(&c.CreateHostBackdropBrush()?)?;
                 let g = c.CreateRoundedRectangleGeometry()?;
                 v.SetClip(&c.CreateGeometricClipWithGeometry(&g)?)?;
+                // The tint over this layer's backdrop (clipped and faded with it).
+                let tint = c.CreateColorBrushWithColor(WHITE0)?;
+                let tv = c.CreateSpriteVisual()?;
+                tv.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+                tv.SetBrush(&tint)?;
+                v.Children()?.InsertAtTop(&tv)?;
                 win.top.Children()?.InsertAtBottom(&v)?;
-                layers.push((v, g));
+                layers.push((v, g, tint));
             }
             win.haze = Some(Haze { layers });
         }
@@ -422,9 +428,10 @@ impl State {
 /// Many glass items at once (the floating Controls): each its own panel, extra
 /// panels from a previous layout hidden; and optionally the haze behind them, a
 /// light blur of what is behind that fades out with no visible edge. `haze` is
-/// `[x, y, w, h, opacity 0-1 in the middle, fade width]`.
+/// `[x, y, w, h, opacity 0-1 in the middle, fade width, tint alpha]` (the tint is
+/// the look's colour, under text).
 #[tauri::command]
-pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: Look, haze: Option<[f64; 6]>, prefix: Option<String>) -> Result<(), String> {
+pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: Look, haze: Option<[f64; 7]>, prefix: Option<String>) -> Result<(), String> {
     let h = hwnd_of(&window)?;
     let s = scale_of(&window) as f32;
     let prefix = prefix.unwrap_or_else(|| "item".into());
@@ -456,13 +463,15 @@ pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: L
             }
         }
         match haze {
-            Some([x, y, w, hh, op, fe]) => {
+            Some([x, y, w, hh, op, fe, ta]) => {
                 if let Ok(hz) = st.haze(h) {
                     let (x, y, w, hh, fe) = (x as f32 * s, y as f32 * s, w as f32 * s, hh as f32 * s, fe as f32 * s);
                     // Each layer's alpha so that all of them add up to `op` in the middle.
                     let a = 1.0 - (1.0 - (op as f32).clamp(0.0, 0.99)).powf(1.0 / HAZE_LAYERS as f32);
                     let step = fe / HAZE_LAYERS as f32;
-                    for (k, (v, g)) in hz.layers.iter().enumerate() {
+                    let tint = rgba([look.tint[0], look.tint[1], look.tint[2], ta as f32]);
+                    for (k, (v, g, tb)) in hz.layers.iter().enumerate() {
+                        let _ = tb.SetColor(tint);
                         let i = step * k as f32;
                         let _ = v.SetOffset(Vector3 { x, y, z: 0.0 });
                         let _ = v.SetSize(Vector2 { x: w, y: hh });
@@ -476,7 +485,7 @@ pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: L
             }
             None => {
                 if let Some(hz) = st.wins.get(&h).and_then(|w| w.haze.as_ref()) {
-                    for (v, _) in &hz.layers {
+                    for (v, _, _) in &hz.layers {
                         let _ = v.SetOpacity(0.0);
                     }
                 }
