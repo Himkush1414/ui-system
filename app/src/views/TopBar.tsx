@@ -57,6 +57,15 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const un = onOwn<boolean>("fullscreen", setFullscreen);
     return () => void un.then((f) => f());
   }, []);
+  // Grab the empty desktop to switch desktops (one hook for all monitors: the
+  // first monitor's bar owns it; going away, or Off, removes it).
+  const grabMs = monIndex === 0 && s.gestures.grabDesktop ? s.gestures.holdMs : null;
+  // (Settled a moment later, so on/off calls can't reach the app out of order.)
+  useEffect(() => {
+    const t = window.setTimeout(() => void ipc.grab(grabMs), 60);
+    return () => window.clearTimeout(t);
+  }, [grabMs]);
+  useEffect(() => () => void ipc.grab(null), []);
   const rightOn = s.reveal.rightEdge && s.dock.position !== "right" && !fullscreen && height > 0;
   useEffect(() => {
     if (!rightOn) return void ipc.edgeWatch("right", null);
