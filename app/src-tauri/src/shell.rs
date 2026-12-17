@@ -32,7 +32,7 @@ pub fn wanted_monitors(app: &AppHandle) -> Vec<Monitor> {
 /// Close every shell window (Restore Windows / paused).
 pub fn close_all(app: &AppHandle) {
     for (label, w) in app.webview_windows() {
-        if KINDS.iter().chain(["popup"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
+        if KINDS.iter().chain(["popup", "float"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
             crate::dockcover::forget(&label);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());
@@ -54,8 +54,9 @@ pub fn ensure(app: &AppHandle) {
         .flat_map(|m| KINDS.iter().map(move |k| format!("{k}-{}", m.index)))
         .collect();
     for (label, w) in app.webview_windows() {
-        let is_shell = KINDS.iter().chain(["popup"].iter()).any(|k| label.starts_with(&format!("{k}-")));
-        let wanted_popup = label.starts_with("popup-") && mons.iter().any(|m| label == format!("popup-{}", m.index));
+        let is_shell = KINDS.iter().chain(["popup", "float"].iter()).any(|k| label.starts_with(&format!("{k}-")));
+        let wanted_popup = (label.starts_with("popup-") || label.starts_with("float-"))
+            && mons.iter().any(|m| label == format!("popup-{}", m.index) || label == format!("float-{}", m.index));
         if is_shell && !wanted.contains(&label) && !wanted_popup {
             crate::dockcover::forget(&label);
             crate::glass::forget(&w);

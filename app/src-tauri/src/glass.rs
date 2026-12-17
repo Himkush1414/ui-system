@@ -56,7 +56,20 @@ struct Win {
     _target: DesktopWindowTarget,
     top: ContainerVisual,
     panels: HashMap<String, Glass>,
+    /// A soft blur of what is behind, fading out to nothing at its edges (no box):
+    /// the backdrop seen through two crossed gradient masks.
+    haze: Option<Haze>,
 }
+
+struct Haze {
+    /// Nested rounded layers of the blurred backdrop, each a little smaller and
+    /// faint; together they build up towards the middle and fade out at the edges.
+    /// (A gradient mask over the backdrop would be smoother, but Windows does not
+    /// render the host backdrop through a mask brush.)
+    layers: Vec<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
+}
+
+const HAZE_LAYERS: usize = 8;
 
 struct Glass {
     /// Stays put; may clip the panel to a fixed rectangle of the window.
@@ -170,7 +183,7 @@ impl State {
             let top = c.CreateContainerVisual()?;
             top.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
             target.SetRoot(&top)?;
-            self.wins.insert(hwnd, Win { _target: target, top, panels: HashMap::new() });
+            self.wins.insert(hwnd, Win { _target: target, top, panels: HashMap::new(), haze: None });
         }
         let win = self.wins.get_mut(&hwnd).unwrap();
         if !win.panels.contains_key(id) {
@@ -367,6 +380,112 @@ pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64
 }
 
 /// The window is going away.
+/// One glass item: a rectangle and corner radius, CSS px of the window.
+#[derive(serde::Deserialize, Clone, Copy)]
+pub struct Item {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub r: f64,
+}
+
+#[derive(serde::Deserialize, Clone, Copy)]
+pub struct Look {
+    pub tint: [f32; 4],
+    pub stroke: [f32; 4],
+    pub blur: f32,
+    pub edge: f32,
+    pub reflection: f32,
+}
+
+impl State {
+    fn haze(&mut self, hwnd: isize) -> windows::core::Result<&Haze> {
+        let c = self.compositor.clone();
+        let win = self.wins.get_mut(&hwnd).ok_or_else(windows::core::Error::empty)?;
+        if win.haze.is_none() {
+            let mut layers = Vec::new();
+            for _ in 0..HAZE_LAYERS {
+                let v = c.CreateSpriteVisual()?;
+                v.SetBrush(&c.CreateHostBackdropBrush()?)?;
+                let g = c.CreateRoundedRectangleGeometry()?;
+                v.SetClip(&c.CreateGeometricClipWithGeometry(&g)?)?;
+                win.top.Children()?.InsertAtBottom(&v)?;
+                layers.push((v, g));
+            }
+            win.haze = Some(Haze { layers });
+        }
+        Ok(win.haze.as_ref().unwrap())
+    }
+}
+
+/// Many glass items at once (the floating Controls): each its own panel, extra
+/// panels from a previous layout hidden; and optionally the haze behind them, a
+/// light blur of what is behind that fades out with no visible edge. `haze` is
+/// `[x, y, w, h, opacity 0-1 in the middle, fade width]`.
+#[tauri::command]
+pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: Look, haze: Option<[f64; 6]>, prefix: Option<String>) -> Result<(), String> {
+    let h = hwnd_of(&window)?;
+    let s = scale_of(&window) as f32;
+    let prefix = prefix.unwrap_or_else(|| "item".into());
+    let white = |a: f32| rgba([255.0, 255.0, 255.0, a]);
+    run(move |st| {
+        let n = items.len();
+        for (i, it) in items.iter().enumerate() {
+            if let Ok(g) = st.panel(h, &format!("{prefix}{i}")) {
+                let _ = g.place(it.x as f32 * s, it.y as f32 * s, it.w as f32 * s, it.h as f32 * s, it.r as f32 * s);
+                let _ = g.tint_brush.SetColor(rgba(look.tint));
+                let _ = g.stroke_brush.SetColor(rgba(look.stroke));
+                let _ = g.blur.SetOpacity((look.blur / 24.0).clamp(0.0, 1.0));
+                let (e, rf) = (look.edge.clamp(0.0, 1.0), look.reflection.clamp(0.0, 1.0));
+                for (st_, a) in g.sheen.iter().zip([0.30 * rf, 0.07 * rf, 0.0, 0.10 * rf]) {
+                    let _ = st_.SetColor(white(a));
+                }
+                for (st_, a) in g.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
+                    let _ = st_.SetColor(white(a));
+                }
+                let _ = g.root.SetOpacity(1.0);
+            }
+        }
+        if let Some(win) = st.wins.get(&h) {
+            for (id, g) in &win.panels {
+                let extra = id.strip_prefix(prefix.as_str()).and_then(|k| k.parse::<usize>().ok()).is_some_and(|k| k >= n);
+                if extra {
+                    let _ = g.root.SetOpacity(0.0);
+                }
+            }
+        }
+        match haze {
+            Some([x, y, w, hh, op, fe]) => {
+                if let Ok(hz) = st.haze(h) {
+                    let (x, y, w, hh, fe) = (x as f32 * s, y as f32 * s, w as f32 * s, hh as f32 * s, fe as f32 * s);
+                    // Each layer's alpha so that all of them add up to `op` in the middle.
+                    let a = 1.0 - (1.0 - (op as f32).clamp(0.0, 0.99)).powf(1.0 / HAZE_LAYERS as f32);
+                    let step = fe / HAZE_LAYERS as f32;
+                    for (k, (v, g)) in hz.layers.iter().enumerate() {
+                        let i = step * k as f32;
+                        let _ = v.SetOffset(Vector3 { x, y, z: 0.0 });
+                        let _ = v.SetSize(Vector2 { x: w, y: hh });
+                        let _ = g.SetOffset(Vector2 { x: i, y: i });
+                        let _ = g.SetSize(Vector2 { x: (w - 2.0 * i).max(0.0), y: (hh - 2.0 * i).max(0.0) });
+                        let r = (fe - i) + 20.0 * s;
+                        let _ = g.SetCornerRadius(Vector2 { x: r, y: r });
+                        let _ = v.SetOpacity(a);
+                    }
+                }
+            }
+            None => {
+                if let Some(hz) = st.wins.get(&h).and_then(|w| w.haze.as_ref()) {
+                    for (v, _) in &hz.layers {
+                        let _ = v.SetOpacity(0.0);
+                    }
+                }
+            }
+        }
+    });
+    Ok(())
+}
+
 pub fn forget(window: &tauri::WebviewWindow) {
     if let Ok(h) = hwnd_of(window) {
         run(move |st| {

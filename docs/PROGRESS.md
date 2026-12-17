@@ -44,8 +44,11 @@ Where work stands, so it can resume after a pause ("continue").
 
 ## Next round (from the user, 17 Dec)
 
-0. Research macOS 27.3 Control Center, Dock, Liquid Glass (values into DESIGN_SPEC).
-1. Four-circles panel: floating glass circles/tiles (Wi-Fi, Bluetooth, sound,
+0. Research: done (DESIGN_SPEC §11).
+1. Four-circles panel: done. Tested: floating pieces and haze (screenshots), remove,
+   add, rearrange, Glass/Normal, brightness reads the display. Wi-Fi and Bluetooth hide
+   on this PC (no adapters), so their switches are untested here.
+   (was:) Four-circles panel: floating glass circles/tiles (Wi-Fi, Bluetooth, sound,
    brightness, now playing, more), no panel box, soft blur fading out with no edge;
    Glass/Normal style switch; plus circle to add; remove and rearrange.
 2. Network, sound, notifications popups: same blurred background and glass icons.
@@ -58,6 +61,36 @@ Where work stands, so it can resume after a pause ("continue").
    for all of the above.
 6. Quality: sharp up to 8K, smooth at the refresh rate; screenshot every screen,
    compare with research, fix; say what Windows cannot do.
+
+## Queued after the next round (from the user, 17 Dec), in this order
+
+A. Chrome/Brave dock popup: one row per profile, picture + short name only (no window
+   titles, tab names or page text); click brings that profile's window forward, again
+   cycles its windows. Match the macOS Dock menu look; short clean names elsewhere.
+B. Right edge panel (Notification Center): rest ~0.4 s at the right edge -> glass panel
+   with notifications, calendar, widgets; moving away closes. Not while a mouse button
+   is held or in fullscreen; Settings: delay, Off; disabled when the dock is on the right.
+C. Grab to switch desktops (empty desktop only): hold left/right still ~0.35 s ->
+   grabbing hand; drag left/right switches. Quick right click = normal menu, quick left
+   click/immediate drag = normal. No menu after a long press. Cursor always restored,
+   even after a crash.
+D. Polish: research macOS icons, menus, panels; make ours consistent (own art).
+
+## Queued after that (from the user, 17 Dec)
+
+E. Hot corners (new Settings page). Defaults: TL screensaver, TR Start, BL sleep, BR
+   window overview. Each changeable/off: Start, screensaver, sleep, lock, overview,
+   show desktop, control center, notifications, desktop strip, any app. Rest in the
+   exact corner ~0.5 s (1 s for sleep with a visible cancel); never while clicking,
+   dragging or fullscreen. Corners win over edge panels and the dock.
+F. Window overview: live thumbnails of this desktop's windows (no minimizing/moving);
+   click opens; empty click / Esc / 1 s rest on empty space closes.
+G. Screensaver: large clock and date over the wallpaper on all monitors; "Require
+   password" on by default = real Windows lock on exit (never our own password box);
+   never block auto-lock or sleep.
+H. docs/ROADMAP.md: Mac features we lack, marked possible / partly / not possible,
+   ordered by usefulness. Do not build.
+Testing: never actually sleep or lock; use a dry-run mode.
 
 Still owed from the previous round: the mouse-button drag gesture to switch desktops
 (default middle button; left = empty desktop only, right, side button, off; Off removes
