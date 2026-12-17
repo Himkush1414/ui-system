@@ -80,6 +80,14 @@ pr_json="$(api POST /pulls "$body")"
 pr="$(echo "$pr_json" | json 'd.get("number","")')"
 [[ -n "$pr" ]] || { echo "ship: PR creation failed: $(echo "$pr_json" | json 'd.get("message")')" >&2; exit 3; }
 
+# NO_MERGE=1: half-done work stays on its branch with the PR open; local main
+# goes back to the remote main (the branch keeps the work).
+if [[ "${NO_MERGE:-}" == 1 ]]; then
+  gitauth fetch -q "$REMOTE_URL" main:refs/remotes/origin/main
+  git checkout -q -B main refs/remotes/origin/main
+  echo "ship: PR #$pr open, not merged ($branch)"
+  exit 0
+fi
 merge_json="$(api PUT "/pulls/${pr}/merge" '{"merge_method":"squash"}')"
 merged="$(echo "$merge_json" | json 'd.get("merged",False)')"
 [[ "$merged" == "True" ]] || { echo "ship: merge of PR #$pr failed: $(echo "$merge_json" | json 'd.get("message")')" >&2; exit 4; }
