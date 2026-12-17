@@ -118,9 +118,18 @@ Where work stands, so it can resume after a pause ("continue").
 
 ## Queued after the next round (from the user, 17 Dec), in this order
 
-A. Chrome/Brave dock popup: one row per profile, picture + short name only (no window
-   titles, tab names or page text); click brings that profile's window forward, again
-   cycles its windows. Match the macOS Dock menu look; short clean names elsewhere.
+A. Chrome/Brave dock popup: done. For browsers (Chrome, Brave, Edge, Chromium,
+   Vivaldi, Opera) the dock menu lists one row per profile: its picture and a short
+   name (no "(...)" parts or e-mail, at most 18 letters); never window or tab titles,
+   even when the profile lookup is slow (then one row with the browser's name). The
+   row with the window in front is ticked. Click brings the profile's most recent
+   window forward; when one of its windows is already in front, the next one (fixed
+   order), round and round. Other apps' window rows: the title without the app's
+   name after it, at most 40 letters.
+   * Tested: menu with made-up profiles (Work, Personal, Other Windows) on screen, no
+     titles; cycling logic (src/lib/cycle.ts) visits every window and comes back.
+   * Not tested by click on real browser windows (you were using Brave; real profile
+     names may not go into screenshots).
 B. Right edge panel (Notification Center): rest ~0.4 s at the right edge -> glass panel
    with notifications, calendar, widgets; moving away closes. Not while a mouse button
    is held or in fullscreen; Settings: delay, Off; disabled when the dock is on the right.
