@@ -102,8 +102,19 @@ Where work stands, so it can resume after a pause ("continue").
    * Tested: screenshots of General and Top Right over the desktop.
    * Not tested by click: the search field (you were using the PC; the test's safety
      check refused to type), resizing from the margin.
-6. Quality: sharp up to 8K, smooth at the refresh rate; screenshot every screen,
-   compare with research, fix; say what Windows cannot do.
+6. Quality: done (as far as this PC allows).
+   * Motion, measured: debug builds take `--dev-frames <ms>`; every window times its
+     frames and logs median / p95 / worst / frames over 1.5 refreshes. On this 60 Hz
+     screen: idle, dock reveal + magnification sweep, and desktops strip drop all
+     ran at 16.7 ms median, worst 16.9 ms, 0 slow frames in every window (dock,
+     top bar, popup, Settings).
+   * Sharpness to 8K: all drawing is CSS/SVG or native glass (scaled by the window's
+     DPI); wallpapers in the strip are shrunk to card width x device pixel ratio; DWM
+     previews are native. Limit Windows sets: most apps' icons exist only up to
+     256 px, so dock icons larger than 256 physical px (e.g. 8K at 300 %) are
+     slightly upscaled.
+   * Not tested: 100-200 % display scaling (needs a change to your display setting
+     while you work; ask first) and refresh rates above 60 Hz (this screen is 60 Hz).
 
 ## Queued after the next round (from the user, 17 Dec), in this order
 

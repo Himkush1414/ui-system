@@ -89,6 +89,14 @@ pub fn run() {
                 }
                 return;
             }
+            // Debug builds only: every view measures its frame times for the
+            // given milliseconds and writes a summary to ui.log.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-frames") {
+                let ms: u64 = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(3000);
+                let _ = tauri::Emitter::emit(app, "dev-frames", ms);
+                return;
+            }
             if let Some(i) = args.iter().position(|a| a == "--dev-config-patch") {
                 if let Some(patch) = args.get(i + 1).and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok()) {
                     let cfg = tauri::Manager::state::<config::Config>(app);
