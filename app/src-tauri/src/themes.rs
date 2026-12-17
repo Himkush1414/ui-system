@@ -59,6 +59,14 @@ fn read_dir_packs(dir: &Path, builtin: bool, out: &mut Vec<PackInfo>) {
     }
 }
 
+/// Open the user's packs folder in File Explorer (created if missing).
+#[tauri::command]
+pub fn themes_open_user_dir() -> Result<(), String> {
+    let dir = user_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    crate::apps::shell_open(&dir.to_string_lossy(), None)
+}
+
 #[tauri::command]
 pub fn themes_list() -> Vec<PackInfo> {
     let mut out = Vec::new();

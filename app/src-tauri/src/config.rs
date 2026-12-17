@@ -110,6 +110,9 @@ pub fn get_config(cfg: tauri::State<'_, Config>) -> Value {
 #[tauri::command]
 pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -> Result<Value, String> {
     let v = cfg.update(&app, &patch)?;
+    if let Some(on) = patch["general"]["startWithWindows"].as_bool() {
+        crate::autostart::set(on)?;
+    }
     if patch.get("general").is_some() {
         // Monitors, taskbar hiding, etc. take effect immediately.
         crate::shell::ensure(&app);

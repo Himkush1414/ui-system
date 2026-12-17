@@ -1,0 +1,673 @@
+// The UI System app: one window (opened from the Start menu or desktop
+// shortcut) with the On/Off switch at the top, UI packs, and every setting that
+// customises the active pack. DESIGN_SPEC §7.
+//
+// Every control writes to config.json through `set_config`; the dock and top bar
+// follow live. Changes to a pack are stored as `overrides`, so switching packs
+// or resetting never loses the pack itself.
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getVersion } from "@tauri-apps/api/app";
+import { ipc, on, type PackInfo, type SafetyState } from "../lib/ipc";
+import { applyCssVars, useLive, type Live, type Settings as S, type StatusItem } from "../lib/settings";
+import logoUrl from "../../../assets/brand/ui-logo.svg?url";
+
+type Page = "general" | "packs" | "dock" | "topbar" | "appearance" | "motion" | "about";
+
+const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
+  { id: "general", label: "General", color: "#8E8E93", glyph: <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-3 1 2h-2l1-2Zm0 13-1-2h2l-1 2ZM3.5 10l2-1v2l-2-1Zm13 0-2 1V9l2 1Z" /> },
+  { id: "packs", label: "UI Packs", color: "#BF5AF2", glyph: <path d="M4 5h5v5H4zM11 5h5v5h-5zM4 12h5v4H4zM11 12h5v4h-5z" /> },
+  { id: "dock", label: "Dock", color: "#0A84FF", glyph: <path d="M3 12.5h14a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1Zm2-6h3v4H5zm4.5 0h3v4h-3zm4.5 0h3v4h-3z" /> },
+  { id: "topbar", label: "Top Bar", color: "#30D158", glyph: <path d="M2 4h16v3H2zm2 6h12v1.5H4zm0 3.5h8V15H4z" /> },
+  { id: "appearance", label: "Appearance", color: "#FF9F0A", glyph: <path d="M10 3a7 7 0 1 0 0 14V3Z" /> },
+  { id: "motion", label: "Animations", color: "#FF375F", glyph: <path d="M3 14c3 0 3-8 7-8s4 8 7 8v2c-4 0-4-8-7-8s-3 8-7 8v-2Z" /> },
+  { id: "about", label: "About", color: "#64D2FF", glyph: <path d="M9 9h2v6H9zm0-4h2v2H9z" /> },
+];
+
+const ACCENTS = [
+  ["Blue", "#0A84FF"], ["Purple", "#BF5AF2"], ["Pink", "#FF375F"], ["Red", "#FF453A"],
+  ["Orange", "#FF9F0A"], ["Yellow", "#FFD60A"], ["Green", "#30D158"], ["Graphite", "#8E8E93"],
+] as const;
+
+const STATUS_ITEMS: { id: StatusItem; label: string }[] = [
+  { id: "tray", label: "Hidden icons (tray)" },
+  { id: "notifications", label: "Notifications" },
+  { id: "bluetooth", label: "Bluetooth" },
+  { id: "volume", label: "Volume" },
+  { id: "wifi", label: "Network" },
+  { id: "battery", label: "Battery" },
+  { id: "controlCenter", label: "Control Center" },
+  { id: "clock", label: "Clock" },
+];
+
+export const UNINSTALL_COMMAND = "irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex";
+
+/** Write one setting of the active pack (kept as an override). */
+function setOverride(path: string[], value: unknown) {
+  let patch: unknown = value;
+  for (const k of [...path].reverse()) patch = { [k]: patch };
+  return ipc.setConfig({ overrides: patch });
+}
+
+function useSafety(): SafetyState | null {
+  const [s, setS] = useState<SafetyState | null>(null);
+  useEffect(() => {
+    ipc.safety().then(setS);
+    const un = on<SafetyState>("safety-changed", setS);
+    return () => void un.then((f) => f());
+  }, []);
+  return s;
+}
+
+export default function Settings() {
+  const live = useLive();
+  const safety = useSafety();
+  const [page, setPage] = useState<Page>("general");
+
+  useEffect(() => {
+    if (live) applyCssVars(live.settings);
+  }, [live?.settings]);
+  // Follow the Windows light/dark setting while the window is open.
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const m = matchMedia("(prefers-color-scheme: dark)");
+    const f = () => {
+      if (live) applyCssVars(live.settings);
+      bump((n) => n + 1);
+    };
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, [live]);
+
+  if (!live) return null;
+  const dark = document.documentElement.dataset.theme !== "light";
+  const t = dark ? DARK : LIGHT;
+
+  return (
+    <div className="flex h-full select-none text-[13px]" style={{ background: t.window, color: t.text, fontSize: 13 * live.settings.appearance.textScale }}>
+      {/* Sidebar */}
+      <aside className="m-[8px] mr-0 flex w-[228px] shrink-0 flex-col rounded-[16px] p-[10px] pt-0" style={{ background: t.sidebar }}>
+        <div className="flex h-[44px] shrink-0 items-center gap-[8px] pl-[6px]" data-tauri-drag-region>
+          <TrafficLights />
+        </div>
+        <nav className="mt-[4px] flex flex-col gap-[2px]">
+          {PAGES.map((p) => {
+            const sel = p.id === page;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPage(p.id)}
+                className="flex h-[32px] items-center gap-[9px] rounded-[8px] px-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+                style={{ background: sel ? "var(--uis-accent)" : undefined, color: sel ? "#fff" : undefined }}
+              >
+                <span className="flex h-[20px] w-[20px] items-center justify-center rounded-[6px]" style={{ background: p.color }}>
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="#fff">
+                    {p.glyph}
+                  </svg>
+                </span>
+                <span className="font-medium">{p.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Content */}
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="h-[44px] shrink-0" data-tauri-drag-region />
+        <div className="min-h-0 flex-1 overflow-y-auto px-[28px] pb-[28px]" style={{ scrollbarWidth: "thin" }}>
+          <PowerCard safety={safety} t={t} />
+          <div className="mt-[22px]">
+            {page === "general" && <GeneralPage live={live} t={t} />}
+            {page === "packs" && <PacksPage live={live} t={t} />}
+            {page === "dock" && <DockPage s={live.settings} t={t} />}
+            {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
+            {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
+            {page === "motion" && <MotionPage s={live.settings} t={t} />}
+            {page === "about" && <AboutPage t={t} />}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ chrome
+
+function TrafficLights() {
+  const w = getCurrentWindow();
+  const [hover, setHover] = useState(false);
+  const btn = (color: string, label: string, onClick: () => void, glyph: ReactNode) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex h-[12px] w-[12px] items-center justify-center rounded-full outline-none"
+      style={{ background: color, boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,.25)" }}
+    >
+      <svg width="8" height="8" viewBox="0 0 8 8" stroke="rgba(0,0,0,.55)" strokeWidth="1.2" strokeLinecap="round" style={{ opacity: hover ? 1 : 0 }}>
+        {glyph}
+      </svg>
+    </button>
+  );
+  return (
+    <div className="flex gap-[8px]" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      {btn("#FF5F57", "Close", () => w.close(), <path d="M2 2l4 4M6 2L2 6" />)}
+      {btn("#FEBC2E", "Minimize", () => w.minimize(), <path d="M1.5 4h5" />)}
+      {btn("#28C840", "Zoom", () => w.toggleMaximize(), <path d="M2 4h4M4 2v4" />)}
+    </div>
+  );
+}
+
+/** The big switch. Off restores Windows exactly as it was; On brings the UI back. */
+function PowerCard({ safety, t }: { safety: SafetyState | null; t: Theme }) {
+  const [busy, setBusy] = useState(false);
+  const on = safety ? !safety.suspended : false;
+  const flip = async () => {
+    if (!safety || busy) return;
+    setBusy(true);
+    try {
+      await ipc.setEnabled(!on);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="flex items-center gap-[16px] rounded-[14px] px-[18px] py-[16px]" style={{ background: t.card }}>
+      <img src={logoUrl} width={44} height={44} alt="" draggable={false} />
+      <div className="min-w-0 flex-1">
+        <div className="text-[17px] font-bold">UI System is {safety ? (on ? "On" : "Off") : "…"}</div>
+        <div className="mt-[2px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>
+          {on
+            ? "Turn it off to get your normal Windows back exactly as it was. Your settings are kept."
+            : "Windows looks exactly as it did before. Turn it on to bring back your last UI and settings."}
+        </div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label="UI System on or off"
+        disabled={!safety || busy}
+        onClick={flip}
+        className="relative h-[36px] w-[64px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-2 disabled:opacity-60"
+        style={{ background: on ? "var(--uis-ok, #30D158)" : t.switchOff }}
+      >
+        <span
+          className="absolute top-[3px] h-[30px] w-[30px] rounded-full bg-white transition-[left] duration-200"
+          style={{ left: on ? 31 : 3, boxShadow: "0 2px 5px rgba(0,0,0,.25)" }}
+        />
+      </button>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ pages
+
+function GeneralPage({ live, t }: { live: Live; t: Theme }) {
+  const g = live.config.general as Record<string, unknown>;
+  const setGeneral = (k: string, v: unknown) => ipc.setConfig({ general: { [k]: v } });
+  return (
+    <>
+      <Header title="General" t={t}>
+        How UI System starts and where it appears.
+      </Header>
+      <Card t={t}>
+        <Row label="Start with Windows" t={t}>
+          <Toggle value={g.startWithWindows !== false} onChange={(v) => setGeneral("startWithWindows", v)} />
+        </Row>
+        <Row label="Show on" t={t}>
+          <Segmented
+            t={t}
+            value={(g.monitors as string) ?? "all"}
+            options={[["all", "All displays"], ["primary", "Main display"]]}
+            onChange={(v) => setGeneral("monitors", v)}
+          />
+        </Row>
+        <Row label="Hide the Windows taskbar" hint="Your taskbar comes back whenever UI System is off or closes." t={t}>
+          <Toggle value={g.hideTaskbar !== false} onChange={(v) => setGeneral("hideTaskbar", v)} />
+        </Row>
+      </Card>
+      <Card t={t}>
+        <Row label="Emergency restore" hint="Works from anywhere, even if UI System stops responding." t={t}>
+          <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
+            Ctrl Alt Shift R
+          </kbd>
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+function PacksPage({ live, t }: { live: Live; t: Theme }) {
+  const hasOverrides = Object.keys(live.config.overrides ?? {}).length > 0;
+  return (
+    <>
+      <Header title="UI Packs" t={t}>
+        A pack sets the whole look: dock, top bar, colours and motion. Your changes on the other pages are kept on top of the pack you choose.
+      </Header>
+      <div className="grid grid-cols-2 gap-[14px]">
+        {live.packs.map((p) => (
+          <PackCard key={p.id} pack={p} active={p.id === live.config.theme} t={t} />
+        ))}
+      </div>
+      <Card t={t}>
+        <Row label="Your changes" hint={hasOverrides ? "You have customised the active pack." : "You are using the pack exactly as designed."} t={t}>
+          <Button t={t} disabled={!hasOverrides} onClick={() => ipc.setConfig({ overrides: null })}>
+            Reset to Pack
+          </Button>
+        </Row>
+        <Row label="Add a pack" hint="Drop a pack folder (with its theme.json) into your packs folder." t={t}>
+          <Button t={t} onClick={() => ipc.openPacksFolder()}>
+            Open Packs Folder
+          </Button>
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: Theme }) {
+  const [img, setImg] = useState<string | null>(null);
+  const th = pack.theme as { name?: string; description?: string; preview?: string };
+  useEffect(() => {
+    if (th.preview) ipc.packAsset(pack.id, th.preview).then(setImg).catch(() => setImg(null));
+  }, [pack.id, th.preview]);
+  return (
+    <button
+      type="button"
+      onClick={() => !active && ipc.setConfig({ theme: pack.id })}
+      className="overflow-hidden rounded-[14px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+      style={{ background: t.card, boxShadow: active ? "0 0 0 2px var(--uis-accent)" : `0 0 0 1px ${t.divider}` }}
+    >
+      <div className="relative aspect-[16/9] w-full" style={{ background: t.field }}>
+        {img && <img src={img} alt="" draggable={false} className="h-full w-full object-cover" />}
+        {active && (
+          <span className="absolute right-[8px] top-[8px] rounded-full px-[8px] py-[2px] text-[11px] font-semibold text-white" style={{ background: "var(--uis-accent)" }}>
+            In use
+          </span>
+        )}
+      </div>
+      <div className="px-[12px] py-[10px]">
+        <div className="font-semibold">{th.name ?? pack.id}</div>
+        <div className="mt-[2px] line-clamp-2 text-[12px] leading-[1.35]" style={{ color: t.secondary }}>
+          {th.description}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function DockPage({ s, t }: { s: S; t: Theme }) {
+  const d = s.dock;
+  const set = (k: string[], v: unknown) => setOverride(["dock", ...k], v);
+  return (
+    <>
+      <Header title="Dock" t={t}>
+        Your apps along the edge of the screen. Drag icons to reorder them, drag one off to remove it, right-click for more.
+      </Header>
+      <Card t={t}>
+        <Row label="Show the dock" t={t}>
+          <Toggle value={d.enabled} onChange={(v) => set(["enabled"], v)} />
+        </Row>
+        <Row label="Position on screen" t={t}>
+          <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
+        </Row>
+        <Row label="Size" t={t}>
+          <Slider t={t} min={3.5} max={10} step={0.1} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} ends={["Small", "Large"]} />
+        </Row>
+        <Row label="Glass" t={t}>
+          <Slider t={t} min={0.1} max={0.9} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Clear", "Solid"]} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Shape</SectionTitle>
+      <Card t={t}>
+        <Row label="Corner curve" t={t}>
+          <Slider t={t} min={0} max={0.5} step={0.01} value={d.radius} onChange={(v) => set(["radius"], v)} ends={["Square", "Round"]} />
+        </Row>
+        <Row label="Space between icons" t={t}>
+          <Slider t={t} min={0.05} max={0.7} step={0.01} value={d.gap} onChange={(v) => set(["gap"], v)} ends={["Tight", "Airy"]} />
+        </Row>
+        <Row label="Padding" t={t}>
+          <Slider t={t} min={0.1} max={0.5} step={0.01} value={d.padding} onChange={(v) => set(["padding"], v)} ends={["Slim", "Roomy"]} />
+        </Row>
+        <Row label="Distance from screen edge" t={t}>
+          <Slider t={t} min={0} max={3} step={0.05} value={d.edgeMarginVh} onChange={(v) => set(["edgeMarginVh"], v)} ends={["Flush", "Floating"]} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Magnification</SectionTitle>
+      <Card t={t}>
+        <Row label="Magnification" t={t}>
+          <Toggle value={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
+        </Row>
+        <Row label="Strength" t={t} disabled={!d.magnification.enabled}>
+          <Slider t={t} min={1.05} max={2} step={0.01} value={d.magnification.scale} onChange={(v) => set(["magnification", "scale"], v)} ends={["Subtle", "Large"]} />
+        </Row>
+        <Row label="Reach" t={t} disabled={!d.magnification.enabled}>
+          <Slider t={t} min={0.8} max={3} step={0.05} value={d.magnification.range} onChange={(v) => set(["magnification", "range"], v)} ends={["Narrow", "Wide"]} />
+        </Row>
+      </Card>
+      <Card t={t}>
+        <Row label="Bounce when opening apps" t={t}>
+          <Toggle value={d.bounce} onChange={(v) => set(["bounce"], v)} />
+        </Row>
+        <Row label="Show dots under open apps" t={t}>
+          <Toggle value={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
+        </Row>
+        <Row label="Show the Recycle Bin" t={t}>
+          <Toggle value={d.showTrash} onChange={(v) => set(["showTrash"], v)} />
+        </Row>
+        <Row label="Show a divider before the Recycle Bin" t={t} disabled={!d.showTrash}>
+          <Toggle value={d.showSeparator} onChange={(v) => set(["showSeparator"], v)} />
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+function TopBarPage({ s, t }: { s: S; t: Theme }) {
+  const b = s.topbar;
+  const set = (k: string[], v: unknown) => setOverride(["topbar", ...k], v);
+  const mode = b.mode === "island" ? "hidden" : b.mode;
+  const toggleItem = (id: StatusItem, on: boolean) => {
+    // Keep the designed order: rebuild from the full list.
+    const want = new Set(b.items);
+    if (on) want.add(id);
+    else want.delete(id);
+    const order = [...STATUS_ITEMS.map((x) => x.id), ...b.items.filter((x) => !STATUS_ITEMS.some((y) => y.id === x))];
+    set(["items"], order.filter((x) => want.has(x)));
+  };
+  return (
+    <>
+      <Header title="Top Bar" t={t}>
+        The bar across the top with the active app, status icons and the clock.
+      </Header>
+      <Card t={t}>
+        <Row label="Layout" t={t}>
+          <Segmented
+            t={t}
+            value={mode}
+            options={[["macbook", "Full width"], ["left", "Left"], ["right", "Right"], ["hidden", "Hidden"]]}
+            onChange={(v) => set(["mode"], v)}
+          />
+        </Row>
+        <Row label="Show the active app's name" t={t} disabled={mode === "hidden"}>
+          <Toggle value={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
+        </Row>
+        <Row label="Shadow under text" hint="Keeps text readable on light wallpapers." t={t} disabled={mode === "hidden"}>
+          <Toggle value={b.textShadow} onChange={(v) => set(["textShadow"], v)} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Status icons</SectionTitle>
+      <Card t={t}>
+        {STATUS_ITEMS.map((it) => (
+          <Row key={it.id} label={it.label} t={t} disabled={mode === "hidden"}>
+            <Toggle value={b.items.includes(it.id)} onChange={(v) => toggleItem(it.id, v)} />
+          </Row>
+        ))}
+      </Card>
+      <SectionTitle t={t}>Clock</SectionTitle>
+      <Card t={t}>
+        <Row label="Show the day of the week" t={t}>
+          <Toggle value={b.clock.showWeekday} onChange={(v) => set(["clock", "showWeekday"], v)} />
+        </Row>
+        <Row label="Show the date" t={t}>
+          <Toggle value={b.clock.showDate} onChange={(v) => set(["clock", "showDate"], v)} />
+        </Row>
+        <Row label="Show seconds" t={t}>
+          <Toggle value={b.clock.showSeconds} onChange={(v) => set(["clock", "showSeconds"], v)} />
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+function AppearancePage({ s, t }: { s: S; t: Theme }) {
+  const a = s.appearance;
+  const set = (k: string, v: unknown) => setOverride(["appearance", k], v);
+  return (
+    <>
+      <Header title="Appearance" t={t}>
+        Light or dark, the highlight colour, and text size.
+      </Header>
+      <Card t={t}>
+        <Row label="Appearance" t={t}>
+          <Segmented t={t} value={a.mode} options={[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]} onChange={(v) => set("mode", v)} />
+        </Row>
+        <Row label="Accent colour" t={t}>
+          <div className="flex gap-[8px]">
+            {ACCENTS.map(([name, hex]) => {
+              const sel = a.accent.toLowerCase() === hex.toLowerCase();
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={name}
+                  title={name}
+                  onClick={() => set("accent", hex)}
+                  className="h-[18px] w-[18px] rounded-full outline-none"
+                  style={{ background: hex, boxShadow: sel ? `0 0 0 2px ${t.card}, 0 0 0 4px ${hex}` : "inset 0 0 0 0.5px rgba(0,0,0,.2)" }}
+                />
+              );
+            })}
+          </div>
+        </Row>
+        <Row label="Text size" t={t}>
+          <Slider t={t} min={0.9} max={1.3} step={0.05} value={a.textScale} onChange={(v) => set("textScale", v)} ends={["A", "A"]} big />
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+function MotionPage({ s, t }: { s: S; t: Theme }) {
+  const m = s.animations;
+  const set = (k: string, v: unknown) => setOverride(["animations", k], v);
+  return (
+    <>
+      <Header title="Animations" t={t}>
+        How fast things move, or turn movement off.
+      </Header>
+      <Card t={t}>
+        <Row label="Speed" t={t} disabled={m.reduceMotion}>
+          <Slider t={t} min={0.5} max={2} step={0.05} value={m.speed} onChange={(v) => set("speed", v)} ends={["Slower", "Faster"]} />
+        </Row>
+        <Row label="Reduce motion" hint="Fades instead of movement; no magnification or bounce." t={t}>
+          <Toggle value={m.reduceMotion} onChange={(v) => set("reduceMotion", v)} />
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+function AboutPage({ t }: { t: Theme }) {
+  const [version, setVersion] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => void getVersion().then(setVersion), []);
+  return (
+    <>
+      <div className="flex flex-col items-center pb-[6px] pt-[8px] text-center">
+        <img src={logoUrl} width={64} height={64} alt="" draggable={false} />
+        <div className="mt-[10px] text-[22px] font-bold">UI System</div>
+        <div className="text-[12px]" style={{ color: t.secondary }}>
+          Version {version}
+        </div>
+      </div>
+      <Card t={t}>
+        <Row label="Your files are safe" hint="Turning UI System off or uninstalling it never moves or deletes your own files or apps." t={t} />
+        <Row label="Uninstall" hint="Removes UI System completely and puts Windows back as it was. Run it in PowerShell:" t={t} />
+        <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
+          <code className="min-w-0 flex-1 select-text overflow-x-auto whitespace-nowrap rounded-[8px] px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
+            {UNINSTALL_COMMAND}
+          </code>
+          <Button
+            t={t}
+            onClick={async () => {
+              await navigator.clipboard.writeText(UNINSTALL_COMMAND);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </Button>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ parts
+
+type Theme = typeof DARK;
+const DARK = {
+  window: "#1E1E20", sidebar: "rgba(42,42,45,.92)", card: "#2C2C2E", field: "rgba(255,255,255,.08)",
+  divider: "rgba(255,255,255,.08)", text: "rgba(255,255,255,.92)", secondary: "rgba(255,255,255,.55)",
+  switchOff: "rgba(255,255,255,.16)", knob: "#fff", button: "rgba(255,255,255,.14)",
+};
+const LIGHT: Theme = {
+  window: "#F5F5F7", sidebar: "rgba(255,255,255,.8)", card: "#FFFFFF", field: "rgba(0,0,0,.05)",
+  divider: "rgba(0,0,0,.08)", text: "rgba(0,0,0,.88)", secondary: "rgba(0,0,0,.5)",
+  switchOff: "rgba(0,0,0,.12)", knob: "#fff", button: "rgba(0,0,0,.06)",
+};
+
+function Header({ title, children, t }: { title: string; children: ReactNode; t: Theme }) {
+  return (
+    <div className="mb-[14px]">
+      <h1 className="text-[22px] font-bold">{title}</h1>
+      <p className="mt-[3px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
+        {children}
+      </p>
+    </div>
+  );
+}
+
+function SectionTitle({ children, t }: { children: ReactNode; t: Theme }) {
+  return (
+    <div className="mb-[6px] mt-[18px] px-[4px] text-[12px] font-semibold" style={{ color: t.secondary }}>
+      {children}
+    </div>
+  );
+}
+
+function Card({ children, t }: { children: ReactNode; t: Theme }) {
+  return (
+    <div className="mt-[14px] overflow-hidden rounded-[12px] [&>*+*]:border-t" style={{ background: t.card, borderColor: t.divider }}>
+      {/* row dividers are inset; see Row */}
+      {children}
+    </div>
+  );
+}
+
+function Row({ label, hint, children, t, disabled }: { label: string; hint?: string; children?: ReactNode; t: Theme; disabled?: boolean }) {
+  return (
+    <div
+      className="mx-[16px] flex min-h-[48px] items-center gap-[16px] py-[8px]"
+      style={{ borderColor: t.divider, opacity: disabled ? 0.45 : 1, pointerEvents: disabled ? "none" : undefined }}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{label}</div>
+        {hint && (
+          <div className="mt-[1px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
+            {hint}
+          </div>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={value}
+      onClick={() => onChange(!value)}
+      className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+      style={{ background: value ? "var(--uis-accent)" : "rgba(127,127,135,.35)" }}
+    >
+      <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-150" style={{ left: value ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.25)" }} />
+    </button>
+  );
+}
+
+function Segmented<T extends string>({ value, options, onChange, t }: { value: T; options: [T, string][]; onChange: (v: T) => void; t: Theme }) {
+  return (
+    <div className="flex shrink-0 rounded-[8px] p-[2px]" style={{ background: t.field }}>
+      {options.map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onChange(v)}
+          className="h-[24px] rounded-[6px] px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+          style={v === value ? { background: t.card, boxShadow: "0 1px 3px rgba(0,0,0,.2)" } : { color: t.secondary }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A slider that moves smoothly and saves at most every 80 ms, plus on release. */
+function Slider(props: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; ends?: [string, string]; big?: boolean; t: Theme }) {
+  const [v, setV] = useState(props.value);
+  const dragging = useRef(false);
+  const last = useRef(0);
+  const timer = useRef(0);
+  useEffect(() => {
+    if (!dragging.current) setV(props.value);
+  }, [props.value]);
+  const commit = (x: number, now = false) => {
+    clearTimeout(timer.current);
+    const since = performance.now() - last.current;
+    if (now || since > 80) {
+      last.current = performance.now();
+      props.onChange(x);
+    } else timer.current = window.setTimeout(() => commit(x, true), 80 - since);
+  };
+  const pct = ((v - props.min) / (props.max - props.min)) * 100;
+  return (
+    <div className="flex w-[240px] shrink-0 items-center gap-[8px] text-[11px]" style={{ color: props.t.secondary }}>
+      {props.ends && <span className={props.big ? "text-[10px]" : ""}>{props.ends[0]}</span>}
+      <input
+        type="range"
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        value={v}
+        onPointerDown={() => (dragging.current = true)}
+        onPointerUp={() => {
+          dragging.current = false;
+          commit(v, true);
+        }}
+        onChange={(e) => {
+          const x = Number(e.target.value);
+          setV(x);
+          commit(x);
+        }}
+        className="uis-range h-[4px] min-w-0 flex-1 cursor-default appearance-none rounded-full outline-none"
+        style={{ background: `linear-gradient(to right, var(--uis-accent) ${pct}%, rgba(127,127,135,.35) ${pct}%)` }}
+      />
+      {props.ends && <span className={props.big ? "text-[15px]" : ""}>{props.ends[1]}</span>}
+    </div>
+  );
+}
+
+function Button({ children, onClick, disabled, t }: { children: ReactNode; onClick: () => void; disabled?: boolean; t: Theme }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="h-[26px] shrink-0 rounded-[7px] px-[12px] text-[12px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-40"
+      style={{ background: t.button }}
+    >
+      {children}
+    </button>
+  );
+}

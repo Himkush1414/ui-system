@@ -26,3 +26,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @media (prefers-reduced-motion: reduce) {
   :root { --uis-motion-scale: 0; }
 }
+
+/* Settings sliders: a white knob on the accent track. */
+.uis-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3), 0 0 0 0.5px rgba(0,0,0,.12);
+}
+.uis-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--uis-accent); }
