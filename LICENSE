@@ -1,0 +1,24 @@
+UI System — Proprietary Licence
+
+Copyright (c) 2026 Himkush1414. All rights reserved.
+
+The source code in this repository is published for transparency and review.
+Publication does not grant any licence beyond the following:
+
+1. You may download, install and use the released UI System application on your
+   own computers, free of charge, for personal or internal business use.
+2. You may read the source code and build it for your own use on your own
+   computers.
+3. You may not copy, modify for redistribution, sublicense, sell, or
+   redistribute the source code or the application, in whole or in part,
+   without prior written permission from the copyright holder.
+
+Third-party components keep their own licences, including the Inter typeface
+(SIL Open Font License 1.1) and the open-source libraries listed in
+app/package.json and Cargo.lock.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF
+OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
