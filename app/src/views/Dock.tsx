@@ -1,5 +1,6 @@
 // The dock: real running and pinned apps, distance-based magnification,
-// running dots, tooltips, launch bounce, Recycle Bin. See docs/DESIGN_SPEC.md §1.
+// running dots, tooltips, launch bounce, right-click menus, drag to reorder,
+// Recycle Bin. See docs/DESIGN_SPEC.md §1.
 //
 // Per-frame work is imperative: a requestAnimationFrame loop writes GPU
 // transforms straight to the item elements, and runs only while something moves
@@ -20,6 +21,9 @@ const ENTER_MS = 110;
 const EXIT_MS = 110;
 const BOUNCE_MS = 700;
 const BOUNCE_MAX = 12;
+const DRAG_START_PX = 4; // §1.9: lift after 4 px of movement
+const SLIDE_TAU_MS = 55; // exponential slide: ≈ 220 ms to settle
+const PUFF_MS = 200;
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -98,7 +102,7 @@ export default function Dock() {
   }, [live?.settings]);
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
-  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} fg={fg} trashItems={recycle?.items ?? 0} />;
+  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
 type Geo = {
@@ -115,7 +119,9 @@ function geometry(st: Settings, mon: ViewMonitor): Geo {
   const M = d.magnification.enabled ? d.magnification.scale : 1;
   const margin = (d.edgeMarginVh / 100) * mon.height;
   const tipH = 28;
-  const head = Math.max((M - 1) * s, d.bounce ? 0.45 * s : 0) + 0.3 * s + tipH + 12;
+  // Room above the dock for magnified icons and their tooltip, and for an icon
+  // dragged off the dock with its "Remove" label.
+  const head = Math.max(Math.max((M - 1) * s, d.bounce ? 0.45 * s : 0) + 0.3 * s + tipH + 12, 2.2 * s + tipH);
   return {
     s, pad, padBottom, dockH, margin, M,
     pitchGap: d.gap * s,
@@ -127,7 +133,15 @@ function geometry(st: Settings, mon: ViewMonitor): Geo {
   };
 }
 
-function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Settings; mon: ViewMonitor; items: Item[]; fg: Foreground | null; trashItems: number }) {
+type Drag = {
+  index: number; key: string; pointerId: number;
+  startMain: number; startCross: number; main: number; cross: number;
+  grabMain: number; grabCross: number;
+  active: boolean; outside: boolean; slot: number;
+};
+
+function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[]; pins: Pin[]; fg: Foreground | null; trashItems: number }) {
+  const { settings, mon, items, pins, fg, trashItems } = props;
   const g = useMemo(() => geometry(settings, mon), [settings, mon]);
   const pos = settings.dock.position;
   const horizontal = pos === "bottom";
@@ -154,13 +168,24 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
     bounces: new Map<string, { start: number; stopAt: number | null }>(),
     menu: false, // a context menu is open: hold the hover state
     closedMenu: null as { key: string; at: number } | null,
+    drag: null as Drag | null,
+    cur: new Map<string, number>(), // last drawn main-axis centre per item
+    glass: null as [number, number] | null, // last drawn glass start, length
+    last: 0, // time of the previous frame (for the slide)
+    sliding: false,
+    pending: null as { order: string[]; until: number } | null, // order after a drop, until the config catches up
+    puff: null as { key: string; start: number } | null,
+    suppressClick: false,
     restRect: [0, 0, 0, 0] as [number, number, number, number],
   });
 
   // Rest widths along the main axis.
   const widths = useMemo(() => items.map((it) => (it.kind === "separator" ? g.sepW : g.s)), [items, g]);
-  const restLen = useMemo(() => widths.reduce((a, b) => a + b, 0) + g.pitchGap * Math.max(0, items.filter((i) => i.kind !== "separator").length - 1) + 2 * g.pad, [widths, items, g]);
+  // No gap on either side of the separator (its width carries its margins).
+  const gapAfter = useCallback((a: Item | undefined, b: Item | undefined) => (!a || !b || a.kind === "separator" || b.kind === "separator" ? 0 : g.pitchGap), [g]);
+  const restLen = useMemo(() => widths.reduce((a, b) => a + b, 0) + items.reduce((t, it, i) => t + gapAfter(it, items[i + 1]), 0) + 2 * g.pad, [widths, items, g, gapAfter]);
   const restStart = (mainLen - restLen) / 2;
+  const maxSize = g.s * g.M;
 
   // Place the window (a strip along the dock edge) and reserve the edge.
   useEffect(() => {
@@ -201,6 +226,10 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
   useEffect(() => setRegion(st.current.hovering), [setRegion]);
 
   // ---------------------------------------------------------------- frame
+  // The loop always runs the latest `frame`: a loop started before a re-render
+  // must not keep drawing the old item list onto the new elements.
+  const frameRef = useRef<(now: number) => void>(() => {});
+  const tick = useRef((now: number) => frameRef.current(now)).current;
   const frame = useCallback(
     (now: number) => {
       const S = st.current;
@@ -211,6 +240,8 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
       const ease = S.rampTarget > S.rampFrom ? easeOut(k) : easeInOut(k);
       S.amount = S.rampFrom + (S.rampTarget - S.rampFrom) * (isFinite(ease) ? ease : 1);
       if (settings.animations.reduceMotion) S.amount = 0;
+      if (S.drag?.active || S.pending || S.puff || S.sliding) return dragFrame(now);
+      S.last = now;
 
       const pitch = g.s + g.pitchGap;
       const scales = items.map(() => 1);
@@ -244,12 +275,12 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
         else gl.style.transform = `translate3d(${W - g.margin - g.dockH}px, ${start}px, 0)`;
         gl.style[horizontal ? "width" : "height"] = `${total}px`;
       }
+      S.glass = [start, total];
 
       // Items.
       let c = start + g.pad;
       let anyBounce = false;
       let hovered = -1;
-      const maxSize = g.s * g.M;
       items.forEach((it, i) => {
         const el = itemEls.current[i];
         const len = lens[i];
@@ -270,6 +301,8 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
           } else {
             const scale = len / maxSize;
+            S.cur.set(it.key, c + len / 2);
+            el.style.opacity = "";
             const [x, y] = toXY(c + len / 2, g.margin + g.padBottom + lift);
             const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
             el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${scale})`;
@@ -303,15 +336,161 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
       S.hovered = hovered;
 
       const ramping = k < 1;
-      if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1)) S.raf = requestAnimationFrame(frame);
+      if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1)) S.raf = requestAnimationFrame(tick);
+
+      // ------------------------------------------------ drag, drop, settle
+      // No magnification here: items slide to their targets, the dragged icon
+      // follows the pointer, and an icon dropped off the dock puffs away.
+      function dragFrame(now: number) {
+        const dt = Math.min(64, Math.max(0, now - (S.last || now)));
+        S.last = now;
+        const alpha = settings.animations.reduceMotion ? 1 : 1 - Math.exp(-dt / (SLIDE_TAU_MS / settings.animations.speed));
+        let D = S.drag?.active ? S.drag : null;
+        if (D) {
+          D.index = items.findIndex((x) => x.key === D!.key);
+          if (D.index < 0) D = S.drag = null; // the app went away mid-drag
+        }
+        if (S.pending && now > S.pending.until) S.pending = null;
+
+        // Item order: as given, or as dropped while the new config is on its way.
+        let order = items.map((_, i) => i);
+        if (S.pending) {
+          const at = new Map(items.map((it, i) => [it.key, i]));
+          const o = S.pending.order.map((k) => at.get(k)).filter((i): i is number => i !== undefined);
+          order = [...o, ...order.filter((i) => !o.includes(i))];
+        }
+        const dragged = D ? items[D.index] : null;
+        const removing = !!D && D.outside && dragged?.kind === "app" && dragged.pinned;
+        const seq = order.filter((i) => i !== D?.index && items[i].key !== S.puff?.key);
+        const sizeOf = (i: number) => (i < 0 ? g.s : widths[i]);
+        const itemOf = (i: number): Item | undefined => (i < 0 ? items[D!.index] : items[i]);
+        const layout = (q: number[]) => {
+          let total = 2 * g.pad;
+          q.forEach((i, k) => (total += sizeOf(i) + (k + 1 < q.length ? gapAfter(itemOf(i), itemOf(q[k + 1])) : 0)));
+          const start = (mainLen - total) / 2;
+          const centres = new Map<number, number>();
+          let c = start + g.pad;
+          q.forEach((i, k) => {
+            centres.set(i, c + sizeOf(i) / 2);
+            c += sizeOf(i) + (k + 1 < q.length ? gapAfter(itemOf(i), itemOf(q[k + 1])) : 0);
+          });
+          return { start, total, centres };
+        };
+        if (D) {
+          // Slot = how many other apps sit before the pointer in the compact
+          // layout: switches at midpoints, no hysteresis.
+          const compact = layout(seq);
+          const apps = seq.filter((i) => items[i].kind === "app");
+          const centre = D.main - D.grabMain;
+          D.slot = apps.filter((i) => compact.centres.get(i)! < centre).length;
+          if (!removing) seq.splice(D.slot, 0, -1);
+        }
+        const { start, total, centres } = layout(seq);
+
+        let moving = false;
+        const ease = (key: string, target: number) => {
+          let v = S.cur.get(key) ?? target;
+          v += (target - v) * alpha;
+          if (Math.abs(target - v) < 0.25) v = target;
+          else moving = true;
+          S.cur.set(key, v);
+          return v;
+        };
+        const [gs, gt] = S.glass ?? [start, total];
+        const glassStart = Math.abs(start - gs) < 0.25 ? start : gs + (start - gs) * alpha;
+        const glassLen = Math.abs(total - gt) < 0.25 ? total : gt + (total - gt) * alpha;
+        if (glassStart !== start || glassLen !== total) moving = true;
+        S.glass = [glassStart, glassLen];
+        const gl = glassEl.current;
+        if (gl) {
+          if (pos === "bottom") gl.style.transform = `translate3d(${glassStart}px, ${H - g.margin - g.dockH}px, 0)`;
+          else if (pos === "left") gl.style.transform = `translate3d(${g.margin}px, ${glassStart}px, 0)`;
+          else gl.style.transform = `translate3d(${W - g.margin - g.dockH}px, ${glassStart}px, 0)`;
+          gl.style[horizontal ? "width" : "height"] = `${glassLen}px`;
+        }
+
+        const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
+        const base = g.margin + g.padBottom;
+        let tipAt: [number, number] | null = null;
+        items.forEach((it, i) => {
+          const el = itemEls.current[i];
+          if (!el) return;
+          const dot = dotEls.current[i];
+          if (D && i === D.index) {
+            const cx = D.main - D.grabMain;
+            // Follow the pointer, but keep the icon and its label inside the window.
+            const cross = Math.min(Math.max(base, D.cross - D.grabCross), g.zoneH - g.tipH - 1.4 * g.s - 2);
+            S.cur.set(it.key, cx);
+            const [x, y] = toXY(cx, cross);
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${(1.1 * g.s) / maxSize})`;
+            el.style.opacity = removing ? ".8" : "";
+            el.style.filter = "drop-shadow(0 8px 18px rgba(0,0,0,.35))";
+            if (dot) dot.style.opacity = "0";
+            if (removing) tipAt = toXY(cx, cross + 1.1 * g.s + 0.3 * g.s);
+            return;
+          }
+          if (S.puff?.key === it.key) {
+            const k = Math.min(1, (now - S.puff.start) / (PUFF_MS / settings.animations.speed));
+            const cx = S.cur.get(it.key) ?? 0;
+            const [x, y] = toXY(cx, base + 0.6 * g.s);
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${((1.1 - 0.5 * k) * g.s) / maxSize})`;
+            el.style.opacity = String(1 - k);
+            if (dot) dot.style.opacity = "0";
+            if (k < 1) moving = true;
+            return;
+          }
+          const t = centres.get(i);
+          if (t === undefined) return;
+          const cx = ease(it.key, t);
+          if (it.kind === "separator") {
+            const [x, y] = toXY(cx, base + g.s / 2);
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+            return;
+          }
+          el.style.opacity = "";
+          const [x, y] = toXY(cx, base);
+          el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${g.s / maxSize})`;
+          if (dot) {
+            dot.style.opacity = "";
+            const [dx, dy] = toXY(cx, g.margin + g.padBottom * 0.42);
+            dot.style.transform = `translate3d(${dx}px, ${dy}px, 0) translate(-50%, -50%)`;
+          }
+        });
+
+        const tip = tipEl.current;
+        if (tip) {
+          if (tipAt) {
+            if (tip.textContent !== "Remove") tip.textContent = "Remove";
+            tip.style.transform = `translate3d(${tipAt[0]}px, ${tipAt[1]}px, 0) ${origin}`;
+            tip.style.opacity = "1";
+          } else tip.style.opacity = "0";
+        }
+
+        S.sliding = moving;
+        if (S.puff && !moving) {
+          // Done. If the app is still running it shows up in place among the running apps.
+          S.cur.delete(S.puff.key);
+          S.puff = null;
+        }
+        if (D || moving || S.pending) S.raf = requestAnimationFrame(tick);
+        else if (S.hovering) {
+          // Settled with the pointer still on the dock: magnification ramps back in.
+          S.amount = S.rampFrom = 0;
+          S.rampTarget = 1;
+          S.rampStart = now;
+          S.raf = requestAnimationFrame(tick);
+        }
+      }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, settings.animations.reduceMotion, settings.animations.speed],
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, settings.animations.reduceMotion, settings.animations.speed],
   );
+
+  frameRef.current = frame;
 
   const kick = useCallback(() => {
     const S = st.current;
-    if (!S.raf) S.raf = requestAnimationFrame(frame);
-  }, [frame]);
+    if (!S.raf) S.raf = requestAnimationFrame(tick);
+  }, [frame, tick]);
 
   // Re-lay out whenever items or geometry change.
   useLayoutEffect(() => {
@@ -339,6 +518,7 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
       if (S.menu) return;
       const main = horizontal ? e.clientX : e.clientY;
       const cross = pos === "bottom" ? H - e.clientY : pos === "left" ? e.clientX : W - e.clientX;
+      if (S.drag && e.pointerId === S.drag.pointerId) return dragMove(S.drag, main, cross);
       if (!S.hovering) {
         if (!inActiveArea(main, cross)) return;
         S.hovering = true;
@@ -361,7 +541,7 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
     // The WebView reports a spurious leave when the window region changes;
     // ask the system where the cursor really is before collapsing.
     const maybeLeave = async () => {
-      if (!S.hovering || S.menu) return;
+      if (!S.hovering || S.menu || S.drag?.active) return;
       const c = await ipc.cursor();
       if (!c) return leave();
       const [x, y] = c;
@@ -370,12 +550,77 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
       const inside = x >= 0 && y >= 0 && x <= W && y <= H && inActiveArea(main, cross);
       if (!inside) leave();
     };
+    const dragMove = (D: Drag, main: number, cross: number) => {
+      S.pointer = main;
+      D.main = main;
+      D.cross = cross;
+      if (!D.active) {
+        if (Math.hypot(main - D.startMain, cross - D.startCross) < DRAG_START_PX) return;
+        D.active = true;
+        D.grabMain = D.startMain - (S.cur.get(D.key) ?? D.startMain);
+        D.grabCross = Math.min(Math.max(0, D.startCross - (g.margin + g.padBottom)), 0.9 * g.s);
+        S.bounces.delete(D.key);
+        S.amount = S.rampFrom = S.rampTarget = 0;
+        S.hovering = true;
+        setRegion(true);
+      }
+      D.outside = cross > g.margin + g.dockH + 0.6 * g.s;
+      kick();
+    };
+    const up = (e: PointerEvent) => {
+      const D = S.drag;
+      if (!D || e.pointerId !== D.pointerId) return;
+      S.drag = null;
+      if (!D.active) return; // it was a click
+      S.suppressClick = true;
+      setTimeout(() => (S.suppressClick = false), 60);
+      itemEls.current[D.index]?.style.removeProperty("filter");
+      if (e.type === "pointerup") drop(D);
+      S.sliding = true;
+      kick();
+      // Still on the dock? Stay hovered; otherwise collapse.
+      maybeLeave();
+    };
+    const drop = (D: Drag) => {
+      const it = items[D.index];
+      if (!it || it.kind !== "app") return;
+      const now = performance.now();
+      if (D.outside && it.pinned) {
+        // Dropped off the dock: unpin, with a puff (§1.9).
+        S.puff = { key: it.key, start: now };
+        S.pending = { order: items.filter((x) => x.key !== it.key).map((x) => x.key), until: now + 1500 };
+        ipc.setConfig({ pinned: pins.filter((p) => p.key !== it.key) });
+        return;
+      }
+      if (D.outside) return; // a running app dragged off the dock just slides back
+      const apps = items.map((_, i) => i).filter((i) => i !== D.index && items[i].kind === "app");
+      apps.splice(D.slot, 0, D.index);
+      // Pinned apps come first: landing within (or right after) them pins it.
+      const othersPinned = apps.filter((i) => i !== D.index && (items[i] as AppItem).pinned).length;
+      const pinIt = it.pinned || D.slot <= othersPinned;
+      const byKey = new Map(pins.map((p) => [p.key, p]));
+      const next: Pin[] = apps
+        .map((i) => items[i] as AppItem)
+        .filter((x) => x.pinned || (x.key === it.key && pinIt))
+        .map((x) => byKey.get(x.key) ?? { key: x.key, name: x.name, target: x.target ?? x.key, icon: x.icon });
+      if (next.map((p) => p.key).join("\n") === pins.map((p) => p.key).join("\n")) return;
+      const nextKeys = new Set(next.map((p) => p.key));
+      S.pending = {
+        order: [...next.map((p) => p.key), ...apps.map((i) => items[i].key).filter((k) => !nextKeys.has(k)), ...items.filter((x) => x.kind !== "app").map((x) => x.key)],
+        until: now + 1500,
+      };
+      ipc.setConfig({ pinned: next });
+    };
     maybeLeaveRef.current = maybeLeave;
     window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     document.documentElement.addEventListener("pointerleave", maybeLeave);
     window.addEventListener("blur", maybeLeave);
     return () => {
       window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       document.documentElement.removeEventListener("pointerleave", maybeLeave);
       window.removeEventListener("blur", maybeLeave);
     };
@@ -437,7 +682,31 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
     }
   }, [runningKeys]);
 
+  // The config caught up with a drop: lay out the real order from here.
+  const sig = items.map((i) => i.key).join("\n");
+  useEffect(() => {
+    const S = st.current;
+    if (S.pending) {
+      S.pending = null;
+      S.sliding = true;
+      kick();
+    }
+  }, [sig, kick]);
+
+  const dragStart = (it: Item, i: number, e: React.PointerEvent<HTMLElement>) => {
+    const S = st.current;
+    if (e.button !== 0 || it.kind !== "app" || S.menu || S.puff) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const main = horizontal ? e.clientX : e.clientY;
+    const cross = pos === "bottom" ? H - e.clientY : pos === "left" ? e.clientX : W - e.clientX;
+    S.drag = { index: i, key: it.key, pointerId: e.pointerId, startMain: main, startCross: cross, main, cross, grabMain: 0, grabCross: 0, active: false, outside: false, slot: 0 };
+  };
+
   const click = async (it: Item) => {
+    if (st.current.suppressClick) {
+      st.current.suppressClick = false;
+      return;
+    }
     if (it.kind === "trash") return ipc.launch("shell:RecycleBinFolder");
     if (it.kind !== "app") return;
     const wins = it.app?.windows ?? [];
@@ -461,7 +730,6 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
 
   const dark = document.documentElement.dataset.theme !== "light";
   const tint = dark ? settings.dock.tintDark : settings.dock.tintLight;
-  const maxSize = g.s * g.M;
 
   return (
     <div className="fixed inset-0 overflow-hidden" style={{ width: W, height: H }}>
@@ -502,6 +770,7 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
             trashFull={trashItems > 0}
             dim={menuKey === it.key}
             onContextMenu={(el) => contextMenu(it, el)}
+            onPointerDown={(e) => dragStart(it, i, e)}
             showDot={settings.dock.showRunningDots && it.kind === "app" && !!it.app}
             dotSize={Math.max(4, 0.07 * g.s)}
             dark={dark}
@@ -527,7 +796,8 @@ function DockSurface({ settings, mon, items, fg, trashItems }: { settings: Setti
 }
 
 function DockIcon(props: {
-  item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
+  item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: () => void;
 }) {
   const { item, size } = props;
@@ -539,6 +809,7 @@ function DockIcon(props: {
         className="absolute left-0 top-0 cursor-default active:brightness-[.6]"
         style={{ width: size, height: size, transformOrigin: props.origin, willChange: "transform", filter: props.dim ? "brightness(.6)" : undefined }}
         onClick={props.onClick}
+        onPointerDown={props.onPointerDown}
         onContextMenu={(e) => {
           e.preventDefault();
           props.onContextMenu(e.currentTarget);
