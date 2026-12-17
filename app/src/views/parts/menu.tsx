@@ -1,5 +1,5 @@
 // Menu rows and the real actions behind them, shared by every popup.
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ipc, type Pin } from "../../lib/ipc";
 
 export type Action =
@@ -20,7 +20,10 @@ export type Action =
 export type Row =
   | { sep: true }
   | { header: string; sub?: string }
-  | { label: string; action?: Action; hint?: string; disabled?: boolean; mark?: "check" | "dot" };
+  /** A card (a browser profile): picture and name, then the rows up to `cardEnd`. */
+  | { card: { name: string; sub?: string; picture: string | null } }
+  | { cardEnd: true }
+  | { label: string; action?: Action; hint?: string; disabled?: boolean; mark?: "check" | "dot"; picture?: string | null };
 
 export async function run(a: Action) {
   switch (a.do) {
@@ -84,9 +87,8 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  return (
-    <div className="py-[5px]" style={{ minWidth: 248 }} onMouseLeave={() => setHi(-1)}>
-      {rows.map((r, i) => {
+  const row = (r: Row, i: number) => {
+        if ("card" in r || "cardEnd" in r) return null;
         if ("sep" in r) return <div key={i} className={`mx-[10px] my-[5px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />;
         if ("header" in r)
           return (
@@ -105,11 +107,49 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
             onClick={() => r.action && !r.disabled && onRun(r.action)}
           >
             {marks && <span className="-mr-[14px] w-[10px] shrink-0 text-center text-[11px] leading-none">{r.mark === "check" ? "✓" : r.mark === "dot" ? "◆" : ""}</span>}
+            {r.picture !== undefined && <Picture src={r.picture} size={16} className="-mr-[16px]" />}
             <span className="max-w-[360px] flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{r.label}</span>
             {r.hint && <span className={`whitespace-nowrap text-[12px] ${active ? "text-white/75" : dark ? "text-white/40" : "text-black/40"}`}>{r.hint}</span>}
           </div>
         );
-      })}
+  };
+  // Cards group the rows between `card` and `cardEnd`.
+  const out: React.ReactNode[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (!("card" in r)) {
+      out.push(row(r, i));
+      continue;
+    }
+    const inner: React.ReactNode[] = [];
+    let j = i + 1;
+    for (; j < rows.length && !("cardEnd" in rows[j]); j++) inner.push(row(rows[j], j));
+    out.push(
+      <div key={`card${i}`} className={`mx-[6px] my-[4px] rounded-[10px] pb-[4px] ${dark ? "bg-white/[.07]" : "bg-black/[.045]"}`}>
+        <div className="flex items-center gap-[9px] px-[10px] pb-[3px] pt-[7px]">
+          <Picture src={r.card.picture} size={26} />
+          <div className="min-w-0">
+            <div className="truncate font-semibold leading-[1.2]">{r.card.name}</div>
+            {r.card.sub && <div className={`text-[11.5px] leading-[1.2] ${dark ? "text-white/55" : "text-black/50"}`}>{r.card.sub}</div>}
+          </div>
+        </div>
+        {inner}
+      </div>,
+    );
+    i = j;
+  }
+  return (
+    <div className="py-[5px]" style={{ minWidth: 248 }} onMouseLeave={() => setHi(-1)}>
+      {out}
     </div>
+  );
+}
+
+/** A profile picture (round); a neutral circle when the profile has none. */
+function Picture({ src, size, className = "" }: { src: string | null | undefined; size: number; className?: string }) {
+  return src ? (
+    <img src={src} width={size} height={size} alt="" draggable={false} className={`shrink-0 rounded-full ${className}`} />
+  ) : (
+    <span className={`shrink-0 rounded-full bg-current opacity-25 ${className}`} style={{ width: size, height: size }} />
   );
 }
