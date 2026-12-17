@@ -34,6 +34,7 @@ pub fn close_all(app: &AppHandle) {
     for (label, w) in app.webview_windows() {
         if KINDS.iter().chain(["popup"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
             crate::dockcover::forget(&label);
+            crate::glass::forget(&w);
             let _ = w.destroy();
         }
     }
@@ -56,6 +57,7 @@ pub fn ensure(app: &AppHandle) {
         let wanted_popup = label.starts_with("popup-") && mons.iter().any(|m| label == format!("popup-{}", m.index));
         if is_shell && !wanted.contains(&label) && !wanted_popup {
             crate::dockcover::forget(&label);
+            crate::glass::forget(&w);
             let _ = w.destroy();
         }
     }

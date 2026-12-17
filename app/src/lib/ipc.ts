@@ -15,6 +15,13 @@ export type NetState = {
   bluetoothPresent: boolean; bluetoothOn: boolean | null; connectivity: "none" | "local" | "constrained" | "internet";
 };
 export type SafetyState = { watchdog: boolean; applied: boolean; suspended: boolean; taskbarVisible: boolean; backup: boolean | null };
+/** The dock's layout, for the native glass to follow magnification (glass.rs). */
+export type GlassTrack = {
+  restStart: number; restLen: number; pitch: number; m: number; reach: number; mainLen: number;
+  margin: number; dockH: number; radius: number; pos: "bottom" | "left" | "right"; w: number; h: number;
+  target: number; enterMs: number; exitMs: number; pointer: number | null;
+};
+
 export type RecycleState = { items: number; bytes: number };
 export type WifiNetwork = { ssid: string; signal: number; secure: boolean; connected: boolean; saved: boolean };
 export type PopupOpen = { kind: string; anchor: [number, number, number, number]; data: any; opener: string; backdrop: boolean; monitor: [number, number] };
@@ -58,6 +65,10 @@ export const ipc = {
   safety: () => invoke<SafetyState>("safety_state"),
   setEnabled: (on: boolean) => invoke<SafetyState>("uis_set_enabled", { on }),
   openPacksFolder: () => invoke("themes_open_user_dir"),
+  glassPlace: (rect: [number, number, number, number], radius: number) => invoke("glass_place", { rect, radius }),
+  glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number) => invoke("glass_style", { tint, stroke, blur }),
+  glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
+  glassSlide: (dx: number, dy: number, ms: number) => invoke("glass_slide", { dx, dy, ms }),
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
   dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),

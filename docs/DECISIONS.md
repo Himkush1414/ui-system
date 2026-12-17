@@ -61,11 +61,15 @@ bottom of each section.
   start, the app launches the watchdog and waits for its ready handshake (a named
   event). Without it, the taskbar is never hidden.
 * **D-026 · Glass.** CSS `backdrop-filter` cannot see the desktop behind a
-  transparent WebView, and DWM acrylic only supports small fixed corner radii. So
-  the dock and island use **wallpaper-sampled glass**: the current wallpaper (from
-  `IDesktopWallpaper`) is drawn behind the dock, blurred and aligned to its real
-  screen position. Corners stay anti-aliased at any radius and the cost is near zero.
-  Popups use a denser fill over the same layer, so they read well over windows too.
+  transparent WebView. The dock's glass is therefore native: Windows.UI.Composition
+  on the dock window (`glass.rs`), under the WebView: DWM's host backdrop (the real
+  desktop *and windows* behind, blurred by DWM), a tint and a hairline, clipped to an
+  anti-aliased rounded rectangle at any radius. The Blur setting fades the frosted
+  backdrop in over the clear view (apps never get sharp pixels of other windows, and
+  a custom Direct2D blur effect crashed `wuceffects.dll`, so there is no extra blur).
+  While magnifying, a native loop paced by `DwmFlush` moves the glass ends from the
+  cursor with the page's own formula: the page sends the layout on enter/leave only.
+  (Superseded: wallpaper-sampled glass, which could not blur windows.)
 * **D-027 · Hit-testing transparent areas.** WebView windows capture clicks even
   where they are transparent. The dock window therefore carries a window region
   (`SetWindowRgn`) equal to the visible dock, and the region grows upward only while

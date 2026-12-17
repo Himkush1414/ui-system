@@ -22,7 +22,7 @@ export const DEFAULTS = {
     radius: 0.4,
     gap: 0.3,
     padding: 0.27,
-    edgeMarginVh: 0.4,
+    edgeMarginVh: 0.85,
     tintDark: "72, 72, 76",
     tintLight: "246, 246, 248",
     bounce: true,

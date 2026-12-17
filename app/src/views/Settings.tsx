@@ -319,8 +319,11 @@ function DockPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Size" t={t}>
           <Slider t={t} min={3.5} max={10} step={0.1} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} ends={["Small", "Large"]} />
         </Row>
-        <Row label="Glass" t={t}>
+        <Row label="Tint" t={t}>
           <Slider t={t} min={0.1} max={0.9} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Clear", "Solid"]} />
+        </Row>
+        <Row label="Blur" t={t}>
+          <Slider t={t} min={0} max={24} step={1} value={Math.min(24, d.blur)} onChange={(v) => set(["blur"], v)} ends={["Clear", "Frosted"]} />
         </Row>
       </Card>
       <SectionTitle t={t}>Shape</SectionTitle>

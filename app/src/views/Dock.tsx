@@ -24,6 +24,8 @@ const BOUNCE_MAX = 12;
 const DRAG_START_PX = 4; // §1.9: lift after 4 px of movement
 const SLIDE_TAU_MS = 55; // exponential slide: ≈ 220 ms to settle
 const PUFF_MS = 200;
+/** Smart hide: slide away / back in. */
+const SLIDE_MS = 300;
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -199,6 +201,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     revealed: false, // the cursor brought the dock out over that window
     hidden: false, // currently slid away
     hideTimer: 0,
+    hideDone: false, // the slide-away has finished
+    slideUntil: 0, // sliding back in until then
+    slideTimer: 0,
   });
 
   // Rest widths along the main axis.
@@ -233,7 +238,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const lastHit = useRef("");
   const sendHit = useCallback((rects: Rect[]) => {
     // Slid away: only a 2 px strip at the screen edge, along the dock, stays live.
-    if (st.current.hidden) rects = [stripRef.current];
+    if (st.current.hidden && st.current.hideDone) rects = [stripRef.current];
     // Brought out over a window from the screen edge: the gap between the glass
     // and the edge belongs to the dock too, or the cursor at the edge falls through.
     else if (st.current.revealed && rects.length) rects = [toEdgeRef.current(rects[0]), ...rects.slice(1)];
@@ -278,15 +283,36 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const hide = S.covered && !S.revealed && !S.hovering && !S.menu && !S.drag?.active;
     if (hide === S.hidden) return;
     S.hidden = hide;
+    S.hideDone = false;
+    clearTimeout(S.slideTimer);
+    // Slide the icons (CSS) and the native glass together: same distance,
+    // duration and curve. The window region shrinks to the edge strip only once
+    // the slide has finished, or it would cut the animation off.
+    const off = g.margin + g.dockH + (g.M - 1) * g.s + 12; // fully past the edge
+    const [dx, dy] = !hide ? [0, 0] : pos === "bottom" ? [0, off] : pos === "left" ? [-off, 0] : [off, 0];
+    const reduce = settings.animations.reduceMotion;
+    const ms = Math.round(SLIDE_MS / settings.animations.speed);
     const el = wrapEl.current;
     if (el) {
-      const off = g.margin + g.dockH + (g.M - 1) * g.s + 30; // fully past the edge, shadow included
-      const reduce = settings.animations.reduceMotion;
-      const ms = Math.round((hide ? 260 : 220) / settings.animations.speed);
-      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms cubic-bezier(.3,.7,.25,1)`;
+      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms cubic-bezier(.4,0,.2,1)`;
       if (reduce) el.style.opacity = hide ? "0" : "1";
-      else el.style.transform = !hide ? "none" : pos === "bottom" ? `translate3d(0, ${off}px, 0)` : pos === "left" ? `translate3d(${-off}px, 0, 0)` : `translate3d(${off}px, 0, 0)`;
+      else el.style.transform = hide ? `translate3d(${dx}px, ${dy}px, 0)` : "none";
     }
+    if (reduce) {
+      // No motion: the glass goes when the icons have faded out, and comes back at once.
+      if (!hide) ipc.glassSlide(0, 0, 0);
+    } else ipc.glassSlide(dx, dy, ms);
+    // No tooltip until the dock has arrived.
+    S.slideUntil = hide ? 0 : performance.now() + ms;
+    if (!hide) S.slideTimer = window.setTimeout(() => kickRef.current(), ms + 10);
+    if (hide)
+      S.slideTimer = window.setTimeout(() => {
+        if (!S.hidden) return;
+        if (reduce) ipc.glassSlide(dx, dy, 0);
+        S.hideDone = true;
+        lastHit.current = "";
+        kickRef.current();
+      }, ms + 20);
     lastHit.current = "";
     kickRef.current();
   }, [g, pos, settings.animations.reduceMotion, settings.animations.speed]);
@@ -302,6 +328,51 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const un = on<boolean>("dock-covered", set);
     return () => void un.then((f) => f());
   }, [applyHidden]);
+
+  // ---------------------------------------------------------------- glass
+  // The glass itself is native (Windows composition, see glass.rs): real
+  // frosted glass that blurs whatever is behind the dock, windows included,
+  // under this transparent page. It is told where to be only when that changes:
+  // at rest and while the pointer is inside the dock, never.
+  const lastGlass = useRef("");
+  const placeGlass = useCallback(
+    (start: number, len: number) => {
+      const r = band(start, len, g.margin, g.margin + g.dockH);
+      const key = r.map((v) => Math.round(v * 4)).join(",") + "/" + g.radius;
+      if (key === lastGlass.current) return;
+      lastGlass.current = key;
+      ipc.glassPlace(r, g.radius);
+    },
+    [band, g],
+  );
+  // While magnifying, the native side moves the glass ends itself (glass.rs
+  // `glass_track`): the page tells it the layout when the pointer enters or
+  // leaves, never per frame.
+  const trackRef = useRef<(target: number | null) => void>(() => {});
+  trackRef.current = (target: number | null) => {
+    lastGlass.current = ""; // the rest position is sent again afterwards
+    if (target === null) return void ipc.glassTrack(null);
+    const reduce = settings.animations.reduceMotion;
+    ipc.glassTrack({
+      restStart, restLen, pitch: g.s + g.pitchGap, m: reduce ? 1 : g.M, reach: g.reach, mainLen,
+      margin: g.margin, dockH: g.dockH, radius: g.radius, pos, w: W, h: H, target,
+      enterMs: ENTER_MS / settings.animations.speed, exitMs: EXIT_MS / settings.animations.speed,
+      pointer: st.current.pointer,
+    });
+  };
+  // The layout changed mid-hover (an app opened, settings moved): resend it.
+  useEffect(() => {
+    const S = st.current;
+    if (S.hovering || S.amount > 0) trackRef.current(S.rampTarget);
+  }, [restStart, restLen, g, pos, W, H, mainLen, settings.animations.reduceMotion, settings.animations.speed]);
+  const dark = document.documentElement.dataset.theme !== "light";
+  const tint = dark ? settings.dock.tintDark : settings.dock.tintLight;
+  useEffect(() => {
+    const [r, gr, b] = tint.split(",").map((v) => Number(v.trim()));
+    const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1];
+    ipc.glassStyle([r, gr, b, settings.dock.opacity], stroke, settings.dock.blur);
+  }, [tint, dark, settings.dock.opacity, settings.dock.blur]);
+  useEffect(() => () => void (lastGlass.current = ""), []);
 
   // ---------------------------------------------------------------- frame
   // The loop always runs the latest `frame`: a loop started before a re-render
@@ -359,6 +430,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         gl.style[horizontal ? "height" : "width"] = `${g.dockH}px`;
       }
       S.glass = [start, total];
+      // At rest the page places the glass; while magnifying, the native tracker does.
+      if (!S.hovering && S.amount === 0) placeGlass(px(start), px(end) - px(start));
 
       // Items.
       let anyBounce = false;
@@ -415,7 +488,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       // Tooltip above (or beside) the hovered icon, on whole pixels so the text stays sharp.
       const tip = tipEl.current;
       if (tip) {
-        if (hovered >= 0 && S.amount > 0.2 && !S.menu) {
+        if (hovered >= 0 && S.amount > 0.2 && !S.menu && now >= S.slideUntil) {
           const it = items[hovered];
           const label = it.kind === "separator" ? "" : it.name;
           if (tip.textContent !== label) tip.textContent = label;
@@ -495,6 +568,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         const glassLen = Math.abs(total - gt) < 0.25 ? total : gt + (total - gt) * alpha;
         if (glassStart !== start || glassLen !== total) moving = true;
         S.glass = [glassStart, glassLen];
+        placeGlass(glassStart, glassLen);
         const gl = glassEl.current;
         if (gl) {
           if (pos === "bottom") gl.style.transform = `translate3d(${glassStart}px, ${H - g.margin - g.dockH}px, 0)`;
@@ -575,11 +649,12 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           S.amount = S.rampFrom = 0;
           S.rampTarget = 1;
           S.rampStart = now;
+          trackRef.current(1);
           S.raf = requestAnimationFrame(tick);
         }
       }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, sendHit, activeRect, restRect, settings.animations.reduceMotion, settings.animations.speed],
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, sendHit, activeRect, restRect, placeGlass, settings.animations.reduceMotion, settings.animations.speed],
   );
 
   frameRef.current = frame;
@@ -604,6 +679,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     S.rampFrom = S.amount;
     S.rampTarget = target;
     S.rampStart = performance.now();
+    trackRef.current(target);
     kick();
   };
 
@@ -689,6 +765,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         S.bounces.delete(D.key);
         S.amount = S.rampFrom = S.rampTarget = 0;
         S.hovering = true;
+        trackRef.current(null); // the page places the glass while dragging
         sendHit([[0, 0, W, H]]);
       }
       D.outside = cross > g.margin + g.dockH + 0.6 * g.s;
@@ -855,9 +932,6 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     return ipc.activate(target.hwnd);
   };
 
-  const dark = document.documentElement.dataset.theme !== "light";
-  const tint = dark ? settings.dock.tintDark : settings.dock.tintLight;
-
   return (
     <div className="fixed inset-0 overflow-hidden" style={{ width: W, height: H }}>
       <div ref={wrapEl} className="absolute inset-0" style={{ willChange: "transform" }}>
@@ -867,12 +941,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         style={{
           [horizontal ? "height" : "width"]: g.dockH,
           [horizontal ? "width" : "height"]: restLen,
-          borderRadius: g.radius,
-          background: `rgba(${tint}, ${settings.dock.opacity})`,
-          boxShadow: dark
-            ? "inset 0 0.5px 0 rgba(255,255,255,.28), inset 0 0 0 0.5px rgba(255,255,255,.12)"
-            : "inset 0 0.5px 0 rgba(255,255,255,.75), inset 0 0 0 0.5px rgba(0,0,0,.08)",
-          willChange: "transform",
+          // Layout reference only: the visible glass is native (placeGlass).
+          visibility: "hidden",
         }}
       />
       {items.map((it, i) =>

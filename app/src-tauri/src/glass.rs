@@ -1,0 +1,438 @@
+//! Native frosted glass for shell windows (dock): Windows.UI.Composition.
+//!
+//! A transparent WebView cannot blur what is behind its window, so the glass
+//! is drawn natively, under the WebView: a `DesktopWindowTarget` on the shell
+//! window (not topmost, so the WebView's icons draw over it) holds
+//!
+//!   root (slides for smart hide)
+//!   └─ glass container, clipped to an anti-aliased rounded rectangle
+//!      ├─ blur: DWM's host backdrop (the desktop and windows behind, blurred),
+//!      │        faded in by the Blur setting
+//!      └─ tint: the glass colour
+//!   └─ stroke: a hairline around the same rounded rectangle
+//!
+//! All composition objects live on one thread with a DispatcherQueue; commands
+//! only queue closures for it, so they never block the UI or the main thread.
+//! Composition works in physical pixels; the page talks in CSS pixels.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::mpsc;
+use std::sync::{Mutex, OnceLock};
+use windows::core::{Interface, HSTRING};
+use windows::Foundation::Numerics::{Vector2, Vector3};
+use windows::Foundation::TimeSpan;
+use windows::UI::Color;
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::*;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::System::WinRT::{CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT};
+use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetMessageW, PostThreadMessageW, TranslateMessage, MSG, WM_APP};
+
+type Job = Box<dyn FnOnce(&mut State) + Send>;
+
+struct Q {
+    tid: u32,
+    jobs: Mutex<Vec<Job>>,
+}
+static QUEUE: OnceLock<Q> = OnceLock::new();
+const WM_JOBS: u32 = WM_APP + 77;
+
+thread_local! {
+    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+}
+
+pub struct State {
+    compositor: Compositor,
+    wins: HashMap<isize, Glass>,
+}
+
+struct Glass {
+    _target: DesktopWindowTarget,
+    root: ContainerVisual,
+    glass: ContainerVisual,
+    clip_geom: CompositionRoundedRectangleGeometry,
+    blur: SpriteVisual,
+    tint_brush: CompositionColorBrush,
+    stroke: ShapeVisual,
+    stroke_geom: CompositionRoundedRectangleGeometry,
+    stroke_brush: CompositionColorBrush,
+}
+
+fn start() -> &'static Q {
+    QUEUE.get_or_init(|| {
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("glass".into())
+            .spawn(move || unsafe {
+                let opts = DispatcherQueueOptions {
+                    dwSize: std::mem::size_of::<DispatcherQueueOptions>() as u32,
+                    threadType: DQTYPE_THREAD_CURRENT,
+                    apartmentType: DQTAT_COM_STA,
+                };
+                let _controller = CreateDispatcherQueueController(opts);
+                match Compositor::new() {
+                    Ok(compositor) => STATE.with(|s| *s.borrow_mut() = Some(State { compositor, wins: HashMap::new() })),
+                    Err(e) => uis_restore::log::line("app", &format!("glass: no compositor: {e}")),
+                }
+                let _ = tx.send(GetCurrentThreadId());
+                let mut msg = MSG::default();
+                while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                    if msg.message == WM_JOBS {
+                        let jobs: Vec<Job> = std::mem::take(&mut *QUEUE.get().unwrap().jobs.lock().unwrap());
+                        STATE.with(|s| {
+                            if let Some(st) = s.borrow_mut().as_mut() {
+                                for j in jobs {
+                                    j(st);
+                                }
+                            }
+                        });
+                        continue;
+                    }
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            })
+            .expect("glass thread");
+        Q { tid: rx.recv().unwrap_or(0), jobs: Mutex::new(Vec::new()) }
+    })
+}
+
+fn run(job: impl FnOnce(&mut State) + Send + 'static) {
+    let q = start();
+    let first = {
+        let mut j = q.jobs.lock().unwrap();
+        j.push(Box::new(job));
+        j.len() == 1
+    };
+    if first {
+        unsafe {
+            let _ = PostThreadMessageW(q.tid, WM_JOBS, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
+fn rgba(c: [f32; 4]) -> Color {
+    let b = |v: f32| (v.clamp(0.0, 255.0)) as u8;
+    Color { R: b(c[0]), G: b(c[1]), B: b(c[2]), A: (c[3].clamp(0.0, 1.0) * 255.0).round() as u8 }
+}
+
+impl State {
+    fn create(&mut self, hwnd: isize) -> windows::core::Result<&mut Glass> {
+        if !self.wins.contains_key(&hwnd) {
+            let c = &self.compositor;
+            unsafe {
+                // Let DWM give this window the blurred backdrop of what is behind it.
+                const DWMWA_USE_HOSTBACKDROPBRUSH: u32 = 17;
+                let on: i32 = 1;
+                let _ = DwmSetWindowAttribute(HWND(hwnd as *mut _), windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE(DWMWA_USE_HOSTBACKDROPBRUSH as i32), &on as *const _ as _, 4);
+            }
+            let interop: ICompositorDesktopInterop = c.cast()?;
+            let target = unsafe { interop.CreateDesktopWindowTarget(HWND(hwnd as *mut _), false)? };
+            let root = c.CreateContainerVisual()?;
+            root.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            target.SetRoot(&root)?;
+
+            let glass = c.CreateContainerVisual()?;
+            let clip_geom = c.CreateRoundedRectangleGeometry()?;
+            glass.SetClip(&c.CreateGeometricClipWithGeometry(&clip_geom)?)?;
+            let blur = c.CreateSpriteVisual()?;
+            blur.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            blur.SetBrush(&c.CreateHostBackdropBrush()?)?;
+            let tint = c.CreateSpriteVisual()?;
+            tint.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            let tint_brush = c.CreateColorBrushWithColor(Color { R: 72, G: 72, B: 76, A: 102 })?;
+            tint.SetBrush(&tint_brush)?;
+            glass.Children()?.InsertAtTop(&blur)?;
+            glass.Children()?.InsertAtTop(&tint)?;
+            root.Children()?.InsertAtTop(&glass)?;
+
+            let stroke = c.CreateShapeVisual()?;
+            let stroke_geom = c.CreateRoundedRectangleGeometry()?;
+            let shape = c.CreateSpriteShapeWithGeometry(&stroke_geom)?;
+            let stroke_brush = c.CreateColorBrushWithColor(Color { R: 255, G: 255, B: 255, A: 36 })?;
+            shape.SetStrokeBrush(&stroke_brush)?;
+            shape.SetStrokeThickness(1.0)?;
+            stroke.Shapes()?.Append(&shape)?;
+            root.Children()?.InsertAtTop(&stroke)?;
+
+            self.wins.insert(
+                hwnd,
+                Glass { _target: target, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush },
+            );
+        }
+        Ok(self.wins.get_mut(&hwnd).unwrap())
+    }
+}
+
+impl Glass {
+    fn place(&self, x: f32, y: f32, w: f32, h: f32, r: f32) -> windows::core::Result<()> {
+        let (w, h) = (w.max(0.0), h.max(0.0));
+        let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+        self.glass.SetOffset(Vector3 { x: x, y: y, z: 0.0 })?;
+        self.glass.SetSize(Vector2 { x: w, y: h })?;
+        self.clip_geom.SetSize(Vector2 { x: w, y: h })?;
+        self.clip_geom.SetCornerRadius(Vector2 { x: r, y: r })?;
+        // The hairline sits half a pixel inside the edge so it is not clipped.
+        self.stroke.SetOffset(Vector3 { x: x, y: y, z: 0.0 })?;
+        self.stroke.SetSize(Vector2 { x: w, y: h })?;
+        self.stroke_geom.SetOffset(Vector2 { x: 0.5, y: 0.5 })?;
+        self.stroke_geom.SetSize(Vector2 { x: (w - 1.0).max(0.0), y: (h - 1.0).max(0.0) })?;
+        self.stroke_geom.SetCornerRadius(Vector2 { x: (r - 0.5).max(0.0), y: (r - 0.5).max(0.0) })?;
+        Ok(())
+    }
+}
+
+fn scale_of(window: &tauri::WebviewWindow) -> f64 {
+    crate::shell::monitor_index(window.label()).and_then(crate::monitors::by_index).map(|m| m.scale).unwrap_or(1.0)
+}
+
+fn hwnd_of(window: &tauri::WebviewWindow) -> Result<isize, String> {
+    crate::shell::hwnd(window).map(|h| h.0 as isize).ok_or_else(|| "no window".into())
+}
+
+/// Where the glass is: a rectangle and corner radius in CSS px of this window.
+#[tauri::command]
+pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f64) -> Result<(), String> {
+    let h = hwnd_of(&window)?;
+    let s = scale_of(&window);
+    let [x, y, w, hh] = rect.map(|v| (v * s) as f32);
+    let r = (radius * s) as f32;
+    run(move |st| {
+        if let Ok(g) = st.create(h) {
+            let _ = g.place(x, y, w, hh, r);
+        }
+    });
+    Ok(())
+}
+
+/// How the glass looks: tint and hairline colours (`[r, g, b, alpha 0-1]`), and
+/// how frosted it is. DWM supplies the backdrop already blurred (apps never get
+/// sharp pixels of other windows), so the Blur setting fades that frosted
+/// backdrop in over the clear view: 0 is clear glass, 24 (the default) fully frosted.
+#[tauri::command]
+pub async fn glass_style(window: tauri::WebviewWindow, tint: [f32; 4], stroke: [f32; 4], blur: f32) -> Result<(), String> {
+    let h = hwnd_of(&window)?;
+    run(move |st| {
+        if let Ok(g) = st.create(h) {
+            let _ = g.tint_brush.SetColor(rgba(tint));
+            let _ = g.stroke_brush.SetColor(rgba(stroke));
+            let _ = g.blur.SetOpacity((blur / 24.0).clamp(0.0, 1.0));
+        }
+    });
+    Ok(())
+}
+
+/// Slide the whole glass by (dx, dy) CSS px over `ms` (smart hide), with the
+/// same ease-in-out curve as the page's CSS (`cubic-bezier(.4,0,.2,1)`).
+#[tauri::command]
+pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64) -> Result<(), String> {
+    let h = hwnd_of(&window)?;
+    let s = scale_of(&window);
+    let to = Vector3 { x: (dx * s) as f32, y: (dy * s) as f32, z: 0.0 };
+    run(move |st| {
+        let compositor = st.compositor.clone();
+        if let Ok(g) = st.create(h) {
+            if ms <= 0.0 {
+                let _ = g.root.StopAnimation(&HSTRING::from("Offset"));
+                let _ = g.root.SetOffset(to);
+                return;
+            }
+            let anim = || -> windows::core::Result<()> {
+                let a = compositor.CreateVector3KeyFrameAnimation()?;
+                let ease = compositor.CreateCubicBezierEasingFunction(Vector2 { x: 0.4, y: 0.0 }, Vector2 { x: 0.2, y: 1.0 })?;
+                a.InsertKeyFrameWithEasingFunction(1.0, to, &ease)?;
+                a.SetDuration(TimeSpan { duration: (ms * 10_000.0) as i64 })?;
+                g.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
+                Ok(())
+            };
+            if anim().is_err() {
+                let _ = g.root.SetOffset(to);
+            }
+        }
+    });
+    Ok(())
+}
+
+/// The window is going away.
+pub fn forget(window: &tauri::WebviewWindow) {
+    if let Ok(h) = hwnd_of(window) {
+        run(move |st| {
+            st.wins.remove(&h);
+        });
+    }
+}
+
+// ------------------------------------------------------------ magnification
+// While the pointer is on the dock, the glass ends follow the magnification.
+// Instead of the page sending the glass every frame, the page sends the dock's
+// layout once when the pointer enters (and once when it leaves); this loop,
+// paced by DWM's frame clock, reads the cursor and works out the glass ends
+// with the same formula the page uses for the icons (Dock.tsx `map`).
+
+#[derive(serde::Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Track {
+    rest_start: f64,
+    rest_len: f64,
+    pitch: f64,
+    /// Peak scale (1 = magnification off or reduced motion).
+    m: f64,
+    /// Half-width of the bump, in pitches.
+    reach: f64,
+    main_len: f64,
+    margin: f64,
+    dock_h: f64,
+    radius: f64,
+    /// "bottom" | "left" | "right"
+    pos: String,
+    /// The window, CSS px.
+    w: f64,
+    h: f64,
+    /// 1 while hovered, 0 to settle back.
+    target: f64,
+    enter_ms: f64,
+    exit_ms: f64,
+    /// Where the pointer was when it left (the page keeps that spot while settling).
+    pointer: Option<f64>,
+}
+
+struct Tracking {
+    t: Track,
+    hwnd: isize,
+    scale: f64,
+    from: f64,
+    amount: f64,
+    since: std::time::Instant,
+    pointer: f64,
+}
+
+static TRACKS: Mutex<Vec<Tracking>> = Mutex::new(Vec::new());
+static TRACKER_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn ease_out(t: f64) -> f64 {
+    1.0 - (1.0 - t).powi(3)
+}
+fn ease_in_out(t: f64) -> f64 {
+    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
+}
+
+/// Glass ends for the pointer at `p` with magnification `a` = (M - 1) · amount.
+fn glass_ends(t: &Track, p: f64, a: f64) -> (f64, f64) {
+    let map = |u: f64| {
+        if a <= 0.0 {
+            return u;
+        }
+        let d = (u - p) / t.pitch;
+        let k = d.abs().min(t.reach);
+        u + d.signum() * a * t.pitch * (k / 2.0 + (t.reach / (2.0 * std::f64::consts::PI)) * (std::f64::consts::PI * k / t.reach).sin())
+    };
+    let (mut s, mut e) = (map(t.rest_start), map(t.rest_start + t.rest_len));
+    let shift = (4.0 - s).max(0.0) - (e - (t.main_len - 4.0)).max(0.0);
+    s += shift;
+    e += shift;
+    (s, e)
+}
+
+fn cursor_main(tr: &Tracking) -> Option<f64> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+    let mut p = POINT::default();
+    let mut r = RECT::default();
+    unsafe {
+        GetCursorPos(&mut p).ok()?;
+        GetWindowRect(HWND(tr.hwnd as *mut _), &mut r).ok()?;
+    }
+    let (x, y) = ((p.x - r.left) as f64 / tr.scale, (p.y - r.top) as f64 / tr.scale);
+    Some(if tr.t.pos == "bottom" { x } else { y })
+}
+
+fn tracker_loop() {
+    loop {
+        unsafe {
+            let _ = windows::Win32::Graphics::Dwm::DwmFlush();
+        }
+        let mut jobs = Vec::new();
+        {
+            let mut all = TRACKS.lock().unwrap();
+            for tr in all.iter_mut() {
+                let dur = if tr.t.target > tr.from { tr.t.enter_ms } else { tr.t.exit_ms }.max(1.0);
+                let k = (tr.since.elapsed().as_secs_f64() * 1000.0 / dur).clamp(0.0, 1.0);
+                let e = if tr.t.target > tr.from { ease_out(k) } else { ease_in_out(k) };
+                tr.amount = tr.from + (tr.t.target - tr.from) * e;
+                if tr.t.target > 0.0 {
+                    if let Some(p) = cursor_main(tr) {
+                        tr.pointer = p;
+                    }
+                }
+                let a = (tr.t.m - 1.0) * tr.amount;
+                let (s, e) = glass_ends(&tr.t, tr.pointer, a);
+                let t = &tr.t;
+                let (x, y, w, h) = match t.pos.as_str() {
+                    "bottom" => (s, t.h - t.margin - t.dock_h, e - s, t.dock_h),
+                    "left" => (t.margin, s, t.dock_h, e - s),
+                    _ => (t.w - t.margin - t.dock_h, s, t.dock_h, e - s),
+                };
+                let sc = tr.scale;
+                let settled = k >= 1.0 && t.target == 0.0;
+                // At rest, whole physical pixels (crisp edges).
+                let f = |v: f64| if settled { (v * sc).round() as f32 } else { (v * sc) as f32 };
+                let (hw, r) = (tr.hwnd, (t.radius * sc) as f32);
+                let rect = (f(x), f(y), f(x + w) - f(x), f(y + h) - f(y));
+                jobs.push(move |st: &mut State| {
+                    if let Ok(g) = st.create(hw) {
+                        let _ = g.place(rect.0, rect.1, rect.2, rect.3, r);
+                    }
+                });
+            }
+            all.retain(|tr| !(tr.t.target == 0.0 && tr.amount <= 0.0));
+            if all.is_empty() {
+                TRACKER_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        for j in jobs {
+            run(j);
+        }
+        if !TRACKER_RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+    }
+}
+
+/// Start (target 1) or settle (target 0) the glass's magnification tracking;
+/// `None` stops it at once (the page places the glass itself, e.g. dragging).
+#[tauri::command]
+pub async fn glass_track(window: tauri::WebviewWindow, track: Option<Track>) -> Result<(), String> {
+    let hwnd = hwnd_of(&window)?;
+    let scale = scale_of(&window);
+    let mut all = TRACKS.lock().unwrap();
+    let Some(t) = track else {
+        all.retain(|tr| tr.hwnd != hwnd);
+        return Ok(());
+    };
+    let now = std::time::Instant::now();
+    if let Some(tr) = all.iter_mut().find(|tr| tr.hwnd == hwnd) {
+        if tr.t.target != t.target {
+            tr.from = tr.amount;
+            tr.since = now;
+        }
+        if let Some(p) = t.pointer {
+            tr.pointer = p;
+        }
+        tr.scale = scale;
+        tr.t = t;
+    } else {
+        if t.target == 0.0 {
+            return Ok(()); // nothing magnified: nothing to settle
+        }
+        let pointer = t.pointer.unwrap_or(t.rest_start);
+        all.push(Tracking { t, hwnd, scale, from: 0.0, amount: 0.0, since: now, pointer });
+    }
+    if !TRACKER_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        std::thread::Builder::new().name("glass-track".into()).spawn(tracker_loop).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
