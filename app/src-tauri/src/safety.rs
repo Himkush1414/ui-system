@@ -10,6 +10,10 @@
 //!   exits cleanly and restores. The watchdog restores anyway and leaves a
 //!   `suspended` marker so UI System stays paused until the user resumes it.
 //! * A clean exit restores everything.
+//! * The On/Off switch in Settings: Off restores Windows exactly as it was and
+//!   closes every overlay; the choice is kept in the `suspended` marker, so it
+//!   survives restarts (an autostart while Off exits at once). On brings back
+//!   the last UI pack and settings, which never leave config.json.
 
 use serde::Serialize;
 use std::os::windows::process::CommandExt;
@@ -205,22 +209,42 @@ fn supervise_watchdog(app: AppHandle) {
     }
 }
 
-/// Settings > Restore Windows: put everything back and pause UI System.
-#[tauri::command]
-pub fn safety_restore(app: AppHandle) -> SafetyState {
-    let _ = paths::write_atomic(&suspended_marker(), b"settings");
-    unapply("Restore Windows (Settings)");
-    crate::appbar::clear_all();
-    crate::shell::close_all(&app);
-    state()
+pub fn is_on() -> bool {
+    !is_suspended()
 }
 
-/// Settings > Resume: leave the paused state.
-#[tauri::command]
-pub fn safety_resume(app: AppHandle) -> SafetyState {
+/// Off: write the marker first (so a crash mid-way still ends Off), put every
+/// Windows setting back from the backup, release the reserved screen edges and
+/// close every overlay window. User files and apps are never touched.
+pub fn turn_off(app: &AppHandle, reason: &str) {
+    let _ = paths::write_atomic(&suspended_marker(), b"off");
+    crate::shell::close_all(app);
+    crate::appbar::clear_all();
+    unapply(reason);
+    log::line("app", &format!("switched off ({reason})"));
+    notify();
+}
+
+/// On: the last UI pack and settings come back (they stay in config.json).
+pub fn turn_on(app: &AppHandle) {
     let _ = std::fs::remove_file(suspended_marker());
-    crate::shell::ensure(&app);
-    sync(&app);
+    crate::shell::ensure(app);
+    sync(app);
+    log::line("app", "switched on");
+    notify();
+}
+
+/// The big switch in Settings.
+#[tauri::command]
+pub async fn uis_set_enabled(app: AppHandle, on: bool) -> SafetyState {
+    // Shell windows are created and destroyed on the main thread.
+    let a = app.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _ = app.run_on_main_thread(move || {
+        if on { turn_on(&a) } else { turn_off(&a, "switched off in Settings") }
+        let _ = tx.send(());
+    });
+    let _ = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(10))).await;
     state()
 }
 

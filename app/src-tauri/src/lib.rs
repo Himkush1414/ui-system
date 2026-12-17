@@ -2,6 +2,7 @@
 
 pub mod appbar;
 pub mod apps;
+pub mod autostart;
 pub mod config;
 pub mod hub;
 pub mod icons;
@@ -58,6 +59,12 @@ pub fn run() {
         println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
         return;
     }
+    let autostart = std::env::args().any(|a| a == "--autostart");
+    if autostart && safety::is_suspended() {
+        // Switched Off: stay off after a restart. Nothing starts, nothing changes.
+        uis_restore::log::line("app", "autostart: UI System is switched off; not starting");
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // Launching UI System again opens its Settings.
@@ -89,8 +96,7 @@ pub fn run() {
             system::recycle::recycle_state,
             system::recycle::recycle_empty,
             safety::safety_state,
-            safety::safety_restore,
-            safety::safety_resume,
+            safety::uis_set_enabled,
             tracker::tracker_state,
             icons::app_icon,
             apps::app_launch,
@@ -100,24 +106,21 @@ pub fn run() {
             apps::window_close,
             apps::pinned_defaults,
             themes::themes_list,
+            themes::themes_open_user_dir,
             ui_log,
             settings_open,
             themes::theme_asset,
         ])
-        .setup(|app| {
-            let autostart = std::env::args().any(|a| a == "--autostart");
-            if safety::is_suspended() && !autostart {
-                // Started by hand after a restore: the user wants it back.
-                let _ = std::fs::remove_file(safety::suspended_marker());
-                uis_restore::log::line("app", "resumed (started manually while paused)");
-            }
+        .setup(move |app| {
             hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
             system::audio::start();
             system::net::start();
             shell::ensure(app.handle());
             safety::start(app.handle().clone());
-            if std::env::args().any(|a| a == "--settings") || safety::is_suspended() && !autostart {
+            // Opened by hand (Start menu, desktop shortcut): show Settings. Only
+            // the switch in Settings turns UI System on or off.
+            if !autostart {
                 open_settings(app.handle());
             }
             Ok(())
@@ -139,10 +142,48 @@ pub fn open_settings(app: &tauri::AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
+    // DESIGN_SPEC §7: 760 × 760, our own traffic lights, rounded corners.
+    let dark = windows_dark();
+    let bg = if dark { tauri::window::Color(0x1E, 0x1E, 0x20, 255) } else { tauri::window::Color(0xF5, 0xF5, 0xF7, 255) };
+    match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
         .title("UI System")
-        .inner_size(1040.0, 720.0)
-        .min_inner_size(760.0, 560.0)
+        .inner_size(760.0, 760.0)
+        .min_inner_size(720.0, 560.0)
+        .decorations(false)
+        .shadow(true)
+        .background_color(bg)
         .center()
-        .build();
+        .build()
+    {
+        Ok(w) => {
+            if let Some(h) = shell::hwnd(&w) {
+                use windows::Win32::Graphics::Dwm::*;
+                let pref = DWMWCP_ROUND;
+                unsafe {
+                    let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const _ as _, 4);
+                }
+            }
+            let _ = w.set_focus();
+        }
+        Err(e) => uis_restore::log::line("app", &format!("cannot open Settings: {e}")),
+    }
+}
+
+/// Windows "app mode" is dark (so Settings opens without a light flash).
+fn windows_dark() -> bool {
+    use windows::Win32::System::Registry::*;
+    let mut v = 1u32;
+    let mut len = 4u32;
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            windows::core::w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut v as *mut u32 as *mut _),
+            Some(&mut len),
+        )
+    };
+    r.is_ok() && v == 0
 }
