@@ -6,6 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
+import { ControlsPanel, PrivacyPanel } from "./parts/Controls";
+import { usePrivacy } from "../lib/shellHooks";
 import { applyCssVars, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
@@ -133,6 +135,7 @@ function menuFor(p: PopupOpen): Row[] {
 
 export default function Popup() {
   const live = useLive();
+  const privacy = usePrivacy();
   const [p, setP] = useState<PopupOpen | null>(null);
   const [confirm, setConfirm] = useState<keyof typeof CONFIRM | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -250,6 +253,10 @@ export default function Popup() {
         <NetworkPanel dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "bluetooth" ? (
         <BluetoothPanel dark={dark} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "controls" ? (
+        <ControlsPanel dark={dark} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "privacy" ? (
+        <PrivacyPanel dark={dark} state={privacy} onRun={(a) => (run(a), close())} />
       ) : p.kind === "control-center" ? (
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : (

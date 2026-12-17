@@ -23,10 +23,16 @@ Where work stands, so it can resume after a pause ("continue").
    windows inside, each with the picture beside the title.
    * Tested: real Chrome (7 windows, 7 profiles, 7 pictures) and Brave (1/1/1) by
      counts only; the layout with made-up profiles via the debug-only `--dev-popup` hook.
-3. **Next.** Top bar extras: the four-circles icon in the video and what it opens (say so if the
-   video doesn't show it); macOS 27.3 menu bar research; useful items with real
-   Windows actions; our own artwork only.
-4. Glass and Settings: thick glass slab (bright edges, reflections, subtle refraction,
+3. **Top bar extras.** Done. The four-circles icon (t = 46.9 s) opens a Controls panel:
+   recreated with real Windows actions (spec §3.2). From the macOS 27.3 research: the
+   privacy indicator (apps using microphone, camera, location). Settings > Top Bar lists
+   both items.
+   * Tested: icon in the bar, panel layout, On-screen keyboard opens (closed again),
+     Screenshot shortcut opens the snipping overlay (cancelled). Name parsing unit-tested.
+   * Not tested: the live privacy indicator (it would mean turning on the user's
+     microphone or camera: ask first); Now Playing was not looked at (it can show a
+     browser tab's title).
+4. **Next.** Glass and Settings: thick glass slab (bright edges, reflections, subtle refraction,
    blur); slider from ultraclear to fully tinted, plus edge and reflection strength;
    Settings window with the same glass and consistent curves, readable text.
 5. Any screen: any resolution, aspect ratio, scaling and multiple monitors, tested

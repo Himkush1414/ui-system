@@ -170,9 +170,20 @@ the optional **Advanced module** (Windhawk, off by default, separate consent).
   wallpaper" mode flips to `rgba(0,0,0,.85)` with a white glow.
 * Left: our four-square **UI** glyph, then the **bold** (700) active-app name. No fake
   File/Edit menus.
-* Right (default order): tray access ˄, notifications, Bluetooth, volume, brightness,
-  Wi-Fi, battery pill, control centre, then `Wed 16 Dec 1:55 PM`
-  (`ddd D MMM h:mm A`, follows the Windows 12/24-hour setting).
+* Right (default order): privacy indicator (only while in use), tray access ˄,
+  notifications, Controls (four circles), Bluetooth, volume, brightness, Wi-Fi, battery
+  pill, control centre, then `Wed 16 Dec 1:55 PM` (`ddd D MMM h:mm A`, follows the
+  Windows 12/24-hour setting).
+* **Controls** (four circles; recording t = 46.9-51 s): a 4-column grid of clear glass
+  round buttons, unit 52 px, gap 10 px, a 2x2 Now Playing tile, wide pills with
+  wrapping labels. Ours: live captions, voice typing, screenshot, screen recording,
+  emoji, clipboard history, on-screen keyboard, magnifier, timer, cast, project,
+  colour filters, left/right balance, do not disturb (Windows' own shortcuts, tools or
+  Settings pages). The recording's Apple-only items (Recognise Music, Home scenes,
+  hearing) have no Windows equivalent and are left out.
+* **Privacy indicator** (macOS 27.3): coloured dots while an app uses the microphone
+  (orange), camera (green) or location (violet), read from Windows' capability
+  consent store; click lists the apps and links to the privacy pages.
 * Battery pill: rounded rect with the % inside (Inter 9 px bold). White when on
   battery, green `#30D158` while charging, yellow `#FFD60A` with dark text in
   battery saver (as in the recording), red `#FF453A` below 15 %.

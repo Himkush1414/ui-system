@@ -135,6 +135,9 @@ pub fn run() {
             glass::glass_track,
             edges::edge_watch,
             profiles::window_profiles,
+            system::media::media_state,
+            system::media::media_key,
+            system::privacy::privacy_state,
             system::desktops::desktops_state,
             system::desktops::desktops_of,
             system::desktops::desktops_switch,
@@ -159,6 +162,7 @@ pub fn run() {
             system::audio::start();
             system::net::start();
             system::desktops::start();
+            system::privacy::start();
             shell::ensure(app.handle());
             safety::start(app.handle().clone());
             // Opened by hand (Start menu, desktop shortcut): show Settings. Only

@@ -1,6 +1,6 @@
 // Shared hooks for shell views (top bar, dock, island).
 import { useEffect, useRef, useState } from "react";
-import { ipc, on, onOwn, type AudioState, type Foreground, type NetState, type PowerState, type RunningApp, type ViewMonitor } from "./ipc";
+import { ipc, on, onOwn, type AudioState, type Foreground, type NetState, type PowerState, type PrivacyState, type RunningApp, type ViewMonitor } from "./ipc";
 
 export function useMonitor(): ViewMonitor | null {
   const [m, setM] = useState<ViewMonitor | null>(null);
@@ -117,3 +117,14 @@ export function useNet(): NetState | null {
 }
 
 export const wifiBars = (signal: number) => (signal > 66 ? 3 : signal > 33 ? 2 : signal > 0 ? 1 : 0);
+
+/** Apps using the microphone, camera or location right now (privacy.rs). */
+export function usePrivacy(): PrivacyState | null {
+  const [p, setP] = useState<PrivacyState | null>(null);
+  useEffect(() => {
+    ipc.privacy().then(setP);
+    const un = on<PrivacyState>("privacy-changed", setP);
+    return () => void un.then((f) => f());
+  }, []);
+  return p;
+}

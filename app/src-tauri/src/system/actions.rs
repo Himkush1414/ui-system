@@ -33,6 +33,15 @@ pub fn chord(keys: &[VIRTUAL_KEY]) {
     }
 }
 
+/// A chord a moment from now (after a popup has given focus back).
+fn later(keys: &[VIRTUAL_KEY]) {
+    let keys = keys.to_vec();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        chord(&keys);
+    });
+}
+
 fn enable_shutdown_privilege() -> Result<(), String> {
     unsafe {
         let mut token = HANDLE::default();
@@ -59,7 +68,9 @@ fn open(target: &str) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn sys_action(name: String) -> Result<(), String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_A, VK_B, VK_LWIN, VK_N, VK_P, VK_TAB, VK_W};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        VK_A, VK_B, VK_CONTROL, VK_H, VK_K, VK_L, VK_LWIN, VK_N, VK_OEM_PERIOD, VK_OEM_PLUS, VK_P, VK_R, VK_S, VK_SHIFT, VK_TAB, VK_V, VK_W,
+    };
     let reason = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED;
     match name.as_str() {
         "start" => chord(&[VK_LWIN]),
@@ -90,6 +101,18 @@ pub async fn sys_action(name: String) -> Result<(), String> {
         "settings" => open("ms-settings:")?,
         "task-manager" => open("taskmgr.exe")?,
         "recycle-bin" => open("shell:RecycleBinFolder")?,
+        // Controls panel (top bar). Windows' own shortcuts and tools; the keys go
+        // once the panel has closed, so the window the user was in gets them.
+        "live-captions" => later(&[VK_LWIN, VK_CONTROL, VK_L]),
+        "voice-typing" => later(&[VK_LWIN, VK_H]),
+        "snip" => later(&[VK_LWIN, VK_SHIFT, VK_S]),
+        "screen-record" => later(&[VK_LWIN, VK_SHIFT, VK_R]),
+        "emoji" => later(&[VK_LWIN, VK_OEM_PERIOD]),
+        "clipboard" => later(&[VK_LWIN, VK_V]),
+        "cast" => later(&[VK_LWIN, VK_K]),
+        "magnifier" => later(&[VK_LWIN, VK_OEM_PLUS]),
+        "on-screen-keyboard" => open("osk.exe")?,
+        "timer" => open("ms-clock:")?,
         other => return Err(format!("unknown action {other}")),
     }
     Ok(())
