@@ -14,6 +14,7 @@ export type NetState = {
   wifiPresent: boolean; wifiOn: boolean | null; wifiConnected: boolean; ssid: string | null; signal: number;
   bluetoothPresent: boolean; bluetoothOn: boolean | null; connectivity: "none" | "local" | "constrained" | "internet";
 };
+export type RecycleState = { items: number; bytes: number };
 export type WifiNetwork = { ssid: string; signal: number; secure: boolean; connected: boolean; saved: boolean };
 export type PopupOpen = { kind: string; anchor: [number, number, number, number]; data: any; opener: string; backdrop: boolean; monitor: [number, number] };
 export type Config = {
@@ -53,6 +54,8 @@ export const ipc = {
   wifiNetworks: () => invoke<WifiNetwork[]>("wifi_networks"),
   wifiConnect: (ssid: string) => invoke<string>("wifi_connect", { ssid }),
   wifiDisconnect: () => invoke("wifi_disconnect"),
+  recycle: () => invoke<RecycleState>("recycle_state"),
+  recycleEmpty: () => invoke("recycle_empty"),
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),
   popupTake: () => invoke<PopupOpen | null>("popup_take"),
   popupShow: (x: number, y: number, w: number, h: number, dark: boolean) => invoke("popup_show", { x, y, w, h, dark }),

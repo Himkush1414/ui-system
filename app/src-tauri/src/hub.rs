@@ -24,6 +24,10 @@ static HOOK: AtomicIsize = AtomicIsize::new(0);
 /// Custom messages posted to the hub from other threads.
 pub const WM_HUB_REHOOK: u32 = WM_APP + 1;
 pub const WM_HUB_APPBARS: u32 = WM_APP + 2;
+/// Shell change notification for the Recycle Bin (see system/recycle.rs).
+pub const WM_HUB_RECYCLE: u32 = WM_APP + 3;
+/// One-shot timer that settles a burst of Recycle Bin notifications.
+const TIMER_RECYCLE: usize = 1;
 /// Appbar callback messages (see appbar.rs).
 pub const WM_HUB_APPBAR_CB: u32 = WM_APP + 16;
 
@@ -99,6 +103,7 @@ unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
         for g in [GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ACDC_POWER_SOURCE, GUID_POWER_SAVING_STATUS] {
             let _ = RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(h.0), &g, DEVICE_NOTIFY_WINDOW_HANDLE);
         }
+        crate::system::recycle::watch(h, WM_HUB_RECYCLE);
         let _ = ready.send(());
 
         let mut msg = MSG::default();
@@ -170,6 +175,18 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
         match m {
             WM_HUB_REHOOK => {
                 rehook();
+                LRESULT(0)
+            }
+            WM_HUB_RECYCLE => {
+                crate::system::recycle::ack(w.0, l.0);
+                // Restart the settle timer; count once the burst is over.
+                SetTimer(Some(h), TIMER_RECYCLE, 250, None);
+                LRESULT(0)
+            }
+            WM_TIMER if w.0 == TIMER_RECYCLE => {
+                let _ = KillTimer(Some(h), TIMER_RECYCLE);
+                // Counting walks every drive's bin: keep it off the hub thread.
+                std::thread::spawn(crate::system::recycle::refresh);
                 LRESULT(0)
             }
             WM_HUB_APPBARS => {

@@ -28,9 +28,14 @@ export function TrashIcon({ size, full }: { size: number; full: boolean }) {
         return <path key={i} d={`M${x0} 40 L${x1} 108`} stroke="#ffffff" strokeOpacity=".55" strokeWidth="2.2" strokeLinecap="round" />;
       })}
       {full && (
-        <g>
-          <path d="M40 30 C38 18 52 12 58 20 C62 10 78 12 78 22 C88 16 96 26 88 32 Z" fill="#f7f7f5" stroke="#c8c8c2" strokeWidth="1.5" />
-          <path d="M50 22 L58 28 M66 18 L70 26 M80 24 L76 30" stroke="#b7b7b0" strokeWidth="1.4" strokeLinecap="round" />
+        <g strokeLinejoin="round">
+          {/* a sheet standing up at the back, then crumpled wads on top */}
+          <path d="M60 30 L57 4 Q57 2 59 2 L83 5 Q85 5.4 84.6 7.4 L80 30 Z" fill="#fbfbf8" stroke="#b9bab3" strokeWidth="1.4" />
+          <path d="M62 11 L79 13 M61.5 17 L78 19" stroke="#c9cac3" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M30 31 C27 20 37 12 46 15 C52 9 64 13 63 22 C66 27 63 31 60 31 Z" fill="#f4f4f1" stroke="#b4b5ae" strokeWidth="1.4" />
+          <path d="M39 19 L45 24 M50 16 L52 23 M56 21 L53 27" stroke="#acada6" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M70 31 C69 22 78 16 86 19 C93 16 101 23 97 31 Z" fill="#efefeb" stroke="#b4b5ae" strokeWidth="1.4" />
+          <path d="M79 22 L84 27 M90 22 L88 28" stroke="#acada6" strokeWidth="1.3" strokeLinecap="round" />
         </g>
       )}
       {/* rim */}
