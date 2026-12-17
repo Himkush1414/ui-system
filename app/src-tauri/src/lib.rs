@@ -142,6 +142,8 @@ pub fn run() {
             system::privacy::privacy_state,
             system::desktops::desktops_state,
             system::desktops::desktops_of,
+            system::desktops::desktops_walls,
+            system::desktops::desktops_thumbs,
             system::desktops::desktops_switch,
             system::desktops::desktops_step,
             dockcover::dock_covered,

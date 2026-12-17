@@ -76,6 +76,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     slideTimer: 0,
     centreTimer: 0,
     stripAnimTil: 0,
+    thumbTimer: 0,
     popupOpen: false,
   }).current;
   S.popupOpen = popup.open !== null;
@@ -184,6 +185,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     ipc.glassSlide(0, 0, dur, "strip", [0, off]);
     S.stripAnimTil = performance.now() + dur + 30;
     sendHit();
+    // Live window previews once the cards are still (DWM draws them in place).
+    window.clearTimeout(S.thumbTimer);
+    S.thumbTimer = window.setTimeout(() => F.current.showThumbs(), dur + 40);
     const el = stripEl.current;
     if (el) {
       el.style.transition = "none";
@@ -199,9 +203,19 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     if (stripOpen && S.stripOpen) dropRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stripOpen]);
+  const showThumbs = () => {
+    if (!S.stripOpen || !stripEl.current) return;
+    const cards = [...stripEl.current.querySelectorAll("[data-card]")].map((e) => {
+      const r = e.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height] as [number, number, number, number];
+    });
+    void ipc.desktopsThumbs(cards);
+  };
   const closeStrip = () => {
     if (!S.stripOpen) return;
     S.stripOpen = false;
+    window.clearTimeout(S.thumbTimer);
+    void ipc.desktopsThumbs([]);
     const off = -(strip.h + 6);
     const dur = reduce ? 0 : Math.round((STRIP_MS * 0.8) / s.animations.speed);
     ipc.glassSlide(0, off, dur, "strip");
@@ -242,8 +256,13 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popup.open]);
   // Latest handlers, for listeners subscribed once.
-  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r });
-  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r };
+  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs });
+  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs };
+  // A desktop switched or windows moved while the strip is down: new previews.
+  useEffect(() => {
+    if (S.stripOpen && performance.now() > S.stripAnimTil) F.current.showThumbs();
+  }, [desktops, apps]);
+  useEffect(() => () => void ipc.desktopsThumbs([]), []);
   useEffect(() => {
     const set = (c: boolean) => {
       S.covered = c;
@@ -504,7 +523,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       {desktops && (stripOpen || S.stripOpen) && (
         <div className="fixed overflow-hidden" style={{ left: stripX, top: stripTop, width: strip.w, height: strip.h }}>
           <div ref={stripEl} style={{ transform: `translate3d(0, ${-(strip.h + 6)}px, 0)` }}>
-            <DesktopStrip state={desktops} apps={apps} width={width} open={stripOpen} dark={dark} onPick={pick} />
+            <DesktopStrip state={desktops} width={width} open={stripOpen} dark={dark} onPick={pick} />
           </div>
         </div>
       )}
