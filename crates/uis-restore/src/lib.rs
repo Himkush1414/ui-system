@@ -16,6 +16,18 @@ pub mod taskbar;
 
 pub use backup::{Backup, TaskbarBackup};
 
+/// Record the original taskbar state and mark UI System's changes applied for
+/// `pid`. The single apply-side counterpart of [`restore_all`]; call it before
+/// changing anything.
+pub fn mark_applied(pid: u32) -> std::io::Result<()> {
+    let live = taskbar::autohide();
+    backup::with_locked(|b| {
+        b.pin_original(live);
+        b.applied = true;
+        b.app_pid = Some(pid);
+    })
+}
+
 /// Outcome of a restore, step by step, so callers can report honestly.
 #[derive(Debug, Default, serde::Serialize)]
 pub struct RestoreReport {
@@ -43,13 +55,12 @@ pub fn restore_all(reason: &str) -> RestoreReport {
         if shown == 0 {
             report.errors.push("no taskbar window found to show".into());
         }
-        if let Some(tb) = b.taskbar.take() {
-            match taskbar::set_autohide(tb.autohide) {
-                Ok(()) => report.autohide_restored = Some(tb.autohide),
-                Err(e) => {
-                    report.errors.push(format!("taskbar auto-hide: {e}"));
-                    b.taskbar = Some(tb); // keep it so a later attempt can retry
-                }
+        // 2. Auto-hide: back to the pinned original. Kept, never cleared, so a
+        //    later apply can never mistake UI System's own state for it.
+        if let Some(orig) = b.original_autohide() {
+            match taskbar::set_autohide_settled(orig) {
+                Ok(()) => report.autohide_restored = Some(orig),
+                Err(e) => report.errors.push(format!("taskbar auto-hide: {e}")),
             }
         }
         b.applied = false;

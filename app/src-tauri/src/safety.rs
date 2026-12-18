@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
-use uis_restore::{backup, log, paths, restore_all, taskbar, TaskbarBackup};
+use uis_restore::{backup, log, paths, restore_all, taskbar};
 use windows::core::w;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{CreateEventW, OpenProcess, ResetEvent, WaitForMultipleObjects, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
@@ -57,7 +57,7 @@ pub fn state() -> SafetyState {
         applied: APPLIED.load(Ordering::SeqCst),
         suspended: is_suspended(),
         taskbar_visible: taskbar::is_visible(),
-        backup: backup::load().taskbar.map(|t| t.autohide),
+        backup: backup::load().original_autohide(),
     }
 }
 
@@ -74,13 +74,7 @@ fn apply() {
         return;
     }
     let pid = std::process::id();
-    if let Err(e) = backup::with_locked(|b| {
-        if b.taskbar.is_none() {
-            b.taskbar = Some(TaskbarBackup::capture()); // the original, captured once
-        }
-        b.applied = true;
-        b.app_pid = Some(pid);
-    }) {
+    if let Err(e) = uis_restore::mark_applied(pid) {
         log::line("app", &format!("backup failed, not hiding the taskbar: {e}"));
         return;
     }

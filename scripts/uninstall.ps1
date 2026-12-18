@@ -56,10 +56,11 @@ if (-not $restored) {
   $bk = Join-Path $Config 'backup.json'
   if (Test-Path $bk) {
     $b = Get-Content $bk -Raw | ConvertFrom-Json
-    if ($b.taskbar) {
+    $orig = if ($b.original_taskbar) { $b.original_taskbar } else { $b.taskbar }   # pinned original first
+    if ($orig) {
       $d = New-Object UisUn.T+ABD
       $d.cb = [Runtime.InteropServices.Marshal]::SizeOf($d); $d.hWnd = $h
-      $d.lParam = [IntPtr]([int]$(if ($b.taskbar.autohide) { 1 } else { 2 }))   # ABS_AUTOHIDE / ABS_ALWAYSONTOP
+      $d.lParam = [IntPtr]([int]$(if ($orig.autohide) { 1 } else { 2 }))   # ABS_AUTOHIDE / ABS_ALWAYSONTOP
       [void][UisUn.T]::SHAppBarMessage(10, [ref]$d)   # ABM_SETSTATE
     }
     $restored = $true
