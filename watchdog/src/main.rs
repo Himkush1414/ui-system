@@ -65,13 +65,13 @@ fn write_report(r: &uis_restore::RestoreReport) {
 }
 
 fn print_status() {
-    let b = backup::load();
+    let mut b = backup::load();
     let s = serde_json::json!({
         "applied": b.applied,
         "app_pid": b.app_pid,
         "taskbar_visible": taskbar::is_visible(),
         "taskbar_autohide": taskbar::autohide(),
-        "autohide_backup": b.taskbar.as_ref().map(|t| t.autohide),
+        "autohide_backup": b.original_autohide(),
         "suspended": paths::config_dir().join("suspended").exists(),
     });
     println!("{s}");

@@ -91,3 +91,26 @@ pub fn set_autohide(on: bool) -> Result<(), String> {
         Err(format!("auto-hide did not change to {on}"))
     }
 }
+
+/// Set auto-hide and wait until Explorer has really applied it. On Windows 11
+/// the change lands asynchronously and ABM_GETSTATE can flip back to the old
+/// value for a few seconds, so require a steady reading and re-send on drift.
+pub fn set_autohide_settled(on: bool) -> Result<(), String> {
+    use std::time::{Duration, Instant};
+    let _ = set_autohide(on);
+    let deadline = Instant::now() + Duration::from_secs(4);
+    let mut steady_since: Option<Instant> = None;
+    while Instant::now() < deadline {
+        if autohide() == on {
+            let since = *steady_since.get_or_insert_with(Instant::now);
+            if since.elapsed() >= Duration::from_millis(800) {
+                return Ok(());
+            }
+        } else {
+            steady_since = None;
+            let _ = set_autohide(on);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if autohide() == on { Ok(()) } else { Err(format!("auto-hide did not settle at {on}")) }
+}
