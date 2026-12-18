@@ -222,3 +222,13 @@ gesture is item C).
   reverted afterwards. Layout checks that would show the user's own data (browser
   profiles, window titles) use made-up data through the debug-only `--dev-popup`.
 * PowerShell variable names ignore case: never use `$y` and `$Y` in the same script.
+
+## 2026-12-18: taskbar incident and safety setup
+* Incident: the saved auto-hide "original" was replaced by UI System's own state (re-captured after each restore while Explorer still reported ON), and the Run entry restarted UI System at logon. Fixed in #60: the original is pinned. Windows was restored, and the originals were recorded in `%APPDATA%\UISystem-Originals`.
+* Added `docs/SAFETY.md` and `scripts/safety-check.ps1`. The check passed at the start and end of the session.
+* UI System is switched **Off** (suspended marker). Its Run entry stays but exits at once while Off.
+
+### Left to do (in order)
+1. Finish the branch `wip/safety-exit-paths` (local only, untested). Wire `confirm.rs` (mod + `Win32_UI_Controls` feature), call `ask_to_keep` at start and in `turn_on`, and pass the watchdog path to `mark_applied`. Add the startup `recover_if_dirty` at the top of `lib.rs` run and `safety::end_session()`. Then build, run the unit tests and do the exit-path bursts (taskkill only, at most 2 min, safety check after each).
+2. Optional (A3): release the work area without the persistent auto-hide (`SPI_SETWORKAREA` without saving). The burst test was blocked; it needs the user's go-ahead.
+3. Then part B: PR #59, queued requests D-H, the scaling pass, design/glass/Settings polish.
