@@ -77,8 +77,20 @@ programs Windows Terminal opened a window for every launch.
   tooltips, nothing clipped, thickness constant; after leaving the region and the
   picture are back to rest exactly (difference 0.0). The `--dev-frames` timing now
   works in `tauri build --debug` builds (it was gated on Vite's dev mode).
-* Next: phase 4 item 2 (glass across dock, top bar, popups, Settings; Light/Dark;
-  the transparent top bar's Light legibility), then D-H + scaling, Settings; phase 5.
+* Phase 4 item 2, glass: DONE (this pass).
+  * Found: the screenshot backdrop was a tool window, which DWM's backdrop (what the
+    glass blurs) leaves out, so shots showed the glass clear and sharp. Checked over
+    an ordinary window: the blur works (an orange disc behind the dock is smeared;
+    the faint stripes left are the user's Blur 22 of 24, which lets ~8 % of the
+    sharp view through by design). The backdrop is now an ordinary window; shots in
+    Dark and Light show the dock, menus and Settings blurring it properly.
+  * New: Top Bar > "Show top bar background" (macOS 26's "Show menu bar
+    background"): frosted glass behind the bar on the desktop too. Default off (clear
+    over the desktop, frosted over windows, as before). Light over the stripes: the
+    app name, status icons and clock read clearly with it on.
+  * Every diagnostic shot now goes through a privacy check first (one diagnostic
+    without it caught the user's terminal: deleted at once, never viewed further).
+* Next: queued D-H + the scaling pass, then the Settings app (item 4); phase 5.
 
 ## Current round
 

@@ -6,7 +6,8 @@
   Covers the primary screen with our own busy "wallpaper" (saturated gradients,
   sharp stripes and text, to judge blur, tint and legibility) and a drawn
   Notepad-style window, so screenshots never show the user's own windows. The
-  stage is a tool window, which the dock's cover check ignores. It closes after
+  stage is an ordinary window (so the glass blurs it as it would a real one):
+  run UI System with `--dev-uncover on`, or the bars slide away. It closes after
   -Seconds (at most 120) or as soon as -StopFile exists. -Plain: a calm light
   wallpaper instead (for the light-background check).
 #>
@@ -28,11 +29,13 @@ public class UisStage : Form {
     SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
     SetWindowPos(Handle, new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
   }
-  protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; return p; } } // WS_EX_TOOLWINDOW
+  // An ordinary app window (taskbar button): DWM's backdrop, which the glass
+  // blurs, leaves tool windows out, so over a tool window the glass would look
+  // clear (not what the user sees over real windows).
   public UisStage(bool plain) {
     var b = Screen.PrimaryScreen.Bounds;
     FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
-    Bounds = b; ShowInTaskbar = false; Text = "UI System test stage";
+    Bounds = b; ShowInTaskbar = true; Text = "UI System test stage";
     var bmp = new Bitmap(b.Width, b.Height);
     using (var g = Graphics.FromImage(bmp)) { g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; Draw(g, b.Width, b.Height, plain); }
     BackgroundImage = bmp; BackgroundImageLayout = ImageLayout.None;

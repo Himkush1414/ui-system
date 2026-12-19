@@ -563,6 +563,9 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Shadow under text" hint="Keeps text readable on light wallpapers." t={t} disabled={mode === "hidden"}>
           <Toggle value={b.textShadow} onChange={(v) => set(["textShadow"], v)} />
         </Row>
+        <Row label="Show top bar background" hint="Frosted glass behind the bar on the desktop too. Off: clear over the desktop, frosted over windows." t={t} disabled={mode === "hidden"}>
+          <Toggle value={b.background} onChange={(v) => set(["background"], v)} />
+        </Row>
       </Card>
       <SectionTitle t={t}>Status icons</SectionTitle>
       <Card t={t}>

@@ -57,6 +57,9 @@ export const DEFAULTS = {
     fontSize: 13.5,
     showAppName: true,
     textShadow: true,
+    /** Frosted glass behind the bar on the desktop too (macOS 26: "Show menu bar
+     *  background"). Off: transparent over the desktop, glass over windows. */
+    background: false,
     /** UI System's own icon (Settings, On/Off) at the right of the top bar. */
     showUiSystem: true,
     items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
