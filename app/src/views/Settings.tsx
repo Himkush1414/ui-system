@@ -92,6 +92,11 @@ export default function Settings() {
     return () => void un.then((f) => f());
   }, []);
   const [query, setQuery] = useState("");
+  // Each page opens at its top.
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [page]);
   const frame = useRef<HTMLDivElement>(null);
   const [maxed, setMaxed] = useState(false);
   useEffect(() => {
@@ -186,7 +191,7 @@ export default function Settings() {
             style={{ color: t.text }}
           />
         </label>
-        <nav className="uis-scroll flex min-h-0 flex-col gap-[2px] overflow-y-auto">
+        <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto">
           {pages.length === 0 && (
             <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
               No results
@@ -212,14 +217,16 @@ export default function Settings() {
             );
           })}
         </nav>
+        {/* The On/Off switch, always in reach (the full card is on General). */}
+        {page !== "general" && <PowerCard safety={safety} t={t} compact />}
       </aside>
 
       {/* Content */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="h-[44px] shrink-0" data-tauri-drag-region />
-        <div className="uis-scroll min-h-0 flex-1 overflow-y-auto px-[28px] pb-[28px]">
-          <PowerCard safety={safety} t={t} />
-          <div className="mt-[22px]">
+        <div ref={scroller} className="uis-scroll min-h-0 flex-1 overflow-y-auto px-[28px] pb-[28px]">
+          {page === "general" && <PowerCard safety={safety} t={t} />}
+          <div className={page === "general" ? "mt-[22px]" : ""}>
             {page === "general" && <GeneralPage live={live} t={t} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} />}
@@ -276,7 +283,7 @@ function TrafficLights() {
 }
 
 /** The big switch. Off restores Windows exactly as it was; On brings the UI back. */
-function PowerCard({ safety, t }: { safety: SafetyState | null; t: Theme }) {
+function PowerCard({ safety, t, compact }: { safety: SafetyState | null; t: Theme; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const on = safety ? !safety.suspended : false;
   const flip = async () => {
@@ -288,6 +295,30 @@ function PowerCard({ safety, t }: { safety: SafetyState | null; t: Theme }) {
       setBusy(false);
     }
   };
+  if (compact)
+    return (
+      <div className="mt-[8px] flex h-[40px] shrink-0 items-center gap-[9px] rounded-[10px] px-[8px]" style={{ background: t.card }}>
+        <img src={logoUrl} width={22} height={22} alt="" draggable={false} />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="text-[12.5px] font-semibold">UI System</div>
+          <div className="text-[11px]" style={{ color: t.secondary }}>
+            {safety ? (on ? "On" : "Off") : "…"}
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="UI System on or off"
+          disabled={!safety || busy}
+          onClick={flip}
+          className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
+          style={{ background: on ? "var(--uis-ok, #30D158)" : t.switchOff }}
+        >
+          <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-200" style={{ left: on ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.3)" }} />
+        </button>
+      </div>
+    );
   return (
     <section className="flex items-center gap-[16px] rounded-[12px] px-[18px] py-[16px]" style={{ background: t.card }}>
       <img src={logoUrl} width={44} height={44} alt="" draggable={false} />
@@ -704,7 +735,7 @@ function CornerPick({ value, onChange, t, align }: { value: HotCorner; onChange:
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as HotCorner)}
-      className="h-[26px] w-[176px] rounded-[7px] px-[8px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+      className="h-[26px] w-full rounded-[7px] px-[6px] text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
       style={{ background: t.field, color: t.text, boxShadow: `inset 0 0 0 1px ${t.divider}`, textAlign: align === "right" ? "right" : "left" }}
     >
       {CORNER_ACTIONS.map(([v, label]) => (
@@ -726,18 +757,18 @@ function CornersPage({ s, t }: { s: S; t: Theme }) {
       </Header>
       <Card t={t}>
         {/* The four menus sit at the corners of a small screen, as in macOS. */}
-        <div className="grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_auto] gap-x-[12px] px-[16px] py-[16px]">
-          <div className="self-start justify-self-end"><CornerPick value={c.tl} onChange={(v) => set("tl", v)} t={t} align="right" /></div>
-          <div className="relative row-span-2 h-[112px] w-[180px] overflow-hidden rounded-[10px]" style={{ background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 1px ${t.divider}, 0 2px 8px rgba(0,0,0,.25)` }}>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[auto_auto] gap-x-[10px] px-[12px] py-[14px]">
+          <div className="self-start justify-self-end w-full max-w-[150px]"><CornerPick value={c.tl} onChange={(v) => set("tl", v)} t={t} align="right" /></div>
+          <div className="relative row-span-2 h-[96px] w-[150px] overflow-hidden rounded-[10px]" style={{ background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 1px ${t.divider}, 0 2px 8px rgba(0,0,0,.25)` }}>
             <div className="absolute inset-x-0 top-0 h-[8px] bg-white/45" />
-            <div className="absolute bottom-[6px] left-1/2 h-[12px] w-[84px] -translate-x-1/2 rounded-[4px] bg-white/45" />
+            <div className="absolute bottom-[6px] left-1/2 h-[11px] w-[70px] -translate-x-1/2 rounded-[4px] bg-white/45" />
             {(["tl", "tr", "bl", "br"] as const).map((k) => (
               <div key={k} className={`absolute h-[10px] w-[10px] ${k[0] === "t" ? "top-[2px]" : "bottom-[2px]"} ${k[1] === "l" ? "left-[2px]" : "right-[2px]"} rounded-full`} style={{ background: c[k] === "none" ? "transparent" : "#fff", boxShadow: c[k] === "none" ? "none" : "0 0 6px rgba(255,255,255,.9)" }} />
             ))}
           </div>
-          <div className="self-start"><CornerPick value={c.tr} onChange={(v) => set("tr", v)} t={t} align="left" /></div>
-          <div className="self-end justify-self-end"><CornerPick value={c.bl} onChange={(v) => set("bl", v)} t={t} align="right" /></div>
-          <div className="self-end"><CornerPick value={c.br} onChange={(v) => set("br", v)} t={t} align="left" /></div>
+          <div className="self-start w-full max-w-[150px]"><CornerPick value={c.tr} onChange={(v) => set("tr", v)} t={t} align="left" /></div>
+          <div className="self-end justify-self-end w-full max-w-[150px]"><CornerPick value={c.bl} onChange={(v) => set("bl", v)} t={t} align="right" /></div>
+          <div className="self-end w-full max-w-[150px]"><CornerPick value={c.br} onChange={(v) => set("br", v)} t={t} align="left" /></div>
         </div>
       </Card>
       <Card t={t}>
