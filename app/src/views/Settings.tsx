@@ -12,20 +12,21 @@ import { getVersion } from "@tauri-apps/api/app";
 import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
+import { PageTile } from "./parts/settingsIcons";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
 type Page = "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
 
-const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
-  { id: "general", label: "General", color: "#8E8E93", glyph: <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-3 1 2h-2l1-2Zm0 13-1-2h2l-1 2ZM3.5 10l2-1v2l-2-1Zm13 0-2 1V9l2 1Z" /> },
-  { id: "packs", label: "UI Packs", color: "#BF5AF2", glyph: <path d="M4 5h5v5H4zM11 5h5v5h-5zM4 12h5v4H4zM11 12h5v4h-5z" /> },
-  { id: "dock", label: "Dock", color: "#0A84FF", glyph: <path d="M3 12.5h14a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1Zm2-6h3v4H5zm4.5 0h3v4h-3zm4.5 0h3v4h-3z" /> },
-  { id: "topbar", label: "Top Bar", color: "#30D158", glyph: <path d="M2 4h16v3H2zm2 6h12v1.5H4zm0 3.5h8V15H4z" /> },
-  { id: "topright", label: "Top Right", color: "#5E5CE6", glyph: <path d="M3 4h14v2.5H3zM10.5 8.5h6.5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z" /> },
-  { id: "corners", label: "Hot Corners", color: "#FF6B3D", glyph: <path d="M3 3h5v2H5v3H3V3Zm14 0v5h-2V5h-3V3h5ZM3 17v-5h2v3h3v2H3Zm14 0h-5v-2h3v-3h2v5Z" /> },
-  { id: "appearance", label: "Appearance", color: "#FF9F0A", glyph: <path d="M10 3a7 7 0 1 0 0 14V3Z" /> },
-  { id: "motion", label: "Animations", color: "#FF375F", glyph: <path d="M3 14c3 0 3-8 7-8s4 8 7 8v2c-4 0-4-8-7-8s-3 8-7 8v-2Z" /> },
-  { id: "about", label: "About", color: "#64D2FF", glyph: <path d="M9 9h2v6H9zm0-4h2v2H9z" /> },
+const PAGES: { id: Page; label: string; color: string }[] = [
+  { id: "general", label: "General", color: "#8E8E93" },
+  { id: "packs", label: "UI Packs", color: "#BF5AF2" },
+  { id: "dock", label: "Dock", color: "#0A84FF" },
+  { id: "topbar", label: "Top Bar", color: "#30D158" },
+  { id: "topright", label: "Top Right", color: "#5E5CE6" },
+  { id: "corners", label: "Hot Corners", color: "#FF6B3D" },
+  { id: "appearance", label: "Appearance", color: "#FF9F0A" },
+  { id: "motion", label: "Animations", color: "#FF375F" },
+  { id: "about", label: "About", color: "#64D2FF" },
 ];
 
 const FRAME_MARGIN = 18;
@@ -207,11 +208,7 @@ export default function Settings() {
                 className="flex h-[32px] items-center gap-[9px] rounded-[8px] px-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
                 style={{ background: sel ? "var(--uis-accent)" : undefined, color: sel ? "#fff" : undefined }}
               >
-                <span className="flex h-[20px] w-[20px] items-center justify-center rounded-[6px]" style={{ background: `linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 60%), ${p.color}`, boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,.15)" }}>
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="#fff">
-                    {p.glyph}
-                  </svg>
-                </span>
+                <PageTile id={p.id} color={p.color} size={20} />
                 <span className="font-medium">{p.label}</span>
               </button>
             );
@@ -858,19 +855,7 @@ function Header({ title, children, t }: { title: string; children: ReactNode; t:
   const pg = PAGES.find((p) => p.label === title);
   return (
     <div className="mb-[14px] flex items-start gap-[14px]">
-      {pg && (
-        <span
-          className="flex size-[44px] shrink-0 items-center justify-center rounded-[11px]"
-          style={{
-            background: `linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,0) 55%), ${pg.color}`,
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 0.5px rgba(0,0,0,.2), 0 3px 10px rgba(0,0,0,.22)",
-          }}
-        >
-          <svg width="28" height="28" viewBox="0 0 20 20" fill="#fff" aria-hidden>
-            {pg.glyph}
-          </svg>
-        </span>
-      )}
+      {pg && <PageTile id={pg.id} color={pg.color} size={44} shadow />}
       <div className="min-w-0">
         <h1 className="text-[22px] font-bold leading-[1.2]">{title}</h1>
         <p className="mt-[3px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
