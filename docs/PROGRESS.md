@@ -126,7 +126,14 @@ programs Windows Terminal opened a window for every launch.
   SetThreadExecutionState: Windows' screen-off, auto-lock and sleep timers run as
   usual. Tests (--dev-dry-apply) log "would lock" instead. Checked on screen; log:
   on -> off, would lock (dry run). Corner test now 7/7 with TL = screen saver.
-* Then: D (polish); the Settings app (item 4); phase 5.
+* Item 4 (Settings), first pass: DONE. Screenshot review of all 9 pages in Light
+  and Dark found: (1) the big "UI System is On" card repeated on every page,
+  taking a fifth of the view -> full card on General only, a compact On/Off
+  switch at the foot of the sidebar everywhere else; (2) a page opened at the
+  previous page's scroll position (titles cut off) -> each page opens at its
+  top; (3) Hot Corners' right-hand menus clipped -> menus shrink with their
+  column. Re-shot: fixed in both modes.
+* Then: D (polish: icons, menus, panels); more Settings (item 4); phase 5.
 
 ## Current round
 
