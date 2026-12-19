@@ -175,10 +175,13 @@ programs Windows Terminal opened a window for every launch.
   * Commit authors in history: 1 commit with the noreply address, 75 with a
     personal Gmail address. GitHub wrote that address itself when
     `ship.sh` squash-merged (squash commits take the token owner's primary email).
-    Fixed going forward: `ship.sh` now rebase-merges, which keeps the
-    single commit's own noreply author. The old commits stay; changing them
-    needs a history rewrite the user ruled out. The user can also turn on
-    GitHub's "Keep my email addresses private".
+    A rebase merge (#77) kept the noreply author, but GitHub then put that
+    address in the committer field. Fixed going forward: `ship.sh` fast-forwards
+    main to the PR's own commit (no force), and GitHub marks the PR merged by
+    itself, so author and committer are both noreply. The API merge is only a
+    fallback. The old commits stay; changing them needs a history rewrite the
+    user ruled out. The user can also turn on GitHub's "Keep my email addresses
+    private" setting.
   * README: "Known limitations" (unsigned, so SmartScreen and antivirus may
     warn; tested on Windows 11 only; what Windows does not allow).
 

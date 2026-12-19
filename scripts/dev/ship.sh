@@ -6,7 +6,7 @@
 # With "-- path ..." only those paths are staged; everything else stays as is.
 #
 # 1. stages everything, 2. scans for secrets / personal data, 3. commits on a new
-# branch, 4. pushes it, 5. opens a PR, 6. rebase-merges it into main, 7. syncs
+# branch, 4. pushes it, 5. opens a PR, 6. merges it into main (fast-forward), 7. syncs
 # local main. The token is read from .env into this process only. It is never
 # written to a remote URL, to git config, or to output: git gets it through an
 # inline credential helper that reads the environment, and curl reads its auth
@@ -88,12 +88,23 @@ if [[ "${NO_MERGE:-}" == 1 ]]; then
   echo "ship: PR #$pr open, not merged ($branch)"
   exit 0
 fi
-# Rebase, not squash: the branch holds exactly one commit, so the result is the
-# same, but a rebase keeps that commit's noreply author. A squash commit is
-# authored by GitHub with the token owner's primary email, which would make it public.
-merge_json="$(api PUT "/pulls/${pr}/merge" '{"merge_method":"rebase"}')"
-merged="$(echo "$merge_json" | json 'd.get("merged",False)')"
-[[ "$merged" == "True" ]] || { echo "ship: merge of PR #$pr failed: $(echo "$merge_json" | json 'd.get("message")')" >&2; exit 4; }
+# Merge by fast-forwarding main to the PR's own commit (author and committer are
+# both the noreply address); GitHub then marks the PR merged by itself. Any merge
+# done by GitHub's API (squash, rebase or merge commit) stamps the token owner's
+# primary email on the commit, which would make it public. The API merge is only
+# the fallback, for when main has moved on (or is protected) and a plain push is refused.
+if gitauth push -q "$REMOTE_URL" "HEAD:refs/heads/main" 2>/dev/null; then
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    merged="$(api GET "/pulls/${pr}" | json 'd.get("merged",False)')"
+    [[ "$merged" == "True" ]] && break; sleep 2
+  done
+  [[ "$merged" == "True" ]] || echo "ship: main fast-forwarded, but PR #$pr does not show merged yet" >&2
+else
+  echo "ship: fast-forward refused; merging through the API (the commit will carry GitHub's email)" >&2
+  merge_json="$(api PUT "/pulls/${pr}/merge" '{"merge_method":"rebase"}')"
+  merged="$(echo "$merge_json" | json 'd.get("merged",False)')"
+  [[ "$merged" == "True" ]] || { echo "ship: merge of PR #$pr failed: $(echo "$merge_json" | json 'd.get("message")')" >&2; exit 4; }
+fi
 
 # ---------------------------------------------------------------- sync local main
 gitauth fetch -q "$REMOTE_URL" main:refs/remotes/origin/main
