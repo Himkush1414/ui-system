@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { ipc, type GlassLook, type MediaState, type PrivacyState } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
 import { useAudio, useNet, volumeWaves } from "../../lib/shellHooks";
-import { DEFAULTS, useLive } from "../../lib/settings";
+import { a11yGlassPage, DEFAULTS, useLive } from "../../lib/settings";
 import { GlassSlider } from "./GlassSlider";
 import { glassIcon } from "./Panels";
 import type { Action } from "./menu";
@@ -64,6 +64,11 @@ const radius = (z: Size) => (z === "l" ? 24 : UNIT / 2);
 
 /** What the glass looks like in each style. Glass: rich, shiny edges. Normal: plain. */
 function look(style: "glass" | "normal", dark: boolean, d: typeof DEFAULTS.dock): GlassLook {
+  const l = look0(style, dark, d);
+  const g = a11yGlassPage(l.tint, l.stroke);
+  return { ...l, tint: g.tint, stroke: g.stroke };
+}
+function look0(style: "glass" | "normal", dark: boolean, d: typeof DEFAULTS.dock): GlassLook & { tint: [number, number, number, number]; stroke: [number, number, number, number] } {
   const [r, g, b] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
   return style === "glass"
     ? { tint: [r, g, b, Math.max(0.12, d.opacity * 0.7)], stroke: dark ? [255, 255, 255, 0.24] : [255, 255, 255, 0.5], blur: 24, edge: Math.max(0.75, d.edge), reflection: Math.max(0.6, d.reflection) }
@@ -337,7 +342,7 @@ const KINDS: { key: keyof PrivacyState; label: string; color: string; page: stri
 ];
 
 export function PrivacyPanel({ dark, onRun, state }: Props & { state: PrivacyState | null }) {
-  const sub = dark ? "text-white/55" : "text-black/50";
+  const sub = dark ? "text-white/[.72]" : "text-black/[.72]";
   const used = KINDS.filter((k) => (state?.[k.key].length ?? 0) > 0);
   return (
     <div className="w-[272px] py-[8px]">

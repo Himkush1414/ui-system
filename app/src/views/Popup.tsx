@@ -10,7 +10,7 @@ import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts
 import { FloatControls, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
 import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
-import { applyCssVars, DEFAULTS, useLive } from "../lib/settings";
+import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
 const CONFIRM = {
@@ -304,9 +304,10 @@ export default function Popup() {
     const r = inner.getBoundingClientRect();
     const dark = document.documentElement.dataset.theme !== "light";
     const tint: [number, number, number, number] = dark ? [32, 32, 36, dd.opacity] : [246, 246, 248, Math.min(0.95, dd.opacity + 0.15)];
+    const g = a11yGlassPage(tint, dark ? [255, 255, 255, 0.1 + 0.14 * dd.edge] : [255, 255, 255, 0.55]);
     ipc.glassItems(
       [{ x: r.left, y: r.top, w: r.width, h: r.height, r: dd.radius * dd.size }],
-      { tint, stroke: dark ? [255, 255, 255, 0.1 + 0.14 * dd.edge] : [255, 255, 255, 0.55], blur: dd.blur, edge: dd.edge, reflection: dd.reflection, shadow: dd.shadow },
+      { tint: g.tint, stroke: g.stroke, blur: dd.blur, edge: dd.edge, reflection: dd.reflection, shadow: dd.shadow },
       null,
     );
   }, []);
@@ -393,7 +394,7 @@ function Confirm({ what, dark, onCancel, onOk }: { what: keyof typeof CONFIRM; d
     <div className="flex w-[326px] flex-col items-center px-[22px] pb-[18px] pt-[22px] text-center">
       <img src={logoUrl} width={56} height={56} alt="" draggable={false} />
       <div className="mt-[12px] text-[14px] font-bold">{c.title}</div>
-      <div className={`mt-[4px] text-[12px] leading-[1.35] ${dark ? "text-white/65" : "text-black/60"}`}>{c.body}</div>
+      <div className={`mt-[4px] text-[12px] leading-[1.35] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{c.body}</div>
       <div className="mt-[16px] flex w-full gap-[8px]">
         <Btn onClick={onCancel} dark={dark}>
           Cancel

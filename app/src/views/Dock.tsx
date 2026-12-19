@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
-import { applyCssVars, useLive, type Settings } from "../lib/settings";
+import { a11yGlass, applyCssVars, useLive, type Settings } from "../lib/settings";
 import { useIcon, useIconFit } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
 import { groupByProfile, isBrowser } from "../lib/profiles";
@@ -427,8 +427,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   useEffect(() => {
     const [r, gr, b] = tint.split(",").map((v) => Number(v.trim()));
     const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.10 + 0.14 * settings.dock.edge] : [0, 0, 0, 0.1];
-    ipc.glassStyle([r, gr, b, settings.dock.opacity], stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, settings.dock.shadow);
-  }, [tint, dark, settings.dock.opacity, settings.dock.blur, settings.dock.edge, settings.dock.reflection, settings.dock.shadow]);
+    const a = a11yGlass(settings, [r, gr, b, settings.dock.opacity], stroke);
+    ipc.glassStyle(a.tint, a.stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, settings.dock.shadow);
+  }, [tint, dark, settings]);
   useEffect(() => () => void (lastGlass.current = ""), []);
 
   // ---------------------------------------------------------------- frame
@@ -1066,14 +1067,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       )}
       <div
         ref={tipEl}
-        className="pointer-events-none absolute left-0 top-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-[10px] text-[13px] font-medium leading-[28px] text-white/92"
+        className={`pointer-events-none absolute left-0 top-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-[10px] text-[13px] font-medium leading-[28px] ${dark ? "text-white/92" : "text-black/85"}`}
         style={{
           height: g.tipH,
           maxWidth: TIP_MAX_W,
           opacity: 0,
           transition: "opacity 120ms ease-out",
-          background: "rgba(30,30,32,.82)",
-          boxShadow: "inset 0 0 0 0.5px rgba(255,255,255,.14), 0 4px 14px rgba(0,0,0,.25)",
+          // The name label: dark glass in Dark mode, light in Light (as macOS).
+          background: dark ? "rgba(30,30,32,.82)" : "rgba(248,248,250,.9)",
+          boxShadow: dark ? "inset 0 0 0 0.5px rgba(255,255,255,.14), 0 4px 14px rgba(0,0,0,.25)" : "inset 0 0 0 0.5px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.18)",
           willChange: "transform, opacity",
         }}
       />

@@ -315,9 +315,9 @@ gradient, tinted by the accent colour).
 | Property | Video px | Relative | @1080 |
 |---|---|---|---|
 | Window | 323 × 326 | 39 vw × 70 vh | 760 × 760 (min 720 × 560) |
-| Outer radius | 10 | — | 22 (our native glass; Windows' acrylic would cap it at 8) |
+| Outer radius | 10 | — | 24 (our native glass; Windows' acrylic would cap it at 8) |
 | Frame | — | — | clear 18 px margin holds the glass's soft shadow and resizes the window; maximized: square, no margin |
-| Sidebar | 98 wide, inset 3 | 30 % of window | 228, inset 9, radius 13 (concentric), glass: top sheen, bright top edge, hairline, soft shadow |
+| Sidebar | 98 wide, inset 3 | 30 % of window | 228, inset 9, radius 15 (concentric), glass: top sheen, bright top edge, hairline, soft shadow |
 | Search | — | — | 28 high, radius 8, under the traffic lights; filters pages by name and keywords, Enter opens the first |
 | Sidebar row | 14 | — | 32 |
 | Sidebar icon | 7 | — | 20 squircle, colour-coded |
@@ -444,3 +444,70 @@ lensing.
   bright top edge: clock + 3 cities, Notifications, month calendar, Now Playing.
 * Shown without activation (SWP_NOACTIVATE); closes 0.28 s after the cursor leaves
   the window, on Escape (once clicked) or when something else is clicked.
+
+## 12. Design reference PDF, checked (17 Dec 2026)
+
+Source: the user's "macOS UI System Design Settings" PDF (12 pages, made with
+ChatGPT; kept in reference\, not in the repo). It holds no pictures; its ten links
+are Google Image searches, which returned only a block page, so they showed nothing.
+It was treated as a guide. Every number was checked against the user's video (this
+spec, sections 1-11) and Apple's own pages: Human Interface Guidelines (typography,
+materials, the menu bar, dark mode, accessibility) and Mac Help (Desktop & Dock
+settings, Hot Corners). Where they differ: the user's instructions, then the video,
+then Apple, then the PDF.
+
+| Item | PDF says | Checked against | UI System uses |
+|---|---|---|---|
+| Typeface | SF Pro / SF Mono / SF Symbols | Apple's fonts and symbols may not be copied (user's rule) | Inter (OFL) and our own icons, unchanged |
+| Body text | 13-15 pt | HIG: macOS default 13 pt, minimum 10 pt | 13 px body, nothing under 10 px |
+| Large title | 28-34 pt | HIG macOS table: Large Title 26 pt (read from a summary of the page, not verbatim) | 22 px page titles (video) |
+| Menu bar height | 24-30 pt | HIG: "The menu bar's height is 24 pt"; video: 2.4 % of screen height | 2.4 vh (26 px at 1080), from the video |
+| Menu bar text / icons | 12-14 pt / 13-17 pt | video | 13.5 px text, 16 px icons, unchanged |
+| Dock icon size | 32-48 pt | video shows larger; Mac Help: Size is a free slider | 6 vh default (65 px at 1080), slider |
+| Dock magnification | 1.2-1.7x | Mac Help: a slider, no limit given; video ~1.33 | 1.33 default, slider |
+| Dock radius / padding / gap | 16-24 / 8-14 / 5-12 pt | video | from the video (sections 1.x), unchanged |
+| Control Centre / panels radius | 16-24 pt | video and section 11 | 16 px, Corner curve 6-26 |
+| Notification cards radius | 12-18 pt | concentric rule (PDF section 13, HIG) | box radius - 6 (10 at the default 16) |
+| Settings sidebar / rows / padding | 210-270 / 30-40 / 24-36 pt | video | 228 / 32 / 28 px, all inside the PDF's ranges |
+| Settings groups radius / row height | 10-16 / 42-58 pt | video | 13 / 48 px |
+| Window radius | 10-18 pt | video: 24 px at 1080 for the Settings window | 24 px (corrected back from 22) |
+| Traffic lights | 11-13 pt, gap 6-9 | video | 12 px, gap 8 |
+| Glass opacity | 65-90 % | HIG: regular Liquid Glass is translucent; clear glass needs a 35 % dimming layer over bright content; video: clear dock | dock stays clear (user's setting); glass behind text at least 75 % by default (contrast, below) |
+| Glass edge / shadow / highlight | 8-20 / 8-18 / 5-15 % | section 11 measurements | inside those ranges |
+| Contrast | "sufficient" | HIG: at least 4.5:1, aim for 7:1 for small text | secondary text raised from 50-55 % to 72 % strength; worst case over any wallpaper 4.7:1 (was 2.8:1) |
+| Control size | none | HIG macOS: 28 x 28 pt default, 20 x 20 minimum | switches 38 x 22, buttons 24-28 high; kept |
+| Motion | hover 100-180, panels 180-300 ms | section 9 | tooltips 120 ms, strip 220 ms; unchanged |
+
+Corrections made to the PDF: large-title size (26, not 28-34); menu bar 24 pt per
+Apple (its upper bound 30 is not in the HIG); dock icon size and magnification are
+free sliders on macOS, not fixed ranges; window radius from the video, not 10-18; Apple
+fonts and symbols replaced by our own; a 4.5:1 contrast floor added (the PDF gives
+none).
+
+### Light, Dark and Auto
+Appearance > Auto / Light / Dark changes UI System only (never the Windows theme).
+Auto follows Windows' app mode live. Light: light glass (246, 246, 248) with dark
+text (88 %) and a white halo on the top bar; Dark: dark glass with white text and a
+dark halo. Dock name labels, menus, popups, the strip, the Notification Center, the
+Controls and Settings all follow it.
+
+### Settings the PDF lists
+| Setting | Where | Status |
+|---|---|---|
+| Appearance Light / Dark / Auto, accent, text size | Appearance | done |
+| Increase Contrast, Reduce Transparency, Differentiate Without Colour | Appearance > Accessibility | new |
+| Reduce Motion, animation speed and style | Animations (also Accessibility) | done |
+| Dock position, size, magnification, auto-hide, open-app indicators, separator, Trash, bounce, glass | Dock | done |
+| Show suggested and recent apps in the Dock | - | possible, not built (ROADMAP) |
+| Minimize effect, title-bar double-click, minimize into app icon | - | Windows can't: other apps' windows are drawn by Windows / the apps |
+| Menu bar status items and order, clock format, app name | Top Bar, Top Right | done |
+| Control Centre modules (add, remove, reorder) | Top Right | done (Wi-Fi / Bluetooth hide when the PC has none) |
+| Notification Centre | Top Bar (right edge) | done; notification cards can't be shown: Windows lets only packaged apps read notifications |
+| Hot Corners (four corners, actions, delay, modifier key) | - | queued (E) |
+| Mission Control: overview of windows and desktops | - | queued (F); creating desktops or moving other apps' windows between them: not with Windows' public API, and the user's rule forbids rearranging desktops |
+| Stage Manager | - | Windows can't: no way to group and stage other apps' windows safely |
+| Screensaver | - | queued (G) |
+| Mouse tracking speed, scroll speed, natural scrolling, secondary click, acceleration; pointer size | General > Mouse, trackpad and pointer | opens Windows' own settings; UI System never changes them |
+| Trackpad gestures | - | Windows owns them (Settings > Bluetooth & devices > Touchpad) |
+| Traffic lights and rounded corners on other apps' windows | - | Windows can't without injecting into other apps (not done) |
+| Desktop widgets, dynamic wallpaper | - | possible later (ROADMAP); UI System never changes the Windows wallpaper |

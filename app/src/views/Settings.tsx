@@ -11,7 +11,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
-import { applyCssVars, useLive, type Live, type Settings as S, type StatusItem } from "../lib/settings";
+import { a11yGlassPage, applyCssVars, useLive, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
 type Page = "general" | "packs" | "dock" | "topbar" | "topright" | "appearance" | "motion" | "about";
@@ -28,16 +28,16 @@ const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
 ];
 
 const FRAME_MARGIN = 18;
-const FRAME_RADIUS = 22;
+const FRAME_RADIUS = 24; // the video (DESIGN_SPEC §7)
 
 /** Words each page answers to in the sidebar search. */
 const KEYWORDS: Record<Page, string> = {
-  general: "on off start login startup safety files uninstall dark light restore",
+  general: "on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
-  appearance: "accent colour color text size scale dark light transparency",
+  appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
   motion: "animations speed motion reduce",
   about: "version uninstall about logo",
 };
@@ -131,10 +131,11 @@ export default function Settings() {
       const [tr, tg, tb] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
       const base = dark ? [30, 30, 33] : [242, 242, 246];
       const mix = (i: number) => Math.round(base[i] * 0.6 + [tr, tg, tb][i] * 0.4);
-      const alpha = Math.max(0.62, Math.min(0.94, d.opacity + 0.35));
+      const alpha = Math.max(0.75, Math.min(0.94, d.opacity + 0.35)); // text stays >= 4.5:1
+      const g = a11yGlassPage([mix(0), mix(1), mix(2), alpha], dark ? [255, 255, 255, 0.14] : [255, 255, 255, 0.6]);
       void ipc.glassItems(
         [{ x: r.left, y: r.top, w: r.width, h: r.height, r: R }],
-        { tint: [mix(0), mix(1), mix(2), alpha], stroke: dark ? [255, 255, 255, 0.14] : [255, 255, 255, 0.6], blur: 24, edge: d.edge, reflection: d.reflection, shadow: maxed ? 0 : 0.8 },
+        { tint: g.tint, stroke: g.stroke, blur: 24, edge: d.edge, reflection: d.reflection, shadow: maxed ? 0 : 0.8 },
         null,
       );
     };
@@ -142,10 +143,11 @@ export default function Settings() {
     const ro = new ResizeObserver(sync);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [d, dark, R, maxed]);
+  }, [d, dark, R, maxed, live?.settings.appearance]);
 
   if (!live) return null;
-  const t = dark ? DARK : LIGHT;
+  const more = live.settings.appearance.increaseContrast;
+  const t: Theme = more ? { ...(dark ? DARK : LIGHT), secondary: dark ? "rgba(255,255,255,.86)" : "rgba(0,0,0,.82)", divider: dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.2)" } : dark ? DARK : LIGHT;
   const q = query.trim().toLowerCase();
   const pages = q ? PAGES.filter((p) => `${p.label} ${KEYWORDS[p.id]}`.toLowerCase().includes(q)) : PAGES;
 
@@ -345,6 +347,15 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
             Ctrl Alt Shift R
           </kbd>
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Mouse, trackpad and pointer</SectionTitle>
+      <Card t={t}>
+        <Row label="Tracking speed, scrolling, primary button" hint="Windows' own settings: UI System opens them but never changes them for you." t={t}>
+          <LinkButton t={t} onClick={() => ipc.openSettingsPage("ms-settings:mousetouchpad")}>Open…</LinkButton>
+        </Row>
+        <Row label="Pointer size and colour" hint="Windows' own setting." t={t}>
+          <LinkButton t={t} onClick={() => ipc.openSettingsPage("ms-settings:easeofaccess-mousepointer")}>Open…</LinkButton>
         </Row>
       </Card>
     </>
@@ -645,6 +656,24 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
           <Slider t={t} min={0.9} max={1.3} step={0.05} value={a.textScale} onChange={(v) => set("textScale", v)} ends={["A", "A"]} big />
         </Row>
       </Card>
+      <SectionTitle t={t}>Accessibility</SectionTitle>
+      <Card t={t}>
+        <Row label="Increase contrast" hint="Thicker glass, brighter edges and darker secondary text in UI System." t={t}>
+          <Toggle value={a.increaseContrast} onChange={(v) => set("increaseContrast", v)} />
+        </Row>
+        <Row label="Reduce transparency" hint="UI System's glass becomes nearly solid." t={t}>
+          <Toggle value={a.reduceTransparency} onChange={(v) => set("reduceTransparency", v)} />
+        </Row>
+        <Row label="Differentiate without colour" hint="Switches also show on and off with a mark, not only with colour." t={t}>
+          <Toggle value={a.differentiateWithoutColor} onChange={(v) => set("differentiateWithoutColor", v)} />
+        </Row>
+        <Row label="Reduce motion" hint="On the Animations page." t={t}>
+          <Toggle value={s.animations.reduceMotion} onChange={(v) => setOverride(["animations", "reduceMotion"], v)} />
+        </Row>
+      </Card>
+      <p className="mt-[10px] px-[4px] text-[11.5px] leading-[1.4]" style={{ color: t.secondary }}>
+        These change only UI System. Windows' own theme, contrast and transparency stay as you set them in Windows.
+      </p>
     </>
   );
 }
@@ -710,12 +739,12 @@ function AboutPage({ t }: { t: Theme }) {
 type Theme = typeof DARK;
 const DARK = {
   window: "transparent", sidebar: "rgba(255,255,255,.05)", card: "rgba(255,255,255,.075)", cardTop: "rgba(255,255,255,.11)", edge: "rgba(255,255,255,.14)", selected: "rgba(255,255,255,.2)", field: "rgba(255,255,255,.08)",
-  divider: "rgba(255,255,255,.08)", text: "rgba(255,255,255,.92)", secondary: "rgba(255,255,255,.55)",
+  divider: "rgba(255,255,255,.08)", text: "rgba(255,255,255,.92)", secondary: "rgba(255,255,255,.72)",
   switchOff: "rgba(255,255,255,.16)", knob: "#fff", button: "rgba(255,255,255,.14)",
 };
 const LIGHT: Theme = {
   window: "transparent", sidebar: "rgba(255,255,255,.4)", card: "rgba(255,255,255,.66)", cardTop: "rgba(255,255,255,.85)", edge: "rgba(255,255,255,.9)", selected: "#fff", field: "rgba(0,0,0,.05)",
-  divider: "rgba(0,0,0,.08)", text: "rgba(0,0,0,.88)", secondary: "rgba(0,0,0,.5)",
+  divider: "rgba(0,0,0,.08)", text: "rgba(0,0,0,.88)", secondary: "rgba(0,0,0,.72)",
   switchOff: "rgba(0,0,0,.12)", knob: "#fff", button: "rgba(0,0,0,.06)",
 };
 
@@ -866,7 +895,7 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         <Row label="Blur" t={t}>
           <Slider t={t} min={0} max={24} step={1} value={dd.blur} onChange={(v) => set("blur", v)} ends={["Clear", "Frosted"]} />
         </Row>
-        <Row label="Transparency" t={t}>
+        <Row label="Transparency" hint={dd.opacity < 0.75 ? "Below 75 % small grey text can be hard to read on busy wallpapers." : undefined} t={t}>
           <Slider t={t} min={0.15} max={0.95} step={0.01} value={dd.opacity} onChange={(v) => set("opacity", v)} ends={["Clear", "Tinted"]} />
         </Row>
         <Row label="Edge shine" t={t}>
@@ -941,7 +970,16 @@ function Row({ label, hint, children, t, disabled }: { label: string; hint?: str
   );
 }
 
+function LinkButton({ children, onClick, t }: { children: ReactNode; onClick: () => void; t: Theme }) {
+  return (
+    <button type="button" onClick={onClick} className="h-[26px] shrink-0 rounded-[7px] px-[12px] text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.button, boxShadow: `inset 0 1px 0 ${t.edge}` }}>
+      {children}
+    </button>
+  );
+}
+
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const shapes = document.documentElement.dataset.shapes === "on";
   return (
     <button
       type="button"
@@ -951,6 +989,12 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
       className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
       style={{ background: value ? "var(--uis-accent)" : "rgba(127,127,135,.35)" }}
     >
+      {shapes && (
+        // On / off by shape as well as colour (I on the track when on, O when off).
+        <span aria-hidden className="absolute top-1/2 -translate-y-1/2 text-[9px] font-bold leading-none text-white" style={value ? { left: 7 } : { right: 6, color: "rgba(0,0,0,.45)" }}>
+          {value ? "I" : "O"}
+        </span>
+      )}
       <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-150" style={{ left: value ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.25)" }} />
     </button>
   );

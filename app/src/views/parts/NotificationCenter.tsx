@@ -30,7 +30,7 @@ function Widget({ title, children, dark, className = "" }: { title?: string; chi
         boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 1px ${dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.05)"}`,
       }}
     >
-      {title && <div className="mb-[8px] text-[11.5px] font-semibold uppercase tracking-[.04em] opacity-60">{title}</div>}
+      {title && <div className="mb-[8px] text-[11.5px] font-semibold uppercase tracking-[.04em] opacity-[.72]">{title}</div>}
       {children}
     </section>
   );
@@ -53,7 +53,7 @@ function Calendar({ dark }: { dark: boolean }) {
     <Widget dark={dark}>
       <div className="mb-[6px] flex items-center">
         <div className="flex-1 text-[13px] font-semibold">
-          {first.toLocaleDateString(undefined, { month: "long" })} <span className="opacity-55">{first.getFullYear()}</span>
+          {first.toLocaleDateString(undefined, { month: "long" })} <span className="opacity-[.72]">{first.getFullYear()}</span>
         </div>
         <button type="button" aria-label="Previous month" className={btn} onClick={() => setShift(shift - 1)}>
           ‹
@@ -67,7 +67,7 @@ function Calendar({ dark }: { dark: boolean }) {
       </div>
       <div className="grid grid-cols-7 gap-y-[2px] text-center text-[11.5px] tabular-nums">
         {names.map((n, i) => (
-          <div key={`h${i}`} className="pb-[2px] text-[10.5px] font-semibold opacity-50">
+          <div key={`h${i}`} className="pb-[2px] text-[10.5px] font-semibold opacity-[.72]">
             {n}
           </div>
         ))}
@@ -103,13 +103,13 @@ function Clocks({ dark }: { dark: boolean }) {
   return (
     <Widget dark={dark}>
       <div className="text-[30px] font-semibold leading-none tabular-nums">{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
-      <div className="mt-[4px] text-[12px] opacity-60">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div className="mt-[4px] text-[12px] opacity-[.72]">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
       <div className="mt-[10px] grid grid-cols-3 gap-[6px]">
         {CITIES.filter(([, tz]) => tz !== here).map(([name, tz]) => (
           <div key={tz} className="min-w-0">
-            <div className="truncate text-[11px] opacity-60">{name}</div>
+            <div className="truncate text-[11px] opacity-[.72]">{name}</div>
             <div className="text-[14px] font-semibold tabular-nums">{fmt(tz)}</div>
-            <div className="text-[10px] opacity-45">{dayDiff(tz)}</div>
+            <div className="text-[10px] opacity-[.72]">{dayDiff(tz)}</div>
           </div>
         ))}
       </div>
@@ -123,7 +123,7 @@ export function NotificationCenter({ dark, onRun }: { dark: boolean; onRun: (a: 
     <div className="flex w-[340px] flex-col gap-[10px] p-[10px]">
       <Clocks dark={dark} />
       <Widget title="Notifications" dark={dark}>
-        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-65">Windows shows notifications only in its own list; UI System can open it for you.</div>
+        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; UI System can open it for you.</div>
         <button type="button" className={row} onClick={() => onRun(sys("notifications"))}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
             <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
