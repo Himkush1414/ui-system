@@ -185,7 +185,7 @@ export function SoundPanel({ dark, onRun }: PanelProps) {
   );
 }
 
-function VolumeSlider({ dark }: { dark: boolean }) {
+function VolumeSlider({ dark, height }: { dark: boolean; height?: number }) {
   const a = useAudio();
   if (!a) return null;
   const muted = a.muted || a.level <= 0.001;
@@ -193,6 +193,7 @@ function VolumeSlider({ dark }: { dark: boolean }) {
     <GlassSlider
       dark={dark}
       label="Output volume"
+      height={height}
       value={a.muted ? 0 : a.level}
       onChange={(v) => ipc.audioSet(v)}
       icon={
@@ -205,116 +206,93 @@ function VolumeSlider({ dark }: { dark: boolean }) {
 }
 
 // ----------------------------------------------------------- control center
-function Tile({ children, dark, className = "", onClick, label }: { children: ReactNode; dark: boolean; className?: string; onClick?: () => void; label?: string }) {
-  const cls = `rounded-[14px] border ${dark ? "border-white/[.16] bg-white/[.10]" : "border-black/[.07] bg-white/[.45]"} ${className}`;
-  return onClick ? (
-    <button type="button" aria-label={label} onClick={onClick} className={`${cls} text-left outline-none transition-[filter] hover:brightness-110`}>
-      {children}
-    </button>
-  ) : (
-    <div className={cls}>{children}</div>
-  );
+
+
+/** macOS 26 control disc: white with the glyph in the accent colour when on,
+ *  clear glass with a plain glyph when off (reference/zoom/ccopen.png). */
+function ccDisc(on: boolean, dark: boolean) {
+  return on
+    ? { background: "#fff", color: "var(--uis-accent, #0A84FF)", boxShadow: "0 1px 4px rgba(0,0,0,.22)" }
+    : { background: dark ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.07)", color: dark ? "#fff" : "rgba(0,0,0,.78)", boxShadow: `inset 0 0 0 .5px ${dark ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.08)"}` };
 }
 
-/** A tile that opens a Windows page (no API for a real switch). */
-function LinkTile({ dark, icon, label, onClick }: { dark: boolean; icon: ReactNode; label: string; onClick: () => void }) {
+/** A capsule control (two columns): its own glass, a round switch and two lines. */
+function CcPill(props: { dark: boolean; on: boolean; icon: ReactNode; title: string; sub?: string | null; label: string; onDisc?: () => void; onText?: () => void }) {
+  const { dark } = props;
   return (
-    <Tile dark={dark} onClick={onClick} label={`${label} (opens Settings)`} className="flex h-[64px] flex-col items-center justify-center gap-[5px]">
-      <span className="flex size-[26px] items-center justify-center">{icon}</span>
-      <span className="max-w-[60px] truncate text-[10.5px] font-medium leading-none">{label}</span>
-    </Tile>
+    <div data-glass={26} className="col-span-2 flex h-[52px] min-w-0 items-center gap-[9px] rounded-full pl-[8px] pr-[12px]">
+      <button type="button" aria-label={props.label} aria-pressed={props.on} onClick={props.onDisc ?? props.onText} className="flex size-[36px] shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-white/50" style={ccDisc(props.on, dark)}>
+        {props.icon}
+      </button>
+      <button type="button" onClick={props.onText ?? props.onDisc} className="min-w-0 flex-1 text-left outline-none" tabIndex={-1}>
+        <div className="truncate text-[12.5px] font-semibold leading-tight">{props.title}</div>
+        {props.sub && <div className={`truncate text-[11px] leading-tight ${sub(dark)}`}>{props.sub}</div>}
+      </button>
+    </div>
   );
 }
 
+/** A round control: its own glass, the icon only (its name on hover). */
+function CcRound({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" data-glass={26} aria-label={label} title={label} onClick={onClick} className="flex size-[52px] items-center justify-center justify-self-center rounded-full outline-none transition-[filter] hover:brightness-125 focus-visible:ring-2 focus-visible:ring-white/50">
+      {icon}
+    </button>
+  );
+}
+
+/**
+ * Control Centre in the macOS 26 form (the video at t = 20 s): no panel box;
+ * every control floats as its own piece of glass. Capsules for switches, a wide
+ * tile for the volume, round buttons below. What is in it is Windows' own:
+ * network or Wi-Fi, Bluetooth, sound, notifications, night light.
+ */
 export function ControlCenter({ dark, onRun }: PanelProps) {
   const net = useNet();
   const power = usePower();
   const audio = useAudio();
   const [page, setPage] = useState<"main" | "network">("main");
   const { err, guard } = useError();
-  if (page === "network") return <NetworkPanel dark={dark} onRun={onRun} onBack={() => setPage("main")} />;
+  if (page === "network")
+    return (
+      <div data-glass={18} className="w-[316px] overflow-hidden rounded-[18px]">
+        <NetworkPanel dark={dark} onRun={onRun} onBack={() => setPage("main")} />
+      </div>
+    );
 
   const wifiText = !net?.wifiPresent ? null : net.wifiOn === false ? "Off" : net.wifiConnected ? net.ssid : "Not connected";
   const wired = net && !net.wifiPresent;
   return (
-    <div className="w-[306px] p-[10px]">
-      <div className="grid grid-cols-4 gap-[10px]">
-        {/* Connectivity: real radio switches. */}
-        <Tile dark={dark} className="col-span-2 row-span-2 flex flex-col justify-center gap-[10px] px-[10px] py-[10px]">
-          {net?.wifiPresent && (
-            <div className="flex items-center gap-[8px]">
-              <Circle on={!!net.wifiOn} label="Wi-Fi" onClick={() => guard(ipc.radioSet("wifi", !net.wifiOn))}>
-                <Wifi size={15} level={wifiBars(net.signal)} />
-              </Circle>
-              <button type="button" className="min-w-0 text-left" onClick={() => setPage("network")}>
-                <div className="text-[12px] font-semibold leading-tight">Wi-Fi</div>
-                <div className={`truncate text-[11px] leading-tight ${sub(dark)}`}>{wifiText}</div>
-              </button>
-            </div>
-          )}
-          {wired && (
-            <div className="flex items-center gap-[8px]">
-              <Circle on={net.connectivity !== "none"} label="Network" onClick={() => setPage("network")}>
-                <Ethernet size={15} />
-              </Circle>
-              <button type="button" className="min-w-0 text-left" onClick={() => setPage("network")}>
-                <div className="text-[12px] font-semibold leading-tight">Network</div>
-                <div className={`truncate text-[11px] leading-tight ${sub(dark)}`}>{net.connectivity === "none" ? "Offline" : "Ethernet"}</div>
-              </button>
-            </div>
-          )}
-          {net?.bluetoothPresent && net.bluetoothOn !== null && (
-            <div className="flex items-center gap-[8px]">
-              <Circle on={!!net.bluetoothOn} label="Bluetooth" onClick={() => guard(ipc.radioSet("bluetooth", !net.bluetoothOn))}>
-                <Bluetooth size={15} />
-              </Circle>
-              <div className="min-w-0">
-                <div className="text-[12px] font-semibold leading-tight">Bluetooth</div>
-                <div className={`truncate text-[11px] leading-tight ${sub(dark)}`}>{net.bluetoothOn ? "On" : "Off"}</div>
-              </div>
-            </div>
-          )}
-          {audio?.available && (
-            <div className="flex items-center gap-[8px]">
-              <Circle on={!audio.muted} label={audio.muted ? "Unmute" : "Mute"} onClick={() => ipc.audioSet(undefined, !audio.muted)}>
-                <Volume size={15} level={volumeWaves(audio)} muted={audio.muted} />
-              </Circle>
-              <div className="min-w-0">
-                <div className="text-[12px] font-semibold leading-tight">Sound</div>
-                <div className={`truncate text-[11px] leading-tight ${sub(dark)}`}>{audio.muted ? "Muted" : "On"}</div>
-              </div>
-            </div>
-          )}
-        </Tile>
-        <Tile dark={dark} onClick={() => ipc.action("notifications")} label="Notifications" className="col-span-2 flex h-[64px] items-center gap-[8px] px-[10px]">
-          <Circle on={false} label="Notifications">
-            <Bell size={15} />
-          </Circle>
-          <span className="text-[12px] font-semibold leading-tight">Notifications</span>
-        </Tile>
-        <Tile dark={dark} onClick={() => ipc.openSettingsPage("ms-settings:nightlight")} label="Night light (opens Settings)" className="col-span-2 flex h-[64px] items-center gap-[8px] px-[10px]">
-          <Circle on={false} label="Night light">
-            <Moon size={15} />
-          </Circle>
-          <span className="min-w-0">
-            <span className="block text-[12px] font-semibold leading-tight">Night light</span>
-            <span className={`block text-[11px] leading-tight ${sub(dark)}`}>Settings ›</span>
-          </span>
-        </Tile>
-
-        <Tile dark={dark} className="col-span-4 px-[10px] pb-[10px] pt-[8px]">
-          <div className="pb-[7px] text-[12px] font-semibold">Sound</div>
-          <VolumeSlider dark={dark} />
-        </Tile>
-
-        <LinkTile dark={dark} icon={<Mirror size={18} />} label="Project" onClick={() => onRun({ do: "sys", name: "project" })} />
-        {power?.hasBattery ? (
-          <LinkTile dark={dark} icon={<Saver size={18} />} label="Energy" onClick={() => onRun({ do: "settings", page: "ms-settings:batterysaver" })} />
-        ) : (
-          <LinkTile dark={dark} icon={<Saver size={18} />} label="Power" onClick={() => onRun({ do: "settings", page: "ms-settings:powersleep" })} />
+    <div className="w-[316px]">
+      <div className="grid grid-cols-4 gap-[12px]" style={{ gridTemplateColumns: "repeat(4, 70px)" }}>
+        {net?.wifiPresent && (
+          <CcPill dark={dark} on={!!net.wifiOn} icon={<Wifi size={16} level={wifiBars(net.signal)} />} title="Wi-Fi" sub={wifiText} label="Wi-Fi" onDisc={() => guard(ipc.radioSet("wifi", !net.wifiOn))} onText={() => setPage("network")} />
         )}
-        <LinkTile dark={dark} icon={<Gear size={18} />} label="Settings" onClick={() => onRun({ do: "sys", name: "settings" })} />
-        <LinkTile dark={dark} icon={<Switches size={18} />} label="More" onClick={() => onRun({ do: "sys", name: "quick-settings" })} />
+        {wired && (
+          <CcPill dark={dark} on={net.connectivity !== "none"} icon={<Ethernet size={16} />} title="Network" sub={net.connectivity === "none" ? "Offline" : "Ethernet"} label="Network" onText={() => setPage("network")} />
+        )}
+        {net?.bluetoothPresent && net.bluetoothOn !== null && (
+          <CcPill dark={dark} on={!!net.bluetoothOn} icon={<Bluetooth size={16} />} title="Bluetooth" sub={net.bluetoothOn ? "On" : "Off"} label="Bluetooth" onDisc={() => guard(ipc.radioSet("bluetooth", !net.bluetoothOn))} />
+        )}
+        {audio?.available && (
+          <CcPill dark={dark} on={!audio.muted} icon={<Volume size={16} level={volumeWaves(audio)} muted={audio.muted} />} title="Sound" sub={audio.muted ? "Muted" : "On"} label={audio.muted ? "Unmute" : "Mute"} onDisc={() => ipc.audioSet(undefined, !audio.muted)} />
+        )}
+        <CcPill dark={dark} on={false} icon={<Bell size={16} />} title="Notifications" label="Notifications" onDisc={() => ipc.action("notifications")} />
+        <CcPill dark={dark} on={false} icon={<Moon size={16} />} title="Night light" sub="Settings ›" label="Night light (opens Settings)" onDisc={() => ipc.openSettingsPage("ms-settings:nightlight")} />
+
+        <div data-glass={22} className="col-span-4 rounded-[22px] px-[14px] pb-[13px] pt-[10px]">
+          <div className="pb-[8px] text-[12.5px] font-semibold">Sound</div>
+          <VolumeSlider dark={dark} height={18} />
+        </div>
+
+        <CcRound icon={<Mirror size={19} />} label="Project (Win P)" onClick={() => onRun({ do: "sys", name: "project" })} />
+        {power?.hasBattery ? (
+          <CcRound icon={<Saver size={19} />} label="Energy (opens Settings)" onClick={() => onRun({ do: "settings", page: "ms-settings:batterysaver" })} />
+        ) : (
+          <CcRound icon={<Saver size={19} />} label="Power (opens Settings)" onClick={() => onRun({ do: "settings", page: "ms-settings:powersleep" })} />
+        )}
+        <CcRound icon={<Gear size={19} />} label="Windows Settings" onClick={() => onRun({ do: "sys", name: "settings" })} />
+        <CcRound icon={<Switches size={19} />} label="Windows quick settings" onClick={() => onRun({ do: "sys", name: "quick-settings" })} />
       </div>
       {err && <div className="px-[4px] pt-[8px] text-[12px] text-[#FF453A]">{err}</div>}
     </div>
