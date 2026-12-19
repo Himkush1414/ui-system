@@ -76,6 +76,31 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       ipc.edgeWatch("right", null);
     };
   }, [rightOn, width, height, h, s.reveal.rightEdgeMs]);
+
+  // Hot corners (corners.rs watches; this bar registers its monitor's four and
+  // opens UI System's own actions). Sleep's note sits in its corner.
+  const hc = s.hotCorners;
+  useEffect(() => {
+    ipc.cornersSet({ tl: hc.tl, tr: hc.tr, bl: hc.bl, br: hc.br, delayMs: hc.delayMs });
+    return () => void ipc.cornersSet(null);
+  }, [hc.tl, hc.tr, hc.bl, hc.br, hc.delayMs]);
+  useEffect(() => {
+    const act = onOwn<string>("corner-action", (a) => {
+      if (a === "notifications") void ipc.popupOpen("notification-center", [width - 1, 0, 1, h], null);
+      else if (a === "controls") void ipc.popupOpen("controls", [width - 120, 0, 30, h], null);
+      else if (a === "strip") F.current.openStrip();
+    });
+    const note = onOwn<string>("corner-note", (c) => {
+      if (!c) return;
+      const x = c.endsWith("l") ? 0 : width - 1;
+      const y = c.startsWith("t") ? 0 : height - 1;
+      void ipc.popupOpen("corner-sleep", [x, y, 1, c.startsWith("t") ? h : 1], null);
+    });
+    return () => {
+      void act.then((f) => f());
+      void note.then((f) => f());
+    };
+  }, [width, height, h]);
   const strip = stripGeometry(width, deskCount);
   const stripTop = h + s.topbar.dropdown.gap; // the same clear gap as every drop-down
   const stripX = Math.round((width - strip.w) / 2);

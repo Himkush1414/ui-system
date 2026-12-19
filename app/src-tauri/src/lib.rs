@@ -5,6 +5,7 @@ pub mod apps;
 pub mod autostart;
 pub mod config;
 pub mod confirm;
+pub mod corners;
 pub mod dockcover;
 pub mod edges;
 pub mod profiles;
@@ -129,8 +130,15 @@ pub fn run() {
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-page") {
                 open_settings(app);
-                if let Some(id) = args.get(i + 1) {
-                    let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("settings"), "dev-page", id.clone());
+                if let Some(id) = args.get(i + 1).cloned() {
+                    // Again once a Settings window opened just now is listening.
+                    let app = app.clone();
+                    std::thread::spawn(move || {
+                        for wait in [0, 900] {
+                            std::thread::sleep(std::time::Duration::from_millis(wait));
+                            let _ = tauri::Emitter::emit_to(&app, tauri::EventTarget::webview_window("settings"), "dev-page", id.clone());
+                        }
+                    });
                 }
                 return;
             }
@@ -219,6 +227,7 @@ pub fn run() {
             glass::glass_slide,
             glass::glass_track,
             edges::edge_watch,
+            corners::corners_set,
             profiles::window_profiles,
             system::brightness::brightness_get,
             system::brightness::brightness_set,

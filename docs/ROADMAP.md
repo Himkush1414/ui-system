@@ -8,7 +8,7 @@ ways they did not ask for). Items already queued in PROGRESS.md are marked so.
 
 | # | Mac feature | Windows | How, or why not |
 |---|---|---|---|
-| 1 | Hot corners (screen corners start an action) | possible | queued E: the edge watcher already keeps corners free; actions: Start, lock, sleep (with a cancel), overview, show desktop, notifications, any app |
+| 1 | Hot corners (screen corners start an action) | done | Settings > Hot Corners (queued E) |
 | 2 | Mission Control: overview of this desktop's windows | possible | queued F: DWM thumbnails of each window (live, read-only); click to bring forward. No moving or resizing other apps' windows |
 | 3 | Screen saver with a large clock | possible | queued G: our own full-screen view on every monitor; leaving it with "Require password" uses the real Windows lock (never our own password box); never blocks auto-lock or sleep |
 | 4 | Spotlight (search apps, files, settings) | partly | apps and Start menu shortcuts: yes (our own index of shortcuts); files: Windows Search's index through its public API; web results: no |

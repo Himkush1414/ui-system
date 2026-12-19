@@ -95,7 +95,19 @@ programs Windows Terminal opened a window for every launch.
 * Scaling pass: not done on screen on purpose: it means changing the Windows display
   scaling, which resizes the user's open Chrome/Brave/Terminal windows. Geometry that
   depends on scaling is unit-tested instead (edges.rs zone at 100-200 %).
-* Next: E (hot corners), F, G, D; then the Settings app (item 4); phase 5.
+* E (hot corners): DONE. corners.rs watches the cursor; each top bar registers
+  its monitor's corners. Rest 0.5 s (Settings > Hot Corners: 0.2-1.5 s) within 3 px
+  of the exact corner. Quiet while a mouse button is held, under a full-screen app,
+  and where two monitors meet; once per visit. Sleep shows "Going to sleep - move
+  the pointer away to cancel" and waits 1 s more. Defaults: TL Nothing (the
+  screensaver, G, is not built yet), TR Start, BL Sleep, BR Window overview
+  (Windows' Task View until F). Also: Show desktop, Notification Centre, Controls,
+  Desktops strip, Lock. Corners beat the dock and edges (reveal zones keep 16 px
+  corners free). Test: scripts/test/corners.ps1 (7/7; under --dev-dry-apply the
+  corners only log, so nothing ever really sleeps or opens). Screen-checked:
+  Settings page in Light and Dark, sleep note.
+* Next: F (overview), G (screensaver), D (polish); then the Settings app (item 4);
+  phase 5.
 
 ## Current round
 

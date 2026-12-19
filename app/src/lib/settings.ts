@@ -6,6 +6,8 @@ import { ipc, on, type Config, type PackInfo } from "./ipc";
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
 
+export type HotCorner = "none" | "start" | "lock" | "sleep" | "desktop" | "task-view" | "notifications" | "controls" | "strip";
+
 export const DEFAULTS = {
   appearance: {
     /** UI System's own look only; never the Windows theme. Auto follows Windows. */
@@ -51,6 +53,10 @@ export const DEFAULTS = {
     tintLight: "246, 246, 248",
     bounce: true,
   },
+  /** Hot corners: rest the cursor in a screen corner. Actions: none, start,
+   *  lock, sleep (asks first), desktop, task-view (Windows' window overview),
+   *  notifications (our Notification Centre), controls, strip (desktops). */
+  hotCorners: { tl: "none" as HotCorner, tr: "start" as HotCorner, bl: "sleep" as HotCorner, br: "task-view" as HotCorner, delayMs: 500 },
   topbar: {
     mode: "macbook" as "macbook" | "left" | "right" | "island" | "hidden",
     heightVh: 2.4,

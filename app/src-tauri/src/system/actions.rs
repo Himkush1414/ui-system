@@ -66,6 +66,12 @@ fn open(target: &str) -> Result<(), String> {
     crate::apps::shell_open(target, None)
 }
 
+/// Show the desktop (Windows' own Win+D: press again to bring the windows back).
+pub fn show_desktop() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_D, VK_LWIN};
+    chord(&[VK_LWIN, VK_D]);
+}
+
 #[tauri::command]
 pub async fn sys_action(name: String) -> Result<(), String> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
