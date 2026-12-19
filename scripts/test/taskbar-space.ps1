@@ -13,11 +13,13 @@
     B. crash (kill app)   -> watchdog: taskbar visible, space reserved again
     C. start, no answer   -> after 15 s UI System turns itself Off: same checks
   -Quick: A held 8 s, then B only (about 15 s).
+  -Heal (with -Quick): during A, act as Explorer would: show the taskbar and
+  reserve its space again; UI System must undo both within 3 s (no half state).
 
   A hard deadline ends everything at 110 s (kill + watchdog --restore). Stops
   only UI System's own processes; leaves UI System Off.
 #>
-param([string]$Bin = "target\debug", [switch]$Quick)
+param([string]$Bin = "target\debug", [switch]$Quick, [switch]$Heal)
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $wd = (Resolve-Path (Join-Path $Bin "ui-system-watchdog.exe")).Path
@@ -33,6 +35,9 @@ public static class UisS {
   [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
   [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint a, uint b, ref R r, uint c);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string n);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  public static bool Reserve(int b) { var r = new R(); r.l = 0; r.t = 0; r.r = 1920; r.b = b; return SystemParametersInfoW(0x2F, 0, ref r, 2); }
   public static string Work() { var r = new R(); SystemParametersInfoW(0x30, 0, ref r, 0); return r.l + "," + r.t + "," + r.r + "," + r.b; }
 }
 '@
@@ -83,6 +88,12 @@ try {
   $off = @($samples | Where-Object { $_ -ne $fullWork })
   Check "space stayed released for $hold s" ($off.Count -eq 0) "($($off.Count) of $($samples.Count) samples differed)"
   Check "taskbar stayed hidden" (-not (Status).taskbar_visible)
+  if ($Heal) {
+    [void][UisS]::ShowWindow([UisS]::FindWindowW("Shell_TrayWnd", $null), 8)   # SW_SHOWNA, as Explorer does
+    Check "heal: taskbar hidden again within 3 s" (WaitFor 3 { -not (Status).taskbar_visible })
+    [void][UisS]::Reserve([int]($baseWork.Split(',')[3]))                        # Explorer's recompute
+    Check "heal: space released again within 3 s" (WaitFor 3 { [UisS]::Work() -eq $fullWork }) "work=$([UisS]::Work())"
+  }
   Check "app kept running" (Alive $p.Id)
 
   "B. crash $(T)"

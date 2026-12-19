@@ -43,6 +43,10 @@ end of every session, and after every test burst.
 | Power loss | `RunOnce` safety net runs `ui-system-watchdog --recover-if-dirty` at the next logon, and every app start checks too, even while Off (done) |
 | Turning on | "Keep UI System on? Reverting in 15 s" (native dialog on its own thread): only Keep keeps it; timeout, Revert, Esc, close or a failed dialog turn it Off (done) |
 
+While applied, the hub checks every 2 s that the taskbar is hidden and its space
+released, and redoes whichever part Explorer undid (no half state: never the taskbar
+beside the dock, never an empty strip where it was).
+
 Tests: `scripts\test\exit-paths.ps1 -Burst <name>` (debug builds; `--dev-dry-apply` runs
 every safety step without touching the taskbar) and `scripts\test\taskbar-space.ps1`
 (the real test: needs the user's go-ahead).

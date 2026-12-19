@@ -201,6 +201,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             WM_TIMER if w.0 == TIMER_HEARTBEAT => {
                 heartbeat();
+                enforce();
                 LRESULT(0)
             }
             WM_QUERYENDSESSION => LRESULT(1),
@@ -256,6 +257,21 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             _ => DefWindowProcW(h, m, w, l),
         }
     }
+}
+
+/// The invariant while UI System's changes are applied, checked every 2 s: the
+/// real taskbar is hidden AND its space is given to windows. Never a half state
+/// (the taskbar beside our dock, or an empty strip where it was): whichever
+/// part Explorer undid is redone, and it is logged.
+fn enforce() {
+    if !KEEP_HIDDEN.load(Ordering::SeqCst) {
+        return;
+    }
+    if taskbar::is_visible() {
+        taskbar::hide_all();
+        log::line("app", "invariant: the taskbar was visible while applied -> hidden again");
+    }
+    rerelease();
 }
 
 /// Explorer reserved the hidden taskbar's space again (it recomputes the work

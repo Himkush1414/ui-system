@@ -20,6 +20,16 @@ Phase 1, protections: DONE (merged).
   Safety check normal after each.
 * Not tested on screen: re-fitting a maximized window (unit-tested only; the real-test
   budget was used up).
+User observations (19 Dec, mid-session), checked in this order:
+1. "Taskbar shows with our dock" / "empty strip where the taskbar was": real half
+   states of the old auto-hide method (auto-hide applied late or not at all -> hidden
+   taskbar still reserving space; Explorer re-showing the taskbar, e.g. the tray item's
+   Win+B, before the hook hid it). Fixed: runtime release (PR #62) plus an invariant
+   enforced every 2 s while applied (hidden AND released; whichever Explorer undid is
+   redone and logged). Real test `taskbar-space.ps1 -Quick -Heal`: PASS (Explorer's show
+   and recompute both undone within 3 s). Real-taskbar time used today: ~113 s of 120.
+2. Ways to reach Settings and the switch with the taskbar hidden: next.
+3. Left click on a browser in the dock -> profile list (picture + short name only).
 * Then phase 2 (PR #59 Light/Dark/Auto), 3 (research), 4 (build items), 5 (quality gate).
 
 ## Current round
