@@ -20,8 +20,21 @@ import type { DockAppMenu } from "./Popup";
 type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null };
 type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string } | { kind: "uis"; key: string; name: string };
 
-const ENTER_MS = 110;
-const EXIT_MS = 110;
+// Magnification grows and shrinks on a critically damped spring (no overshoot):
+// x(t) = target + (c1 + c2 t) e^(-w t). w = 42 /s fits the video's frame-counted
+// grow (40 -> 16 px over ~110 ms, DESIGN_SPEC §13.2); the velocity carries over
+// when the target changes, so leaving and re-entering never jerks. glass.rs runs
+// the same formula for the glass ends.
+const SPRING_W = 42;
+/** Position and velocity of the spring `t` s after it was (re)started. */
+function spring(from: number, v0: number, target: number, t: number, w: number): [number, number] {
+  const c1 = from - target;
+  const c2 = v0 + w * c1;
+  const e = Math.exp(-w * t);
+  return [target + (c1 + c2 * t) * e, (c2 - w * (c1 + c2 * t)) * e];
+}
+/** Settled: closer than 1/1000 and nearly still (then it snaps to the target). */
+const springDone = (x: number, v: number, target: number) => Math.abs(x - target) < 1e-3 && Math.abs(v) < 0.05;
 const BOUNCE_MS = 700;
 const BOUNCE_MAX = 12;
 const DRAG_START_PX = 4; // §1.9: lift after 4 px of movement
@@ -30,8 +43,6 @@ const PUFF_MS = 200;
 /** Smart hide: slide away / back in. */
 const SLIDE_MS = 300;
 
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function useMonitor(): ViewMonitor | null {
   const [m, setM] = useState<ViewMonitor | null>(null);
@@ -188,6 +199,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     hovering: false,
     amount: 0,
     rampFrom: 0,
+    rampVel: 0,
     rampStart: 0,
     rampTarget: 0,
     raf: 0,
@@ -413,7 +425,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     ipc.glassTrack({
       restStart, restLen, pitch: g.s + g.pitchGap, m: reduce ? 1 : g.M, reach: g.reach, mainLen,
       margin: g.margin, dockH: g.dockH, radius: g.radius, pos, w: W, h: H, target,
-      enterMs: ENTER_MS / settings.animations.speed, exitMs: EXIT_MS / settings.animations.speed,
+      omega: SPRING_W * settings.animations.speed,
       pointer: st.current.pointer,
     });
   };
@@ -441,11 +453,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     (now: number) => {
       const S = st.current;
       S.raf = 0;
-      // Enter/exit ramp.
-      const dur = S.rampTarget > S.rampFrom ? ENTER_MS : EXIT_MS;
-      const k = Math.min(1, Math.max(0, (now - S.rampStart) / (dur / settings.animations.speed)));
-      const ease = S.rampTarget > S.rampFrom ? easeOut(k) : easeInOut(k);
-      S.amount = S.rampFrom + (S.rampTarget - S.rampFrom) * (isFinite(ease) ? ease : 1);
+      // Enter/exit: the spring.
+      const [x, v] = spring(S.rampFrom, S.rampVel, S.rampTarget, Math.max(0, now - S.rampStart) / 1000, SPRING_W * settings.animations.speed);
+      const settledRamp = springDone(x, v, S.rampTarget);
+      S.amount = settledRamp ? S.rampTarget : Math.min(1, Math.max(0, x));
       if (settings.animations.reduceMotion) S.amount = 0;
       if (S.drag?.active || S.pending || S.puff || S.sliding) return dragFrame(now);
       S.last = now;
@@ -560,7 +571,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       // The window region only changes between rest and active: never per frame.
       sendHit([S.hovering || S.amount > 0 || anyBounce ? activeRect : restRect]);
 
-      const ramping = k < 1;
+      const ramping = !settledRamp;
       if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1)) S.raf = requestAnimationFrame(tick);
 
       // ------------------------------------------------ drag, drop, settle
@@ -704,7 +715,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         else if (!S.hovering) S.raf = requestAnimationFrame(tick); // one normal frame: back to the rest region
         else if (S.hovering) {
           // Settled with the pointer still on the dock: magnification ramps back in.
-          S.amount = S.rampFrom = 0;
+          S.amount = S.rampFrom = S.rampVel = 0;
           S.rampTarget = 1;
           S.rampStart = now;
           trackRef.current(1);
@@ -734,9 +745,13 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const ramp = (target: number) => {
     const S = st.current;
     if (S.rampTarget === target) return;
-    S.rampFrom = S.amount;
+    // Restart from where the spring is now, with its velocity.
+    const now = performance.now();
+    const [x, v] = spring(S.rampFrom, S.rampVel, S.rampTarget, Math.max(0, now - S.rampStart) / 1000, SPRING_W * settings.animations.speed);
+    S.rampFrom = Math.min(1, Math.max(0, x));
+    S.rampVel = springDone(x, v, S.rampTarget) ? 0 : v;
     S.rampTarget = target;
-    S.rampStart = performance.now();
+    S.rampStart = now;
     trackRef.current(target);
     syncHoldRef.current();
     kick();
@@ -822,7 +837,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         D.grabMain = D.startMain - (S.cur.get(D.key) ?? D.startMain);
         D.grabCross = Math.min(Math.max(0, D.startCross - (g.margin + g.padBottom)), 0.9 * g.s);
         S.bounces.delete(D.key);
-        S.amount = S.rampFrom = S.rampTarget = 0;
+        S.amount = S.rampFrom = S.rampTarget = S.rampVel = 0;
         S.hovering = true;
         trackRef.current(null); // the page places the glass while dragging
         sendHit([[0, 0, W, H]]);

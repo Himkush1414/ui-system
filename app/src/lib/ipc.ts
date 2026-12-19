@@ -20,7 +20,7 @@ export type SafetyState = { watchdog: boolean; applied: boolean; suspended: bool
 export type GlassTrack = {
   restStart: number; restLen: number; pitch: number; m: number; reach: number; mainLen: number;
   margin: number; dockH: number; radius: number; pos: "bottom" | "left" | "right"; w: number; h: number;
-  target: number; enterMs: number; exitMs: number; pointer: number | null;
+  target: number; /** Spring rate, 1/s. */ omega: number; pointer: number | null;
 };
 
 export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; blur: number; edge: number; reflection: number; shadow?: number };
