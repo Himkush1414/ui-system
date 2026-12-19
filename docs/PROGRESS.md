@@ -90,7 +90,12 @@ programs Windows Terminal opened a window for every launch.
     app name, status icons and clock read clearly with it on.
   * Every diagnostic shot now goes through a privacy check first (one diagnostic
     without it caught the user's terminal: deleted at once, never viewed further).
-* Next: queued D-H + the scaling pass, then the Settings app (item 4); phase 5.
+* H (roadmap): DONE, docs/ROADMAP.md (17 Mac features, possible / partly / not
+  possible, ordered by use).
+* Scaling pass: not done on screen on purpose: it means changing the Windows display
+  scaling, which resizes the user's open Chrome/Brave/Terminal windows. Geometry that
+  depends on scaling is unit-tested instead (edges.rs zone at 100-200 %).
+* Next: E (hot corners), F, G, D; then the Settings app (item 4); phase 5.
 
 ## Current round
 

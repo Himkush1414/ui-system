@@ -56,6 +56,21 @@ pub fn zone(rect: [i32; 4], mon: [i32; 4], edge: &str, px: i32) -> [i32; 4] {
     }
 }
 
+/// A strip given in CSS px (relative to its monitor) as screen pixels; with an
+/// edge and a depth, `zone` makes it that many physical px from the edge.
+fn strip_rect([x, y, w, h]: [f64; 4], s: f64, mon: [i32; 4], edge: Option<&str>, px: Option<i32>) -> [i32; 4] {
+    let r = [
+        mon[0] + (x * s).floor() as i32,
+        mon[1] + (y * s).floor() as i32,
+        mon[0] + ((x + w) * s).ceil() as i32,
+        mon[1] + ((y + h) * s).ceil() as i32,
+    ];
+    match (edge, px) {
+        (Some(e), Some(px)) => zone(r, mon, e, px),
+        _ => r,
+    }
+}
+
 /// Watch strip `id`: `rect` in CSS px relative to this window's monitor, and
 /// report a rest of `delay_ms` there; `None` stops watching it. With `edge`
 /// (top, bottom, left, right) and `px`, the strip is `px` physical pixels deep
@@ -72,16 +87,7 @@ pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4
         return Ok(());
     };
     let m = crate::monitors::by_index(crate::shell::monitor_index(&label).ok_or("not a shell window")?).ok_or("monitor gone")?;
-    let s = m.scale;
-    let mut r = [
-        m.x + (x * s).floor() as i32,
-        m.y + (y * s).floor() as i32,
-        m.x + ((x + w) * s).ceil() as i32,
-        m.y + ((y + h) * s).ceil() as i32,
-    ];
-    if let (Some(edge), Some(px)) = (edge.as_deref(), px) {
-        r = zone(r, [m.x, m.y, m.x + m.width, m.y + m.height], edge, px);
-    }
+    let r = strip_rect([x, y, w, h], m.scale, [m.x, m.y, m.x + m.width, m.y + m.height], edge.as_deref(), px);
     let delay = Duration::from_millis(delay_ms.max(0.0) as u64);
     match map.get_mut(&key) {
         Some(st) if st.rect == r => {
@@ -150,7 +156,7 @@ fn buttons_held() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::zone;
+    use super::{strip_rect, zone};
     const MON: [i32; 4] = [0, 0, 2880, 1620];
 
     #[test]
@@ -163,6 +169,24 @@ mod tests {
         // Thick zones keep corners at least 2x their depth.
         assert_eq!(zone([0, 0, 3, 1620], MON, "left", 12), [0, 24, 12, 1596]);
         assert_eq!(zone([2877, 0, 2880, 1620], MON, "right", 1), [2879, 16, 2880, 1604]);
+    }
+
+    #[test]
+    fn the_reveal_zone_is_the_same_physical_depth_at_100_to_200_percent() {
+        // A full-width 3-CSS-px strip at the bottom of a 1920 x 1080 (CSS) screen,
+        // at each scaling: always 8 physical px deep, corners max(16, 16) px free.
+        for s in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let (w, h) = ((1920.0 * s) as i32, (1080.0 * s) as i32);
+            let mon = [0, 0, w, h];
+            let r = strip_rect([0.0, 1077.0, 1920.0, 3.0], s, mon, Some("bottom"), Some(8));
+            assert_eq!(r, [16, h - 8, w - 16, h], "scale {s}");
+            // The top bar's strip likewise.
+            let r = strip_rect([0.0, 0.0, 1920.0, 3.0], s, mon, Some("top"), Some(8));
+            assert_eq!(r, [16, 0, w - 16, 8], "scale {s}");
+        }
+        // A second monitor to the right at 200 %: offsets carried, depth unchanged.
+        let mon = [1920, 0, 1920 + 3840, 2160];
+        assert_eq!(strip_rect([600.0, 1077.0, 720.0, 3.0], 2.0, mon, Some("bottom"), Some(8)), [1920 + 1200, 2152, 1920 + 2640, 2160]);
     }
 }
 
