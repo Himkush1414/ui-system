@@ -133,7 +133,23 @@ programs Windows Terminal opened a window for every launch.
   previous page's scroll position (titles cut off) -> each page opens at its
   top; (3) Hot Corners' right-hand menus clipped -> menus shrink with their
   column. Re-shot: fixed in both modes.
-* Then: D (polish: icons, menus, panels); more Settings (item 4); phase 5.
+* Phase 5 quality gate (19 Dec): shots in Light and Dark over the busy backdrop +
+  test Notepad, compared with the video's crops (reference/zoom):
+  * Dock: glass 110 px, visible icon 70 px -> 0.64 of the height; video 30/44 =
+    0.68 (DESIGN_SPEC 1.1). Matches. Glass colour differs only by the user's own
+    overrides (blur 22, opacity 0.32).
+  * Dock menu, system menu, battery, Trash, profiles: same structure as the
+    video (dark translucent glass, inset hairline separators, rounded, shortcuts
+    right-aligned, dimmed info rows); backdrop fully blurred inside the boxes.
+    Light mode equally clean.
+  * Settings: all 9 pages; 3 defects found and fixed (PR #73).
+  * Overview and screen saver checked on screen (PRs #71, #72).
+  * Every burst under 2 minutes; safety check "Windows state: normal" after each;
+    UI System left Off.
+* Left for a next session: D (own icon art for Settings sidebar and panels, a
+  closer look at the Control Centre against reference/zoom/cc.png), the
+  maximized-window refit check that needs the real taskbar test (owed), and
+  closing PR #59 (superseded by #65; closing it was not permitted to me).
 
 ## Current round
 
