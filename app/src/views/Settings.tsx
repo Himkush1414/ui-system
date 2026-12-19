@@ -687,7 +687,8 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
 const CORNER_ACTIONS: [HotCorner, string][] = [
   ["none", "Nothing"],
   ["start", "Start menu"],
-  ["task-view", "Window overview"],
+  ["overview", "Window overview"],
+  ["task-view", "Windows Task View"],
   ["desktop", "Show desktop"],
   ["notifications", "Notification Centre"],
   ["controls", "Controls"],

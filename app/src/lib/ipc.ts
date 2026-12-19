@@ -6,6 +6,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 export type Win = { hwnd: number; title: string; minimized: boolean; onCurrentDesktop: boolean };
 export type RunningApp = { key: string; aumid: string | null; exe: string | null; name: string; windows: Win[] };
 export type Foreground = { hwnd: number; key: string | null; name: string; title: string };
+export type OvItem = { hwnd: number; from: [number, number, number, number]; to: [number, number, number, number] };
 export type Pin = { key: string; name: string; target: string; icon: string };
 export type PackInfo = { id: string; builtin: boolean; dir: string; theme: Record<string, unknown> };
 export type ViewMonitor = { index: number; id: string; primary: boolean; scale: number; width: number; height: number };
@@ -115,6 +116,11 @@ export const ipc = {
   popupTake: () => invoke<PopupOpen | null>("popup_take"),
   popupShow: (x: number, y: number, w: number, h: number, dark: boolean, activate = true) => invoke("popup_show", { x, y, w, h, dark, activate }),
   popupClose: (kind: string, opener: string) => invoke("popup_close", { kind, opener }),
+  /** Window overview (overview.rs): open it on this window's monitor. */
+  overviewOpen: () => invoke("overview_open"),
+  overviewTake: () => invoke<{ hwnd: number; rect: [number, number, number, number] }[] | null>("overview_take"),
+  overviewShow: (items: OvItem[], omega: number) => invoke("overview_show", { items, omega }),
+  overviewClose: (items: OvItem[], omega: number, activate: number | null) => invoke("overview_close", { items, omega, activate }),
   /** This monitor's hot corners (from its top bar); null stops them. */
   cornersSet: (corners: { tl: string; tr: string; bl: string; br: string; delayMs: number } | null) => invoke("corners_set", { corners }).catch(() => {}),
   packAsset: (id: string, asset: string) => invoke<string>("theme_asset", { id, asset }),

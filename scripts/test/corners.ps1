@@ -6,14 +6,14 @@
   Debug builds only; UI System runs with --dev-dry-apply, so the taskbar is never
   touched and hot corners only write what they would do to the log (nothing
   really sleeps, locks or opens). Default corners: top right Start, bottom left
-  Sleep (asks first), bottom right Window overview, top left nothing.
+  Sleep (asks first), bottom right the window overview, top left nothing.
   The cursor (SetCursorPos only, no clicks):
     1. top right 0.2 s, away (a pass)            -> nothing
     2. 6 px from the top-right corner, 0.8 s     -> nothing (an edge, not the corner)
     3. top right 0.8 s                           -> "hot corner tr: start"
     4. top left 0.8 s                            -> nothing (set to Nothing)
     5. bottom left 0.8 s, then away              -> sleep note shown, then cancelled
-    6. bottom right 0.8 s                        -> "hot corner br: task-view"
+    6. bottom right 0.8 s                        -> "hot corner br: overview"
     7. bottom left 1.9 s                         -> "hot corner bl: sleep" (after the note)
   Waits for 3 s without user input and stops if the user moves the mouse.
   About 25 s; leaves UI System Off and the cursor where it was.
@@ -74,7 +74,7 @@ try {
   Mark; At 0 ($H - 1) 800; At $cx $cy 300
   $l = @(NewLines); Check "5. bottom left 0.8 s then away: sleep cancelled, not done" ($l.Count -eq 1 -and $l[0] -match 'sleep cancelled')
   Mark; At ($W - 1) ($H - 1) 800; At $cx $cy 300
-  $l = @(NewLines); Check "6. bottom right rest: window overview (dry run)" ($l.Count -eq 1 -and $l[0] -match 'hot corner br: task-view \(dry run')
+  $l = @(NewLines); Check "6. bottom right rest: window overview (dry run)" ($l.Count -eq 1 -and $l[0] -match 'hot corner br: overview \(dry run')
   Mark; At 0 ($H - 1) 1900; At $cx $cy 400
   $l = @(NewLines); Check "7. bottom left 1.9 s: sleep after the note (dry run), once" ($l.Count -eq 1 -and $l[0] -match 'hot corner bl: sleep \(dry run')
 } finally {

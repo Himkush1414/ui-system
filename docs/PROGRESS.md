@@ -106,8 +106,19 @@ programs Windows Terminal opened a window for every launch.
   corners free). Test: scripts/test/corners.ps1 (7/7; under --dev-dry-apply the
   corners only log, so nothing ever really sleeps or opens). Screen-checked:
   Settings page in Light and Dark, sleep note.
-* Next: F (overview), G (screensaver), D (polish); then the Settings app (item 4);
-  phase 5.
+* F (window overview): DONE. Hot corner bottom right (default) opens it on that
+  monitor: this desktop's windows there, live (DWM thumbnails), shrunk by one
+  factor into rows (lib/overviewLayout.ts), flown in and out on a critically
+  damped spring (w = 18/s x speed); blurred, dimmed wallpaper behind; shadows;
+  accent ring + app name on hover. Click a picture: that window comes forward.
+  Empty click, Esc, or a 1 s rest on empty space: closes. Windows themselves are
+  never moved, resized or minimized. Thumbnails sit in a see-through native
+  window above the page (DWM draws thumbnails under WebView2 content), which lets
+  clicks through. Found while testing: the page laid out against its hidden
+  10x10 size -> now the monitor's size. Tests list only "UI System" windows (no
+  user windows in shots). Checked: open, mid-flight, hover, empty, rest-close,
+  close, in Light and Dark; corners 7/7.
+* Then: G (screensaver), D (polish); the Settings app (item 4); phase 5.
 
 ## Current round
 

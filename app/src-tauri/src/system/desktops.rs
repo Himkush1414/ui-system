@@ -286,7 +286,7 @@ pub async fn desktops_walls(width: u32) -> Vec<Wall> {
 }
 
 /// Is `h` a normal app window a person would call "the window" of a desktop?
-unsafe fn is_app_window(h: HWND, me: u32) -> bool {
+pub(crate) unsafe fn is_app_window(h: HWND, me: u32) -> bool {
     unsafe {
         if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() || GetWindow(h, GW_OWNER).map(|o| !o.is_invalid()).unwrap_or(false) {
             return false;

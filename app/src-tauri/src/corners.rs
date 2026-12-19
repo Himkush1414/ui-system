@@ -228,6 +228,13 @@ fn fire(label: &str, corner: &str, action: &str) {
         "desktop" => {
             tauri::async_runtime::spawn(async { crate::system::actions::show_desktop() });
         }
+        "overview" => {
+            if let Some(app) = crate::hub::app() {
+                if let Err(e) = crate::overview::open(&app, label) {
+                    uis_restore::log::line("app", &format!("hot corner: overview failed: {e}"));
+                }
+            }
+        }
         // Ours: the top bar of that monitor opens it.
         _ => {
             if let Some(app) = crate::hub::app() {

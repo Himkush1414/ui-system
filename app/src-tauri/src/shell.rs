@@ -32,7 +32,8 @@ pub fn wanted_monitors(app: &AppHandle) -> Vec<Monitor> {
 /// Close every shell window (Restore Windows / paused).
 pub fn close_all(app: &AppHandle) {
     for (label, w) in app.webview_windows() {
-        if KINDS.iter().chain(["popup", "float"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
+        if KINDS.iter().chain(["popup", "float", "overview"].iter()).any(|k| label.starts_with(&format!("{k}-"))) {
+            crate::overview::forget(&label);
             crate::dockcover::forget(&label);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());

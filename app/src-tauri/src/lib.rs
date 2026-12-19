@@ -6,6 +6,7 @@ pub mod autostart;
 pub mod config;
 pub mod confirm;
 pub mod corners;
+pub mod overview;
 pub mod dockcover;
 pub mod edges;
 pub mod profiles;
@@ -126,6 +127,16 @@ pub fn run() {
                 uis_restore::log::line("app", &format!("grab: dry run {}", if on { "on" } else { "off" }));
                 return;
             }
+            // Debug builds only: open the window overview on the first monitor.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-overview") {
+                if args.get(i + 1).is_some_and(|v| v == "close") {
+                    let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("overview-0"), "overview-dismiss", ());
+                } else if let Err(e) = overview::open(app, "topbar-0") {
+                    uis_restore::log::line("app", &format!("dev overview: {e}"));
+                }
+                return;
+            }
             // Debug builds only: open Settings at a page (screenshots).
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-page") {
@@ -228,6 +239,10 @@ pub fn run() {
             glass::glass_track,
             edges::edge_watch,
             corners::corners_set,
+            overview::overview_open,
+            overview::overview_take,
+            overview::overview_show,
+            overview::overview_close,
             profiles::window_profiles,
             system::brightness::brightness_get,
             system::brightness::brightness_set,
