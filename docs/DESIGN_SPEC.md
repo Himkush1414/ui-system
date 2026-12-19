@@ -574,7 +574,9 @@ clean frames); grow/shrink timing stays as in 1.5 (110 ms, frame-counted).
   16-128. Mac Help: size and magnification are free sliders, no numbers given.
 * **verified** (§12, HIG): menu bar 24 pt. On macOS 26 the menu bar is fully
   transparent by default (Apple newsroom, June 2025: "a completely transparent menu
-  bar"); "Show menu bar background" brings the material back.
+  bar"); "Show menu bar background" brings the material back. UI System: Top Bar >
+  "Show top bar background" (default off: clear over the desktop, frosted over
+  windows).
 * Video (§1): our defaults stay as measured there (dock 6 vh icons, 1.33 peak).
 
 ### 13.4 Liquid Glass (Apple newsroom June 2025 and WWDC25 session 310)

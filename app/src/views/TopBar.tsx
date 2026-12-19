@@ -160,10 +160,11 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       }, ms + 20);
     sendHit();
   };
-  /** The bar's own glass: only while it is out over a window. */
+  /** The bar's own glass: while it is out over a window, or always with
+   *  "Show top bar background" (macOS 26's "Show menu bar background"). */
   const lastBarGlass = useRef("");
   const barGlass = () => {
-    const on = S.covered && !S.hidden;
+    const on = !S.hidden && (S.covered || t.background);
     const key = `${on}:${width}:${h}`;
     if (key === lastBarGlass.current) return;
     const first = !lastBarGlass.current;
@@ -291,6 +292,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     if (S.stripOpen && performance.now() > S.stripAnimTil) F.current.showThumbs();
   }, [desktops, apps]);
   useEffect(() => () => void ipc.desktopsThumbs([]), []);
+  // "Show top bar background" switched: the bar's glass follows at once.
+  useEffect(() => F.current.barGlass(), [t.background]);
   useEffect(() => {
     const set = (c: boolean) => {
       S.covered = c;
