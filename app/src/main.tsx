@@ -12,6 +12,7 @@ const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | 
   topbar: lazy(() => import("./views/TopBar")),
   popup: lazy(() => import("./views/Popup")),
   settings: lazy(() => import("./views/Settings")),
+  overview: lazy(() => import("./views/Overview")),
 };
 
 function Fallback() {
