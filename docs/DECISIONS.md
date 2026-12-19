@@ -50,18 +50,26 @@ bottom of each section.
   bars have an empty window region and catch no clicks). The top bar stays registered
   as a zero-thickness AppBar only so `ABN_FULLSCREENAPP` still hides the bars in
   full-screen apps. (Superseded: the top bar and dock reserved space as AppBars.)
-* **D-023 · Hiding the taskbar.** The current taskbar auto-hide state is backed up
-  first. Then auto-hide is set (so the taskbar releases its work area) and
-  `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` are hidden with `SW_HIDE`. A WinEvent
-  hook re-hides them if Explorer shows them again. `SW_HIDE` does not survive an
-  Explorer restart or reboot, so the worst failure is "the taskbar is visible
-  again", never "the taskbar is gone".
+* **D-023 · Hiding the taskbar.** `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` are
+  hidden with `SW_HIDE`, and the space the hidden taskbar still reserves is given to
+  windows with `SPI_SETWORKAREA` without `SPIF_UPDATEINIFILE` (runtime only) and
+  without `SPIF_SENDCHANGE` (with another app bar registered, Explorer answers the
+  broadcast by reserving the space again); maximized windows are re-fitted by us. A
+  WinEvent hook re-hides the taskbar if Explorer shows it; the hub releases the space
+  again when Explorer recomputes it (at most 6 times in 30 s, then it stops). Nothing
+  of this survives sign-out, an Explorer restart or a reboot, so the worst failure is
+  "the taskbar is visible again", never "the taskbar is gone". (Superseded Dec 2026:
+  turning on the persistent auto-hide setting, which once replaced the user's original;
+  see SAFETY.md.)
 * **D-024 · Restore, three ways plus a crash path.** (1) the Settings button, (2)
   `uninstall.ps1`, (3) Ctrl+Alt+Shift+R (watchdog), plus (4) the watchdog's automatic
   restore when the app dies, and (5) a logon check (`--recover-if-dirty`) for the
   case where both processes died, e.g. power loss. All paths run the same restore
   routine from `backup.json`.
-* **D-025 · The taskbar is hidden only after the watchdog is proven running.** On
+* **D-025 · The taskbar is hidden only after the watchdog is proven running.**
+  Also: every turn-on asks "Keep UI System on?" and reverts after 15 s without an
+  answer; the watchdog also restores on a 20 s heartbeat stall (hang) and at
+  sign-out; a RunOnce value and a startup check cover power loss (docs/SAFETY.md). On
   start, the app launches the watchdog and waits for its ready handshake (a named
   event). Without it, the taskbar is never hidden.
 * **D-026 · Glass.** CSS `backdrop-filter` cannot see the desktop behind a

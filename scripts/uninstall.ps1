@@ -85,6 +85,11 @@ foreach ($name in 'UISystem', 'UISystemRecover') {
   $v = (Get-ItemProperty $RunKey -Name $name -ErrorAction SilentlyContinue).$name
   if ($v -and $v -like "*$Dir*") { Remove-ItemProperty $RunKey -Name $name -Force; Say "removed start-up entry $name" }
 }
+# The logon safety net (a RunOnce value that exists only while UI System's
+# changes are applied): only ours, i.e. our watchdog with --recover-if-dirty.
+$RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+$v = (Get-ItemProperty $RunOnceKey -Name 'UISystemRecovery' -ErrorAction SilentlyContinue).UISystemRecovery
+if ($v -and $v -like '*ui-system-watchdog.exe*--recover-if-dirty*') { Remove-ItemProperty $RunOnceKey -Name 'UISystemRecovery' -Force; Say 'removed the logon safety net' }
 # Apps & features entry: only ours.
 if (Test-Path $UninstallKey) {
   if (Ours (Get-ItemProperty $UninstallKey).InstallLocation) { Remove-Item $UninstallKey -Recurse -Force; Say 'removed Apps & features entry' }

@@ -8,16 +8,20 @@
 //!   --status            print the current state as JSON
 //!
 //! In supervise mode the watchdog:
-//!   * waits on the app's process handle (no polling). If the app exits while
-//!     its changes are applied (a crash or a kill), it restores Windows;
+//!   * waits on the app's process handle. If the app exits while its changes
+//!     are applied (a crash or a kill), it restores Windows;
+//!   * reads the app's heartbeat every 2 s. If the app is alive but its
+//!     heartbeat stalls for about 20 s while changes are applied (a hang), it
+//!     ends the app, restores Windows and leaves UI System Off;
+//!   * restores at sign-out, shutdown and restart (WM_ENDSESSION);
 //!   * owns the Ctrl+Alt+Shift+R hotkey: it asks the app to quit, terminates it if
 //!     it hangs, restores Windows, and leaves UI System paused until it is resumed.
 
 #![windows_subsystem = "windows"]
 
 use std::time::Duration;
-use uis_restore::{backup, log, paths, restore_all, taskbar};
-use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
+use uis_restore::{backup, log, paths, recovery, restore_all, restore_all_quick, taskbar};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{
     CreateEventW, CreateMutexW, OpenProcess, SetEvent, TerminateProcess, WaitForSingleObject,
@@ -26,8 +30,8 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, MsgWaitForMultipleObjects, PeekMessageW,
-    RegisterClassW, TranslateMessage, HWND_MESSAGE, MSG, PM_REMOVE, QS_ALLINPUT, WINDOW_EX_STYLE,
-    WM_HOTKEY, WM_QUIT, WNDCLASSW, WS_OVERLAPPED,
+    RegisterClassW, TranslateMessage, MSG, PM_REMOVE, QS_ALLINPUT, WM_ENDSESSION, WM_HOTKEY,
+    WM_QUERYENDSESSION, WM_QUIT, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::{w, PCWSTR};
 
@@ -35,6 +39,9 @@ const HOTKEY_ID: i32 = 0x5552; // "UR"
 const READY_EVENT: PCWSTR = w!("Local\\UISystem.Watchdog.Ready");
 const APP_QUIT_EVENT: PCWSTR = w!("Local\\UISystem.App.Quit");
 const SINGLE_INSTANCE: PCWSTR = w!("Local\\UISystem.Watchdog.Instance");
+/// Heartbeat checks every 2 s; this many unchanged checks in a row = hung.
+const HEARTBEAT_EVERY_MS: u32 = 2000;
+const HUNG_AFTER_CHECKS: u32 = 10;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -72,42 +79,35 @@ fn print_status() {
         "taskbar_visible": taskbar::is_visible(),
         "taskbar_autohide": taskbar::autohide(),
         "autohide_backup": b.original_autohide(),
+        "recovery_armed": recovery::armed(),
         "suspended": paths::config_dir().join("suspended").exists(),
     });
     println!("{s}");
 }
 
-fn process_alive(pid: u32) -> bool {
-    unsafe {
-        match OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-            Ok(h) => {
-                let alive = WaitForSingleObject(h, 0) != WAIT_OBJECT_0;
-                let _ = CloseHandle(h);
-                alive
-            }
-            Err(_) => false,
-        }
-    }
-}
-
 fn recover_if_dirty() -> i32 {
-    let b = backup::load();
-    if !b.applied {
-        return 0;
-    }
-    if let Some(pid) = b.app_pid {
-        if process_alive(pid) {
-            return 0; // the app is running; it owns the state
+    match recovery::recover_if_dirty("logon recovery (app not running)") {
+        Some(r) => {
+            write_report(&r);
+            if r.ok() { 0 } else { 1 }
         }
+        None => 0,
     }
-    log::line("watchdog", "logon check: changes applied but app not running -> restoring");
-    let r = restore_all("logon recovery (app not running)");
-    write_report(&r);
-    if r.ok() { 0 } else { 1 }
 }
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    unsafe { DefWindowProcW(h, m, w, l) }
+    match m {
+        WM_QUERYENDSESSION => LRESULT(1),
+        WM_ENDSESSION if w.0 != 0 => {
+            // Sign-out, shutdown or restart: put Windows back before we are ended.
+            if backup::load().applied {
+                log::line("watchdog", "session ending -> restoring");
+                write_report(&restore_all_quick("sign-out or shutdown (watchdog)"));
+            }
+            LRESULT(0)
+        }
+        _ => unsafe { DefWindowProcW(h, m, w, l) },
+    }
 }
 
 fn message_window() -> Option<HWND> {
@@ -116,7 +116,9 @@ fn message_window() -> Option<HWND> {
         let class = w!("UISystemWatchdogMsg");
         let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: hinst.into(), lpszClassName: class, ..Default::default() };
         RegisterClassW(&wc);
-        CreateWindowExW(WINDOW_EX_STYLE(0), class, w!(""), WS_OVERLAPPED, 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(hinst.into()), None).ok()
+        // A hidden top-level window (never shown), not a message-only one:
+        // WM_QUERYENDSESSION / WM_ENDSESSION only reach top-level windows.
+        CreateWindowExW(WS_EX_TOOLWINDOW, class, w!("UI System Watchdog"), WS_POPUP, 0, 0, 0, 0, None, None, Some(hinst.into()), None).ok()
     }
 }
 
@@ -149,9 +151,18 @@ fn supervise(pid: u32) -> i32 {
         );
         signal_ready();
 
+        let mut beat = Heartbeat::default();
         loop {
             let handles = [parent];
-            let r = MsgWaitForMultipleObjects(Some(&handles), false, u32::MAX, QS_ALLINPUT);
+            let r = MsgWaitForMultipleObjects(Some(&handles), false, HEARTBEAT_EVERY_MS, QS_ALLINPUT);
+            if r == WAIT_TIMEOUT {
+                if beat.check() >= HUNG_AFTER_CHECKS && backup::load().applied {
+                    hung_restore(parent);
+                    let _ = CloseHandle(parent);
+                    return 0;
+                }
+                continue;
+            }
             if r == WAIT_OBJECT_0 {
                 // The app exited. If its changes are still applied, it did not shut
                 // down cleanly: restore.
@@ -183,6 +194,47 @@ fn supervise(pid: u32) -> i32 {
     }
 }
 
+/// Counts heartbeat checks in a row where the app's heartbeat did not change.
+/// Counting the watchdog's own wake-ups (not wall-clock time) means a sleep or
+/// hibernation of the whole PC never looks like a hang. Before the first
+/// heartbeat arrives (app still starting) nothing counts.
+#[derive(Default)]
+struct Heartbeat {
+    last: Option<String>,
+    stale: u32,
+}
+
+impl Heartbeat {
+    fn check(&mut self) -> u32 {
+        let now = std::fs::read_to_string(paths::heartbeat_file()).ok();
+        self.observe(now)
+    }
+
+    fn observe(&mut self, now: Option<String>) -> u32 {
+        match (&self.last, now) {
+            (_, None) => {}
+            (Some(prev), Some(cur)) if *prev == cur => self.stale += 1,
+            (_, Some(cur)) => {
+                self.last = Some(cur);
+                self.stale = 0;
+            }
+        }
+        if self.last.is_none() { 0 } else { self.stale }
+    }
+}
+
+/// The app is alive but has stopped responding while the taskbar is hidden:
+/// end it, give Windows back and leave UI System Off until it is turned on.
+fn hung_restore(parent: HANDLE) {
+    log::line("watchdog", "app heartbeat stalled while changes were applied -> ending it and restoring");
+    let _ = paths::write_atomic(&paths::config_dir().join("suspended"), b"hung");
+    unsafe {
+        let _ = TerminateProcess(parent, 0xDEAD);
+        let _ = WaitForSingleObject(parent, 2000);
+    }
+    write_report(&restore_all("app hung (heartbeat stalled)"));
+}
+
 /// Ctrl+Alt+Shift+R: pause UI System and give Windows back, even if the app hangs.
 fn emergency_restore(parent: HANDLE) {
     log::line("watchdog", "Ctrl+Alt+Shift+R pressed -> emergency restore");
@@ -210,5 +262,23 @@ fn signal_ready() {
             let _ = SetEvent(ev);
             // Intentionally leaked: the event must stay alive while we run.
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heartbeat_counts_only_unchanged_beats() {
+        let mut h = Heartbeat::default();
+        assert_eq!(h.observe(None), 0, "no heartbeat yet: still starting");
+        assert_eq!(h.observe(None), 0);
+        assert_eq!(h.observe(Some("1 1".into())), 0);
+        assert_eq!(h.observe(Some("1 2".into())), 0);
+        for i in 1..=HUNG_AFTER_CHECKS {
+            assert_eq!(h.observe(Some("1 2".into())), i);
+        }
+        assert_eq!(h.observe(Some("1 3".into())), 0, "a new beat resets the count");
     }
 }

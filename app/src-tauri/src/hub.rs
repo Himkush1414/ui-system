@@ -28,6 +28,14 @@ pub const WM_HUB_APPBARS: u32 = WM_APP + 2;
 pub const WM_HUB_RECYCLE: u32 = WM_APP + 3;
 /// One-shot timer that settles a burst of Recycle Bin notifications.
 const TIMER_RECYCLE: usize = 1;
+/// Heartbeat for the watchdog (docs/SAFETY.md): every 2 s the hub asks the main
+/// thread to write it, so a hang of either thread stops the heartbeat.
+const TIMER_HEARTBEAT: usize = 2;
+static BEATS: AtomicU32 = AtomicU32::new(0);
+/// Debounce for giving the taskbar's space back after Explorer recomputed it.
+const TIMER_WORKAREA: usize = 3;
+/// Recent re-releases (to stop, rather than fight Explorer, if it insists).
+static RELEASES: std::sync::Mutex<Vec<std::time::Instant>> = std::sync::Mutex::new(Vec::new());
 /// Appbar callback messages (see appbar.rs).
 pub const WM_HUB_APPBAR_CB: u32 = WM_APP + 16;
 
@@ -104,6 +112,8 @@ unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
             let _ = RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(h.0), &g, DEVICE_NOTIFY_WINDOW_HANDLE);
         }
         crate::system::recycle::watch(h, WM_HUB_RECYCLE);
+        SetTimer(Some(h), TIMER_HEARTBEAT, 2000, None);
+        heartbeat();
         let _ = ready.send(());
 
         let mut msg = MSG::default();
@@ -164,8 +174,8 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             // re-register our appbars with the new shell.
             log::line("app", "Explorer restarted (TaskbarCreated)");
             if KEEP_HIDDEN.load(Ordering::SeqCst) {
-                let _ = taskbar::set_autohide(true);
                 taskbar::hide_all();
+                taskbar::release_work_areas();
             }
             rehook();
             crate::appbar::reregister();
@@ -189,22 +199,52 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 std::thread::spawn(crate::system::recycle::refresh);
                 LRESULT(0)
             }
+            WM_TIMER if w.0 == TIMER_HEARTBEAT => {
+                heartbeat();
+                LRESULT(0)
+            }
+            WM_QUERYENDSESSION => LRESULT(1),
+            WM_ENDSESSION if w.0 != 0 => {
+                // Sign-out, shutdown or restart: give Windows back now; the
+                // process may be ended without any further notice.
+                crate::safety::end_session();
+                LRESULT(0)
+            }
             WM_HUB_APPBARS => {
                 crate::appbar::sync();
+                // Our app bar's ABM_SETPOS makes Explorer recompute every work
+                // area, which reserves the hidden taskbar's space again.
+                if KEEP_HIDDEN.load(Ordering::SeqCst) {
+                    SetTimer(Some(h), TIMER_WORKAREA, 150, None);
+                }
                 LRESULT(0)
             }
             m if m >= WM_HUB_APPBAR_CB && m < WM_HUB_APPBAR_CB + 64 => {
                 crate::appbar::callback((m - WM_HUB_APPBAR_CB) as usize, w, l);
+                if KEEP_HIDDEN.load(Ordering::SeqCst) {
+                    SetTimer(Some(h), TIMER_WORKAREA, 150, None);
+                }
                 LRESULT(0)
             }
             WM_DISPLAYCHANGE | WM_DPICHANGED => {
+                if KEEP_HIDDEN.load(Ordering::SeqCst) {
+                    SetTimer(Some(h), TIMER_WORKAREA, 400, None);
+                }
                 on_displays_changed();
                 LRESULT(0)
             }
             WM_SETTINGCHANGE => {
                 // Work-area changes (SPI_SETWORKAREA) and theme changes
                 // ("ImmersiveColorSet") both arrive here.
+                if w.0 as u32 == SPI_SETWORKAREA.0 && KEEP_HIDDEN.load(Ordering::SeqCst) {
+                    SetTimer(Some(h), TIMER_WORKAREA, 150, None);
+                }
                 emit("settings-changed");
+                LRESULT(0)
+            }
+            WM_TIMER if w.0 == TIMER_WORKAREA => {
+                let _ = KillTimer(Some(h), TIMER_WORKAREA);
+                rerelease();
                 LRESULT(0)
             }
             WM_POWERBROADCAST => {
@@ -216,6 +256,53 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             _ => DefWindowProcW(h, m, w, l),
         }
     }
+}
+
+/// Explorer reserved the hidden taskbar's space again (it recomputes the work
+/// area when app bars or displays change): release it again. At most 10 times
+/// in 30 s; past that UI System stops and leaves Explorer's value alone.
+fn rerelease() {
+    if !KEEP_HIDDEN.load(Ordering::SeqCst) {
+        return;
+    }
+    let mut recent = RELEASES.lock().unwrap();
+    recent.retain(|t| t.elapsed() < std::time::Duration::from_secs(30));
+    if recent.len() >= 10 {
+        if recent.len() == 10 {
+            log::line("app", "Explorer keeps reserving the taskbar's space: leaving it alone");
+            recent.push(std::time::Instant::now());
+        }
+        return;
+    }
+    let n = taskbar::release_work_areas();
+    if n > 0 {
+        recent.push(std::time::Instant::now());
+        log::line("app", &format!("taskbar space released again on {n} monitor(s)"));
+    }
+}
+
+/// Debug builds only: deliver WM_QUERYENDSESSION and WM_ENDSESSION (sign-out)
+/// to the hub, exactly as Windows does; nothing else is ended.
+#[cfg(debug_assertions)]
+pub fn dev_end_session() {
+    if let Some(h) = hwnd() {
+        log::line("app", "dev: delivering a sign-out to the hub");
+        unsafe {
+            let _ = SendMessageW(h, WM_QUERYENDSESSION, Some(WPARAM(0)), Some(LPARAM(ENDSESSION_LOGOFF as isize)));
+            let _ = SendMessageW(h, WM_ENDSESSION, Some(WPARAM(1)), Some(LPARAM(ENDSESSION_LOGOFF as isize)));
+        }
+    }
+}
+
+fn heartbeat() {
+    let Some(app) = APP.get() else { return };
+    let n = BEATS.fetch_add(1, Ordering::SeqCst);
+    let _ = app.run_on_main_thread(move || {
+        let _ = uis_restore::paths::write_atomic(
+            &uis_restore::paths::heartbeat_file(),
+            format!("{} {n}", std::process::id()).as_bytes(),
+        );
+    });
 }
 
 fn on_displays_changed() {

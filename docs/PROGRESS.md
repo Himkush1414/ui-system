@@ -2,6 +2,26 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
+
+Phase 1, protections: DONE (merged).
+* Exit paths wired and burst-tested in dry mode (`--dev-dry-apply`: every safety step,
+  taskbar untouched), each < 30 s with a normal safety check after it: confirm
+  "Keep UI System on?" (revert, keep), crash, watchdog killed, hang (caught after
+  20 s), sign-out to the app and to the watchdog, power loss (RunOnce command
+  restores), startup check (restores even while Off). `scripts\test\exit-paths.ps1`.
+* A3: the taskbar's space is released with `SPI_SETWORKAREA` (runtime, never saved,
+  and without the change broadcast: with our top bar's app bar registered, Explorer
+  answers the broadcast by reserving the space again before the call returns,
+  measured), maximized windows re-fitted by us; auto-hide is no longer changed.
+* Real test approved by the user (`scripts\test\taskbar-space.ps1`, ~100 s total in
+  three runs): run 1-2 found the release undone at once (fixed as above); crash ->
+  watchdog restore and no-answer -> Off passed in both; run 3 (-Quick) all PASS.
+  Safety check normal after each.
+* Not tested on screen: re-fitting a maximized window (unit-tested only; the real-test
+  budget was used up).
+* Then phase 2 (PR #59 Light/Dark/Auto), 3 (research), 4 (build items), 5 (quality gate).
+
 ## Current round
 
 1. **Top bar hides with the dock.** Done (this PR). Nothing reserves space (D-022);

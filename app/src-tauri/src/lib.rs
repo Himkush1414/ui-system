@@ -4,6 +4,7 @@ pub mod appbar;
 pub mod apps;
 pub mod autostart;
 pub mod config;
+pub mod confirm;
 pub mod dockcover;
 pub mod edges;
 pub mod profiles;
@@ -65,6 +66,12 @@ pub fn run() {
         println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
         return;
     }
+    // Safety net (docs/SAFETY.md): if an earlier run left its changes applied
+    // and is gone (crash of both processes, power loss), put Windows back now,
+    // even while UI System is switched Off.
+    if let Some(r) = uis_restore::recovery::recover_if_dirty("startup check (an earlier run did not restore)") {
+        uis_restore::log::line("app", &format!("startup check restored: ok={} {:?}", r.ok(), r.errors));
+    }
     let autostart = std::env::args().any(|a| a == "--autostart");
     if autostart && safety::is_suspended() {
         // Switched Off: stay off after a restart. Nothing starts, nothing changes.
@@ -99,6 +106,29 @@ pub fn run() {
                 let on = args.get(i + 1).map(|v| v == "on").unwrap_or(true);
                 grab::DRY_RUN.store(on, std::sync::atomic::Ordering::SeqCst);
                 uis_restore::log::line("app", &format!("grab: dry run {}", if on { "on" } else { "off" }));
+                return;
+            }
+            // Debug builds only: answer the "Keep UI System on?" dialog
+            // (`keep` or `revert`) without synthetic mouse input.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-confirm") {
+                confirm::dev_answer(args.get(i + 1).map(|v| v == "keep").unwrap_or(false));
+                return;
+            }
+            // Debug builds only: block the main thread for the given seconds,
+            // so the watchdog's hang detection can be tested.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-hang") {
+                let secs: u64 = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(40);
+                uis_restore::log::line("app", &format!("dev: hanging the main thread for {secs} s"));
+                let _ = app.run_on_main_thread(move || std::thread::sleep(std::time::Duration::from_secs(secs)));
+                return;
+            }
+            // Debug builds only: deliver a sign-out to the hub window, as
+            // Windows does at sign-out or shutdown (nothing actually ends).
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-end-session") {
+                hub::dev_end_session();
                 return;
             }
             #[cfg(debug_assertions)]
@@ -188,6 +218,11 @@ pub fn run() {
             system::privacy::start();
             shell::ensure(app.handle());
             safety::start(app.handle().clone());
+            // Turning on always asks "Keep UI System on?": no answer in 15 s
+            // turns it Off again (docs/SAFETY.md).
+            if !safety::is_suspended() {
+                confirm::ask_to_keep(app.handle(), "started");
+            }
             // Opened by hand (Start menu, desktop shortcut): show Settings. Only
             // the switch in Settings turns UI System on or off.
             if !autostart {
