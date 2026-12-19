@@ -146,10 +146,23 @@ programs Windows Terminal opened a window for every launch.
   * Overview and screen saver checked on screen (PRs #71, #72).
   * Every burst under 2 minutes; safety check "Windows state: normal" after each;
     UI System left Off.
-* Left for a next session: D (own icon art for Settings sidebar and panels, a
-  closer look at the Control Centre against reference/zoom/cc.png), the
-  maximized-window refit check that needs the real taskbar test (owed), and
-  closing PR #59 (superseded by #65; closing it was not permitted to me).
+* D (polish): DONE.
+  * Settings icons (#75): our own glyphs (no Apple assets), one PageTile for the
+    sidebar and the page headers. Checked at 20 and 44 px in Light and Dark; two
+    thin outline glyphs (Top Bar, Top Right) made solid after the first look.
+  * Control Centre vs the video (reference/zoom/ccopen.png, macOS 26): ours was
+    the older one-box design. Now: no box, every control its own floating glass
+    (the same frame as the Controls); capsules with a round disc (white with the
+    accent glyph when on, clear glass when off) and two-line labels; a wide Sound
+    tile with a thinner slider; round buttons (name on hover). Content stays
+    Windows' own. "Notifications" was cut off -> columns 64 -> 70 px. Checked in
+    Light and Dark.
+  * Deliberate differences: no "Edit Controls" pill (nothing to edit in this
+    panel; the Controls popup has its own editing), no Now Playing / AirDrop /
+    Focus / keyboard brightness (no Windows equivalent here), no privacy pill on
+    top (UI System's privacy indicator lives in the top bar).
+* Owed: the real taskbar test (maximized windows refit) - needs the user's OK; not
+  run on 19 Dec by request. PR #59 still open (superseded by #65).
 
 ## Current round
 

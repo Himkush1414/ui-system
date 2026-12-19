@@ -7,7 +7,7 @@ import { ipc, on, onOwn, type BrowserProfile, type Pin, type PopupOpen, type Pow
 import { Menu, run, type Row } from "./parts/menu";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
-import { FloatControls, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
+import { FloatControls, FloatFrame, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
 import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
 import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
@@ -249,7 +249,7 @@ export default function Popup() {
     const [ax, ay, aw, ah] = cur.anchor;
     const [mw, mh] = cur.monitor;
     const dark = document.documentElement.dataset.theme !== "light";
-    if (cur.kind === "controls" && !confirmRef.current) {
+    if ((cur.kind === "controls" || cur.kind === "control-center") && !confirmRef.current) {
       // Floating pieces: their right edge under the opener's and clear of the
       // screen edge; the first row `gap` below the bar (the haze's faint outer
       // part may lie over the bar).
@@ -304,7 +304,7 @@ export default function Popup() {
   const syncGlass = useCallback(() => {
     const p = openRef.current;
     const dd = ddRef.current;
-    if (!p || (p.kind === "controls" && !confirmRef.current)) return;
+    if (!p || ((p.kind === "controls" || p.kind === "control-center") && !confirmRef.current)) return;
     const inner = box.current?.firstElementChild as HTMLElement | null;
     if (!inner) return;
     const r = inner.getBoundingClientRect();
@@ -330,7 +330,7 @@ export default function Popup() {
 
   if (!p) return null;
   const dark = document.documentElement.dataset.theme !== "light";
-  const floating = p.kind === "controls" && !confirm;
+  const floating = (p.kind === "controls" || p.kind === "control-center") && !confirm;
   const [mw, mh] = p.monitor;
   const radius = dd.radius * dd.size;
 
@@ -341,7 +341,11 @@ export default function Popup() {
       style={{ width: "max-content", padding: floating ? 0 : BOX_PAD, fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1) }}
       onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
-      {floating ? (
+      {floating && p.kind === "control-center" ? (
+        <FloatFrame dark={dark} onClose={close}>
+          <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
+        </FloatFrame>
+      ) : floating ? (
         <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : (
       <div
