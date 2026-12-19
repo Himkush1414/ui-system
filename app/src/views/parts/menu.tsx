@@ -111,7 +111,7 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
           return (
             <div key={i} className="px-[14px] pb-[3px] pt-[4px]">
               <div className="font-semibold">{r.header}</div>
-              {r.sub && <div className={`text-[12px] ${dark ? "text-white/55" : "text-black/50"}`}>{r.sub}</div>}
+              {r.sub && <div className={`text-[12px] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{r.sub}</div>}
             </div>
           );
         const active = hi === i && !r.disabled && !!r.action;
@@ -147,7 +147,7 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
           <Picture src={r.card.picture} size={26} />
           <div className="min-w-0">
             <div className="truncate font-semibold leading-[1.2]">{r.card.name}</div>
-            {r.card.sub && <div className={`text-[11.5px] leading-[1.2] ${dark ? "text-white/55" : "text-black/50"}`}>{r.card.sub}</div>}
+            {r.card.sub && <div className={`text-[11.5px] leading-[1.2] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{r.card.sub}</div>}
           </div>
         </div>
         {inner}

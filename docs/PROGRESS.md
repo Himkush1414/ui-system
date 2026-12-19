@@ -61,7 +61,8 @@ drawn Notepad, raised once without focus), `scripts\test\shot.ps1`, `--dev-uncov
 page). The screenshot session only shoots when sampled points show the stage or UI
 System (never the user's windows). Debug builds are now GUI programs too: as console
 programs Windows Terminal opened a window for every launch.
-* Then phase 2 (PR #59 Light/Dark/Auto), 3 (research), 4 (build items), 5 (quality gate).
+* Phase 2 (Light/Dark/Auto, was PR #59): DONE, see C below. Next: phase 3 (research),
+  4 (build items), 5 (quality gate).
 
 ## Current round
 
@@ -232,7 +233,17 @@ NEXT after C (user, 17 Dec): design reference PDF (the user's own, made with Cha
    Settings); add every setting it lists, say which Windows can't support. Full Light
    and Dark modes + Auto (follows Windows), readable text in both, UI System only (never
    the Windows theme). Screenshot each screen in both modes, compare, fix, ship.
-   STATUS (stopped 17 Dec at the user's request; branch "appearance", PR open, NOT merged):
+   STATUS 19 Dec: DONE (phase 2; replaces PR #59). Screen-checked in Dark, Light and
+   Auto (Auto = Windows' app theme, dark on this PC) over the busy backdrop: dock, top
+   bar, dock menus (app, profiles, trash, UI System), top-bar menus (system, battery,
+   UI System), Settings. Panels with personal data (Wi-Fi networks, Bluetooth devices,
+   notifications, Control Center's Now Playing) were not shot on purpose.
+   Found and fixed: every open window stayed one change behind (the theme switches were
+   set in an effect after the render that reads them; Light showed Dark until the next
+   render). Left for the glass pass (phase 4): the transparent top bar's Light text and
+   status icons are faint over a harsh striped backdrop; consider a "menu bar
+   background" option (as macOS 26 has).
+   Earlier status (17 Dec):
    - Done: PDF copied to reference\ (git-ignored) and all 12 pages read. It has no
      pictures; its 10 links are Google Image searches, which were blocked (nothing seen).
      Checked against the video + Apple HIG/Mac Help; DESIGN_SPEC section 12 lists the

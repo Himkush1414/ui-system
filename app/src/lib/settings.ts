@@ -7,7 +7,18 @@ export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
 
 export const DEFAULTS = {
-  appearance: { mode: "auto" as "auto" | "light" | "dark", accent: "#0A84FF", textScale: 1, wallpaper: null as string | null },
+  appearance: {
+    /** UI System's own look only; never the Windows theme. Auto follows Windows. */
+    mode: "auto" as "auto" | "light" | "dark",
+    accent: "#0A84FF",
+    textScale: 1,
+    wallpaper: null as string | null,
+    /** Accessibility (as macOS): stronger edges and text, glass nearly solid,
+     *  states shown by shape as well as colour. */
+    increaseContrast: false,
+    reduceTransparency: false,
+    differentiateWithoutColor: false,
+  },
   dock: {
     enabled: true,
     position: "bottom" as "bottom" | "left" | "right",
@@ -54,7 +65,7 @@ export const DEFAULTS = {
      *  glass boxes. Size scales the contents; gap is the clear space below the
      *  bar (and from screen edges); radius the box's corner curve, rows inside
      *  follow it (concentric). */
-    dropdown: { size: 1, gap: 10, blur: 24, opacity: 0.55, edge: 0.8, reflection: 0.6, radius: 16, shadow: 0.7 },
+    dropdown: { size: 1, gap: 10, blur: 24, opacity: 0.75, edge: 0.8, reflection: 0.6, radius: 16, shadow: 0.7 },
     /** The four-circles Controls: which controls, in order, and their look. */
     controls: {
       style: "glass" as "glass" | "normal",
@@ -117,7 +128,15 @@ export function useLive(): Live | null {
   useEffect(() => {
     let packs: PackInfo[] = [];
     let alive = true;
-    const apply = (config: Config) => alive && setLive({ config, packs, ...resolve(config, packs) });
+    // The page's theme switches are set before the state changes: views read
+    // them while rendering (dataset.theme), so setting them in an effect after
+    // the render left every open window one change behind (Light showed Dark).
+    const apply = (config: Config) => {
+      if (!alive) return;
+      const r = resolve(config, packs);
+      applyCssVars(r.settings);
+      setLive({ config, packs, ...r });
+    };
     Promise.all([ipc.config(), ipc.packs()]).then(([c, p]) => {
       packs = p;
       apply(c);
@@ -126,9 +145,18 @@ export function useLive(): Live | null {
       packs = await ipc.packs();
       apply(c);
     });
+    // Auto follows Windows' light/dark while UI System runs: everything redraws.
+    const m = matchMedia("(prefers-color-scheme: dark)");
+    const flip = () =>
+      setLive((l) => {
+        if (l) applyCssVars(l.settings);
+        return l ? { ...l } : l;
+      });
+    m.addEventListener("change", flip);
     return () => {
       alive = false;
       un.then((f) => f());
+      m.removeEventListener("change", flip);
     };
   }, []);
   return live;
@@ -142,4 +170,26 @@ export function applyCssVars(s: Settings) {
   r.setProperty("--uis-speed", String(s.animations.reduceMotion ? 0 : 1 / s.animations.speed));
   const dark = s.appearance.mode === "dark" || (s.appearance.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.contrast = s.appearance.increaseContrast ? "more" : "normal";
+  document.documentElement.dataset.transparency = s.appearance.reduceTransparency ? "reduced" : "normal";
+  document.documentElement.dataset.shapes = s.appearance.differentiateWithoutColor ? "on" : "off";
+}
+
+type Rgba = [number, number, number, number];
+/** The same, from the switches applyCssVars put on the page (any view). */
+export function a11yGlassPage(tint: Rgba, stroke: Rgba) {
+  const d = document.documentElement.dataset;
+  return a11yGlass({ appearance: { ...DEFAULTS.appearance, increaseContrast: d.contrast === "more", reduceTransparency: d.transparency === "reduced" } }, tint, stroke);
+}
+/** Glass after the accessibility switches: Reduce Transparency makes it
+ *  nearly solid; Increase Contrast thickens it and brightens its edge. */
+export function a11yGlass(s: Pick<Settings, "appearance">, tint: Rgba, stroke: Rgba): { tint: Rgba; stroke: Rgba } {
+  const t: Rgba = [...tint];
+  const k: Rgba = [...stroke];
+  if (s.appearance.reduceTransparency) t[3] = Math.max(t[3], 0.94);
+  if (s.appearance.increaseContrast) {
+    t[3] = Math.min(1, t[3] + 0.2);
+    k[3] = Math.min(1, k[3] + 0.3);
+  }
+  return { tint: t, stroke: k };
 }

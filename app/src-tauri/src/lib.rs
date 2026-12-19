@@ -98,13 +98,15 @@ pub fn run() {
             // Debug builds only: apply a settings patch exactly as the Settings
             // window does, so live updates can be tested without touching the screen.
             #[cfg(debug_assertions)]
-            // Debug builds only: open a popup on the first dock with made-up data
+            // Debug builds only: open a popup on the first dock (or top bar,
+            // `"opener":"topbar"`) with made-up data
             // (`{"kind":..,"anchor":[x,y,w,h],"data":..}`), to check a layout
             // without the user's own data on screen.
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-popup") {
                 if let Some(v) = args.get(i + 1).and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok()) {
-                    if let Some(dock) = tauri::Manager::get_webview_window(app, "dock-0") {
+                    let opener = if v["opener"].as_str() == Some("topbar") { "topbar-0" } else { "dock-0" };
+                    if let Some(dock) = tauri::Manager::get_webview_window(app, opener) {
                         let anchor: [f64; 4] = serde_json::from_value(v["anchor"].clone()).unwrap_or([900.0, 1000.0, 60.0, 60.0]);
                         let kind = v["kind"].as_str().unwrap_or("dock-app").to_string();
                         let _ = popup::popup_open(app.clone(), dock, kind, anchor, v["data"].clone());

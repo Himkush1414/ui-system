@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ipc, on, onOwn } from "../lib/ipc";
-import { applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
+import { a11yGlass, applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
 import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, usePrivacy, volumeWaves, wifiBars } from "../lib/shellHooks";
 import { DesktopStrip, stripGeometry, useDesktops } from "./parts/DesktopStrip";
 import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, FourCircles, Glyph, PrivacyDots, Switches, Volume, Wifi } from "./parts/StatusIcons";
@@ -376,11 +376,14 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   // Native glass for the strip: same look as the dock.
   useEffect(() => {
     const tint = (dark ? s.dock.tintDark : s.dock.tintLight).split(",").map((v) => Number(v.trim()));
-    ipc.glassStyle([tint[0], tint[1], tint[2], Math.max(0.35, s.dock.opacity)], dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1], s.dock.blur, "strip", s.dock.edge, s.dock.reflection);
+    const g = a11yGlass(s, [tint[0], tint[1], tint[2], Math.max(0.35, s.dock.opacity)], dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1]);
+    ipc.glassStyle(g.tint, g.stroke, s.dock.blur, "strip", s.dock.edge, s.dock.reflection);
     if (!S.stripOpen) ipc.glassSlide(0, -(strip.h + 6), 0, "strip");
-    // Over a window the bar gets frosted glass of its own (its text is white).
-    ipc.glassStyle([28, 28, 30, 0.5], [255, 255, 255, 0], s.dock.blur, "bar");
-  }, [dark, s.dock.tintDark, s.dock.tintLight, s.dock.opacity, s.dock.blur, strip.h]);
+    // Over a window the bar gets frosted glass of its own: dark with white
+    // text in Dark mode, light with dark text in Light mode.
+    const b = a11yGlass(s, dark ? [28, 28, 30, 0.5] : [246, 246, 248, 0.62], [255, 255, 255, 0]);
+    ipc.glassStyle(b.tint, b.stroke, s.dock.blur, "bar");
+  }, [dark, s, strip.h]);
 
   // The app name follows the foreground window; our own windows don't count.
   const lastName = useRef("File Explorer");
@@ -521,12 +524,13 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     <div
       ref={barEl}
       data-bar
-      className="fixed inset-x-0 top-0 flex select-none items-center text-white"
+      className={`fixed inset-x-0 top-0 flex select-none items-center ${dark ? "text-white" : "text-black/[.86]"}`}
       style={{
         height: h,
         fontSize: t.fontSize * s.appearance.textScale,
-        textShadow: t.textShadow ? "0 1px 3px rgba(0,0,0,.45), 0 0 1px rgba(0,0,0,.30)" : undefined,
-        filter: t.textShadow ? "drop-shadow(0 1px 1.5px rgba(0,0,0,.35))" : undefined,
+        // A soft halo of the opposite tone keeps the text readable on any wallpaper.
+        textShadow: t.textShadow ? (dark ? "0 1px 3px rgba(0,0,0,.45), 0 0 1px rgba(0,0,0,.30)" : "0 0 3px rgba(255,255,255,.75), 0 0 1px rgba(255,255,255,.6)") : undefined,
+        filter: t.textShadow ? (dark ? "drop-shadow(0 1px 1.5px rgba(0,0,0,.35))" : "drop-shadow(0 0 1.5px rgba(255,255,255,.5))") : undefined,
         paddingLeft: 19 - 9,
         paddingRight: 14 - 7,
       }}
