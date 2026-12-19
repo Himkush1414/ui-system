@@ -118,7 +118,15 @@ programs Windows Terminal opened a window for every launch.
   10x10 size -> now the monitor's size. Tests list only "UI System" windows (no
   user windows in shots). Checked: open, mid-flight, hover, empty, rest-close,
   close, in Light and Dark; corners 7/7.
-* Then: G (screensaver), D (polish); the Settings app (item 4); phase 5.
+* G (screen saver): DONE. Hot corner top left (default) shows the wallpaper with
+  the date and a large clock on every monitor (saver.rs + views/Saver.tsx). Any
+  key, click or pointer move (after 0.7 s) ends it; Settings > Hot Corners >
+  "Screen saver: require password" (default on) then locks with Windows' own lock
+  screen (LockWorkStation), never a password box of ours. No
+  SetThreadExecutionState: Windows' screen-off, auto-lock and sleep timers run as
+  usual. Tests (--dev-dry-apply) log "would lock" instead. Checked on screen; log:
+  on -> off, would lock (dry run). Corner test now 7/7 with TL = screen saver.
+* Then: D (polish); the Settings app (item 4); phase 5.
 
 ## Current round
 

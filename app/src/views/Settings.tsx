@@ -38,7 +38,7 @@ const KEYWORDS: Record<Page, string> = {
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
-  corners: "hot corners corner screen action start lock sleep desktop overview task view notification controls strip delay",
+  corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
   motion: "animations speed motion reduce",
   about: "version uninstall about logo",
@@ -686,6 +686,7 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
 
 const CORNER_ACTIONS: [HotCorner, string][] = [
   ["none", "Nothing"],
+  ["screensaver", "Screen saver"],
   ["start", "Start menu"],
   ["overview", "Window overview"],
   ["task-view", "Windows Task View"],
@@ -742,6 +743,9 @@ function CornersPage({ s, t }: { s: S; t: Theme }) {
       <Card t={t}>
         <Row label="Rest time" hint={`${(c.delayMs / 1000).toFixed(2)} s in the corner. Sleep waits one more second and shows how to cancel.`} t={t}>
           <Slider t={t} min={200} max={1500} step={50} value={c.delayMs} onChange={(v) => set("delayMs", v)} ends={["Short", "Long"]} />
+        </Row>
+        <Row label="Screen saver: require password" hint="Ending the screen saver locks Windows (its own lock screen and sign-in). Your PC still turns the screen off and sleeps on its usual timers." t={t}>
+          <Toggle value={c.lockSaver} onChange={(v) => set("lockSaver", v)} />
         </Row>
         <Row label="When corners stay quiet" hint="While a mouse button is held (dragging or selecting), while a full-screen app or game runs, and where two screens meet. Each corner acts once per visit." t={t} />
       </Card>

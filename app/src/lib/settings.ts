@@ -6,7 +6,7 @@ import { ipc, on, type Config, type PackInfo } from "./ipc";
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
 
-export type HotCorner = "none" | "start" | "lock" | "sleep" | "desktop" | "overview" | "task-view" | "notifications" | "controls" | "strip";
+export type HotCorner = "none" | "screensaver" | "start" | "lock" | "sleep" | "desktop" | "overview" | "task-view" | "notifications" | "controls" | "strip";
 
 export const DEFAULTS = {
   appearance: {
@@ -54,9 +54,10 @@ export const DEFAULTS = {
     bounce: true,
   },
   /** Hot corners: rest the cursor in a screen corner. Actions: none, start,
-   *  lock, sleep (asks first), desktop, overview (ours), task-view (Windows'),
+   *  screensaver (clock; lockSaver = Windows' lock when it ends), lock, sleep
+   *  (asks first), desktop, overview (ours), task-view (Windows'),
    *  notifications (our Notification Centre), controls, strip (desktops). */
-  hotCorners: { tl: "none" as HotCorner, tr: "start" as HotCorner, bl: "sleep" as HotCorner, br: "overview" as HotCorner, delayMs: 500 },
+  hotCorners: { lockSaver: true, tl: "screensaver" as HotCorner, tr: "start" as HotCorner, bl: "sleep" as HotCorner, br: "overview" as HotCorner, delayMs: 500 },
   topbar: {
     mode: "macbook" as "macbook" | "left" | "right" | "island" | "hidden",
     heightVh: 2.4,

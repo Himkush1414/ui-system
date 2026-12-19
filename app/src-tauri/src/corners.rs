@@ -37,6 +37,13 @@ pub struct Corners {
     bl: String,
     br: String,
     delay_ms: u64,
+    /// The screen saver locks Windows when it ends ("Require password").
+    #[serde(default = "yes")]
+    lock_saver: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 struct Mon {
@@ -227,6 +234,12 @@ fn fire(label: &str, corner: &str, action: &str) {
         }
         "desktop" => {
             tauri::async_runtime::spawn(async { crate::system::actions::show_desktop() });
+        }
+        "screensaver" => {
+            let lock = MONS.lock().unwrap().as_ref().and_then(|m| m.get(label)).map(|m| m.corners.lock_saver).unwrap_or(true);
+            if let Some(app) = crate::hub::app() {
+                crate::saver::open(&app, lock);
+            }
         }
         "overview" => {
             if let Some(app) = crate::hub::app() {

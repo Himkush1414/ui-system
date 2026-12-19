@@ -81,9 +81,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   // opens UI System's own actions). Sleep's note sits in its corner.
   const hc = s.hotCorners;
   useEffect(() => {
-    ipc.cornersSet({ tl: hc.tl, tr: hc.tr, bl: hc.bl, br: hc.br, delayMs: hc.delayMs });
+    ipc.cornersSet({ tl: hc.tl, tr: hc.tr, bl: hc.bl, br: hc.br, delayMs: hc.delayMs, lockSaver: hc.lockSaver });
     return () => void ipc.cornersSet(null);
-  }, [hc.tl, hc.tr, hc.bl, hc.br, hc.delayMs]);
+  }, [hc.tl, hc.tr, hc.bl, hc.br, hc.delayMs, hc.lockSaver]);
   useEffect(() => {
     const act = onOwn<string>("corner-action", (a) => {
       if (a === "notifications") void ipc.popupOpen("notification-center", [width - 1, 0, 1, h], null);
