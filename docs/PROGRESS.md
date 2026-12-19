@@ -61,8 +61,16 @@ drawn Notepad, raised once without focus), `scripts\test\shot.ps1`, `--dev-uncov
 page). The screenshot session only shoots when sampled points show the stage or UI
 System (never the user's windows). Debug builds are now GUI programs too: as console
 programs Windows Terminal opened a window for every launch.
-* Phase 2 (Light/Dark/Auto, was PR #59): DONE, see C below. Next: phase 3 (research),
-  4 (build items), 5 (quality gate).
+* Phase 2 (Light/Dark/Auto): DONE, PR #65 (it holds all of #59; closing #59 itself
+  was not allowed from here: the user can close it).
+* Phase 3 (research): DONE, DESIGN_SPEC §13. Magnification curve fitted from 143 video
+  frames (peak 1.33, reaches 1.0 at 3.4 pitches -> default range 1.5 -> 1.7); Apple's
+  spring formula verified from its own example; sizes, menu bar, Liquid Glass facts
+  with sources, each marked verified or estimated. Apple's HIG pages render in the
+  browser and could not be read by the fetcher (no image search was needed: the
+  numbers came from text pages and the video).
+* Next: phase 4 item 1 (dock magnification: spring grow/shrink, constant thickness,
+  end icons never stuck or clipped), then glass, D-H + scaling, Settings; phase 5.
 
 ## Current round
 

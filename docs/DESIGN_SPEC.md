@@ -98,6 +98,9 @@ Model (fits within 1 px): `scale(d) = 1 + (M − 1) · exp(−d² / (2σ²))`, c
 * While inside: no smoothing. Scale follows the pointer every frame
   (requestAnimationFrame at the monitor's refresh rate).
 * Settings: strength (M, 1.0 – 2.0), range (σ, 0.8 – 3.0 pitches), off.
+* Re-measured 19 Dec over 143 frames (§13.1): peak 1.33 confirmed; the curve reaches
+  1.0 at 3.4 pitches. UI System draws a raised cosine with `R = 2 × range`; default
+  range **1.7**.
 
 ### 1.6 Tooltip
 
@@ -511,3 +514,84 @@ Controls and Settings all follow it.
 | Trackpad gestures | - | Windows owns them (Settings > Bluetooth & devices > Touchpad) |
 | Traffic lights and rounded corners on other apps' windows | - | Windows can't without injecting into other apps (not done) |
 | Desktop widgets, dynamic wallpaper | - | possible later (ROADMAP); UI System never changes the Windows wallpaper |
+
+## 13. Research, 19 Dec 2026: measured and sourced numbers
+
+Each number is marked **verified** (read from an Apple page, or measured from the
+user's video with the method given) or **estimated** (a common value not confirmed
+from a primary source, or a judgement where Apple publishes nothing).
+
+### 13.1 Dock magnification curve (measured from the video)
+Method: the six leftmost dock icons were found by colour along the rest icons'
+middle row (y = 436 of 464) in every frame of t = 0-15 s; frames where all six
+segmented cleanly were kept (559), and the 143 where an icon was 37 px or wider
+(hovered) were fitted. Rest width 31-33 px (std < 1 px over 137 rest frames), pitch
+39.5 px, icon = 0.81 pitch. Scale = width / that icon's rest width; distance = rest
+centre minus pointer, in pitches; the pointer of each frame is a free parameter of
+the fit (it is not read from the cursor). Scripts: kept outside the repo (they read
+the user's video).
+
+| Distance (pitches) | 0-0.5 | 0.5-1 | 1-1.5 | 1.5-2 | 2-2.5 | 2.5-3 | 3+ |
+|---|---|---|---|---|---|---|---|
+| Scale, median | 1.31 | 1.28 | 1.22 | 1.13 | 1.09 | 1.00 | 1.00 |
+
+| Shape (pointer at d = 0) | Fit | RMS error |
+|---|---|---|
+| Raised cosine `1 + A(1 + cos(pi d / R)) / 2`, 0 past R | A = 0.33, **R = 3.4** | 0.97 px |
+| Gaussian `1 + A exp(-d^2 / 2 sigma^2)` | A = 0.34, sigma = 1.30 | 1.00 px |
+| Linear cone `1 + A max(0, 1 - |d| / R)` | A = 0.38, R = 3.0 | 0.98 px |
+
+**verified (measured)**: peak 1.33 (unchanged); the curve reaches 1.0 at about 3.4
+pitches from the pointer. The three shapes differ by less than the video's
+resolution (~1 px), so the shape itself is not decidable from it; the raised cosine is
+kept (smooth everywhere, exactly zero past R: icons beyond do not move at all).
+Change: our default range 1.5 -> **1.7** (`R = 2 x range = 3.4`). Distances are in
+rest positions, as in our map (the point under the pointer stays fixed).
+Not measurable here: the curve of the very last icon at a dock end (none hovered in
+clean frames); grow/shrink timing stays as in 1.5 (110 ms, frame-counted).
+
+### 13.2 Spring motion
+* **verified** (Apple, SwiftUI `Spring` documentation, example "Spring(duration: 0.5,
+  bounce: 0.3) // (1.0, 157.9, 17.6)" for mass, stiffness, damping): with mass 1,
+  `stiffness = (2 pi / duration)^2` and `damping = 4 pi (1 - bounce) / duration`
+  (both reproduce Apple's 157.9 and 17.6). This is the formula UI System uses to turn
+  a (duration, bounce) pair into a spring.
+* **estimated** (SwiftUI presets as commonly cited; Apple's pages say only "predefined
+  duration"): smooth = 0.5 s, bounce 0; snappy = 0.5 s, bounce 0.15; bouncy = 0.5 s,
+  bounce 0.3. The legacy `.spring()` default is response 0.55, damping fraction 0.825
+  (tutorial source, not Apple's page).
+* Use in UI System: magnification grow/shrink = smooth, 0.25 s perceived (the video's
+  110 ms ramp is the visible part of a critically damped spring); popups and panels
+  opening = snappy 0.3 s; the dock's launch bounce stays the measured 700 ms period.
+  **estimated** (judgement, to be compared on screen with the video).
+
+### 13.3 Dock and menu bar sizes
+* **verified** (Apple MDM Dock payload reference): `tilesize` default 64, `largesize`
+  default 128 (pixels, the largest magnified tile); the System Settings slider spans
+  16-128. Mac Help: size and magnification are free sliders, no numbers given.
+* **verified** (§12, HIG): menu bar 24 pt. On macOS 26 the menu bar is fully
+  transparent by default (Apple newsroom, June 2025: "a completely transparent menu
+  bar"); "Show menu bar background" brings the material back.
+* Video (§1): our defaults stay as measured there (dock 6 vh icons, 1.33 peak).
+
+### 13.4 Liquid Glass (Apple newsroom June 2025 and WWDC25 session 310)
+* **verified**: Dock and app icons are "crafted from multiple layers of Liquid Glass"
+  with "specular highlights"; the material is adaptive: it changes with the
+  brightness of what is behind it; the Dock has light, dark, tinted and clear looks
+  (macOS 26); non-interactive items (titles, status indicators) should not sit on
+  glass; window corners grow so they stay concentric with glass toolbars.
+* **estimated** (HIG pages render in the browser and could not be read here): layer
+  order used by UI System, back to front: blurred backdrop (refraction stand-in) ->
+  tint (light/dark/tinted/clear) -> soft inner shadow at the bottom edge -> top
+  specular rim (1 px, brighter at the top) -> reflection gradient -> content. Numbers
+  stay those measured in §11 until checked on screen against the video in phase 5.
+* **verified** (§12, HIG): clear glass over bright content needs a dimming layer
+  (35 %) for legibility; small text needs 4.5:1.
+
+### 13.5 Sources
+Apple: SwiftUI `Spring` and `Animation` documentation (developer.apple.com, .md
+pages); Mac Help "Change Desktop & Dock settings on Mac"; Apple Platform Deployment /
+Device Management "Dock" payload; Apple Newsroom "Apple introduces a delightful and
+elegant new software design" (June 2025); WWDC25 session 310. Community (marked
+estimated where used): SwiftUI tutorials for preset values. The user's reference
+video (frames, `reference\`, not in the repo).

@@ -23,7 +23,7 @@ export const DEFAULTS = {
     enabled: true,
     position: "bottom" as "bottom" | "left" | "right",
     iconSizeVh: 6.0,
-    magnification: { enabled: true, scale: 1.33, range: 1.5 },
+    magnification: { enabled: true, scale: 1.33, range: 1.7 },
     autoHide: false,
     showRunningDots: true,
     showSeparator: true,
