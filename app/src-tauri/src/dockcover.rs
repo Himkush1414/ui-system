@@ -8,7 +8,7 @@
 //! reaches that screen edge. No polling: nothing runs while windows stay put.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use tauri::Emitter;
 use windows::core::BOOL;
@@ -19,6 +19,20 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 /// Window label -> (area in physical screen px, last covered state, report it again).
 static AREAS: Mutex<Option<HashMap<String, (RECT, Option<bool>, bool)>>> = Mutex::new(None);
 static TIMER: AtomicUsize = AtomicUsize::new(0);
+/// Debug builds only (`--dev-uncover on|off`): treat the bars as never covered,
+/// so screenshots can show them over a test backdrop whatever windows are open.
+static IGNORE: AtomicBool = AtomicBool::new(false);
+
+#[cfg(debug_assertions)]
+pub fn dev_ignore(on: bool) {
+    IGNORE.store(on, Ordering::SeqCst);
+    if let Some(map) = AREAS.lock().unwrap().as_mut() {
+        for v in map.values_mut() {
+            v.2 = true; // report again
+        }
+    }
+    arm();
+}
 
 /// The dock reports its area at rest: CSS px relative to its monitor.
 #[tauri::command]
@@ -141,7 +155,7 @@ fn compute() {
         }
         let wins = covering_windows();
         for (label, (area, last, again)) in map.iter_mut() {
-            let covered = wins.iter().any(|w| intersects(w, area));
+            let covered = !IGNORE.load(Ordering::SeqCst) && wins.iter().any(|w| intersects(w, area));
             if *last != Some(covered) || *again {
                 *last = Some(covered);
                 *again = false;

@@ -27,6 +27,7 @@ export type GlassLook = { tint: [number, number, number, number]; stroke: [numbe
 export type MediaState = { title: string | null; artist: string | null; playing: boolean; app: string | null };
 export type PrivacyState = { microphone: string[]; camera: string[]; location: string[] };
 
+export type ShortcutState = { startMenu: boolean; desktop: boolean; startMenuForeign: boolean; desktopForeign: boolean };
 export type BrowserProfile = { id: string; name: string; picture: string | null };
 
 export type DesktopsState = { desktops: { id: string; name: string }[]; current: number | null };
@@ -73,6 +74,8 @@ export const ipc = {
   wifiDisconnect: () => invoke("wifi_disconnect"),
   safety: () => invoke<SafetyState>("safety_state"),
   setEnabled: (on: boolean) => invoke<SafetyState>("uis_set_enabled", { on }),
+  shortcutsState: () => invoke<ShortcutState>("shortcuts_state"),
+  shortcutsSet: (place: "startMenu" | "desktop", on: boolean) => invoke<ShortcutState>("shortcuts_set", { place, on }),
   openPacksFolder: () => invoke("themes_open_user_dir"),
   glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
     invoke("glass_place", { rect, radius, panel, clip }),
@@ -85,7 +88,9 @@ export const ipc = {
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
   glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
   /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */
-  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0, freeHands = false) => invoke("edge_watch", { id, rect, delayMs, freeHands }),
+  /** `edge` + `px`: the strip is `px` physical pixels deep from that screen edge (any scaling) and stays out of the corners. */
+  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0, freeHands = false, edge?: "top" | "bottom" | "left" | "right", px?: number) =>
+    invoke("edge_watch", { id, rect, delayMs, freeHands, edge: edge ?? null, px: px ?? null }),
   desktops: () => invoke<DesktopsState>("desktops_state"),
   desktopsOf: (hwnds: number[]) => invoke<string[]>("desktops_of", { hwnds }),
   /** Each desktop's wallpaper, shrunk to `width` px in memory (nothing saved). */

@@ -252,8 +252,28 @@ pub fn callback(slot: usize, w: WPARAM, l: LPARAM) {
     }
 }
 
+/// Debug builds only (`--dev-uncover on`): full-screen reports are logged but
+/// do not hide the bars, so screenshots over a full-screen test backdrop work.
+static IGNORE_FULLSCREEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
+pub fn dev_ignore_fullscreen(on: bool) {
+    IGNORE_FULLSCREEN.store(on, std::sync::atomic::Ordering::SeqCst);
+    let open: Vec<String> = FULLSCREEN.lock().unwrap().iter().filter(|(_, v)| **v).map(|(k, _)| k.clone()).collect();
+    for m in open {
+        apply_fullscreen(&m, !on);
+    }
+}
+
 fn set_fullscreen(monitor: &str, on: bool) {
     log::line("app", &format!("fullscreen app {} on {monitor}", if on { "opened" } else { "closed" }));
+    if IGNORE_FULLSCREEN.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    apply_fullscreen(monitor, on);
+}
+
+fn apply_fullscreen(monitor: &str, on: bool) {("app", &format!("fullscreen app {} on {monitor}", if on { "opened" } else { "closed" }));
     let Some(app) = hub::app() else { return };
     let Some(m) = monitors::list().into_iter().find(|m| m.id == monitor) else { return };
     for kind in ["topbar", "dock", "island"] {
@@ -270,5 +290,5 @@ fn set_fullscreen(monitor: &str, on: bool) {
 }
 
 pub fn is_fullscreen(monitor: &str) -> bool {
-    FULLSCREEN.lock().unwrap().get(monitor).copied().unwrap_or(false)
+    !IGNORE_FULLSCREEN.load(std::sync::atomic::Ordering::SeqCst) && FULLSCREEN.lock().unwrap().get(monitor).copied().unwrap_or(false)
 }

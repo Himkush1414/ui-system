@@ -12,10 +12,13 @@ import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type Runn
 import { applyCssVars, useLive, type Settings } from "../lib/settings";
 import { useIcon, useIconFit } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
+import { groupByProfile, isBrowser } from "../lib/profiles";
+import type { BrowserProfile } from "../lib/ipc";
+import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 import type { DockAppMenu } from "./Popup";
 
 type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null };
-type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string };
+type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string } | { kind: "uis"; key: string; name: string };
 
 const ENTER_MS = 110;
 const EXIT_MS = 110;
@@ -64,6 +67,9 @@ function buildItems(pins: Pin[], apps: RunningApp[], s: Settings): Item[] {
     const packaged = isPackaged(a);
     items.push({ kind: "app", key: a.key, name: a.name, icon: packaged ? a.aumid! : (a.exe ?? a.key), target: packaged ? `shell:AppsFolder\\${a.aumid}` : a.exe, pinned: false, app: a });
   }
+  // UI System itself: Settings and the On/Off switch are always one click away,
+  // even while Windows' own taskbar is hidden.
+  if (s.dock.showUiSystem) items.push({ kind: "uis", key: "§uis", name: "UI System" });
   if (s.dock.showTrash) {
     if (s.dock.showSeparator) items.push({ kind: "separator", key: "§separator" });
     items.push({ kind: "trash", key: "§trash", name: "Recycle Bin" });
@@ -235,7 +241,11 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   type Rect = [number, number, number, number];
   const stripRef = useRef<Rect>([0, 0, 0, 0]);
   const toEdgeRef = useRef((r: Rect): Rect => r);
-  const lastHit = useRef("");
+  // "Send the region again": never equal to a real key. (It was "", which is
+  // also the key of the empty region, so a slid-away dock never sent it and
+  // kept an invisible rectangle over the bottom of the windows below.)
+  const RESEND = "§resend";
+  const lastHit = useRef(RESEND);
   const sendHit = useCallback((rects: Rect[]) => {
     // Slid away: nothing is clickable (a window's edge pixels stay usable); the
     // cursor resting at the screen edge is noticed natively (edges.rs).
@@ -333,16 +343,16 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         if (!S.hidden) return;
         if (reduce) ipc.glassSlide(dx, dy, 0);
         S.hideDone = true;
-        lastHit.current = "";
-        ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs);
+        lastHit.current = RESEND;
+        ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs, false, pos, settings.reveal.zonePx);
         kickRef.current();
       }, ms + 20);
     if (!hide) ipc.edgeWatch("dock", null);
     syncHoldRef.current();
-    lastHit.current = "";
+    lastHit.current = RESEND;
     kickRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, areaKey]);
+  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, settings.reveal.zonePx, areaKey]);
   const kickRef = useRef<() => void>(() => {});
   useEffect(() => {
     const S = st.current;
@@ -371,7 +381,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   // Hidden and the strip moved (dock resized, settings): watch the new one.
   useEffect(() => {
     const S = st.current;
-    if (S.hidden && S.hideDone) ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs);
+    if (S.hidden && S.hideDone) ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs, false, pos, settings.reveal.zonePx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaKey, settings.reveal.dockDelayMs]);
   useEffect(() => () => void ipc.edgeWatch("dock", null), []);
@@ -746,14 +756,14 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       const main = horizontal ? e.clientX : e.clientY;
       const cross = pos === "bottom" ? H - e.clientY : pos === "left" ? e.clientX : W - e.clientX;
       if (S.drag && e.pointerId === S.drag.pointerId) return dragMove(S.drag, main, cross);
-      if (S.hidden || S.hideTimer) {
-        // At the edge over a covering window: come out.
+      // Hidden, or still sliding away: only a rest at the screen edge (edges.rs)
+      // brings it out. A pointer passing over the window while it slides away
+      // (after a click near the bottom of a window) must not.
+      if (S.hidden) return;
+      if (S.hideTimer) {
+        // Revealed, about to go, and the cursor came back: stay.
         clearTimeout(S.hideTimer);
         S.hideTimer = 0;
-        if (S.hidden) {
-          S.revealed = true;
-          applyHidden();
-        }
       }
       if (!S.hovering) {
         if (!inActiveArea(main, cross)) return;
@@ -896,23 +906,24 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     return () => void un.then((f) => f());
   }, []);
 
-  const contextMenu = (it: Item, el: HTMLElement) => {
-    if (it.kind === "separator") return;
+  /** Open a menu beside icon `el` (DESIGN_SPEC §1.8). False if this very
+   *  click closed the same menu a moment ago (it took the focus). */
+  const openMenu = (it: Item, el: HTMLElement, kind: string, data: object = {}) => {
     const S = st.current;
-    // The right click that closed this icon's menu (by taking focus) must not reopen it.
-    if (S.closedMenu && S.closedMenu.key === it.key && performance.now() - S.closedMenu.at < 250) return;
+    if (S.closedMenu && S.closedMenu.key === it.key && performance.now() - S.closedMenu.at < 250) return false;
     const r = el.getBoundingClientRect();
     const [ox, oy] = pos === "bottom" ? [0, mon.height - H] : pos === "left" ? [0, 0] : [mon.width - W, 0];
     const anchor: [number, number, number, number] = [r.left + ox, r.top + oy, r.width, r.height];
-    const placement = { side: pos, gap: 0.4 * g.s };
     S.menu = true;
     setMenuKey(it.key);
     kick(); // hides the tooltip
-    if (it.kind === "trash") return void ipc.popupOpen("dock-trash", anchor, { ...placement, items: trashItems });
+    ipc.popupOpen(kind, anchor, { side: pos, gap: 0.4 * g.s, ...data });
+    return true;
+  };
+  const appMenuData = (it: AppItem, profiles?: (BrowserProfile | null)[]): DockAppMenu => {
     const a = it.app;
     const target = it.target ?? it.key;
-    const data: DockAppMenu & typeof placement = {
-      ...placement,
+    return {
       name: it.name,
       target,
       exe: a?.exe ?? (/\.exe$/i.test(it.icon) ? it.icon : null),
@@ -921,8 +932,26 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       windows: a?.windows ?? [],
       fgHwnd: fg?.hwnd ?? null,
       scale: settings.dock.appScale[it.key] ?? 1,
+      profiles,
     };
-    ipc.popupOpen("dock-app", anchor, data);
+  };
+  const contextMenu = (it: Item, el: HTMLElement) => {
+    if (it.kind === "separator") return;
+    if (it.kind === "trash") return void openMenu(it, el, "dock-trash", { items: trashItems });
+    if (it.kind === "uis") return void openMenu(it, el, "dock-uis");
+    openMenu(it, el, "dock-app", appMenuData(it));
+  };
+
+  /** Each window's browser profile, remembered per window (it never changes). */
+  const profileCache = useRef(new Map<number, BrowserProfile | null>());
+  const profilesOf = async (hwnds: number[]) => {
+    const cache = profileCache.current;
+    const missing = hwnds.filter((h) => !cache.has(h));
+    if (missing.length) {
+      const got = await Promise.race([ipc.windowProfiles(missing).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 400))]);
+      if (got) missing.forEach((h, i) => cache.set(h, got[i] ?? null));
+    }
+    return hwnds.map((h) => cache.get(h) ?? null);
   };
 
   // ---------------------------------------------------------------- bounce
@@ -955,14 +984,21 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     S.drag = { index: i, key: it.key, pointerId: e.pointerId, startMain: main, startCross: cross, main, cross, grabMain: 0, grabCross: 0, active: false, outside: false, slot: 0 };
   };
 
-  const click = async (it: Item) => {
+  const click = async (it: Item, el: HTMLElement) => {
     if (st.current.suppressClick) {
       st.current.suppressClick = false;
       return;
     }
     if (it.kind === "trash") return ipc.launch("shell:RecycleBinFolder");
+    if (it.kind === "uis") return ipc.openUiSettings();
     if (it.kind !== "app") return;
     const wins = it.app?.windows ?? [];
+    // A browser with windows in several profiles: a list of the profiles
+    // (picture and short name only); pick one to bring it forward.
+    if (wins.length >= 2 && isBrowser(it.app?.exe)) {
+      const profiles = await profilesOf(wins.map((w) => w.hwnd));
+      if (groupByProfile(wins, profiles, it.name).length >= 2) return void openMenu(it, el, "dock-profiles", appMenuData(it, profiles));
+    }
     if (wins.length === 0) {
       if (settings.dock.bounce && !settings.animations.reduceMotion) {
         st.current.bounces.set(it.key, { start: performance.now(), stopAt: null });
@@ -1022,7 +1058,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             dotSize={Math.max(4, 0.07 * g.s)}
             dark={dark}
             origin={pos === "bottom" ? "50% 100%" : pos === "left" ? "0% 50%" : "100% 50%"}
-            onClick={() => click(it)}
+            onClick={(e) => click(it, e.currentTarget)}
             even={settings.dock.evenIcons}
             scale={settings.dock.appScale[it.key] ?? 1}
           />
@@ -1049,7 +1085,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
 function DockIcon(props: {
   item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
-  showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: () => void;
+  showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: (e: React.MouseEvent<HTMLElement>) => void;
   /** Even out icon margins; per-app size. */
   even: boolean; scale: number;
 }) {
@@ -1072,6 +1108,8 @@ function DockIcon(props: {
       >
         {item.kind === "trash" ? (
           <TrashIcon size={size} full={props.trashFull} />
+        ) : item.kind === "uis" ? (
+          <img src={logoUrl} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
           <img
             src={src}

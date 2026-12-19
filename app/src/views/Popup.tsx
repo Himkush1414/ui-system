@@ -3,8 +3,9 @@
 // it closes when it loses focus, on Escape, or after an item runs.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { fileUrl, ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
+import { ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
+import { groupByProfile, isBrowser } from "../lib/profiles";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { FloatControls, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
 import { NotificationCenter } from "./parts/NotificationCenter";
@@ -27,15 +28,6 @@ export type DockAppMenu = {
   scale?: number;
 };
 
-/** "Page - Google Chrome" -> "Page" (the card already says which browser). */
-const isBrowser = (exe?: string | null) => !!exe && /\\(chrome|brave|msedge|chromium|vivaldi|opera)\.exe$/i.test(exe);
-
-/** A profile's name, short: no "(…)" parts or e-mail, at most 18 letters. */
-function shortName(n: string) {
-  const s = n.replace(/\([^)]*\)/g, "").replace(/\S+@\S+/g, "").replace(/\s+/g, " ").trim() || "Profile";
-  return s.length > 18 ? `${s.slice(0, 17).trimEnd()}…` : s;
-}
-
 /** A window's title without the app's name after it, at most 40 letters. */
 function cleanTitle(t: string, app: string) {
   const parts = t.split(/ [-–—|] /);
@@ -46,6 +38,25 @@ function cleanTitle(t: string, app: string) {
   }
   const s = parts.join(" – ").trim() || app;
   return s.length > 40 ? `${s.slice(0, 39).trimEnd()}…` : s;
+}
+
+/** A browser: one row per profile, its picture and a short name only (no
+ *  window or tab titles). Click brings that profile's window forward; click
+ *  again (menu reopened) goes to its next window. */
+function profileRows(d: DockAppMenu): Row[] {
+  return groupByProfile(d.windows, d.profiles, d.name).map((g) => ({
+    label: g.name,
+    picture: g.picture,
+    action: { do: "cycle", hwnds: g.hwnds, fg: d.fgHwnd ?? null },
+    mark: d.fgHwnd != null && g.hwnds.includes(d.fgHwnd) ? "check" : undefined,
+  }));
+}
+
+/** Height the box may use, in px: the room on the side it opens to. */
+function roomFor(p: PopupOpen, mh: number, gap: number) {
+  if (!p.opener.startsWith("dock")) return mh - p.anchor[1] - p.anchor[3] - 2 * gap;
+  const { side = "bottom", gap: g = 10 } = (p.data ?? {}) as { side?: string; gap?: number };
+  return side === "bottom" ? p.anchor[1] - g - gap : mh - 2 * gap;
 }
 
 function menuFor(p: PopupOpen): Row[] {
@@ -90,25 +101,8 @@ function menuFor(p: PopupOpen): Row[] {
       });
       let rows: Row[];
       const profs = d.profiles;
-      if (isBrowser(d.exe) || profs?.some(Boolean)) {
-        // A browser: one row per profile, its picture and a short name only (no
-        // window or tab titles). Click brings that profile's window forward;
-        // click again (menu reopened) goes to its next window.
-        const groups = new Map<string, { name: string; pic: string | null; hwnds: number[] }>();
-        wins.forEach((w, i) => {
-          const pr = profs?.[i];
-          const id = pr?.id ?? "";
-          const g = groups.get(id) ?? { name: pr ? shortName(pr.name) : groups.size || profs?.some(Boolean) ? "Other Windows" : d.name, pic: pr?.picture ? fileUrl(pr.picture) : null, hwnds: [] };
-          g.hwnds.push(w.hwnd);
-          groups.set(id, g);
-        });
-        rows = [...groups.values()].map((g) => ({
-          label: g.name,
-          picture: g.pic,
-          action: { do: "cycle", hwnds: g.hwnds, fg: d.fgHwnd ?? null },
-          mark: d.fgHwnd != null && g.hwnds.includes(d.fgHwnd) ? "check" : undefined,
-        }));
-      } else rows = wins.map((w) => winRow(w));
+      if (isBrowser(d.exe) || profs?.some(Boolean)) rows = profileRows(d);
+      else rows = wins.map((w) => winRow(w));
       if (rows.length) rows.push({ sep: true });
       rows.push({ label: wins.length ? "New Window" : "Open", action: { do: "launch", target: d.target } });
       rows.push({ sep: true });
@@ -126,6 +120,18 @@ function menuFor(p: PopupOpen): Row[] {
       }
       return rows;
     }
+    case "dock-profiles":
+      // Left click on a browser with several profiles: the profiles only.
+      return profileRows(p.data as DockAppMenu);
+    case "dock-uis":
+    case "uis":
+      return [
+        { header: "UI System" },
+        { sep: true },
+        { label: "UI System Settings…", action: { do: "ui-settings" } },
+        { sep: true },
+        { label: "Turn UI System Off", action: { do: "uis-off" } },
+      ];
     case "dock-trash": {
       // Open only: UI System never empties the Recycle Bin.
       const d = p.data as { items: number };
@@ -185,7 +191,7 @@ export default function Popup() {
       if (!o) return;
       // A browser in the dock: learn each window's profile first (fast; never
       // more than 0.4 s), so the popup appears once, at its final size.
-      if (o.kind === "dock-app") {
+      if (o.kind === "dock-app" || o.kind === "dock-profiles") {
         const d = o.data as DockAppMenu;
         if (d.windows.length && d.profiles === undefined) {
           const profiles = await Promise.race([
@@ -332,12 +338,14 @@ export default function Popup() {
         <FloatControls dark={dark} onRun={(a) => (run(a), close())} onClose={close} />
       ) : (
       <div
-        className="overflow-y-auto overflow-x-hidden"
+        className="uis-scroll overflow-y-auto overflow-x-hidden"
         style={{
           borderRadius: radius,
           zoom: dd.size,
-          // Small screens: never taller than the room below the bar.
-          maxHeight: (mh - p.anchor[1] - p.anchor[3] - 2 * dd.gap) / dd.size,
+          // Small screens: never taller than the room it opens into (below
+          // the top bar; above a bottom dock; the screen's height beside a
+          // side dock).
+          maxHeight: roomFor(p, mh, dd.gap) / dd.size,
           maxWidth: (mw - 2 * dd.gap) / dd.size,
           // Rows and cards inside follow the box's curve (concentric).
           ["--uis-row-r" as string]: `${Math.max(4, dd.radius - 6)}px`,

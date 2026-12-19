@@ -32,10 +32,36 @@ struct Strip {
 static STRIPS: Mutex<Option<HashMap<(String, String), Strip>>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// Corners belong to hot corners: an edge strip never reaches closer than this
+/// (physical px) to a monitor corner, or `2 x` its thickness if that is more.
+const CORNER_PX: i32 = 16;
+
+/// The physical strip for an edge zone: `rect` (physical) taken along its edge,
+/// then `px` thick from the monitor's own edge, and kept out of the corners.
+pub fn zone(rect: [i32; 4], mon: [i32; 4], edge: &str, px: i32) -> [i32; 4] {
+    let px = px.clamp(1, 64);
+    let c = CORNER_PX.max(2 * px);
+    let [ml, mt, mr, mb] = mon;
+    let along = |a: i32, b: i32, lo: i32, hi: i32| (a.max(lo + c), b.min(hi - c));
+    match edge {
+        "bottom" | "top" => {
+            let (l, r) = along(rect[0], rect[2], ml, mr);
+            if edge == "bottom" { [l, mb - px, r, mb] } else { [l, mt, r, mt + px] }
+        }
+        "left" | "right" => {
+            let (t, b) = along(rect[1], rect[3], mt, mb);
+            if edge == "left" { [ml, t, ml + px, b] } else { [mr - px, t, mr, b] }
+        }
+        _ => rect,
+    }
+}
+
 /// Watch strip `id`: `rect` in CSS px relative to this window's monitor, and
-/// report a rest of `delay_ms` there; `None` stops watching it.
+/// report a rest of `delay_ms` there; `None` stops watching it. With `edge`
+/// (top, bottom, left, right) and `px`, the strip is `px` physical pixels deep
+/// from that screen edge at any display scaling, and stays out of the corners.
 #[tauri::command]
-pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4]>, delay_ms: f64, free_hands: Option<bool>) -> Result<(), String> {
+pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4]>, delay_ms: f64, free_hands: Option<bool>, edge: Option<String>, px: Option<i32>) -> Result<(), String> {
     let free_hands = free_hands.unwrap_or(false);
     let label = window.label().to_string();
     let mut g = STRIPS.lock().unwrap();
@@ -47,12 +73,15 @@ pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4
     };
     let m = crate::monitors::by_index(crate::shell::monitor_index(&label).ok_or("not a shell window")?).ok_or("monitor gone")?;
     let s = m.scale;
-    let r = [
+    let mut r = [
         m.x + (x * s).floor() as i32,
         m.y + (y * s).floor() as i32,
         m.x + ((x + w) * s).ceil() as i32,
         m.y + ((y + h) * s).ceil() as i32,
     ];
+    if let (Some(edge), Some(px)) = (edge.as_deref(), px) {
+        r = zone(r, [m.x, m.y, m.x + m.width, m.y + m.height], edge, px);
+    }
     let delay = Duration::from_millis(delay_ms.max(0.0) as u64);
     match map.get_mut(&key) {
         Some(st) if st.rect == r => {
@@ -117,6 +146,24 @@ fn run() {
 fn buttons_held() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
     [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } as u16 & 0x8000 != 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::zone;
+    const MON: [i32; 4] = [0, 0, 2880, 1620];
+
+    #[test]
+    fn zones_are_physical_px_from_the_edge_and_skip_corners() {
+        // Full-width bottom strip at 150 %: 8 physical px, corners left free.
+        assert_eq!(zone([0, 1617, 2880, 1620], MON, "bottom", 8), [16, 1612, 2864, 1620]);
+        assert_eq!(zone([0, 0, 2880, 3], MON, "top", 8), [16, 0, 2864, 8]);
+        // A dock-length strip in the middle is unchanged along the edge.
+        assert_eq!(zone([900, 1617, 1980, 1620], MON, "bottom", 6), [900, 1614, 1980, 1620]);
+        // Thick zones keep corners at least 2x their depth.
+        assert_eq!(zone([0, 0, 3, 1620], MON, "left", 12), [0, 24, 12, 1596]);
+        assert_eq!(zone([2877, 0, 2880, 1620], MON, "right", 1), [2879, 16, 2880, 1604]);
+    }
 }
 
 /// A window went away.

@@ -7,6 +7,8 @@ export type Action =
   | { do: "sys"; name: string }
   | { do: "settings"; page: string }
   | { do: "ui-settings" }
+  /** The big switch: Off restores Windows and closes every overlay. */
+  | { do: "uis-off" }
   | { do: "minimize" | "close"; hwnd: number }
   | { do: "quit"; hwnds: number[] }
   | { do: "reveal"; path: string }
@@ -37,6 +39,8 @@ export async function run(a: Action) {
       return ipc.openSettingsPage(a.page);
     case "ui-settings":
       return ipc.openUiSettings();
+    case "uis-off":
+      return ipc.setEnabled(false);
     case "minimize":
       return ipc.minimize(a.hwnd);
     case "close":

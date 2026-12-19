@@ -17,6 +17,8 @@ export const DEFAULTS = {
     showRunningDots: true,
     showSeparator: true,
     showTrash: true,
+    /** UI System's own icon (Settings, On/Off) in the dock. */
+    showUiSystem: true,
     blur: 24,
     /** Glass: 0 ultraclear .. 1 fully tinted (the tint's opacity). */
     opacity: 0.4,
@@ -44,6 +46,8 @@ export const DEFAULTS = {
     fontSize: 13.5,
     showAppName: true,
     textShadow: true,
+    /** UI System's own icon (Settings, On/Off) at the right of the top bar. */
+    showUiSystem: true,
     items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
     clock: { showWeekday: true, showDate: true, showSeconds: false },
     /** Everything that drops down from the top bar (and the dock's menus):
@@ -61,7 +65,11 @@ export const DEFAULTS = {
     },
   },
   /** Hidden bars: how long the cursor rests at a screen edge before they come out. */
-  reveal: { dockDelayMs: 0, topbarDelayMs: 400, desktopsDelayMs: 600, hideDelayMs: 350, rightEdge: true, rightEdgeMs: 400 },
+  /** Bringing hidden bars out: the cursor must rest within `zonePx` physical
+   *  pixels of the screen edge (any display scaling; corners excluded, they are
+   *  for hot corners) for the delay, so a quick pass near a window's bottom or
+   *  top does nothing. */
+  reveal: { zonePx: 8, dockDelayMs: 150, topbarDelayMs: 150, desktopsDelayMs: 600, hideDelayMs: 350, rightEdge: true, rightEdgeMs: 400 },
   island: { width: 200, height: 32, expandedWidth: 440, expandedHeight: 156 },
   animations: { style: "spring" as "spring" | "smooth" | "snappy", speed: 1, reduceMotion: false },
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },

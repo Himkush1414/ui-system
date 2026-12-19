@@ -110,7 +110,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
       )}
 
       {net?.wifiPresent && wifiOn && (
-        <div className="max-h-[300px] overflow-y-auto px-[5px] pb-[4px] pt-[8px]">
+        <div className="uis-scroll max-h-[300px] overflow-y-auto px-[5px] pb-[4px] pt-[8px]">
           {nets === null && <div className={`px-[9px] py-[4px] text-[12px] ${sub(dark)}`}>Looking for networks…</div>}
           {nets?.length === 0 && <div className={`px-[9px] py-[4px] text-[12px] ${sub(dark)}`}>No networks found</div>}
           {nets?.map((n) => (
