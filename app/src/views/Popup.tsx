@@ -3,7 +3,7 @@
 // it closes when it loses focus, on Escape, or after an item runs.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ipc, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
+import { ipc, on, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
@@ -141,6 +141,9 @@ function menuFor(p: PopupOpen): Row[] {
         { label: "Open", action: { do: "launch", target: "shell:RecycleBinFolder" } },
       ];
     }
+    case "corner-sleep":
+      // Hot corner (corners.rs): sleep comes in a second unless the pointer leaves.
+      return [{ header: "Going to sleep", sub: "Move the pointer away to cancel" }];
     case "battery": {
       const b = p.data as PowerState;
       const left =
@@ -207,6 +210,8 @@ export default function Popup() {
     // The event carries the request; popup_take also clears it, and catches a
     // request sent before this view was listening.
     const un = onOwn<PopupOpen>("popup-open", () => ipc.popupTake().then(show));
+    // Taken away by the app (the hot corner's sleep note when the pointer leaves).
+    const dismiss = on<string>("popup-dismiss", (k) => openRef.current?.kind === k && close());
     ipc.popupTake().then(show);
     const blur = () => close();
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -223,6 +228,7 @@ export default function Popup() {
     document.documentElement.addEventListener("pointerleave", leave);
     document.documentElement.addEventListener("pointerenter", enter);
     return () => {
+      void dismiss.then((f) => f());
       un.then((f) => f());
       window.clearTimeout(leaveT);
       window.removeEventListener("blur", blur);

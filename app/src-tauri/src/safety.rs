@@ -72,8 +72,8 @@ fn notify() {
 /// Debug builds only, `--dev-dry-apply` at launch: every safety step runs
 /// (backup marked applied, logon safety net armed, watchdog supervising) but
 /// the taskbar is never touched, so the exit paths can be tested while
-/// Windows stays exactly as it is.
-fn dry_apply() -> bool {
+/// Windows stays exactly as it is. Hot corners then only log their action.
+pub(crate) fn dry_apply() -> bool {
     cfg!(debug_assertions) && std::env::args().any(|a| a == "--dev-dry-apply")
 }
 

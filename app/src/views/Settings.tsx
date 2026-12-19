@@ -11,10 +11,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
-import { a11yGlassPage, applyCssVars, useLive, type Live, type Settings as S, type StatusItem } from "../lib/settings";
+import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
-type Page = "general" | "packs" | "dock" | "topbar" | "topright" | "appearance" | "motion" | "about";
+type Page = "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
   { id: "general", label: "General", color: "#8E8E93", glyph: <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-3 1 2h-2l1-2Zm0 13-1-2h2l-1 2ZM3.5 10l2-1v2l-2-1Zm13 0-2 1V9l2 1Z" /> },
@@ -22,6 +22,7 @@ const PAGES: { id: Page; label: string; color: string; glyph: ReactNode }[] = [
   { id: "dock", label: "Dock", color: "#0A84FF", glyph: <path d="M3 12.5h14a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1Zm2-6h3v4H5zm4.5 0h3v4h-3zm4.5 0h3v4h-3z" /> },
   { id: "topbar", label: "Top Bar", color: "#30D158", glyph: <path d="M2 4h16v3H2zm2 6h12v1.5H4zm0 3.5h8V15H4z" /> },
   { id: "topright", label: "Top Right", color: "#5E5CE6", glyph: <path d="M3 4h14v2.5H3zM10.5 8.5h6.5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z" /> },
+  { id: "corners", label: "Hot Corners", color: "#FF6B3D", glyph: <path d="M3 3h5v2H5v3H3V3Zm14 0v5h-2V5h-3V3h5ZM3 17v-5h2v3h3v2H3Zm14 0h-5v-2h3v-3h2v5Z" /> },
   { id: "appearance", label: "Appearance", color: "#FF9F0A", glyph: <path d="M10 3a7 7 0 1 0 0 14V3Z" /> },
   { id: "motion", label: "Animations", color: "#FF375F", glyph: <path d="M3 14c3 0 3-8 7-8s4 8 7 8v2c-4 0-4-8-7-8s-3 8-7 8v-2Z" /> },
   { id: "about", label: "About", color: "#64D2FF", glyph: <path d="M9 9h2v6H9zm0-4h2v2H9z" /> },
@@ -37,6 +38,7 @@ const KEYWORDS: Record<Page, string> = {
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
+  corners: "hot corners corner screen action start lock sleep desktop overview task view notification controls strip delay",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
   motion: "animations speed motion reduce",
   about: "version uninstall about logo",
@@ -224,6 +226,7 @@ export default function Settings() {
             {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
+            {page === "corners" && <CornersPage s={live.settings} t={t} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
           </div>
@@ -677,6 +680,70 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
       <p className="mt-[10px] px-[4px] text-[11.5px] leading-[1.4]" style={{ color: t.secondary }}>
         These change only UI System. Windows' own theme, contrast and transparency stay as you set them in Windows.
       </p>
+    </>
+  );
+}
+
+const CORNER_ACTIONS: [HotCorner, string][] = [
+  ["none", "Nothing"],
+  ["start", "Start menu"],
+  ["task-view", "Window overview"],
+  ["desktop", "Show desktop"],
+  ["notifications", "Notification Centre"],
+  ["controls", "Controls"],
+  ["strip", "Desktops strip"],
+  ["lock", "Lock screen"],
+  ["sleep", "Sleep (asks first)"],
+];
+
+/** A corner's action: a pop-up button, like macOS's Hot Corners sheet. */
+function CornerPick({ value, onChange, t, align }: { value: HotCorner; onChange: (v: HotCorner) => void; t: Theme; align: "left" | "right" }) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as HotCorner)}
+      className="h-[26px] w-[176px] rounded-[7px] px-[8px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+      style={{ background: t.field, color: t.text, boxShadow: `inset 0 0 0 1px ${t.divider}`, textAlign: align === "right" ? "right" : "left" }}
+    >
+      {CORNER_ACTIONS.map(([v, label]) => (
+        <option key={v} value={v} style={{ color: "#111" }}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function CornersPage({ s, t }: { s: S; t: Theme }) {
+  const c = s.hotCorners;
+  const set = (k: string, v: unknown) => setOverride(["hotCorners", k], v);
+  return (
+    <>
+      <Header title="Hot Corners" t={t}>
+        Rest the pointer in a corner of the screen to start an action.
+      </Header>
+      <Card t={t}>
+        {/* The four menus sit at the corners of a small screen, as in macOS. */}
+        <div className="grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_auto] gap-x-[12px] px-[16px] py-[16px]">
+          <div className="self-start justify-self-end"><CornerPick value={c.tl} onChange={(v) => set("tl", v)} t={t} align="right" /></div>
+          <div className="relative row-span-2 h-[112px] w-[180px] overflow-hidden rounded-[10px]" style={{ background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 1px ${t.divider}, 0 2px 8px rgba(0,0,0,.25)` }}>
+            <div className="absolute inset-x-0 top-0 h-[8px] bg-white/45" />
+            <div className="absolute bottom-[6px] left-1/2 h-[12px] w-[84px] -translate-x-1/2 rounded-[4px] bg-white/45" />
+            {(["tl", "tr", "bl", "br"] as const).map((k) => (
+              <div key={k} className={`absolute h-[10px] w-[10px] ${k[0] === "t" ? "top-[2px]" : "bottom-[2px]"} ${k[1] === "l" ? "left-[2px]" : "right-[2px]"} rounded-full`} style={{ background: c[k] === "none" ? "transparent" : "#fff", boxShadow: c[k] === "none" ? "none" : "0 0 6px rgba(255,255,255,.9)" }} />
+            ))}
+          </div>
+          <div className="self-start"><CornerPick value={c.tr} onChange={(v) => set("tr", v)} t={t} align="left" /></div>
+          <div className="self-end justify-self-end"><CornerPick value={c.bl} onChange={(v) => set("bl", v)} t={t} align="right" /></div>
+          <div className="self-end"><CornerPick value={c.br} onChange={(v) => set("br", v)} t={t} align="left" /></div>
+        </div>
+      </Card>
+      <Card t={t}>
+        <Row label="Rest time" hint={`${(c.delayMs / 1000).toFixed(2)} s in the corner. Sleep waits one more second and shows how to cancel.`} t={t}>
+          <Slider t={t} min={200} max={1500} step={50} value={c.delayMs} onChange={(v) => set("delayMs", v)} ends={["Short", "Long"]} />
+        </Row>
+        <Row label="When corners stay quiet" hint="While a mouse button is held (dragging or selecting), while a full-screen app or game runs, and where two screens meet. Each corner acts once per visit." t={t} />
+      </Card>
     </>
   );
 }

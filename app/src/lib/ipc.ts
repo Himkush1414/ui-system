@@ -115,6 +115,8 @@ export const ipc = {
   popupTake: () => invoke<PopupOpen | null>("popup_take"),
   popupShow: (x: number, y: number, w: number, h: number, dark: boolean, activate = true) => invoke("popup_show", { x, y, w, h, dark, activate }),
   popupClose: (kind: string, opener: string) => invoke("popup_close", { kind, opener }),
+  /** This monitor's hot corners (from its top bar); null stops them. */
+  cornersSet: (corners: { tl: string; tr: string; bl: string; br: string; delayMs: number } | null) => invoke("corners_set", { corners }).catch(() => {}),
   packAsset: (id: string, asset: string) => invoke<string>("theme_asset", { id, asset }),
 };
 
