@@ -6,12 +6,12 @@
   Debug builds only; UI System runs with --dev-dry-apply, so the taskbar is never
   touched and hot corners only write what they would do to the log (nothing
   really sleeps, locks or opens). Default corners: top right Start, bottom left
-  Sleep (asks first), bottom right the window overview, top left nothing.
+  Sleep (asks first), bottom right the window overview, top left the screen saver.
   The cursor (SetCursorPos only, no clicks):
     1. top right 0.2 s, away (a pass)            -> nothing
     2. 6 px from the top-right corner, 0.8 s     -> nothing (an edge, not the corner)
     3. top right 0.8 s                           -> "hot corner tr: start"
-    4. top left 0.8 s                            -> nothing (set to Nothing)
+    4. top left 0.8 s                            -> "hot corner tl: screensaver"
     5. bottom left 0.8 s, then away              -> sleep note shown, then cancelled
     6. bottom right 0.8 s                        -> "hot corner br: overview"
     7. bottom left 1.9 s                         -> "hot corner bl: sleep" (after the note)
@@ -70,7 +70,7 @@ try {
   Mark; At ($W - 1) 0 800; At $cx $cy 300
   $l = @(NewLines); Check "3. top right rest: Start (dry run)" ($l.Count -eq 1 -and $l[0] -match 'hot corner tr: start \(dry run')
   Mark; At 0 0 800; At $cx $cy 200
-  Check "4. top left (Nothing): nothing" ((NewLines).Count -eq 0)
+  $l = @(NewLines); Check "4. top left rest: screen saver (dry run)" ($l.Count -eq 1 -and $l[0] -match 'hot corner tl: screensaver \(dry run')
   Mark; At 0 ($H - 1) 800; At $cx $cy 300
   $l = @(NewLines); Check "5. bottom left 0.8 s then away: sleep cancelled, not done" ($l.Count -eq 1 -and $l[0] -match 'sleep cancelled')
   Mark; At ($W - 1) ($H - 1) 800; At $cx $cy 300

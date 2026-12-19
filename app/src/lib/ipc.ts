@@ -121,8 +121,9 @@ export const ipc = {
   overviewTake: () => invoke<{ hwnd: number; rect: [number, number, number, number] }[] | null>("overview_take"),
   overviewShow: (items: OvItem[], omega: number) => invoke("overview_show", { items, omega }),
   overviewClose: (items: OvItem[], omega: number, activate: number | null) => invoke("overview_close", { items, omega, activate }),
+  saverActive: () => invoke<boolean>("saver_active"),
   /** This monitor's hot corners (from its top bar); null stops them. */
-  cornersSet: (corners: { tl: string; tr: string; bl: string; br: string; delayMs: number } | null) => invoke("corners_set", { corners }).catch(() => {}),
+  cornersSet: (corners: { tl: string; tr: string; bl: string; br: string; delayMs: number; lockSaver: boolean } | null) => invoke("corners_set", { corners }).catch(() => {}),
   packAsset: (id: string, asset: string) => invoke<string>("theme_asset", { id, asset }),
 };
 

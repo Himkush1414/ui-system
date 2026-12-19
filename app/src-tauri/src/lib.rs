@@ -7,6 +7,7 @@ pub mod config;
 pub mod confirm;
 pub mod corners;
 pub mod overview;
+pub mod saver;
 pub mod dockcover;
 pub mod edges;
 pub mod profiles;
@@ -127,6 +128,16 @@ pub fn run() {
                 uis_restore::log::line("app", &format!("grab: dry run {}", if on { "on" } else { "off" }));
                 return;
             }
+            // Debug builds only: the screen saver (`close` ends it as input would).
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-saver") {
+                if args.get(i + 1).is_some_and(|v| v == "close") {
+                    saver::close(app, true);
+                } else {
+                    saver::open(app, true);
+                }
+                return;
+            }
             // Debug builds only: open the window overview on the first monitor.
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-overview") {
@@ -243,6 +254,7 @@ pub fn run() {
             overview::overview_take,
             overview::overview_show,
             overview::overview_close,
+            saver::saver_active,
             profiles::window_profiles,
             system::brightness::brightness_get,
             system::brightness::brightness_set,
