@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
-import { ipc, on, type PackInfo, type SafetyState } from "../lib/ipc";
+import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { applyCssVars, useLive, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
@@ -83,6 +83,12 @@ export default function Settings() {
   const live = useLive();
   const safety = useSafety();
   const [page, setPage] = useState<Page>("general");
+  // `--dev-page <id>` (sent only by debug builds): open a page without
+  // clicking, for screenshots.
+  useEffect(() => {
+    const un = on<string>("dev-page", (id) => PAGES.some((p) => p.id === id) && setPage(id as Page));
+    return () => void un.then((f) => f());
+  }, []);
   const [query, setQuery] = useState("");
   const frame = useRef<HTMLDivElement>(null);
   const [maxed, setMaxed] = useState(false);
@@ -176,7 +182,7 @@ export default function Settings() {
             style={{ color: t.text }}
           />
         </label>
-        <nav className="flex min-h-0 flex-col gap-[2px] overflow-y-auto">
+        <nav className="uis-scroll flex min-h-0 flex-col gap-[2px] overflow-y-auto">
           {pages.length === 0 && (
             <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
               No results
@@ -207,7 +213,7 @@ export default function Settings() {
       {/* Content */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="h-[44px] shrink-0" data-tauri-drag-region />
-        <div className="min-h-0 flex-1 overflow-y-auto px-[28px] pb-[28px]" style={{ scrollbarWidth: "thin" }}>
+        <div className="uis-scroll min-h-0 flex-1 overflow-y-auto px-[28px] pb-[28px]">
           <PowerCard safety={safety} t={t} />
           <div className="mt-[22px]">
             {page === "general" && <GeneralPage live={live} t={t} />}
@@ -333,6 +339,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           <Toggle value={g.hideTaskbar !== false} onChange={(v) => setGeneral("hideTaskbar", v)} />
         </Row>
       </Card>
+      <Shortcuts t={t} />
       <Card t={t}>
         <Row label="Emergency restore" hint="Works from anywhere, even if UI System stops responding." t={t}>
           <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
@@ -340,6 +347,33 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           </kbd>
         </Row>
       </Card>
+    </>
+  );
+}
+
+/** Ways to reach these Settings and the switch while Windows' taskbar is
+ *  hidden: Start menu and desktop shortcuts (the dock, top bar and tray icon
+ *  have their own). Only shortcuts that point at UI System are ever removed. */
+function Shortcuts({ t }: { t: Theme }) {
+  const [st, setSt] = useState<ShortcutState | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => void ipc.shortcutsState().then(setSt), []);
+  const set = (place: "startMenu" | "desktop", v: boolean) =>
+    ipc.shortcutsSet(place, v).then((s) => (setSt(s), setErr("")), (e) => setErr(String(e)));
+  if (!st) return null;
+  return (
+    <>
+      <SectionTitle t={t}>Opening UI System</SectionTitle>
+      <Card t={t}>
+        <Row label="In the Start menu" hint={st.startMenuForeign ? "Another \"UI System\" shortcut is there; it is left as is." : "Search \"UI System\" in Start to open these Settings."} t={t}>
+          <Toggle value={st.startMenu} onChange={(v) => set("startMenu", v)} />
+        </Row>
+        <Row label="On the desktop" hint={st.desktopForeign ? "Another \"UI System\" shortcut is there; it is left as is." : "If Windows hides your desktop icons, it is there but not shown."} t={t}>
+          <Toggle value={st.desktop} onChange={(v) => set("desktop", v)} />
+        </Row>
+        <Row label="Also always here" hint="The UI System icon in the dock and in the top bar, and in the notification area. Windows does not let apps pin themselves to its taskbar." t={t} />
+      </Card>
+      {err && <p className="mt-[6px] px-[4px] text-[11.5px]" style={{ color: t.secondary }}>{err}</p>}
     </>
   );
 }
@@ -477,6 +511,9 @@ function DockPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Show dots under open apps" t={t}>
           <Toggle value={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
         </Row>
+        <Row label="Show UI System in the Dock" hint="Click for these Settings; right-click to turn UI System off." t={t}>
+          <Toggle value={d.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
+        </Row>
         <Row label="Show the Recycle Bin" t={t}>
           <Toggle value={d.showTrash} onChange={(v) => set(["showTrash"], v)} />
         </Row>
@@ -506,6 +543,9 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
             onChange={(v) => set(["mode"], v)}
           />
         </Row>
+        <Row label="Show the UI System icon" hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
+          <Toggle value={b.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
+        </Row>
         <Row label="Show the active app's name" t={t} disabled={mode === "hidden"}>
           <Toggle value={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
         </Row>
@@ -519,13 +559,16 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Showing and hiding</SectionTitle>
       <Card t={t}>
-        <Row label="Show the top bar when the cursor rests at the top" hint={`After ${(s.reveal.topbarDelayMs / 1000).toFixed(2)} s. The top bar and the dock float over windows and slide away when one touches them.`} t={t} disabled={mode === "hidden"}>
-          <Slider t={t} min={0} max={1500} step={50} value={s.reveal.topbarDelayMs} onChange={(v) => setOverride(["reveal", "topbarDelayMs"], v)} ends={["Now", "1.5 s"]} />
+        <Row label="Reveal zone" hint={`${s.reveal.zonePx} px from the edge, at any scaling. Corners stay free.`} t={t}>
+          <Slider t={t} min={2} max={20} step={1} value={s.reveal.zonePx} onChange={(v) => setOverride(["reveal", "zonePx"], v)} ends={["2 px", "20 px"]} />
+        </Row>
+        <Row label="Top bar reveal delay" hint={`${(s.reveal.topbarDelayMs / 1000).toFixed(2)} s at the top edge.`} t={t} disabled={mode === "hidden"}>
+          <Slider t={t} min={0} max={1500} step={25} value={s.reveal.topbarDelayMs} onChange={(v) => setOverride(["reveal", "topbarDelayMs"], v)} ends={["Now", "1.5 s"]} />
         </Row>
         <Row label="Then drop the desktops strip from the top centre" hint={`${(s.reveal.desktopsDelayMs / 1000).toFixed(2)} s longer.`} t={t} disabled={mode !== "macbook"}>
           <Slider t={t} min={100} max={2000} step={50} value={s.reveal.desktopsDelayMs} onChange={(v) => setOverride(["reveal", "desktopsDelayMs"], v)} ends={["Soon", "2 s"]} />
         </Row>
-        <Row label="Show the dock when the cursor reaches its edge" hint={`After ${(s.reveal.dockDelayMs / 1000).toFixed(2)} s. The top bar comes out with it.`} t={t}>
+        <Row label="Dock reveal delay" hint={`${(s.reveal.dockDelayMs / 1000).toFixed(2)} s at its edge; the top bar comes with it.`} t={t}>
           <Slider t={t} min={0} max={1000} step={25} value={s.reveal.dockDelayMs} onChange={(v) => setOverride(["reveal", "dockDelayMs"], v)} ends={["Now", "1 s"]} />
         </Row>
         <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s.`} t={t}>

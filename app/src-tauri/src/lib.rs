@@ -15,6 +15,7 @@ pub mod icons;
 pub mod monitors;
 pub mod names;
 pub mod safety;
+pub mod shortcuts;
 pub mod popup;
 pub mod shell;
 pub mod system;
@@ -36,6 +37,12 @@ fn settings_open(app: tauri::AppHandle) {
 }
 
 pub fn run() {
+    // Command-line modes print to the console they were started from.
+    if std::env::args().any(|a| a == "--diagnose" || a == "--add-shortcuts") {
+        unsafe {
+            let _ = windows::Win32::System::Console::AttachConsole(windows::Win32::System::Console::ATTACH_PARENT_PROCESS);
+        }
+    }
     if std::env::args().any(|a| a == "--diagnose") {
         let mut d = tracker::diagnose();
         d["monitors"] = serde_json::to_value(monitors::list()).unwrap_or_default();
@@ -72,6 +79,14 @@ pub fn run() {
     if let Some(r) = uis_restore::recovery::recover_if_dirty("startup check (an earlier run did not restore)") {
         uis_restore::log::line("app", &format!("startup check restored: ok={} {:?}", r.ok(), r.errors));
     }
+    // Start menu and desktop shortcuts for this program (only where no file of
+    // that name exists); prints what it did. Nothing else starts.
+    if std::env::args().any(|a| a == "--add-shortcuts") {
+        for p in [shortcuts::Place::StartMenu, shortcuts::Place::Desktop] {
+            println!("{p:?}: {:?}", shortcuts::create(p));
+        }
+        return;
+    }
     let autostart = std::env::args().any(|a| a == "--autostart");
     if autostart && safety::is_suspended() {
         // Switched Off: stay off after a restart. Nothing starts, nothing changes.
@@ -106,6 +121,24 @@ pub fn run() {
                 let on = args.get(i + 1).map(|v| v == "on").unwrap_or(true);
                 grab::DRY_RUN.store(on, std::sync::atomic::Ordering::SeqCst);
                 uis_restore::log::line("app", &format!("grab: dry run {}", if on { "on" } else { "off" }));
+                return;
+            }
+            // Debug builds only: open Settings at a page (screenshots).
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-page") {
+                open_settings(app);
+                if let Some(id) = args.get(i + 1) {
+                    let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("settings"), "dev-page", id.clone());
+                }
+                return;
+            }
+            // Debug builds only: the bars ignore covering windows (screenshots
+            // over a test backdrop).
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-uncover") {
+                let on = args.get(i + 1).map(|v| v != "off").unwrap_or(true);
+                dockcover::dev_ignore(on);
+                appbar::dev_ignore_fullscreen(on);
                 return;
             }
             // Debug builds only: answer the "Keep UI System on?" dialog
@@ -174,6 +207,8 @@ pub fn run() {
             system::recycle::recycle_state,
             safety::safety_state,
             safety::uis_set_enabled,
+            shortcuts::shortcuts_state,
+            shortcuts::shortcuts_set,
             tracker::tracker_state,
             dockcover::dock_area,
             glass::glass_place,
@@ -218,6 +253,7 @@ pub fn run() {
             system::privacy::start();
             shell::ensure(app.handle());
             safety::start(app.handle().clone());
+            tray(app.handle());
             // Turning on always asks "Keep UI System on?": no answer in 15 s
             // turns it Off again (docs/SAFETY.md).
             if !safety::is_suspended() {
@@ -238,6 +274,37 @@ pub fn run() {
             tauri::RunEvent::Exit => safety::shutdown(),
             _ => {}
         });
+}
+
+/// UI System's icon in the notification area: left click opens Settings; its
+/// menu has Settings and the Off switch. Gone with the process.
+fn tray(app: &tauri::AppHandle) {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let build = || -> tauri::Result<()> {
+        let settings = MenuItem::with_id(app, "uis-settings", "UI System Settings…", true, None::<&str>)?;
+        let off = MenuItem::with_id(app, "uis-off", "Turn UI System Off", true, None::<&str>)?;
+        let menu = Menu::with_items(app, &[&settings, &PredefinedMenuItem::separator(app)?, &off])?;
+        let mut b = TrayIconBuilder::with_id("uis").tooltip("UI System").menu(&menu).show_menu_on_left_click(false);
+        if let Some(icon) = app.default_window_icon() {
+            b = b.icon(icon.clone());
+        }
+        b.on_menu_event(|app, e| match e.id().as_ref() {
+            "uis-settings" => open_settings(app),
+            "uis-off" => safety::turn_off(app, "tray menu"),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                open_settings(tray.app_handle());
+            }
+        })
+        .build(app)?;
+        Ok(())
+    };
+    if let Err(e) = build() {
+        uis_restore::log::line("app", &format!("tray icon: {e}"));
+    }
 }
 
 pub fn open_settings(app: &tauri::AppHandle) {

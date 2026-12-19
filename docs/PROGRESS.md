@@ -28,8 +28,39 @@ User observations (19 Dec, mid-session), checked in this order:
    enforced every 2 s while applied (hidden AND released; whichever Explorer undid is
    redone and logged). Real test `taskbar-space.ps1 -Quick -Heal`: PASS (Explorer's show
    and recompute both undone within 3 s). Real-taskbar time used today: ~113 s of 120.
-2. Ways to reach Settings and the switch with the taskbar hidden: next.
-3. Left click on a browser in the dock -> profile list (picture + short name only).
+2. Ways to reach Settings and the switch with the taskbar hidden: DONE. Start menu and
+   desktop shortcuts ("UI System.lnk", created only if missing, removed only if they
+   point at our exe; Settings > General > "Opening UI System"; `--add-shortcuts`), a
+   tray icon (left click: Settings; menu: Settings, Turn UI System Off), a UI System
+   icon in the dock (before the separator) and a power icon in the top bar (menu:
+   Settings, Turn UI System Off). Both bar icons can be hidden in Settings.
+3. Browser left click -> profile menu: DONE. With two or more windows in two or more
+   profiles, a left click on Chrome/Brave/Edge/Vivaldi/Opera shows one row per profile
+   (picture + short name, no titles; "(…)" parts and e-mails dropped); a click brings
+   that profile's window forward, again for its next window. Tested on screen with
+   made-up profiles only.
+   * Found on screen and fixed: every dock menu was limited to the room BELOW the
+     dock (~36 px) and showed one row with a scroll bar; now the room above it.
+4. Dock pops out too early (19 Dec, 2nd message): DONE. Reveal only within N physical
+   px of the edge (default 8, Settings > Top Bar > Reveal zone, 2-20), dwell 0.15 s
+   (both delay sliders), corners (max(16, 2N) px) left for hot corners, same for the
+   top bar and left/right docks; the dock stays out while the cursor is on it.
+   * Root cause of the stray pop-outs found by the new test: a slid-away dock never
+     sent its empty window region (the "unchanged" check compared against "", which IS
+     the empty region's key), so an invisible rectangle stayed clickable over the
+     windows below and pointer moves there brought the dock back. Fixed.
+   * `scripts\test\reveal.ps1` (dry, own covering window, moves only the cursor,
+     stops if the user moves the mouse): 6/6 PASS.
+5. Scroll bars (19 Dec, 3rd message): DONE. None anywhere (global CSS); lists still
+   scroll by wheel, touch, trackpad and keys; long lists fade softly at an edge with
+   more beyond it (`.uis-scroll`, CSS scroll timeline: no fade when it all fits).
+   Checked on screen: Settings pages, dock menus.
+Screen-test tooling (debug builds only): `scripts\test\stage.ps1` (busy backdrop with a
+drawn Notepad, raised once without focus), `scripts\test\shot.ps1`, `--dev-uncover on`
+(bars ignore covering windows and full-screen reports), `--dev-page <id>` (Settings
+page). The screenshot session only shoots when sampled points show the stage or UI
+System (never the user's windows). Debug builds are now GUI programs too: as console
+programs Windows Terminal opened a window for every launch.
 * Then phase 2 (PR #59 Light/Dark/Auto), 3 (research), 4 (build items), 5 (quality gate).
 
 ## Current round

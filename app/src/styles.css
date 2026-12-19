@@ -34,3 +34,27 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 .uis-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--uis-accent); }
 
+
+/* No scroll bars anywhere (DESIGN_SPEC §12): content still scrolls with the
+   wheel, touch, trackpad and keyboard. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* A long list fades softly at an edge that has more beyond it, instead of a
+   bar. Pure CSS: the element's own scroll position drives the two fade
+   lengths, so nothing fades when the content fits (the scroll timeline is
+   inactive then and both stay 0). */
+@property --uis-ft { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --uis-fb { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes uis-scroll-fade {
+  0% { --uis-ft: 0px; --uis-fb: var(--uis-fade, 22px); }
+  8% { --uis-ft: var(--uis-fade, 22px); }
+  92% { --uis-fb: var(--uis-fade, 22px); }
+  100% { --uis-ft: var(--uis-fade, 22px); --uis-fb: 0px; }
+}
+.uis-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--uis-ft), #000 calc(100% - var(--uis-fb)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--uis-ft), #000 calc(100% - var(--uis-fb)), transparent 100%);
+  animation: uis-scroll-fade linear both;
+  animation-timeline: scroll(self block);
+}

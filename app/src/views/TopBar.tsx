@@ -135,9 +135,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     // edge brings it out, and resting on at the top centre drops the strip (the
     // cursor resting there makes no pointer events, so this is watched natively).
     const [a, b] = centre();
-    ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs);
-    ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs);
-    ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs);
+    ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
+    ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs, false, "top", r.zonePx);
+    ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
   };
   const apply = () => {
     const hide = S.covered && S.holds.size === 0 && !S.stripOpen && !S.popupOpen;
@@ -277,7 +277,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   useEffect(() => {
     watchEdges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r.topbarDelayMs, r.desktopsDelayMs, r.dockDelayMs]);
+  }, [r.topbarDelayMs, r.desktopsDelayMs, r.dockDelayMs, r.zonePx]);
   useEffect(() => {
     apply();
     if (!S.popupOpen) maybeHide();
@@ -338,6 +338,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     ];
     // Over the bar: stay. Resting at the very top of its quiet middle: the strip.
     const move = (e: PointerEvent) => {
+      // Sliding away (or gone): only the edge zones bring it back.
+      if (S.hidden) return;
       clearTimeout(S.hideTimer);
       if (S.covered) S.holds.add("hover");
       const [a, b] = F.current.centre();
@@ -425,6 +427,15 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     </>
   );
 
+  // UI System's own menu (Settings, Off): reachable while Windows' taskbar is hidden.
+  const uis = t.showUiSystem ? (
+    <Item key="uis" pressed={popup.open === "uis"} label="UI System" onClick={(el) => popup.toggle("uis", el)}>
+      <svg width={15} height={15} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden>
+        <path d="M8 1.8v5.4" />
+        <path d="M4.6 3.9a5.4 5.4 0 1 0 6.8 0" />
+      </svg>
+    </Item>
+  ) : null;
   const right = items.map((it) => {
     switch (it) {
       case "tray":
@@ -525,13 +536,13 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           <div className="flex-1" />
           <div className="flex items-center">{left}</div>
           <div className="w-2" />
-          <div className="flex items-center">{right}</div>
+          <div className="flex items-center">{uis}{right}</div>
         </>
       ) : mode === "left" ? (
         <>
           <div className="flex items-center">{left}</div>
           <div className="w-2" />
-          <div className="flex items-center">{right}</div>
+          <div className="flex items-center">{uis}{right}</div>
           <div className="flex-1" />
         </>
       ) : (
@@ -541,7 +552,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           </div>
           <div className="flex-1" />
           <div className="flex items-center" ref={(el) => void (el && (rightStart.current = el.getBoundingClientRect().left))}>
-            {right}
+            {uis}{right}
           </div>
         </>
       )}
