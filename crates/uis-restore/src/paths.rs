@@ -22,6 +22,11 @@ pub fn backup_file() -> PathBuf {
     config_dir().join("backup.json")
 }
 
+/// Written by the app every 2 s; the watchdog treats a stalled one as a hang.
+pub fn heartbeat_file() -> PathBuf {
+    local_dir().join("heartbeat")
+}
+
 pub fn log_dir() -> PathBuf {
     local_dir().join("logs")
 }

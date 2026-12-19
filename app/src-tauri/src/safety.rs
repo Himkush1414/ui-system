@@ -4,6 +4,8 @@
 //! * Nothing is changed until the watchdog is running and has said it is ready.
 //!   No watchdog, no hiding.
 //! * Every setting is backed up (once, the original) before it is changed.
+//!   Hiding changes nothing persistent: the taskbar window is hidden and its
+//!   space released for this session only (`SPI_SETWORKAREA`, not saved).
 //! * If the watchdog dies, the taskbar comes back at once, then a new watchdog
 //!   is started and only after it is ready is the taskbar hidden again.
 //! * Ctrl+Alt+Shift+R (owned by the watchdog) signals `App.Quit`; the app then
@@ -67,6 +69,14 @@ fn notify() {
     }
 }
 
+/// Debug builds only, `--dev-dry-apply` at launch: every safety step runs
+/// (backup marked applied, logon safety net armed, watchdog supervising) but
+/// the taskbar is never touched, so the exit paths can be tested while
+/// Windows stays exactly as it is.
+fn dry_apply() -> bool {
+    cfg!(debug_assertions) && std::env::args().any(|a| a == "--dev-dry-apply")
+}
+
 /// Hide the taskbar (backing up first). Only with a ready watchdog.
 fn apply() {
     let _g = LOCK.lock().unwrap();
@@ -74,17 +84,31 @@ fn apply() {
         return;
     }
     let pid = std::process::id();
-    if let Err(e) = uis_restore::mark_applied(pid) {
+    // The logon safety net runs the watchdog: without it nothing is applied.
+    let Some(watchdog) = watchdog_exe() else {
+        log::line("app", "watchdog missing: not hiding the taskbar");
+        return;
+    };
+    if let Err(e) = uis_restore::mark_applied(pid, &watchdog) {
         log::line("app", &format!("backup failed, not hiding the taskbar: {e}"));
         return;
     }
-    if let Err(e) = taskbar::set_autohide(true) {
-        log::line("app", &format!("auto-hide failed: {e}"));
+    if dry_apply() {
+        APPLIED.store(true, Ordering::SeqCst);
+        log::line("app", "applied (dry run: the taskbar is not touched)");
+        drop(_g);
+        notify();
+        return;
     }
-    taskbar::hide_all();
-    APPLIED.store(true, Ordering::SeqCst);
+    // Hide the taskbar, then give its space to windows. Both are runtime only:
+    // the persistent auto-hide setting is never changed.
+    // Keep-hidden goes first, so a recompute by Explorer during the release
+    // is already caught and released again.
     crate::hub::keep_taskbar_hidden(true);
-    log::line("app", "applied: taskbar hidden");
+    taskbar::hide_all();
+    let n = taskbar::release_work_areas();
+    APPLIED.store(true, Ordering::SeqCst);
+    log::line("app", &format!("applied: taskbar hidden, space released on {n} monitor(s)"));
     drop(_g);
     notify();
 }
@@ -220,12 +244,14 @@ pub fn turn_off(app: &AppHandle, reason: &str) {
 }
 
 /// On: the last UI pack and settings come back (they stay in config.json).
+/// Then "Keep UI System on?": no answer within 15 s turns it Off again.
 pub fn turn_on(app: &AppHandle) {
     let _ = std::fs::remove_file(suspended_marker());
     crate::shell::ensure(app);
     sync(app);
     log::line("app", "switched on");
     notify();
+    crate::confirm::ask_to_keep(app, "switched on");
 }
 
 /// The big switch in Settings.
@@ -245,6 +271,22 @@ pub async fn uis_set_enabled(app: AppHandle, on: bool) -> SafetyState {
 #[tauri::command]
 pub fn safety_state() -> SafetyState {
     state()
+}
+
+/// Sign-out, shutdown or restart (WM_ENDSESSION, on the hub thread): give
+/// Windows back at once, without waiting for Explorer to settle; the process
+/// may be ended right after. No lock: the main thread may be busy, and the
+/// backup file has its own cross-process lock. The watchdog does the same, and
+/// the logon safety net stays armed unless the restore fully succeeded.
+pub fn end_session() {
+    crate::hub::keep_taskbar_hidden(false);
+    let was = APPLIED.swap(false, Ordering::SeqCst);
+    if was || backup::load().applied {
+        let r = uis_restore::restore_all_quick("sign-out or shutdown (app)");
+        log::line("app", &format!("session ending: restored ok={} {:?}", r.ok(), r.errors));
+    } else {
+        log::line("app", "session ending: nothing applied");
+    }
 }
 
 /// Process exit: restore synchronously.

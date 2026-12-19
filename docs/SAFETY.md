@@ -5,9 +5,11 @@ Windows must always come back exactly as it was. This file is the rulebook.
 ## What UI System changes
 | Change | Kind | Restored by |
 |---|---|---|
-| Taskbar auto-hide (`StuckRects3`) | persistent | `restore_all` puts back the pinned original |
 | Taskbar windows hidden (`SW_HIDE`) | runtime only | `restore_all`; Explorer also forgets it at sign-out and reboot |
+| Taskbar space released (`SPI_SETWORKAREA`, not saved, no broadcast; maximized windows re-fitted) | runtime only | `restore_all` reserves it again and re-fits maximized windows; Explorer recomputes it at sign-in |
+| Taskbar auto-hide (`StuckRects3`) | **no longer changed** (it was until Dec 2026) | `restore_all` still puts back the pinned original if it differs |
 | Top-bar strip reserved (AppBar) | runtime only | removed on exit; Explorer drops it with the window |
+| `HKCU\...\RunOnce\UISystemRecovery` (logon safety net) | ours, only while applied | every successful restore; Windows deletes it when it runs |
 | `HKCU\...\Run\UISystem` (Start with Windows) | persistent, ours | Settings switch; uninstaller |
 
 Wallpaper, desktop icons, theme and cursor are only read, never written.
@@ -25,7 +27,8 @@ overwritten, and the uninstaller never touches this folder. Original auto-hide:
 Read-only. It passes only if: no UI System process is running, the taskbar is
 visible, auto-hide (live and registry) equals the original, every work area is
 the monitor minus the taskbar, desktop icons are shown or hidden as originally
-with the same count, and the backup is not marked applied. The last line is
+with the same count, the backup is not marked applied, and the logon safety net
+is not left armed. The last line is
 `Windows state: normal` only when every check passed. Run it at the start and
 end of every session, and after every test burst.
 
@@ -35,10 +38,14 @@ end of every session, and after every test burst.
 | Off switch, quit, Ctrl+Alt+Shift+R | restore via `restore_all` (done) |
 | Crash / kill of the app | watchdog restores (done) |
 | Kill of the watchdog | app restores, starts a new watchdog (done) |
-| Hang | heartbeat file + watchdog: **in progress** (branch `wip/safety-exit-paths`) |
-| Sign-out / shutdown / reboot | `WM_ENDSESSION` restore: **in progress**; hiding is forgotten anyway, auto-hide is not |
-| Power loss | startup check + self-deleting RunOnce recovery: **in progress** |
-| Turning on | "Keep UI System on? Reverting in 15 s": **in progress** |
+| Hang | the app writes a heartbeat every 2 s; 10 stale checks (20 s) while applied: the watchdog ends the app, restores, leaves UI System Off (done) |
+| Sign-out / shutdown / reboot | `WM_ENDSESSION` in the app's hub and in the watchdog: quick restore (done); nothing persistent is left anyway |
+| Power loss | `RunOnce` safety net runs `ui-system-watchdog --recover-if-dirty` at the next logon, and every app start checks too, even while Off (done) |
+| Turning on | "Keep UI System on? Reverting in 15 s" (native dialog on its own thread): only Keep keeps it; timeout, Revert, Esc, close or a failed dialog turn it Off (done) |
+
+Tests: `scripts\test\exit-paths.ps1 -Burst <name>` (debug builds; `--dev-dry-apply` runs
+every safety step without touching the taskbar) and `scripts\test\taskbar-space.ps1`
+(the real test: needs the user's go-ahead).
 
 ## Testing rules
 * Bursts of at most 2 minutes. Afterwards turn UI System fully off and run the safety check.

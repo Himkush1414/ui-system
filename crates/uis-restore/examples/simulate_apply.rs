@@ -8,7 +8,8 @@ use uis_restore::taskbar;
 
 fn main() {
     let pid: u32 = std::env::args().nth(1).and_then(|s| s.parse().ok()).expect("usage: simulate_apply <pid>");
-    uis_restore::mark_applied(pid).expect("backup");
+    let watchdog = std::env::current_exe().expect("exe").parent().and_then(|p| p.parent()).expect("dir").join("ui-system-watchdog.exe");
+    uis_restore::mark_applied(pid, &watchdog).expect("backup");
     taskbar::set_autohide(true).expect("autohide");
     let n = taskbar::hide_all();
     println!("applied for pid {pid}: hid {n} taskbar window(s); visible now = {}", taskbar::is_visible());

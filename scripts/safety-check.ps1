@@ -16,6 +16,7 @@
     5. desktop icons: shown or hidden as originally, the original set present,
        and (with -Start earlier in the session) the same count and positions
     6. UI System's backup is not marked "applied" (nothing left to restore)
+    7. the logon safety net (RunOnce UISystemRecovery) is not left armed
   Exit code = number of failures. Last line: "Windows state: normal" only if
   every check passed.
 #>
@@ -203,6 +204,11 @@ if (Test-Path $bk) {
   $applied = $false; try { $applied = [bool]($raw | ConvertFrom-Json).applied } catch { $applied = $true }
   Check 'nothing left to restore' (-not $applied) "backup applied=$applied"
 }
+
+# The logon safety net (a RunOnce value UI System writes only while its changes
+# are applied) must be gone once Windows is back to normal.
+$ro = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -ErrorAction SilentlyContinue).UISystemRecovery
+Check 'logon safety net not left armed' ($null -eq $ro) $(if ($ro) { "RunOnce UISystemRecovery=$ro" } else { '' })
 
 if ($Start) {
   New-Item -ItemType Directory -Force -Path (Split-Path $SessionIcons) | Out-Null
