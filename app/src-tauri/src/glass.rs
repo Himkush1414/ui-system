@@ -565,8 +565,8 @@ pub struct Track {
     h: f64,
     /// 1 while hovered, 0 to settle back.
     target: f64,
-    enter_ms: f64,
-    exit_ms: f64,
+    /// Spring rate, 1/s (Dock.tsx `SPRING_W` x animation speed).
+    omega: f64,
     /// Where the pointer was when it left (the page keeps that spot while settling).
     pointer: Option<f64>,
 }
@@ -576,6 +576,8 @@ struct Tracking {
     hwnd: isize,
     scale: f64,
     from: f64,
+    /// Velocity when the spring was last (re)started, per second.
+    vel: f64,
     amount: f64,
     since: std::time::Instant,
     pointer: f64,
@@ -584,11 +586,16 @@ struct Tracking {
 static TRACKS: Mutex<Vec<Tracking>> = Mutex::new(Vec::new());
 static TRACKER_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn ease_out(t: f64) -> f64 {
-    1.0 - (1.0 - t).powi(3)
+/// The page's spring (Dock.tsx `spring`): position and velocity `t` s after a
+/// (re)start from `from` with velocity `v0`, critically damped at rate `w`.
+fn spring(from: f64, v0: f64, target: f64, t: f64, w: f64) -> (f64, f64) {
+    let c1 = from - target;
+    let c2 = v0 + w * c1;
+    let e = (-w * t).exp();
+    (target + (c1 + c2 * t) * e, (c2 - w * (c1 + c2 * t)) * e)
 }
-fn ease_in_out(t: f64) -> f64 {
-    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
+fn spring_done(x: f64, v: f64, target: f64) -> bool {
+    (x - target).abs() < 1e-3 && v.abs() < 0.05
 }
 
 /// Glass ends for the pointer at `p` with magnification `a` = (M - 1) · amount.
@@ -630,10 +637,9 @@ fn tracker_loop() {
         {
             let mut all = TRACKS.lock().unwrap();
             for tr in all.iter_mut() {
-                let dur = if tr.t.target > tr.from { tr.t.enter_ms } else { tr.t.exit_ms }.max(1.0);
-                let k = (tr.since.elapsed().as_secs_f64() * 1000.0 / dur).clamp(0.0, 1.0);
-                let e = if tr.t.target > tr.from { ease_out(k) } else { ease_in_out(k) };
-                tr.amount = tr.from + (tr.t.target - tr.from) * e;
+                let (x, v) = spring(tr.from, tr.vel, tr.t.target, tr.since.elapsed().as_secs_f64(), tr.t.omega.max(1.0));
+                let done = spring_done(x, v, tr.t.target);
+                tr.amount = if done { tr.t.target } else { x.clamp(0.0, 1.0) };
                 if tr.t.target > 0.0 {
                     if let Some(p) = cursor_main(tr) {
                         tr.pointer = p;
@@ -648,7 +654,7 @@ fn tracker_loop() {
                     _ => (t.w - t.margin - t.dock_h, s, t.dock_h, e - s),
                 };
                 let sc = tr.scale;
-                let settled = k >= 1.0 && t.target == 0.0;
+                let settled = done && t.target == 0.0;
                 // At rest, whole physical pixels (crisp edges).
                 let f = |v: f64| if settled { (v * sc).round() as f32 } else { (v * sc) as f32 };
                 let (hw, r) = (tr.hwnd, (t.radius * sc) as f32);
@@ -687,7 +693,10 @@ pub async fn glass_track(window: tauri::WebviewWindow, track: Option<Track>) -> 
     let now = std::time::Instant::now();
     if let Some(tr) = all.iter_mut().find(|tr| tr.hwnd == hwnd) {
         if tr.t.target != t.target {
-            tr.from = tr.amount;
+            // Restart from where the spring is, with its velocity.
+            let (x, v) = spring(tr.from, tr.vel, tr.t.target, tr.since.elapsed().as_secs_f64(), tr.t.omega.max(1.0));
+            tr.from = x.clamp(0.0, 1.0);
+            tr.vel = if spring_done(x, v, tr.t.target) { 0.0 } else { v };
             tr.since = now;
         }
         if let Some(p) = t.pointer {
@@ -700,10 +709,37 @@ pub async fn glass_track(window: tauri::WebviewWindow, track: Option<Track>) -> 
             return Ok(()); // nothing magnified: nothing to settle
         }
         let pointer = t.pointer.unwrap_or(t.rest_start);
-        all.push(Tracking { t, hwnd, scale, from: 0.0, amount: 0.0, since: now, pointer });
+        all.push(Tracking { t, hwnd, scale, from: 0.0, vel: 0.0, amount: 0.0, since: now, pointer });
     }
     if !TRACKER_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
         std::thread::Builder::new().name("glass-track".into()).spawn(tracker_loop).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod spring_tests {
+    use super::*;
+    #[test]
+    fn spring_settles_without_overshoot() {
+        let w = 42.0;
+        let mut last = 0.0;
+        for i in 0..=30 {
+            let (x, _) = spring(0.0, 0.0, 1.0, i as f64 / 60.0, w);
+            assert!(x >= last - 1e-12 && x <= 1.0, "monotone, no overshoot");
+            last = x;
+        }
+        // The video: about 58 % of the way at 50 ms, 75 % at 67 ms.
+        assert!((spring(0.0, 0.0, 1.0, 0.050, w).0 - 0.62).abs() < 0.06);
+        assert!((spring(0.0, 0.0, 1.0, 0.067, w).0 - 0.77).abs() < 0.06);
+        let (x, v) = spring(0.0, 0.0, 1.0, 0.3, w);
+        assert!(spring_done(x, v, 1.0));
+    }
+    #[test]
+    fn retarget_keeps_velocity_continuous() {
+        let w = 42.0;
+        let (x, v) = spring(0.0, 0.0, 1.0, 0.04, w);
+        let (x2, v2) = spring(x, v, 0.0, 0.0, w);
+        assert!((x2 - x).abs() < 1e-12 && (v2 - v).abs() < 1e-9);
+    }
 }

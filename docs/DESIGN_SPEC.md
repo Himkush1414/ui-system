@@ -560,10 +560,13 @@ clean frames); grow/shrink timing stays as in 1.5 (110 ms, frame-counted).
   duration"): smooth = 0.5 s, bounce 0; snappy = 0.5 s, bounce 0.15; bouncy = 0.5 s,
   bounce 0.3. The legacy `.spring()` default is response 0.55, damping fraction 0.825
   (tutorial source, not Apple's page).
-* Use in UI System: magnification grow/shrink = smooth, 0.25 s perceived (the video's
-  110 ms ramp is the visible part of a critically damped spring); popups and panels
-  opening = snappy 0.3 s; the dock's launch bounce stays the measured 700 ms period.
-  **estimated** (judgement, to be compared on screen with the video).
+* Use in UI System: magnification grows and shrinks on a critically damped spring,
+  `x(t) = target + (c1 + c2 t) e^(-w t)`, **w = 42 /s** (duration 2 pi / w = 0.15 s):
+  **verified (fitted)** against the frame-counted grow in §1.5 (62 % at 50 ms, 77 % at
+  67 ms; the video: 58 % and 75 %). The velocity carries over when the target flips
+  (leave and re-enter: no jump). The page and the native glass tracker run the same
+  formula (Dock.tsx `spring`, glass.rs `spring`, unit-tested). Popups and panels:
+  snappy 0.3 s, **estimated**; the launch bounce stays the measured 700 ms period.
 
 ### 13.3 Dock and menu bar sizes
 * **verified** (Apple MDM Dock payload reference): `tilesize` default 64, `largesize`

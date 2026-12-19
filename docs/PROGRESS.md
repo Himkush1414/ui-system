@@ -69,8 +69,16 @@ programs Windows Terminal opened a window for every launch.
   with sources, each marked verified or estimated. Apple's HIG pages render in the
   browser and could not be read by the fetcher (no image search was needed: the
   numbers came from text pages and the video).
-* Next: phase 4 item 1 (dock magnification: spring grow/shrink, constant thickness,
-  end icons never stuck or clipped), then glass, D-H + scaling, Settings; phase 5.
+* Phase 4 item 1, dock magnification: DONE. Grow/shrink on a critically damped
+  spring (w = 42 /s, fitted to the video) in the page and the native glass tracker
+  alike, velocity kept when leaving and re-entering; default range 1.7 (§13.1).
+  `scripts\test\magnify.ps1` (dry, over the backdrop, cursor only): sweep 541 frames,
+  median 16.70 ms, worst 16.8 ms, 0 slow; both end icons magnify fully with their
+  tooltips, nothing clipped, thickness constant; after leaving the region and the
+  picture are back to rest exactly (difference 0.0). The `--dev-frames` timing now
+  works in `tauri build --debug` builds (it was gated on Vite's dev mode).
+* Next: phase 4 item 2 (glass across dock, top bar, popups, Settings; Light/Dark;
+  the transparent top bar's Light legibility), then D-H + scaling, Settings; phase 5.
 
 ## Current round
 

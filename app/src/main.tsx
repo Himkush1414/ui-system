@@ -25,10 +25,12 @@ window.addEventListener("contextmenu", (e) => {
   if (!t?.closest("input, textarea, [contenteditable=true]")) e.preventDefault();
 });
 
-// Debug builds: `--dev-frames <ms>` makes every view time its frames (motion
-// quality check) and log a summary: median interval (= refresh), 95th
-// percentile, worst, and frames that took over 1.5 refreshes (visible stutter).
-if (import.meta.env.DEV) {
+// `--dev-frames <ms>` (sent only by debug builds of the app) makes every view
+// time its frames (motion quality check) and log a summary: median interval
+// (= refresh), 95th percentile, worst, and frames that took over 1.5 refreshes
+// (visible stutter). Listened for in every build: `tauri build --debug` serves
+// a production page, where import.meta.env.DEV is false.
+{
   void import("./lib/ipc").then(({ ipc, on }) =>
     on<number>("dev-frames", (ms) => {
       const t: number[] = [];
