@@ -162,7 +162,25 @@ programs Windows Terminal opened a window for every launch.
     Focus / keyboard brightness (no Windows equivalent here), no privacy pill on
     top (UI System's privacy indicator lives in the top bar).
 * Owed: the real taskbar test (maximized windows refit) - needs the user's OK; not
-  run on 19 Dec by request. PR #59 still open (superseded by #65).
+  run on 19 Dec by request. Remind the user.
+* Housekeeping (19 Dec, late):
+  * PR #59 was already closed; a "superseded by #65" note added. Local branch
+    `change/appearance-20261217110855` kept: safe `git branch -d` refused (not
+    fully merged; no -D by rule).
+  * Privacy check of current files (no history rewrite): no tokens or keys, no
+    personal email, no Windows user name, computer name or real name, no
+    user-folder or local project paths, no company names. The only
+    secret-like hits are the scripts that read GITHUB_TOKEN from the ignored
+    `.env`. `.env`, `reference/` and videos are gitignored and untracked.
+  * Commit authors in history: 1 commit with the noreply address, 75 with a
+    personal Gmail address. GitHub wrote that address itself when
+    `ship.sh` squash-merged (squash commits take the token owner's primary email).
+    Fixed going forward: `ship.sh` now rebase-merges, which keeps the
+    single commit's own noreply author. The old commits stay; changing them
+    needs a history rewrite the user ruled out. The user can also turn on
+    GitHub's "Keep my email addresses private".
+  * README: "Known limitations" (unsigned, so SmartScreen and antivirus may
+    warn; tested on Windows 11 only; what Windows does not allow).
 
 ## Current round
 
