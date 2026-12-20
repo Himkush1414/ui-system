@@ -62,7 +62,7 @@ the taskbar is dry-run only, the real test waits for the user at the end.
    scripts/docs/features.mjs; `--check` fails when either is stale (mutation
    caught). README: banner, name UI / System, first-run, Modules section (#108-109).
    scripts/test/pure.ps1 runs every Windows-free test in one go: all PASS.
-5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: IN PROGRESS.
+5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: DONE.
    * Research by web search only (no browser, no profile): docs/FEATURE_IDEAS.md,
      14 ideas ranked, possible/partly/not, credits, GPL/AGPL ideas only (#111).
    * Search launcher module built, Off by default (#112-114): Alt+Space (or 3
@@ -70,8 +70,12 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      launcher.test.mjs PASS; launcher-live.ps1 14 checks PASS (only launcher on,
      dry apply, hotkey freed when off). Dark shots checked; the Light shot was
      skipped by the privacy guard (a browser window was above our stage): retry.
-   * Next: Quick notes, System monitor (ideas 2 and 3), Off by default.
-6. Production polish + docs/PERFORMANCE.md: queued.
+   * Quick notes (right-edge panel) and System monitor (top bar) modules, Off by
+     default (#117-118): notes-usage.ps1 6 checks PASS (reading, round trip, 64 KB
+     cap, text never logged). They live in the top bar / right panel, which
+     reserves screen space, so they were not shown live: part of the final
+     real test. Uninstall keeps notes.txt and removes our backups (#116).
+6. Production polish + docs/PERFORMANCE.md: IN PROGRESS.
 
 ## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
 

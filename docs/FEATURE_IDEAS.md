@@ -17,8 +17,8 @@ Windows lets an app do it properly (Possible, Partly, Not possible).
 | # | Idea | Value | Effort | Windows | Notes | Plan |
 |---|---|---|---|---|---|---|
 | 1 | **Search launcher** (Spotlight-style): apps, UI settings, Windows settings pages, a calculator | High | Medium | Possible | Start-menu shortcuts and packaged apps are listed by the shell; a global hotkey is allowed (`RegisterHotKey`), but taking Alt+Space hides the window menu shortcut while UI is on, so the key is a choice | **Built** (Search launcher module, Off by default) |
-| 2 | **Quick notes** in the right-edge panel | Medium | Small | Possible | Plain text kept in UI's own folder, never sent anywhere | Next |
-| 3 | **System monitor** in the top bar (CPU, memory, network) | Medium | Small | Possible | Read with documented counters; cheap if sampled once a second only while shown | Next |
+| 2 | **Quick notes** in the right-edge panel | Medium | Small | Possible | Plain text kept in UI's own folder, never sent anywhere | **Built** (Off by default) |
+| 3 | **System monitor** in the top bar (CPU, memory, network) | Medium | Small | Possible | Read with documented counters; cheap if sampled once a second only while shown | **Built** (Off by default) |
 | 4 | **Shake to find the pointer** | Medium | Small | Partly | Windows will not let an app resize the cursor without changing a system setting; a drawn ring around the pointer does the job and touches nothing | Later |
 | 5 | **App grid** (Launchpad-style) | Medium | Medium | Possible | Same app list as the launcher, shown as a full-screen grid | Later |
 | 6 | **Clipboard history panel** | Medium | Medium | Partly | Windows keeps the history (Win+V) and lets apps read it only when the user turned it on; we would show it, never store our own copy | Later |
