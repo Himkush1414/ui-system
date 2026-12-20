@@ -71,7 +71,7 @@ for (const p of PRESETS) {
   assert.ok(!seen.has(key), `${p.id} duplicates another preset`);
   seen.add(key);
 }
-assert.equal(matchPreset({ ...presetModules("minimal"), launcher: { enabled: true } }), "custom");
+assert.equal(matchPreset({ ...presetModules("minimal"), hotCorners: { enabled: true } }), "custom");
 assert.equal(hidesTaskbar(presetModules("mac-top-bar")), false);
 assert.equal(hidesTaskbar(presetModules("windows-extras")), false);
 console.log(`modules: ${n} combinations and ${PRESETS.length} presets PASS`);

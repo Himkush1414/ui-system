@@ -29,23 +29,25 @@ export type ModuleInfo = {
   needs?: ModuleId[];
   /** The Settings page with its options. */
   page?: string;
+  /** What can be set (docs/FEATURES.md and the README are made from this). */
+  options: string[];
 };
 
 export const MODULES: ModuleInfo[] = [
-  { id: "dock", name: "Dock", category: "Dock", summary: "Your apps in a glass dock with magnification, running dots and the Recycle Bin.", taskbar: "option", built: true, page: "dock" },
-  { id: "browserProfiles", name: "Browser profile menu", category: "Dock", summary: "Click a browser in the dock to pick a profile's window.", taskbar: "never", built: true, needs: ["dock"], page: "dock" },
-  { id: "clock", name: "Clock and Time", category: "Time and Clock", summary: "Day, date and time in the top bar; world clocks in the Notification Centre.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar" },
-  { id: "screensaver", name: "Screen saver", category: "Time and Clock", summary: "A large clock over your wallpaper, from a hot corner; ends with Windows' own lock.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners" },
-  { id: "topBar", name: "Top Bar", category: "Top Bar", summary: "The active app, status icons and menus across the top.", taskbar: "never", built: true, page: "topbar" },
-  { id: "controlCentre", name: "Control Centre", category: "Panels", summary: "Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more.", taskbar: "never", built: true, needs: ["topBar"], page: "topright" },
-  { id: "rightPanel", name: "Right-edge panel", category: "Panels", summary: "Rest at the right edge: notifications, calendar, world clocks, Now Playing.", taskbar: "never", built: true, page: "topbar" },
-  { id: "hotCorners", name: "Hot Corners", category: "Hot Corners and Gestures", summary: "Rest the pointer in a screen corner to start an action.", taskbar: "never", built: true, page: "corners" },
-  { id: "grabDesktops", name: "Grab to switch desktops", category: "Hot Corners and Gestures", summary: "Hold the empty desktop, then drag left or right to switch desktops.", taskbar: "never", built: true, page: "topbar" },
-  { id: "windowOverview", name: "Window overview", category: "Windows and Desktops", summary: "Live pictures of this desktop's windows, from a hot corner.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners" },
-  { id: "desktopStrip", name: "Desktop strip", category: "Windows and Desktops", summary: "Rest at the top centre: your desktops with their wallpapers drop down.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar" },
-  { id: "launcher", name: "Search launcher", category: "Extras", summary: "A Spotlight-style search for apps and settings (Alt+Space).", taskbar: "never", built: true, page: "launcher" },
-  { id: "customIcons", name: "Custom icons", category: "Look and Glass", summary: "Your own picture for any app in the dock (never changes the app). Coming later.", taskbar: "never", built: false },
-  { id: "customCursor", name: "Custom cursor", category: "Look and Glass", summary: "An optional cursor that Off restores. Coming later.", taskbar: "never", built: false },
+  { id: "dock", name: "Dock", category: "Dock", summary: "Your apps in a glass dock with magnification, running dots and the Recycle Bin.", taskbar: "option", built: true, page: "dock", options: ["Position: bottom, left or right", "Icon size, magnification on or off, its strength and reach", "Auto-hide, and how soon it comes back", "Running dots, separator, Recycle Bin and the UI icon", "Glass: blur, frost, edge light, reflection, shadow, corner curve and spacing", "Bounce on open, per-app icon sizes, drag to reorder or remove", "Replace the Windows taskbar: off for new installs, and only while the Dock is on"] },
+  { id: "browserProfiles", name: "Browser profile menu", category: "Dock", summary: "Click a browser in the dock to pick a profile's window.", taskbar: "never", built: true, needs: ["dock"], page: "dock", options: ["On or off: with it off, clicking a browser just opens or switches to it"] },
+  { id: "clock", name: "Clock and Time", category: "Time and Clock", summary: "Day, date and time in the top bar; world clocks in the Notification Centre.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Day of the week, date and seconds"] },
+  { id: "screensaver", name: "Screen saver", category: "Time and Clock", summary: "A large clock over your wallpaper, from a hot corner; ends with Windows' own lock.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Ends with Windows' own lock, or just the clock", "Started from a hot corner of your choice"] },
+  { id: "topBar", name: "Top Bar", category: "Top Bar", summary: "The active app, status icons and menus across the top.", taskbar: "never", built: true, page: "topbar", options: ["Shape: full width, left or right", "Height, text size, app name, text shadow, background", "Status icons, their order, and the UI icon", "Reveal and hide delays"] },
+  { id: "controlCentre", name: "Control Centre", category: "Panels", summary: "Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more.", taskbar: "never", built: true, needs: ["topBar"], page: "topright", options: ["Glass or plain look", "Which controls show, and their order", "Drop-down size, gap, blur, transparency, edge, reflections, corner curve and shadow"] },
+  { id: "rightPanel", name: "Right-edge panel", category: "Panels", summary: "Rest at the right edge: notifications, calendar, world clocks, Now Playing.", taskbar: "never", built: true, page: "topbar", options: ["Wait before it opens"] },
+  { id: "hotCorners", name: "Hot Corners", category: "Hot Corners and Gestures", summary: "Rest the pointer in a screen corner to start an action.", taskbar: "never", built: true, page: "corners", options: ["An action per corner: screen saver, Start, lock, sleep (asks first), show desktop, window overview, Task View, notifications, controls or the desktop strip", "Wait before a corner acts"] },
+  { id: "grabDesktops", name: "Grab to switch desktops", category: "Hot Corners and Gestures", summary: "Hold the empty desktop, then drag left or right to switch desktops.", taskbar: "never", built: true, page: "topbar", options: ["Hold time before the hand appears"] },
+  { id: "windowOverview", name: "Window overview", category: "Windows and Desktops", summary: "Live pictures of this desktop's windows, from a hot corner.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Started from a hot corner of your choice"] },
+  { id: "desktopStrip", name: "Desktop strip", category: "Windows and Desktops", summary: "Rest at the top centre: your desktops with their wallpapers drop down.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Wait at the top centre before it drops down"] },
+  { id: "launcher", name: "Search launcher", category: "Extras", summary: "A Spotlight-style search for apps and settings. Coming next.", taskbar: "never", built: false, page: "launcher", options: ["Coming next: a hotkey, and what it searches"] },
+  { id: "customIcons", name: "Custom icons", category: "Look and Glass", summary: "Your own picture for any app in the dock (never changes the app). Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
+  { id: "customCursor", name: "Custom cursor", category: "Look and Glass", summary: "An optional cursor that Off restores. Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
 ];
 
 export type ModuleState = { enabled: boolean; replaceTaskbar?: boolean };
