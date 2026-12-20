@@ -45,7 +45,7 @@ fn wide(s: &str) -> Vec<u16> {
 fn content(left: u64) -> Vec<u16> {
     wide(&format!(
         "Reverting in {left} s.\n\nIf anything looks wrong, do nothing: Windows is put back exactly as it was. \
-         Ctrl+Alt+Shift+R also turns UI System off at any time."
+         Ctrl+Alt+Shift+R also turns UI off at any time."
     ))
 }
 
@@ -72,7 +72,7 @@ unsafe extern "system" fn callback(h: HWND, msg: u32, wp: WPARAM, _lp: LPARAM, _
 
 /// Ask; runs the dialog's own message loop. Returns (shown, button id).
 fn ask() -> (bool, i32) {
-    let keep = wide("Keep UI System on");
+    let keep = wide("Keep UI on");
     let revert = wide("Revert now");
     let buttons = [
         TASKDIALOG_BUTTON { nButtonID: KEEP, pszButtonText: PCWSTR(keep.as_ptr()) },
@@ -82,8 +82,8 @@ fn ask() -> (bool, i32) {
     let cfg = TASKDIALOGCONFIG {
         cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
         dwFlags: TDF_CALLBACK_TIMER | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW,
-        pszWindowTitle: w!("UI System"),
-        pszMainInstruction: w!("Keep UI System on?"),
+        pszWindowTitle: w!("UI"),
+        pszMainInstruction: w!("Keep these changes?"),
         pszContent: PCWSTR(body.as_ptr()),
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
@@ -99,20 +99,26 @@ fn ask() -> (bool, i32) {
 /// UI System has just turned on: ask, and turn it Off unless kept. At most one
 /// dialog at a time.
 pub fn ask_to_keep(app: &AppHandle, why: &str) {
+    ask_then(app, why, |a| crate::safety::turn_off(a, "not confirmed within 15 s"));
+}
+
+/// The same question for a change made while UI is on (the Dock now replaces
+/// the taskbar): anything but Keep runs `revert` on the main thread.
+pub fn ask_then(app: &AppHandle, why: &str, revert: impl FnOnce(&AppHandle) + Send + 'static) {
     if OPEN.swap(true, Ordering::SeqCst) {
         return;
     }
     let app = app.clone();
     let why = why.to_string();
     let _ = std::thread::Builder::new().name("uis-confirm".into()).spawn(move || {
-        log::line("app", &format!("confirm: asking to keep UI System on ({why})"));
+        log::line("app", &format!("confirm: asking to keep the changes ({why})"));
         let (shown, button) = ask();
         let decision = decide(shown, button);
         OPEN.store(false, Ordering::SeqCst);
         log::line("app", &format!("confirm: shown={shown} button={button} -> {decision:?}"));
         if decision == Decision::Revert {
             let a = app.clone();
-            let _ = app.run_on_main_thread(move || crate::safety::turn_off(&a, "not confirmed within 15 s"));
+            let _ = app.run_on_main_thread(move || revert(&a));
         }
     });
 }

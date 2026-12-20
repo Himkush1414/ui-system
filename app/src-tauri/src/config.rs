@@ -102,6 +102,18 @@ impl Config {
         Ok(snapshot)
     }
 
+    /// Replace one top-level key exactly (no merge), persist, broadcast.
+    pub fn set_key(&self, app: &AppHandle, key: &str, value: Value) -> Result<Value, String> {
+        let snapshot = {
+            let mut v = self.value.write().unwrap();
+            v[key] = value;
+            v.clone()
+        };
+        self.save(&snapshot)?;
+        let _ = app.emit("config-changed", &snapshot);
+        Ok(snapshot)
+    }
+
     /// Replace the whole config (used by "Import profile").
     pub fn replace(&self, app: &AppHandle, new: Value) -> Result<Value, String> {
         let mut v = defaults();
@@ -135,7 +147,21 @@ pub fn get_config(cfg: tauri::State<'_, Config>) -> Value {
 
 #[tauri::command]
 pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -> Result<Value, String> {
+    let before = cfg.get();
     let v = cfg.update(&app, &patch)?;
+    // The Dock starts replacing the taskbar while UI is on: "Keep these
+    // changes?" (15 s); anything but Keep puts the modules back as they were.
+    let (was, now) = (crate::modules::plan(&before), crate::modules::plan(&v));
+    if !was.hide_taskbar && now.hide_taskbar && !crate::safety::is_suspended() {
+        let old = before["modules"].clone();
+        crate::confirm::ask_then(&app, "the Dock now replaces the taskbar", move |a| {
+            let cfg = tauri::Manager::state::<Config>(a);
+            // Replaced in one step: the old modules come back exactly.
+            let _ = cfg.set_key(a, "modules", old);
+            uis_restore::log::line("app", "modules reverted (not confirmed)");
+            later_on_main(a, crate::modules::apply);
+        });
+    }
     if let Some(on) = patch["general"]["startWithWindows"].as_bool() {
         crate::autostart::set(on)?;
     }

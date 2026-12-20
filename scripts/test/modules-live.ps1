@@ -64,7 +64,10 @@ try {
   foreach ($s in $steps) {
     "$($s.name)  ($([int]([DateTime]::Now - $t0).TotalSeconds) s)"
     Patch (M $s.on $s.replace)
-    Start-Sleep -Milliseconds 2500
+    Start-Sleep -Milliseconds 1200
+    # A step that newly replaces the taskbar asks "Keep these changes?".
+    Start-Process $app -ArgumentList '--dev-confirm', 'keep' -Wait
+    Start-Sleep -Milliseconds 1300
     $st = State
     $wins = (@($st.windows) | Where-Object { $_ -like 'dock-*' -or $_ -like 'topbar-*' }) -join ','
     Check "windows: $($s.win)" ($wins -eq $s.win) "got '$wins'"
@@ -76,6 +79,24 @@ try {
     $live = & $wd --status | Out-String | ConvertFrom-Json
     Check "taskbar really untouched" ($live.taskbar_visible) "visible=$($live.taskbar_visible)"
   }
+  # The Dock starts replacing the taskbar while UI is on: Revert (or no
+  # answer) puts the modules back; Keep keeps them.
+  "Confirm: revert  ($([int]([DateTime]::Now - $t0).TotalSeconds) s)"
+  Patch (M @('dock') $false); Start-Sleep -Milliseconds 1500
+  Patch '{"modules":{"dock":{"replaceTaskbar":true}}}'; Start-Sleep -Milliseconds 1500
+  Check "asked, applied meanwhile (dry)" ((State).applied) ""
+  Start-Process $app -ArgumentList '--dev-confirm', 'revert' -Wait; Start-Sleep -Milliseconds 2000
+  $c = [IO.File]::ReadAllText($cfg) | ConvertFrom-Json
+  Check "reverted: option back off" (-not $c.modules.dock.replaceTaskbar) "replaceTaskbar=$($c.modules.dock.replaceTaskbar)"
+  Check "reverted: taskbar change undone" (-not (State).applied) ""
+  "Confirm: keep"
+  Patch '{"modules":{"dock":{"replaceTaskbar":true}}}'; Start-Sleep -Milliseconds 1500
+  Start-Process $app -ArgumentList '--dev-confirm', 'keep' -Wait; Start-Sleep -Milliseconds 1500
+  $c = [IO.File]::ReadAllText($cfg) | ConvertFrom-Json
+  Check "kept: option on" ([bool]$c.modules.dock.replaceTaskbar) ""
+  Check "kept: taskbar change (dry) on" ((State).applied) ""
+  $live = & $wd --status | Out-String | ConvertFrom-Json
+  Check "taskbar really untouched" ($live.taskbar_visible) ""
 } finally {
   if ($p) {
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
