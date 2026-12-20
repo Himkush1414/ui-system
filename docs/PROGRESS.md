@@ -76,6 +76,17 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      reserves screen space, so they were not shown live: part of the final
      real test. Uninstall keeps notes.txt and removes our backups (#116).
 6. Production polish + docs/PERFORMANCE.md: IN PROGRESS.
+   * Logs scrubbed of the profile folder and user name; no network use
+     anywhere except the update check (#120).
+   * Update check, GitHub releases only (#122): unit tests; live check
+     logged "No release has been published yet." Settings UI for it: next.
+   * Disk incident (2026-12-20): D: filled up (target\debug 29 GB). With
+     approval only target\debug was deleted (release build kept). Checked
+     after: git fsck no errors, today's files whole (no NULs), AppData JSON
+     all parse, uncommitted diff as intended. Dev profile now line numbers
+     only, no debug info for dependencies (#121): a fresh debug build is
+     about 2 GB; D: 24 GB free. Rule: if D: drops below 5 GB, stop and tell
+     the user.
 
 ## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
 
