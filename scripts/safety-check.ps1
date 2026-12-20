@@ -17,6 +17,9 @@
        and (with -Start earlier in the session) the same count and positions
     6. UI System's backup is not marked "applied" (nothing left to restore)
     7. the logon safety net (RunOnce UISystemRecovery) is not left armed
+    8. UI System's settings (config.json) are readable; the modules in it are
+       listed (only the Dock with "Replace the Windows taskbar" may ever hide
+       the taskbar, and with no UI System process nothing may be hidden)
   Exit code = number of failures. Last line: "Windows state: normal" only if
   every check passed.
 #>
@@ -209,6 +212,21 @@ if (Test-Path $bk) {
 # are applied) must be gone once Windows is back to normal.
 $ro = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -ErrorAction SilentlyContinue).UISystemRecovery
 Check 'logon safety net not left armed' ($null -eq $ro) $(if ($ro) { "RunOnce UISystemRecovery=$ro" } else { '' })
+
+# 8. Settings and modules (docs/FEATURES.md). Off or not, with no process
+# running, checks 1-7 already prove nothing of any module is left behind; this
+# records which modules would act, and that the file can be read.
+$cfgPath = Join-Path $env:APPDATA 'UISystem\config.json'
+if (Test-Path $cfgPath) {
+  $cfgOk = $true; $cfgJson = $null
+  try { $cfgJson = [IO.File]::ReadAllText($cfgPath).TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { $cfgOk = $false }
+  Check 'settings readable' $cfgOk "version=$(if ($cfgJson) { $cfgJson.version })"
+  if ($cfgJson -and $cfgJson.modules) {
+    $onIds = @($cfgJson.modules.PSObject.Properties | Where-Object { $_.Value.enabled } | ForEach-Object { $_.Name })
+    $replace = [bool]($cfgJson.modules.dock.enabled -and $cfgJson.modules.dock.replaceTaskbar)
+    Write-Host ("  info  modules on: {0}; taskbar replaced while on: {1}; switched {2}" -f ($(if ($onIds.Count) { $onIds -join ', ' } else { 'none' })), $replace, $(if (Test-Path (Join-Path $env:APPDATA 'UISystem\suspended')) { 'Off' } else { 'On' }))
+  }
+}
 
 if ($Start) {
   New-Item -ItemType Directory -Force -Path (Split-Path $SessionIcons) | Out-Null
