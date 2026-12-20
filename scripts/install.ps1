@@ -30,6 +30,27 @@ $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISys
 
 function Say($m) { Write-Host "UI: $m" }
 
+# Only this repository's own release downloads, over HTTPS.
+function Test-ReleaseUrl([string]$Url, [string]$Repo) {
+  $Url -is [string] -and $Url.StartsWith("https://github.com/$Repo/releases/download/", [StringComparison]::Ordinal) -and $Url -notmatch '[\s"''`]|\.\.'
+}
+# The .sha256 file: the hash first (64 hex digits), optionally a file name after it.
+function Read-Sha256([string]$Text) {
+  $h = (("$Text").Trim() -split '\s+')[0].ToLower()
+  if ($h -notmatch '^[0-9a-f]{64}$') { throw 'the checksum file is not a SHA-256; nothing was changed' }
+  $h
+}
+# A path recorded in install.json, relative and inside the program folder.
+function Test-Inside([string]$Dir, [string]$Rel) {
+  if ([string]::IsNullOrWhiteSpace($Rel) -or [IO.Path]::IsPathRooted($Rel)) { return $false }
+  $base = [IO.Path]::GetFullPath($Dir).TrimEnd('\') + '\'
+  [IO.Path]::GetFullPath((Join-Path $Dir $Rel)).StartsWith($base, [StringComparison]::OrdinalIgnoreCase)
+}
+function Assert-Sha256([string]$Path, [string]$Expected) {
+  $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLower()
+  if ($actual -ne $Expected) { throw 'download is damaged (SHA-256 mismatch); nothing was changed' }
+}
+
 # ------------------------------------------------------------ checks
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'UI needs 64-bit Windows.' }
 $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
@@ -67,16 +88,19 @@ try {
     $asset = $rel.assets | Where-Object { $_.name -like 'UISystem-*-x64.zip' } | Select-Object -First 1
     $sum = $rel.assets | Where-Object { $_.name -eq "$($asset.name).sha256" } | Select-Object -First 1
     if (-not $asset -or -not $sum) { throw 'the latest release has no installable package' }
+    foreach ($u in $asset.browser_download_url, $sum.browser_download_url) {
+      if (-not (Test-ReleaseUrl $u $Repo)) { throw "refusing a download from outside this project's releases ($u); nothing was changed" }
+    }
     $version = $rel.tag_name.TrimStart('v')
     $zip = Join-Path $tmp $asset.name
     Say "downloading $version"
     Invoke-WebRequest -UseBasicParsing $asset.browser_download_url -OutFile $zip
-    $expected = ((Invoke-WebRequest -UseBasicParsing $sum.browser_download_url).Content -split '\s+')[0].Trim().ToLower()
-    $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-    if ($expected -ne $actual) { throw 'download is damaged (SHA-256 mismatch); nothing was changed' }
+    $expected = Read-Sha256 ([string](Invoke-WebRequest -UseBasicParsing $sum.browser_download_url).Content)
+    Assert-Sha256 $zip $expected
   }
   $stage = Join-Path $tmp 'files'
-  Expand-Archive -Path $zip -DestinationPath $stage -Force
+  try { Expand-Archive -Path $zip -DestinationPath $stage -Force }
+  catch { throw 'the package is not a valid zip; nothing was changed' }
   if (-not (Test-Path (Join-Path $stage 'ui-system.exe'))) { throw 'package is missing ui-system.exe' }
 
   # ---------------------------------------------------------- stop a running copy (upgrade)
@@ -90,18 +114,39 @@ try {
   }
 
   # ---------------------------------------------------------- files
+  # The previous version's files (only those inside $Dir that it recorded) are
+  # moved aside first; if anything below fails they are put back, so a failed
+  # upgrade leaves the previous version as it was, never a mix.
+  $madeDir = -not (Test-Path -LiteralPath $Dir)
   New-Item -ItemType Directory -Path $Dir -Force | Out-Null
-  if ($old) {
-    # Replace only files the previous install put there.
-    foreach ($f in $old.files) { Remove-Item -LiteralPath (Join-Path $Dir $f) -Force -ErrorAction SilentlyContinue }
-  }
+  $aside = Join-Path $tmp 'previous'
+  $moved = @()
   $files = @()
-  Get-ChildItem $stage -Recurse -File | ForEach-Object {
-    $rel = $_.FullName.Substring($stage.Length + 1)
-    $dest = Join-Path $Dir $rel
-    New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
-    Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
-    $files += $rel
+  try {
+    if ($old) {
+      foreach ($f in $old.files) {
+        if (-not (Test-Inside $Dir $f)) { Say "skipped a recorded file outside the program folder: $f"; continue }
+        $src = Join-Path $Dir $f
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }
+        $to = Join-Path $aside $f
+        New-Item -ItemType Directory -Path (Split-Path $to) -Force | Out-Null
+        Move-Item -LiteralPath $src -Destination $to -Force
+        $moved += $f
+      }
+    }
+    Get-ChildItem $stage -Recurse -File | ForEach-Object {
+      $rel = $_.FullName.Substring($stage.Length + 1)
+      $dest = Join-Path $Dir $rel
+      New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
+      Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
+      $files += $rel
+    }
+  } catch {
+    foreach ($f in $files) { if ($moved -notcontains $f) { Remove-Item -LiteralPath (Join-Path $Dir $f) -Force -ErrorAction SilentlyContinue } }
+    foreach ($f in $moved) { Move-Item -LiteralPath (Join-Path $aside $f) -Destination (Join-Path $Dir $f) -Force -ErrorAction SilentlyContinue }
+    # The folder goes only if this run made it (then only our files were in it).
+    if ($madeDir) { Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue }
+    throw "copying the new files failed ($($_.Exception.Message)); the previous version was put back"
   }
 
   # ---------------------------------------------------------- shortcuts (never replace one we did not make)

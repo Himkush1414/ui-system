@@ -1,7 +1,8 @@
 <#
   Every test that never touches Windows: `npm test` (the Node tests: modules
   matrix, styles, search, behaviour with a mocked Tauri bridge, and the
-  docs-in-sync check) and `cargo test --workspace` (mocked Windows). Safe to run any time, UI on or off.
+  docs-in-sync check), the installer's safety checks (temp folder only) and
+  `cargo test --workspace` (mocked Windows). Safe to run any time, UI on or off.
     powershell -ExecutionPolicy Bypass -File scripts\test\pure.ps1
 #>
 $ErrorActionPreference = "Continue"
@@ -12,6 +13,8 @@ try {
   npm test --silent 2>&1 | ForEach-Object { "$_" }
   if ($LASTEXITCODE) { $fails += "npm test" }
 } finally { Pop-Location }
+$out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\test\installer.ps1") 2>&1 | Select-Object -Last 1
+if ("$out" -notlike "*all PASS*") { $fails += "installer"; "  FAIL $out" } else { "  $out" }
 Push-Location $root
 try {
   $res = cargo test --workspace 2>&1 | Select-String "test result:"
