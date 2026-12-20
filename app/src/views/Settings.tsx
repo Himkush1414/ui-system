@@ -427,7 +427,7 @@ function PacksPage({ live, t }: { live: Live; t: Theme }) {
       <Header title="UI Packs" t={t}>
         A pack sets the whole look: dock, top bar, colours and motion. Your changes on the other pages are kept on top of the pack you choose.
       </Header>
-      <div className="grid grid-cols-2 gap-[14px]">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[14px]">
         {live.packs.map((p) => (
           <PackCard key={p.id} pack={p} active={p.id === live.config.theme} t={t} />
         ))}
@@ -843,7 +843,7 @@ function AboutPage({ t }: { t: Theme }) {
         <Row label="Your files are safe" hint="Turning UI System off or uninstalling it never moves or deletes your own files or apps." t={t} />
         <Row label="Uninstall" hint="Removes UI System completely and puts Windows back as it was. Run it in PowerShell:" t={t} />
         <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
-          <code className="min-w-0 flex-1 select-text overflow-x-auto whitespace-nowrap rounded-[8px] px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
+          <code className="min-w-0 flex-1 select-text break-all rounded-[8px] px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
             {UNINSTALL_COMMAND}
           </code>
           <Button
@@ -1070,10 +1070,10 @@ function Card({ children, t }: { children: ReactNode; t: Theme }) {
 function Row({ label, hint, children, t, disabled }: { label: string; hint?: string; children?: ReactNode; t: Theme; disabled?: boolean }) {
   return (
     <div
-      className="mx-[16px] flex min-h-[48px] items-center gap-[16px] py-[8px]"
+      className="mx-[16px] flex min-h-[48px] flex-wrap items-center gap-x-[16px] gap-y-[6px] py-[8px]"
       style={{ borderColor: t.divider, opacity: disabled ? 0.45 : 1, pointerEvents: disabled ? "none" : undefined }}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_160px]">
         <div className="font-medium">{label}</div>
         {hint && (
           <div className="mt-[1px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
@@ -1118,13 +1118,13 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
 
 function Segmented<T extends string>({ value, options, onChange, t }: { value: T; options: [T, string][]; onChange: (v: T) => void; t: Theme }) {
   return (
-    <div className="flex shrink-0 rounded-[9px] p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+    <div className="flex min-w-0 max-w-full rounded-[9px] p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
       {options.map(([v, label]) => (
         <button
           key={v}
           type="button"
           onClick={() => onChange(v)}
-          className="h-[24px] rounded-[7px] px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+          className="h-[24px] min-w-0 truncate rounded-[7px] px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
           style={v === value ? { background: t.selected, boxShadow: `inset 0 1px 0 ${t.edge}, 0 1px 3px rgba(0,0,0,.2)` } : { color: t.secondary }}
         >
           {label}
@@ -1153,7 +1153,7 @@ function Slider(props: { value: number; min: number; max: number; step: number; 
   };
   const pct = ((v - props.min) / (props.max - props.min)) * 100;
   return (
-    <div className="flex w-[240px] shrink-0 items-center gap-[8px] text-[11px]" style={{ color: props.t.secondary }}>
+    <div className="flex w-[240px] min-w-[140px] max-w-full items-center gap-[8px] text-[11px]" style={{ color: props.t.secondary }}>
       {props.ends && <span className={props.big ? "text-[10px]" : ""}>{props.ends[0]}</span>}
       <input
         type="range"
