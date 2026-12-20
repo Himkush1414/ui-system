@@ -166,6 +166,16 @@ pub fn run() {
                 }
                 return;
             }
+            // Debug builds only: press a key inside Settings (dispatched to the
+            // focused element in the page; never a real key, so nothing else
+            // can receive it). `ctrl+k`, `ArrowDown`, `Escape`...
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-key") {
+                if let Some(k) = args.get(i + 1) {
+                    let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("settings"), "dev-key", k.clone());
+                }
+                return;
+            }
             // Debug builds only: log what the modules have made exist (windows,
             // hooks, watchers, the taskbar change) as one JSON line in app.log.
             #[cfg(debug_assertions)]

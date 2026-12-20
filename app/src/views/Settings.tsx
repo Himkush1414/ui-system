@@ -55,6 +55,20 @@ const KEYWORDS: Record<Page, string> = {
   about: "version uninstall about logo",
 };
 
+/** Arrow keys (and Home/End) move focus between the `sel` items inside the
+ *  element handling the event. */
+function arrowNav(e: React.KeyboardEvent<HTMLElement>, sel: string, axis: "y" | "both" = "y") {
+  const next = e.key === "ArrowDown" || (axis === "both" && e.key === "ArrowRight");
+  const prev = e.key === "ArrowUp" || (axis === "both" && e.key === "ArrowLeft");
+  if (!next && !prev && e.key !== "Home" && e.key !== "End") return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(sel)].filter((x) => !x.hasAttribute("disabled"));
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : next ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
+  e.preventDefault();
+  items[to]?.focus();
+}
+
 let INDEX: Hit[] | undefined;
 /** Every row and section of every page, plus every module card. */
 function settingsIndex(): Hit[] {
@@ -157,6 +171,33 @@ export default function Settings() {
   const [narrow, setNarrow] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  // Ctrl+F or Ctrl+K: search, from anywhere in Settings.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !["f", "k"].includes(e.key.toLowerCase())) return;
+      e.preventDefault();
+      setRailOpen(true);
+      setTimeout(() => search.current?.focus(), 0);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // `--dev-key <key>` (debug builds): the key goes to the focused element as a
+  // page event (never a real key), then what has focus is logged.
+  useEffect(() => {
+    const un = on<string>("dev-key", (k) => {
+      const parts = k.split("+");
+      const key = parts.pop() ?? "";
+      const target = (document.activeElement as HTMLElement | null) ?? document.body;
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: parts.includes("ctrl"), bubbles: true, cancelable: true }));
+      setTimeout(() => {
+        const a = document.activeElement as HTMLElement | null;
+        const what = a ? `${a.tagName.toLowerCase()} "${(a.getAttribute("aria-label") ?? a.textContent ?? "").trim().slice(0, 40)}"` : "none";
+        void ipc.log(`dev-key ${k}: focus ${what}`);
+      }, 150);
+    });
+    return () => void un.then((f) => f());
+  }, []);
   // Each page opens at its top.
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -296,6 +337,10 @@ export default function Settings() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") results[0] ? jump(results[0]) : pages[0] && go(pages[0].id);
+                if (e.key === "ArrowDown" && results.length) {
+                  e.preventDefault();
+                  document.querySelector<HTMLElement>('[aria-label="Search results"] button')?.focus();
+                }
                 if (e.key === "Escape") query ? setQuery("") : setRailOpen(false);
               }}
               placeholder="Search"
@@ -305,7 +350,7 @@ export default function Settings() {
             />
           </label>
         )}
-        <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto" aria-label="Settings pages">
+        <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto" aria-label="Settings pages" onKeyDown={(e) => arrowNav(e, "button")}>
           {!rail && pages.length === 0 && results.length === 0 && (
             <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
               No results
@@ -540,7 +585,7 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
         Every feature is its own module: turn each on or off, in any combination. Only the Dock, with its own option, ever hides the Windows taskbar.
       </Header>
       <SectionTitle t={t}>Presets</SectionTitle>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" role="radiogroup" aria-label="Presets">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" role="radiogroup" aria-label="Presets" onKeyDown={(e) => arrowNav(e, '[role="radio"]', "both")}>
         {PRESETS.map((p) => {
           const sel = preset === p.id;
           return (
@@ -603,7 +648,19 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
 /** Search results across every page: rows, sections and module cards. */
 function SearchResults({ q, results, t, pageLabel, onPick }: { q: string; results: Hit[]; t: Theme; pageLabel: (id: string) => string; onPick: (h: Hit) => void }) {
   return (
-    <section aria-label="Search results" className="uis-in pt-[6px]">
+    <section
+      aria-label="Search results"
+      className="uis-in pt-[6px]"
+      onKeyDown={(e) => {
+        const first = e.currentTarget.querySelector("button");
+        if (e.key === "ArrowUp" && document.activeElement === first) {
+          e.preventDefault();
+          document.querySelector<HTMLInputElement>('input[aria-label="Search settings"]')?.focus();
+          return;
+        }
+        arrowNav(e, "button");
+      }}
+    >
       <h1 className="text-[20px] font-bold">Results for “{q}”</h1>
       {results.length === 0 ? (
         <p className="mt-[8px] text-[12.5px]" style={{ color: t.secondary }}>
@@ -726,7 +783,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
             <p className="mt-[4px] text-[12.5px]" style={{ color: t.secondary }}>
               A preset sets every module at once. You can change any of them later on Home.
             </p>
-            <div className="mt-[14px] grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-[12px]">
+            <div className="mt-[14px] grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-[12px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
               {PRESETS.map((p, i) => (
                 <button
                   key={p.id}
