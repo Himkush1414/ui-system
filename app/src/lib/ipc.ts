@@ -1,7 +1,15 @@
 // Typed bridge to the Rust side.
-import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+
+/** Demo mode (README pictures only, `?demo=1`): calls are answered with
+ *  invented data by lib/demo.ts and never reach Rust (see that file). */
+export const DEMO = typeof location !== "undefined" && new URLSearchParams(location.search).get("demo") === "1";
+function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  return DEMO ? import("./demo").then((d) => d.demoInvoke<T>(cmd, args)) : tauriInvoke<T>(cmd, args);
+}
+const none: UnlistenFn = () => {};
 
 export type Win = { hwnd: number; title: string; minimized: boolean; onCurrentDesktop: boolean };
 export type RunningApp = { key: string; aumid: string | null; exe: string | null; name: string; windows: Win[] };
@@ -121,7 +129,7 @@ export const ipc = {
   /** Grab the empty desktop to switch desktops: on with this hold time, or off (null removes the hook). */
   grab: (holdMs: number | null) => invoke("grab_set", { holdMs }),
   /** Tell every view (the dock tells the top bar on its monitor when it is out). */
-  broadcast: <T,>(event: string, payload: T) => emit(event, payload),
+  broadcast: <T,>(event: string, payload: T) => (DEMO ? Promise.resolve() : emit(event, payload)),
   /** Browser profile of each window (name and picture only; profiles.rs). */
   windowProfiles: (hwnds: number[]) => invoke<(BrowserProfile | null)[]>("window_profiles", { hwnds }),
   media: () => invoke<MediaState>("media_state"),
@@ -146,17 +154,19 @@ export const ipc = {
 };
 
 export function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
+  if (DEMO) return Promise.resolve(none);
   return listen<T>(event, (e) => cb(e.payload));
 }
 
 /** An event sent to this window only (Rust `emit_to`); `on` hears every window's. */
 export function onOwn<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
+  if (DEMO) return Promise.resolve(none);
   const me = getCurrentWebviewWindow();
   return me.listen<T>(event, (e) => cb(e.payload));
 }
 
 /** Local file path → URL the WebView may load (asset protocol). */
-export const fileUrl = (path: string) => convertFileSrc(path);
+export const fileUrl = (path: string) => (DEMO ? path : convertFileSrc(path));
 
 // Uncaught frontend errors go to logs\ui.log.
 window.addEventListener("error", (e) => void ipc.log(`error: ${e.message} @ ${e.filename}:${e.lineno}`));
