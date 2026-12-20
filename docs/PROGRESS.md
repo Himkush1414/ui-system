@@ -9,8 +9,23 @@ SAFETY, DECISIONS, DESIGN_SPEC read. Rules: real on-screen tests only for featur
 that never touch the taskbar or reserved space (bursts <= 2 min); anything touching
 the taskbar is dry-run only, the real test waits for the user at the end.
 
-1. Hot Corners page fit + no horizontal scrolling anywhere: in progress.
-2. Modular architecture (modules, presets, test matrix): queued.
+1. Hot Corners page fit + no horizontal scrolling anywhere: DONE (PRs #80-#84).
+   * Hot Corners: a small screen picture that scales with the window, the four
+     menus in its corners (each at most half its width).
+   * Every page: rows wrap (control under its label), sliders and segmented
+     controls shrink, packs grid wraps, the uninstall command wraps; below 680 px
+     the sidebar is a rail of icons (Search opens the full sidebar over the page).
+   * Window: minimum 560 x 440 logical (fits 1080p at 200 %, 1366 x 768 at 150 %);
+     first size shrinks to the work area (unit test for 100/150/200 %).
+   * Tested: `scripts/test/layout.ps1` (debug `--dev-layout`: every page, 8 cases:
+     minimum at 100/150/200 % via WebView zoom, largest text 1.3, 700 px, default,
+     1600 px): all fit. The check was shown to catch a deliberately too-wide
+     element (negative control; it first missed content clipped by a card, fixed).
+     Scaling is emulated with WebView zoom, not by changing Windows' display
+     setting (that would resize the user's windows).
+   * Shots (`scripts/test/settings-shots.ps1`, privacy-guarded): Hot Corners and
+     General in Dark and Light at 560 x 440 and 796 x 796: fit, readable.
+2. Modular architecture (modules, presets, test matrix): in progress.
 3. First run + Settings redesign, app named "UI", logo: queued.
 4. docs/FEATURES.md + README module list: queued.
 5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
