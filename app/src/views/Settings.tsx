@@ -726,46 +726,71 @@ const CORNER_ACTIONS: [HotCorner, string][] = [
   ["sleep", "Sleep (asks first)"],
 ];
 
-/** A corner's action: a pop-up button, like macOS's Hot Corners sheet. */
-function CornerPick({ value, onChange, t, align }: { value: HotCorner; onChange: (v: HotCorner) => void; t: Theme; align: "left" | "right" }) {
+/** A corner's action: a pop-up button on frosted glass over the little screen. */
+function CornerPick({ value, onChange, label, dark }: { value: HotCorner; onChange: (v: HotCorner) => void; label: string; dark: boolean }) {
   return (
     <select
       value={value}
+      aria-label={label}
+      title={label}
       onChange={(e) => onChange(e.target.value as HotCorner)}
-      className="h-[26px] w-full rounded-[7px] px-[6px] text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-      style={{ background: t.field, color: t.text, boxShadow: `inset 0 0 0 1px ${t.divider}`, textAlign: align === "right" ? "right" : "left" }}
+      className="h-[26px] w-full min-w-0 truncate rounded-[7px] px-[6px] text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-white"
+      style={{ background: dark ? "rgba(28,28,32,.78)" : "rgba(255,255,255,.86)", color: dark ? "#fff" : "#111", boxShadow: "0 1px 4px rgba(0,0,0,.25), inset 0 0 0 0.5px rgba(255,255,255,.35)", backdropFilter: "blur(8px)" }}
     >
-      {CORNER_ACTIONS.map(([v, label]) => (
-        <option key={v} value={v} style={{ color: "#111" }}>
-          {label}
+      {CORNER_ACTIONS.map(([v, name]) => (
+        <option key={v} value={v} style={{ color: "#111", background: "#fff" }}>
+          {name}
         </option>
       ))}
     </select>
   );
 }
 
+const CORNERS = [
+  ["tl", "Top left"],
+  ["tr", "Top right"],
+  ["bl", "Bottom left"],
+  ["br", "Bottom right"],
+] as const;
+
+/** A small screen with the four menus in its corners (as macOS's Hot Corners
+ *  sheet). It scales with the window: the menus take at most half its width
+ *  each, so the page never needs to scroll sideways. */
 function CornersPage({ s, t }: { s: S; t: Theme }) {
   const c = s.hotCorners;
   const set = (k: string, v: unknown) => setOverride(["hotCorners", k], v);
+  const dark = document.documentElement.dataset.theme !== "light";
   return (
     <>
       <Header title="Hot Corners" t={t}>
         Rest the pointer in a corner of the screen to start an action.
       </Header>
       <Card t={t}>
-        {/* The four menus sit at the corners of a small screen, as in macOS. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[auto_auto] gap-x-[10px] px-[12px] py-[14px]">
-          <div className="self-start justify-self-end w-full max-w-[150px]"><CornerPick value={c.tl} onChange={(v) => set("tl", v)} t={t} align="right" /></div>
-          <div className="relative row-span-2 h-[96px] w-[150px] overflow-hidden rounded-[10px]" style={{ background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 1px ${t.divider}, 0 2px 8px rgba(0,0,0,.25)` }}>
-            <div className="absolute inset-x-0 top-0 h-[8px] bg-white/45" />
-            <div className="absolute bottom-[6px] left-1/2 h-[11px] w-[70px] -translate-x-1/2 rounded-[4px] bg-white/45" />
-            {(["tl", "tr", "bl", "br"] as const).map((k) => (
-              <div key={k} className={`absolute h-[10px] w-[10px] ${k[0] === "t" ? "top-[2px]" : "bottom-[2px]"} ${k[1] === "l" ? "left-[2px]" : "right-[2px]"} rounded-full`} style={{ background: c[k] === "none" ? "transparent" : "#fff", boxShadow: c[k] === "none" ? "none" : "0 0 6px rgba(255,255,255,.9)" }} />
+        <div className="p-[12px]">
+          <div
+            className="relative mx-auto w-full max-w-[480px] overflow-hidden rounded-[12px]"
+            style={{ aspectRatio: "16 / 10", minHeight: 168, background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 1px ${t.divider}, 0 2px 8px rgba(0,0,0,.25)` }}
+          >
+            <div className="absolute inset-x-0 top-0 h-[7px] bg-white/40" />
+            <div className="absolute bottom-[7px] left-1/2 h-[12px] w-[34%] -translate-x-1/2 rounded-[5px] bg-white/40" />
+            {CORNERS.map(([k, name]) => (
+              <div
+                key={k}
+                className="absolute w-[calc(50%-20px)] max-w-[180px]"
+                style={{ [k[0] === "t" ? "top" : "bottom"]: k[0] === "t" ? 16 : 26, [k[1] === "l" ? "left" : "right"]: 12 }}
+              >
+                <CornerPick value={c[k]} onChange={(v) => set(k, v)} label={`${name} corner`} dark={dark} />
+              </div>
+            ))}
+            {CORNERS.map(([k]) => (
+              <div
+                key={`dot-${k}`}
+                aria-hidden
+                className={`absolute size-[9px] rounded-full ${k[0] === "t" ? "top-[2px]" : "bottom-[2px]"} ${k[1] === "l" ? "left-[2px]" : "right-[2px]"}`}
+                style={{ background: c[k] === "none" ? "transparent" : "#fff", boxShadow: c[k] === "none" ? "none" : "0 0 6px rgba(255,255,255,.9)" }}
+              />
             ))}
           </div>
-          <div className="self-start w-full max-w-[150px]"><CornerPick value={c.tr} onChange={(v) => set("tr", v)} t={t} align="left" /></div>
-          <div className="self-end justify-self-end w-full max-w-[150px]"><CornerPick value={c.bl} onChange={(v) => set("bl", v)} t={t} align="right" /></div>
-          <div className="self-end w-full max-w-[150px]"><CornerPick value={c.br} onChange={(v) => set("br", v)} t={t} align="left" /></div>
         </div>
       </Card>
       <Card t={t}>
