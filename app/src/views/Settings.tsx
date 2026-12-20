@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
-import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
+import { ipc, on, type Config, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PageTile } from "./parts/settingsIcons";
@@ -880,6 +880,82 @@ function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { inf
   );
 }
 
+/** Export and import of profiles: the modules, the UI pack and your changes;
+ *  never your wallpaper, pinned apps or per-app sizes. */
+function Profiles({ t }: { t: Theme }) {
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [undo, setUndo] = useState<Config | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await f();
+    } catch (e) {
+      setNote({ text: String(e), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <SectionTitle t={t}>Profiles</SectionTitle>
+      <Card t={t}>
+        <Row label="Export a profile" hint="Saves your modules, UI pack and changes to a file. Never your wallpaper, pinned apps or anything else about this PC." t={t}>
+          <LinkButton
+            t={t}
+            onClick={() =>
+              run(async () => {
+                const name = await ipc.profileExport();
+                if (name) setNote({ text: `Saved as ${name}.` });
+              })
+            }
+          >
+            Export…
+          </LinkButton>
+        </Row>
+        <Row label="Import a profile" hint="Your wallpaper and pinned apps stay. If it makes the Dock replace the taskbar, you are asked to keep the change for 15 s." t={t}>
+          <LinkButton
+            t={t}
+            onClick={() =>
+              run(async () => {
+                const before = await ipc.profileImport();
+                if (before) {
+                  setUndo(before);
+                  setNote({ text: "Profile imported." });
+                }
+              })
+            }
+          >
+            Import…
+          </LinkButton>
+        </Row>
+        {(note || undo) && (
+          <div className="mx-[16px] flex flex-wrap items-center gap-[10px] py-[8px] text-[12px]" role="status" aria-live="polite">
+            <span className="min-w-0 flex-1" style={{ color: note?.bad ? "#FF453A" : t.secondary }}>
+              {note?.text}
+            </span>
+            {undo && (
+              <LinkButton
+                t={t}
+                onClick={() =>
+                  run(async () => {
+                    await ipc.profileUndo(undo);
+                    setUndo(null);
+                    setNote({ text: "Back to your settings from before the import." });
+                  })
+                }
+              >
+                Undo import
+              </LinkButton>
+            )}
+          </div>
+        )}
+      </Card>
+      {busy && <span className="sr-only">Working…</span>}
+    </>
+  );
+}
+
 function GeneralPage({ live, t }: { live: Live; t: Theme }) {
   const g = live.config.general as Record<string, unknown>;
   const setGeneral = (k: string, v: unknown) => ipc.setConfig({ general: { [k]: v } });
@@ -909,6 +985,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           <Toggle value={hidesTaskbar(live.config.modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
       </Card>
+      <Profiles t={t} />
       <Shortcuts t={t} />
       <Card t={t}>
         <Row label="Emergency restore" hint="Works from anywhere, even if UI stops responding." t={t}>

@@ -19,6 +19,7 @@ const PAGE_FNS: Record<string, string> = {
   AboutPage: "about",
   // Parts drawn inside a page.
   Shortcuts: "general",
+  Profiles: "general",
 };
 
 /** Every quoted string in `s` (", ' or the fixed start of a `template`). */

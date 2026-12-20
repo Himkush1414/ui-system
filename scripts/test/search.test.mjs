@@ -33,6 +33,8 @@ finds("seconds", "topbar", "Show seconds");
 finds("start with windows", "general", "Start with Windows");
 finds("contrast", "appearance", "Increase contrast");
 finds("uninstall", "about", "Uninstall");
+finds("import", "general", "Import a profile");
+finds("export profile", "general", "Export a profile");
 assert.ok(search(index, "zzzz-nothing").length === 0, "nonsense finds something");
 // Hints are prose: no ids from the code (a conditional hint once began "dock ...").
 const gen = rows.find((h) => h.label === "Replace the Windows taskbar with the Dock");

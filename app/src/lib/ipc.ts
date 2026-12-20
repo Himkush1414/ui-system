@@ -79,6 +79,10 @@ export const ipc = {
   shortcutsState: () => invoke<ShortcutState>("shortcuts_state"),
   shortcutsSet: (place: "startMenu" | "desktop", on: boolean) => invoke<ShortcutState>("shortcuts_set", { place, on }),
   openPacksFolder: () => invoke("themes_open_user_dir"),
+  /** Profiles: file name saved (null if cancelled); settings before an import (for Undo). */
+  profileExport: () => invoke<string | null>("profile_export"),
+  profileImport: () => invoke<Config | null>("profile_import"),
+  profileUndo: (before: Config) => invoke("profile_undo", { before }),
   glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
     invoke("glass_place", { rect, radius, panel, clip }),
   glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number, shadow?: number) =>
