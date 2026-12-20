@@ -21,6 +21,7 @@ pub mod names;
 pub mod safety;
 pub mod shortcuts;
 pub mod launcher;
+pub mod notes;
 pub mod popup;
 pub mod uiprofile;
 pub mod shell;
@@ -165,6 +166,27 @@ pub fn run() {
                         }
                     });
                 }
+                return;
+            }
+            // Debug builds only: the system monitor's reading (two samples 1 s
+            // apart) and a notes round trip, logged (lengths only, never text).
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-usage") {
+                std::thread::spawn(|| {
+                    let _ = system::usage::sys_usage();
+                    std::thread::sleep(std::time::Duration::from_millis(1000));
+                    let u = system::usage::sys_usage();
+                    uis_restore::log::line("app", &format!("dev usage {}", serde_json::to_string(&u).unwrap_or_default()));
+                });
+                return;
+            }
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-notes") {
+                let text = args.get(i + 1).cloned().unwrap_or_default();
+                let w = notes::notes_write(text.clone());
+                let back = notes::notes_read();
+                let big = notes::notes_write("x".repeat(70 * 1024)).err().unwrap_or_default();
+                uis_restore::log::line("app", &format!("dev notes write={} same={} len={} big-refused={}", w.is_ok(), back == text, back.len(), !big.is_empty()));
                 return;
             }
             // Debug builds only: open or close the launcher as its hotkey does
@@ -329,6 +351,9 @@ pub fn run() {
             config::set_config,
             uiprofile::profile_export,
             launcher::launcher_apps,
+            notes::notes_read,
+            notes::notes_write,
+            system::usage::sys_usage,
             launcher::launcher_state,
             launcher::launcher_hide,
             launcher::settings_jump,
