@@ -30,6 +30,8 @@ const PAGES: { id: Page; label: string; color: string }[] = [
 ];
 
 const FRAME_MARGIN = 18;
+/** Below this frame width (CSS px) the sidebar is a rail of icons. */
+const RAIL_BELOW = 680;
 const FRAME_RADIUS = 24; // the video (DESIGN_SPEC §7)
 
 /** Words each page answers to in the sidebar search. */
@@ -92,7 +94,33 @@ export default function Settings() {
     const un = on<string>("dev-page", (id) => PAGES.some((p) => p.id === id) && setPage(id as Page));
     return () => void un.then((f) => f());
   }, []);
+  // `--dev-layout` (debug builds only): visit every page and log anything that
+  // would need sideways scrolling. `text` tries a text size without saving it.
+  const [devText, setDevText] = useState<number | null>(null);
+  useEffect(() => {
+    const un = on<{ label: string; text: number }>("dev-layout-check", async ({ label, text }) => {
+      setDevText(text);
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));
+      let bad = 0;
+      for (const p of PAGES) {
+        setPage(p.id);
+        await frames();
+        const hits = [frame.current, scroller.current].flatMap((el) => (el ? sideways(el) : []));
+        if (hits.length) bad++;
+        void ipc.log(`layout ${label} page ${p.id}: ${hits.length ? `OVERFLOW ${hits.slice(0, 4).join(" | ")}` : "ok"} (frame ${frame.current?.clientWidth}x${frame.current?.clientHeight}, rail ${frame.current && frame.current.clientWidth < RAIL_BELOW})`);
+      }
+      void ipc.log(`layout ${label}: ${bad ? `${bad} page(s) overflow` : "all pages fit"}`);
+      setDevText(null);
+      setPage("general");
+    });
+    return () => void un.then((f) => f());
+  }, []);
   const [query, setQuery] = useState("");
+  // Narrow window (small screens, 200 % scaling): the sidebar becomes a rail
+  // of page icons; Search opens the full sidebar over the page.
+  const [narrow, setNarrow] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
   // Each page opens at its top.
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -153,7 +181,23 @@ export default function Settings() {
     return () => ro.disconnect();
   }, [d, dark, R, maxed, live?.settings.appearance]);
 
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < RAIL_BELOW));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [!!live]);
+  useEffect(() => {
+    if (railOpen) search.current?.focus();
+  }, [railOpen]);
+
   if (!live) return null;
+  const rail = narrow && !railOpen;
+  const go = (id: Page) => {
+    setPage(id);
+    setRailOpen(false);
+  };
   const more = live.settings.appearance.increaseContrast;
   const t: Theme = more ? { ...(dark ? DARK : LIGHT), secondary: dark ? "rgba(255,255,255,.86)" : "rgba(0,0,0,.82)", divider: dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.2)" } : dark ? DARK : LIGHT;
   const q = query.trim().toLowerCase();
@@ -161,67 +205,86 @@ export default function Settings() {
 
   return (
     <div className="h-full" style={{ padding: M }} onPointerDown={(e) => e.target === e.currentTarget && resizeFrom(e)}>
-    <div ref={frame} className="flex h-full select-none overflow-hidden text-[13px]" style={{ borderRadius: R, color: t.text, fontSize: 13 * live.settings.appearance.textScale }}>
-      {/* Sidebar: a glass panel floating inside the window, concentric with it */}
+    <div ref={frame} className="relative flex h-full select-none overflow-hidden text-[13px]" style={{ borderRadius: R, color: t.text, fontSize: 13 * (devText ?? live.settings.appearance.textScale) }}>
+      {/* Sidebar: a glass panel floating inside the window, concentric with it.
+          Narrow: a rail of icons; Search opens the full sidebar over the page. */}
+      {narrow && railOpen && <div className="w-[69px] shrink-0" />}
       <aside
-        className="m-[9px] mr-0 flex w-[228px] shrink-0 flex-col p-[10px] pt-0"
+        className={`m-[9px] mr-0 flex shrink-0 flex-col pt-0 ${rail ? "w-[60px] items-stretch p-[8px]" : "w-[228px] p-[10px]"} ${narrow && railOpen ? "absolute inset-y-0 left-0 z-20" : ""}`}
+        onKeyDown={(e) => e.key === "Escape" && narrow && setRailOpen(false)}
         style={{
           borderRadius: Math.max(8, R - 9),
-          background: `linear-gradient(180deg, ${dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.55)"} 0%, ${t.sidebar} 40%)`,
-          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.9)"}, inset 0 0 0 1px ${t.divider}, 0 4px 16px rgba(0,0,0,${dark ? 0.18 : 0.06})`,
+          background: narrow && railOpen
+            ? (dark ? "rgba(38,38,42,.97)" : "rgba(246,246,248,.97)")
+            : `linear-gradient(180deg, ${dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.55)"} 0%, ${t.sidebar} 40%)`,
+          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.9)"}, inset 0 0 0 1px ${t.divider}, 0 4px 16px rgba(0,0,0,${narrow && railOpen ? 0.35 : dark ? 0.18 : 0.06})`,
         }}
       >
-        <div className="flex h-[44px] shrink-0 items-center gap-[8px] pl-[6px]" data-tauri-drag-region>
-          <TrafficLights />
+        <div className={`flex h-[44px] shrink-0 items-center ${rail ? "justify-center" : "gap-[8px] pl-[6px]"}`} data-tauri-drag-region>
+          <TrafficLights gap={rail ? 4 : 8} />
         </div>
-        <label className="mb-[8px] flex h-[28px] shrink-0 items-center gap-[6px] rounded-[8px] px-[8px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
-          <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke={t.secondary} strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <circle cx="8.5" cy="8.5" r="5.5" />
-            <path d="m13 13 4.5 4.5" />
-          </svg>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && pages[0]) setPage(pages[0].id);
-              if (e.key === "Escape") setQuery("");
-            }}
-            placeholder="Search"
+        {rail ? (
+          <button
+            type="button"
             aria-label="Search settings"
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:opacity-60"
-            style={{ color: t.text }}
-          />
-        </label>
-        <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto">
+            title="Search settings"
+            onClick={() => setRailOpen(true)}
+            className="mb-[8px] flex h-[28px] shrink-0 items-center justify-center rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}
+          >
+            <SearchGlyph color={t.secondary} />
+          </button>
+        ) : (
+          <label className="mb-[8px] flex h-[28px] shrink-0 items-center gap-[6px] rounded-[8px] px-[8px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+            <SearchGlyph color={t.secondary} />
+            <input
+              ref={search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && pages[0]) go(pages[0].id);
+                if (e.key === "Escape") query ? setQuery("") : setRailOpen(false);
+              }}
+              placeholder="Search"
+              aria-label="Search settings"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:opacity-60"
+              style={{ color: t.text }}
+            />
+          </label>
+        )}
+        <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto" aria-label="Settings pages">
           {pages.length === 0 && (
             <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
               No results
             </div>
           )}
-          {pages.map((p) => {
+          {(rail ? PAGES : pages).map((p) => {
             const sel = p.id === page;
             return (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setPage(p.id)}
-                className="flex h-[32px] items-center gap-[9px] rounded-[8px] px-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+                onClick={() => go(p.id)}
+                aria-label={p.label}
+                aria-current={sel ? "page" : undefined}
+                title={rail ? p.label : undefined}
+                className={`flex h-[32px] shrink-0 items-center rounded-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${rail ? "justify-center" : "gap-[9px] px-[8px]"}`}
                 style={{ background: sel ? "var(--uis-accent)" : undefined, color: sel ? "#fff" : undefined }}
               >
                 <PageTile id={p.id} color={p.color} size={20} />
-                <span className="font-medium">{p.label}</span>
+                {!rail && <span className="truncate font-medium">{p.label}</span>}
               </button>
             );
           })}
         </nav>
         {/* The On/Off switch, always in reach (the full card is on General). */}
-        {page !== "general" && <PowerCard safety={safety} t={t} compact />}
+        {page !== "general" && <PowerCard safety={safety} t={t} compact mini={rail} />}
       </aside>
 
       {/* Content */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="h-[44px] shrink-0" data-tauri-drag-region />
-        <div ref={scroller} className="uis-scroll min-h-0 flex-1 overflow-y-auto px-[28px] pb-[28px]">
+        <div ref={scroller} className={`uis-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[28px] ${narrow ? "px-[18px]" : "px-[28px]"}`}>
           {page === "general" && <PowerCard safety={safety} t={t} />}
           <div className={page === "general" ? "mt-[22px]" : ""}>
             {page === "general" && <GeneralPage live={live} t={t} />}
@@ -241,6 +304,29 @@ export default function Settings() {
   );
 }
 
+/** Elements that stick out sideways past `root`, or past the nearest box that
+ *  clips them (a card cutting off its content counts as a fault too). Only
+ *  boxes marked `data-clip` (decorative previews) may cut their content. */
+function sideways(root: HTMLElement): string[] {
+  const out: string[] = [];
+  if (root.scrollWidth > root.clientWidth + 1) out.push(`${root.tagName.toLowerCase()} scrolls ${root.scrollWidth}>${root.clientWidth}`);
+  const walk = (el: Element, clip: DOMRect) => {
+    for (const c of Array.from(el.children)) {
+      const r = c.getBoundingClientRect();
+      if (r.width > 0 && (r.right > clip.right + 1 || r.left < clip.left - 1)) {
+        const name = (c.getAttribute("aria-label") ?? c.textContent ?? "").trim().slice(0, 30);
+        out.push(`${c.tagName.toLowerCase()}.${(c.getAttribute("class") ?? "").split(" ")[0]} "${name}" ${Math.round(r.left)}..${Math.round(r.right)} of ${Math.round(clip.left)}..${Math.round(clip.right)}`);
+        continue;
+      }
+      if (c.hasAttribute("data-clip")) continue;
+      const ox = getComputedStyle(c).overflowX;
+      walk(c, ox === "visible" ? clip : r);
+    }
+  };
+  walk(root, root.getBoundingClientRect());
+  return out;
+}
+
 /** The window's clear margin (room for the glass's shadow) resizes it. */
 function resizeFrom(e: React.PointerEvent) {
   const el = e.currentTarget as HTMLElement;
@@ -253,7 +339,16 @@ function resizeFrom(e: React.PointerEvent) {
 
 // ------------------------------------------------------------------ chrome
 
-function TrafficLights() {
+function SearchGlyph({ color }: { color: string }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0">
+      <circle cx="8.5" cy="8.5" r="5.5" />
+      <path d="m13 13 4.5 4.5" />
+    </svg>
+  );
+}
+
+function TrafficLights({ gap = 8 }: { gap?: number }) {
   const w = getCurrentWindow();
   const [hover, setHover] = useState(false);
   const btn = (color: string, label: string, onClick: () => void, glyph: ReactNode) => (
@@ -271,7 +366,7 @@ function TrafficLights() {
     </button>
   );
   return (
-    <div className="flex gap-[8px]" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div className="flex" style={{ gap }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       {btn("#FF5F57", "Close", () => w.close(), <path d="M2 2l4 4M6 2L2 6" />)}
       {btn("#FEBC2E", "Minimize", () => w.minimize(), <path d="M1.5 4h5" />)}
       {btn("#28C840", "Zoom", () => w.toggleMaximize(), <path d="M2 4h4M4 2v4" />)}
@@ -280,7 +375,7 @@ function TrafficLights() {
 }
 
 /** The big switch. Off restores Windows exactly as it was; On brings the UI back. */
-function PowerCard({ safety, t, compact }: { safety: SafetyState | null; t: Theme; compact?: boolean }) {
+function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t: Theme; compact?: boolean; mini?: boolean }) {
   const [busy, setBusy] = useState(false);
   const on = safety ? !safety.suspended : false;
   const flip = async () => {
@@ -292,6 +387,24 @@ function PowerCard({ safety, t, compact }: { safety: SafetyState | null; t: Them
       setBusy(false);
     }
   };
+  if (mini)
+    return (
+      <div className="mt-[8px] flex shrink-0 justify-center">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="UI System on or off"
+          title={`UI System is ${on ? "On" : "Off"}`}
+          disabled={!safety || busy}
+          onClick={flip}
+          className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
+          style={{ background: on ? "var(--uis-ok, #30D158)" : t.switchOff }}
+        >
+          <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-200" style={{ left: on ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.3)" }} />
+        </button>
+      </div>
+    );
   if (compact)
     return (
       <div className="mt-[8px] flex h-[40px] shrink-0 items-center gap-[9px] rounded-[10px] px-[8px]" style={{ background: t.card }}>
@@ -946,7 +1059,7 @@ function DropPreview({ s, dark }: { s: S; dark: boolean }) {
   });
   const z = dd.size * k;
   return (
-    <div className="relative h-[250px] overflow-hidden rounded-[12px]" style={{ background: "linear-gradient(135deg, #2b2d6e 0%, #8a3f7c 45%, #e0905e 100%)" }}>
+    <div data-clip className="relative h-[250px] overflow-hidden rounded-[12px]" style={{ background: "linear-gradient(135deg, #2b2d6e 0%, #8a3f7c 45%, #e0905e 100%)" }}>
       {/* shapes, so the blur shows */}
       <div className="absolute left-[38%] top-[34px] size-[120px] rounded-full" style={{ background: "#ffd166" }} />
       <div className="absolute right-[60px] top-[44px] size-[64px] rounded-full" style={{ background: "#ef476f" }} />
