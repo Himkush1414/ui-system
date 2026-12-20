@@ -78,7 +78,7 @@ taskbar is never touched. Full details: [docs/FEATURES.md](docs/FEATURES.md).
 | **Grab to switch desktops** | Hold the empty desktop, then drag left or right to switch desktops. | Never |
 | **Window overview** | Live pictures of this desktop's windows, from a hot corner. | Never |
 | **Desktop strip** | Rest at the top centre: your desktops with their wallpapers drop down. | Never |
-| **Search launcher** | A Spotlight-style search for apps and settings. *(coming next)* | Never |
+| **Search launcher** | A Spotlight-style search: apps, UI and Windows settings, and sums, from a hotkey. | Never |
 | **Custom icons** | Your own picture for any app in the dock (never changes the app). *(coming later)* | Never |
 | **Custom cursor** | An optional cursor that Off restores. *(coming later)* | Never |
 

@@ -23,7 +23,7 @@ exactly as it was.
 | Grab to switch desktops | Hot Corners and Gestures | Built | Never |
 | Window overview | Windows and Desktops | Built | Never |
 | Desktop strip | Windows and Desktops | Built | Never |
-| Search launcher | Extras | Coming next | Never |
+| Search launcher | Extras | Off by default | Never |
 | Custom icons | Look and Glass | Coming later | Never |
 | Custom cursor | Look and Glass | Coming later | Never |
 
@@ -201,10 +201,13 @@ An optional cursor that Off restores. Coming later.
 
 ### Search launcher
 
-A Spotlight-style search for apps and settings. Coming next.
+A Spotlight-style search: apps, UI and Windows settings, and sums, from a hotkey.
 
-* **Status:** Coming next.
+* **Status:** Off by default.
 * **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Hotkey):** Alt+Space, Ctrl+Space, Ctrl+Alt+Space, Ctrl+Shift+Space.
 * **Options:**
-  * Coming next: a hotkey, and what it searches
+  * Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while UI runs this module), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space
+  * Finds apps from Start, UI's own settings, Windows Settings pages, and works out sums
+  * Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer
 
