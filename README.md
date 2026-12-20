@@ -1,8 +1,11 @@
-# UI System
+<p align="center"><img src="assets/brand/readme-banner.svg" alt="UI - System" width="760"></p>
 
-A macOS-inspired desktop for Windows 11: a floating glass dock with
-magnification, a transparent top bar with real status controls, a control
-centre, and switchable UI packs. It runs on top of Windows and changes nothing
+# UI
+
+*System*: a macOS-inspired desktop for Windows 11, one module at a time. A
+floating glass dock with magnification, a transparent top bar with real status
+controls, a control centre, hot corners, panels and switchable UI packs. Take
+all of them, a few, or one. It runs on top of Windows and changes nothing
 permanently. One switch turns it off and Windows is back exactly as it was.
 
 ## Install
@@ -14,7 +17,7 @@ irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install
 ```
 
 This installs for your user only, to `%LOCALAPPDATA%\Programs\UISystem`, and
-adds a **UI System** shortcut to the Start menu and the desktop. It needs the
+adds a **UI** shortcut to the Start menu and the desktop. It needs the
 Microsoft Edge WebView2 Runtime, which Windows 11 already has.
 
 ## Uninstall
@@ -23,17 +26,21 @@ Microsoft Edge WebView2 Runtime, which Windows 11 already has.
 irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
 ```
 
-This puts Windows back exactly as it was, then removes everything UI System
+This puts Windows back exactly as it was, then removes everything UI
 added: its program folder, shortcuts, start-up entries, Apps & features entry,
 settings and caches. You can also uninstall from **Settings → Apps → Installed
-apps → UI System**.
+apps → UI**.
 
 ## Using it
 
-Open **UI System** from the Start menu or the desktop. The window has:
+Open **UI** from the Start menu or the desktop. The first time, a short setup
+lets you pick a preset (Full Mac, Mac top bar only, Mac dock only, Windows plus
+extras, Minimal) or choose modules one by one, with a live picture of each.
+Nothing changes until you press **Turn on**, and then you have 15 seconds to
+keep the change; with no answer Windows goes back as it was. The window has:
 
 * **The On/Off switch** at the top. **Off** restores your normal Windows UI
-  (taskbar and everything else UI System changed) and closes every overlay.
+  (taskbar and everything else UI changed) and closes every overlay.
   **On** brings back your last UI pack and settings. No restart needed, and the
   choice is remembered after a restart.
 * **UI Packs:** Mac Classic, Island and Minimal ship built in. Packs are folders
@@ -47,7 +54,35 @@ In the dock, click an app to open or switch to it, right-click for its windows
 and options, drag icons to reorder them, and drag one off the dock to remove it.
 
 **Emergency restore:** press **Ctrl + Alt + Shift + R** at any time. Windows is
-restored and UI System switches off, even if UI System has stopped responding.
+restored and UI switches off, even if UI has stopped responding.
+
+## Modules
+
+Every feature is a module with its own switch, a quick style choice and its own
+settings. Any combination works: a Mac top bar with the real Windows taskbar,
+the dock with no top bar, or just hot corners. With the Dock off, the Windows
+taskbar is never touched. Full details: [docs/FEATURES.md](docs/FEATURES.md).
+
+<!-- modules:start (made by scripts/docs/features.mjs; details in docs/FEATURES.md) -->
+
+| Module | What it does | Touches the taskbar |
+|---|---|---|
+| **Dock** | Your apps in a glass dock with magnification, running dots and the Recycle Bin. | Only with its own option |
+| **Browser profile menu** | Click a browser in the dock to pick a profile's window. | Never |
+| **Clock and Time** | Day, date and time in the top bar; world clocks in the Notification Centre. | Never |
+| **Screen saver** | A large clock over your wallpaper, from a hot corner; ends with Windows' own lock. | Never |
+| **Top Bar** | The active app, status icons and menus across the top. | Never |
+| **Control Centre** | Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more. | Never |
+| **Right-edge panel** | Rest at the right edge: notifications, calendar, world clocks, Now Playing. | Never |
+| **Hot Corners** | Rest the pointer in a screen corner to start an action. | Never |
+| **Grab to switch desktops** | Hold the empty desktop, then drag left or right to switch desktops. | Never |
+| **Window overview** | Live pictures of this desktop's windows, from a hot corner. | Never |
+| **Desktop strip** | Rest at the top centre: your desktops with their wallpapers drop down. | Never |
+| **Search launcher** | A Spotlight-style search for apps and settings. *(coming next)* | Never |
+| **Custom icons** | Your own picture for any app in the dock (never changes the app). *(coming later)* | Never |
+| **Custom cursor** | An optional cursor that Off restores. *(coming later)* | Never |
+
+<!-- modules:end -->
 
 ## Known limitations
 
@@ -57,7 +92,7 @@ restored and UI System switches off, even if UI System has stopped responding.
   only if you installed it from this repository.
 * **Tested on Windows 11 only** (24H2 and later Insider builds). Windows 10 may
   work but is untested, as are multi-user, tablet-mode and ARM64 PCs.
-* **What Windows does not allow**, so UI System does not do it:
+* **What Windows does not allow**, so UI does not do it:
   * Mac-style title bars, traffic-light buttons or the "genie" minimize on other
     apps' windows: those apps draw their own frames.
   * Stage Manager, or moving other apps' windows between desktops from the
@@ -65,9 +100,9 @@ restored and UI System switches off, even if UI System has stopped responding.
   * Showing your notifications in our Notification Centre: Windows lets only
     packaged apps read them.
   * Trackpad gestures such as three-finger swipes: Windows keeps them.
-  * Pinning UI System to the Windows taskbar: apps may not pin themselves. Use
+  * Pinning UI to the Windows taskbar: apps may not pin themselves. Use
     the Start menu entry, the desktop shortcut or the tray icon instead.
-  * Apple's own fonts, icons and wallpapers: UI System uses its own art and the
+  * Apple's own fonts, icons and wallpapers: UI uses its own art and the
     Inter font.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for what is possible, partly possible or
@@ -77,10 +112,10 @@ not possible.
 
 * Per user, no administrator rights, no drivers, no system files, no shell
   replacement.
-* Before UI System changes a Windows setting it saves the original to
+* Before UI changes a Windows setting it saves the original to
   `%APPDATA%\UISystem\backup.json`. Off, the hotkey, a crash, the logon check and
   uninstall all restore from that backup.
-* Turning UI System off or uninstalling it never deletes or moves your own
+* Turning UI off or uninstalling it never deletes or moves your own
   files or apps.
 * No telemetry. The app makes no network calls.
 

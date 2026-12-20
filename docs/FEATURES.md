@@ -1,0 +1,210 @@
+# Features
+
+<!-- Made by scripts/docs/features.mjs from app/src/lib/modules.ts. Edit there, then run it. -->
+
+Every feature of UI is a module with its own On/Off switch, a quick style
+choice on its Home card, and its full options on its Settings page. Any
+combination works. Only the Dock, and only with its own **Replace the
+Windows taskbar** option, ever hides the Windows taskbar; with the Dock off
+the taskbar is never touched. Turning a module off removes everything it
+made (windows, hooks, watchers), and turning UI off puts Windows back
+exactly as it was.
+
+| Module | Category | Status | Touches the taskbar |
+|---|---|---|---|
+| Dock | Dock | Built | Only with its option |
+| Browser profile menu | Dock | Built | Never |
+| Clock and Time | Time and Clock | Built | Never |
+| Screen saver | Time and Clock | Built | Never |
+| Top Bar | Top Bar | Built | Never |
+| Control Centre | Panels | Built | Never |
+| Right-edge panel | Panels | Built | Never |
+| Hot Corners | Hot Corners and Gestures | Built | Never |
+| Grab to switch desktops | Hot Corners and Gestures | Built | Never |
+| Window overview | Windows and Desktops | Built | Never |
+| Desktop strip | Windows and Desktops | Built | Never |
+| Search launcher | Extras | Coming next | Never |
+| Custom icons | Look and Glass | Coming later | Never |
+| Custom cursor | Look and Glass | Coming later | Never |
+
+## Presets
+
+One click on Home (or in the first-run setup) sets every module; **Undo** puts the previous set back.
+
+* **Full Mac:** Dock in place of the taskbar, top bar, Control Centre, hot corners and every panel. Modules on: Dock, Browser profile menu, Clock and Time, Screen saver, Top Bar, Control Centre, Right-edge panel, Hot Corners, Grab to switch desktops, Window overview, Desktop strip.
+* **Mac top bar only:** The top bar with its clock, Control Centre and desktop strip. Your Windows taskbar stays. Modules on: Clock and Time, Top Bar, Control Centre, Desktop strip.
+* **Mac dock only:** The dock in place of the taskbar, with the browser profile menu. No top bar. Modules on: Dock, Browser profile menu.
+* **Windows plus extras:** Your Windows taskbar untouched, plus hot corners, window overview, screen saver and the right-edge panel. Modules on: Screen saver, Right-edge panel, Hot Corners, Grab to switch desktops, Window overview.
+* **Minimal:** Just a quiet top bar with the clock. Nothing else changes. Modules on: Clock and Time, Top Bar.
+* **Custom:** any other combination, chosen one by one.
+
+## Dock
+
+### Dock
+
+Your apps in a glass dock with magnification, running dots and the Recycle Bin.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Only with its own option, **Replace the Windows taskbar** (off for new installs).
+* **Quick style on its card (Position):** Bottom, Left, Right.
+* **Options:**
+  * Position: bottom, left or right
+  * Icon size, magnification on or off, its strength and reach
+  * Auto-hide, and how soon it comes back
+  * Running dots, separator, Recycle Bin and the UI icon
+  * Glass: blur, frost, edge light, reflection, shadow, corner curve and spacing
+  * Bounce on open, per-app icon sizes, drag to reorder or remove
+  * Replace the Windows taskbar: off for new installs, and only while the Dock is on
+
+### Browser profile menu
+
+Click a browser in the dock to pick a profile's window.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Dock (it waits while that is off).
+* **Options:**
+  * On or off: with it off, clicking a browser just opens or switches to it
+
+## Time and Clock
+
+### Clock and Time
+
+Day, date and time in the top bar; world clocks in the Notification Centre.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Top Bar (it waits while that is off).
+* **Quick style on its card (Shows):** Day, date, time, Day and time, Time only, With seconds.
+* **Options:**
+  * Day of the week, date and seconds
+
+### Screen saver
+
+A large clock over your wallpaper, from a hot corner; ends with Windows' own lock.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Hot Corners (it waits while that is off).
+* **Quick style on its card (Ends with):** Windows' lock, Just the clock.
+* **Options:**
+  * Ends with Windows' own lock, or just the clock
+  * Started from a hot corner of your choice
+
+## Top Bar
+
+### Top Bar
+
+The active app, status icons and menus across the top.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Shape):** Full width, Left, Right.
+* **Options:**
+  * Shape: full width, left or right
+  * Height, text size, app name, text shadow, background
+  * Status icons, their order, and the UI icon
+  * Reveal and hide delays
+
+## Panels
+
+### Control Centre
+
+Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Top Bar (it waits while that is off).
+* **Quick style on its card (Look):** Glass, Plain.
+* **Options:**
+  * Glass or plain look
+  * Which controls show, and their order
+  * Drop-down size, gap, blur, transparency, edge, reflections, corner curve and shadow
+
+### Right-edge panel
+
+Rest at the right edge: notifications, calendar, world clocks, Now Playing.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Opens after):** A moment, Normal, A rest.
+* **Options:**
+  * Wait before it opens
+
+## Hot Corners and Gestures
+
+### Hot Corners
+
+Rest the pointer in a screen corner to start an action.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Wait):** Quick, Normal, Careful.
+* **Options:**
+  * An action per corner: screen saver, Start, lock, sleep (asks first), show desktop, window overview, Task View, notifications, controls or the desktop strip
+  * Wait before a corner acts
+
+### Grab to switch desktops
+
+Hold the empty desktop, then drag left or right to switch desktops.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Hold for):** Short, Normal, Long.
+* **Options:**
+  * Hold time before the hand appears
+
+## Windows and Desktops
+
+### Window overview
+
+Live pictures of this desktop's windows, from a hot corner.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Hot Corners (it waits while that is off).
+* **Options:**
+  * Started from a hot corner of your choice
+
+### Desktop strip
+
+Rest at the top centre: your desktops with their wallpapers drop down.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Top Bar (it waits while that is off).
+* **Quick style on its card (Opens after):** A moment, Normal, A rest.
+* **Options:**
+  * Wait at the top centre before it drops down
+
+## Look and Glass
+
+### Custom icons
+
+Your own picture for any app in the dock (never changes the app). Coming later.
+
+* **Status:** Coming later.
+* **Touches the Windows taskbar:** Never.
+* **Options:**
+  * Coming later
+
+### Custom cursor
+
+An optional cursor that Off restores. Coming later.
+
+* **Status:** Coming later.
+* **Touches the Windows taskbar:** Never.
+* **Options:**
+  * Coming later
+
+## Extras
+
+### Search launcher
+
+A Spotlight-style search for apps and settings. Coming next.
+
+* **Status:** Coming next.
+* **Touches the Windows taskbar:** Never.
+* **Options:**
+  * Coming next: a hotkey, and what it searches
+
