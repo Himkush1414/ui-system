@@ -21,6 +21,7 @@ pub mod names;
 pub mod safety;
 pub mod shortcuts;
 pub mod popup;
+pub mod uiprofile;
 pub mod shell;
 pub mod system;
 pub mod themes;
@@ -256,6 +257,27 @@ pub fn run() {
                 let _ = tauri::Emitter::emit(app, "dev-frames", ms);
                 return;
             }
+            // `--dev-profile export|import <file>`: the profile code without
+            // Windows' file dialog (tests); the result goes to the log.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-profile") {
+                if let (Some(what), Some(file)) = (args.get(i + 1), args.get(i + 2)) {
+                    if what == "dialog" {
+                        // Opens the real Export dialog; the result (a cancel when a
+                        // test closes it) goes to the log, never a path.
+                        let a = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let r = uiprofile::dev_dialog(&a).await;
+                            uis_restore::log::line("app", &format!("dev-profile dialog: {r}"));
+                        });
+                        return;
+                    }
+                    let path = std::path::Path::new(file);
+                    let r = if what == "export" { uiprofile::export_to(app, path) } else { uiprofile::import_from(app, path).map(|_| ()) };
+                    uis_restore::log::line("app", &format!("dev-profile {what}: {}", r.err().unwrap_or_else(|| "ok".into())));
+                }
+                return;
+            }
             if let Some(i) = args.iter().position(|a| a == "--dev-config-patch") {
                 if let Some(patch) = args.get(i + 1).and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok()) {
                     let cfg = tauri::Manager::state::<config::Config>(app);
@@ -271,6 +293,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             config::get_config,
             config::set_config,
+            uiprofile::profile_export,
+            uiprofile::profile_import,
+            uiprofile::profile_undo,
             shell::shell_monitor,
             shell::shell_place,
             shell::shell_hit,

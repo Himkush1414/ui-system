@@ -1,0 +1,259 @@
+//! UI profiles (not browser profiles, see profiles.rs): export the look (modules, UI pack, your changes) to a file and
+//! import one. A profile never holds anything personal or tied to this PC:
+//! no wallpaper path, no pinned apps, no per-app sizes (they name your apps);
+//! importing keeps this PC's own. Files are picked with Windows' own Open
+//! and Save dialogs; logs never name the file.
+
+use crate::config::Config;
+use serde_json::{json, Value};
+use tauri::{AppHandle, Manager};
+
+pub const KIND: &str = "ui-profile";
+const MAX_BYTES: usize = 1 << 20;
+
+/// Settings that stay on this PC (never exported, kept on import).
+const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale")];
+
+/// The profile for a config.
+pub fn to_profile(cfg: &Value) -> Value {
+    let mut overrides = cfg["overrides"].clone();
+    for (section, key) in LOCAL {
+        if let Some(o) = overrides.get_mut(*section).and_then(|s| s.as_object_mut()) {
+            o.remove(*key);
+        }
+    }
+    json!({
+        "kind": KIND,
+        "version": crate::modules::VERSION,
+        "modules": cfg["modules"],
+        "theme": cfg["theme"],
+        "overrides": overrides,
+    })
+}
+
+/// The config after importing `text` over `current`, or a message for the
+/// person (plain words, no codes).
+pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
+    let not_one = "That file is not a UI profile.";
+    if text.len() > MAX_BYTES {
+        return Err("That file is too large to be a UI profile.".into());
+    }
+    let mut p: Value = serde_json::from_str(text).map_err(|_| not_one.to_string())?;
+    if p["kind"] != json!(KIND) {
+        return Err(not_one.into());
+    }
+    if p["version"].as_u64().unwrap_or(1) > crate::modules::VERSION {
+        return Err("This profile comes from a newer version of UI. Update UI, then import it again.".into());
+    }
+    let ok = (p["modules"].is_object() || p["modules"].is_null())
+        && (p["overrides"].is_object() || p["overrides"].is_null())
+        && (p["theme"].is_string() || p["theme"].is_null());
+    if !ok {
+        return Err("That profile is damaged: some of its settings have the wrong form.".into());
+    }
+    crate::modules::migrate(&mut p);
+    let mut next = current.clone();
+    for k in ["modules", "theme", "overrides"] {
+        if !p[k].is_null() {
+            next[k] = p[k].clone();
+        }
+    }
+    // This PC's own settings stay.
+    for (section, key) in LOCAL {
+        let mine = &current["overrides"][*section][*key];
+        if let Some(o) = next["overrides"].get_mut(*section).and_then(|s| s.as_object_mut()) {
+            o.remove(*key);
+        }
+        if !mine.is_null() {
+            next["overrides"][*section][*key] = mine.clone();
+        }
+    }
+    Ok(next)
+}
+
+// ------------------------------------------------------------ Windows dialogs
+
+#[cfg(windows)]
+fn pick(owner: isize, save: bool) -> Result<Option<std::path::PathBuf>, String> {
+    use windows::core::w;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, SIGDN_FILESYSPATH};
+    use windows::core::Interface;
+    const CANCELLED: i32 = 0x800704C7u32 as i32; // HRESULT_FROM_WIN32(ERROR_CANCELLED)
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let d: IFileDialog = if save {
+            CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).and_then(|d| d.cast()).map_err(|e| e.to_string())?
+        } else {
+            CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).and_then(|d| d.cast()).map_err(|e| e.to_string())?
+        };
+        let filters = [COMDLG_FILTERSPEC { pszName: w!("UI profile (*.json)"), pszSpec: w!("*.json") }];
+        let _ = d.SetFileTypes(&filters);
+        let _ = d.SetDefaultExtension(w!("json"));
+        if save {
+            let _ = d.SetTitle(w!("Export UI profile"));
+            let _ = d.SetFileName(w!("UI profile.json"));
+        } else {
+            let _ = d.SetTitle(w!("Import UI profile"));
+        }
+        let opts = d.GetOptions().map_err(|e| e.to_string())?;
+        let extra = if save { FOS_OVERWRITEPROMPT } else { FOS_FILEMUSTEXIST };
+        let _ = d.SetOptions(opts | FOS_FORCEFILESYSTEM | extra);
+        let owner = (owner != 0).then(|| HWND(owner as *mut _));
+        if let Err(e) = d.Show(owner) {
+            return if e.code().0 == CANCELLED { Ok(None) } else { Err(e.message().to_string()) };
+        }
+        let item = d.GetResult().map_err(|e| e.to_string())?;
+        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(|e| e.to_string())?;
+        let path = raw.to_string().ok();
+        CoTaskMemFree(Some(raw.0 as *const _));
+        Ok(path.map(std::path::PathBuf::from))
+    }
+}
+
+/// Run the dialog on a thread of its own (COM, its own message loop), owned
+/// by the Settings window.
+async fn ask(app: &AppHandle, save: bool) -> Result<Option<std::path::PathBuf>, String> {
+    let owner = app.get_webview_window("settings").and_then(|w| crate::shell::hwnd(&w)).map(|h| h.0 as isize).unwrap_or(0);
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(pick(owner, save));
+    });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|_| Err("the file dialog closed unexpectedly".into())))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Debug builds: open the Export dialog and say how it ended.
+#[cfg(debug_assertions)]
+pub async fn dev_dialog(app: &AppHandle) -> String {
+    match ask(app, true).await {
+        Ok(None) => "cancelled".into(),
+        Ok(Some(_)) => "chosen".into(),
+        Err(e) => format!("error {e}"),
+    }
+}
+
+/// Export: returns the file's name (not its folder), or None if cancelled.
+#[tauri::command]
+pub async fn profile_export(app: AppHandle) -> Result<Option<String>, String> {
+    let Some(path) = ask(&app, true).await? else { return Ok(None) };
+    export_to(&app, &path)?;
+    Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))
+}
+
+pub fn export_to(app: &AppHandle, path: &std::path::Path) -> Result<(), String> {
+    let cfg = app.state::<Config>().get();
+    let bytes = serde_json::to_vec_pretty(&to_profile(&cfg)).map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| format!("The profile could not be saved there ({e})."))?;
+    uis_restore::log::line("app", "profile exported");
+    Ok(())
+}
+
+/// Import: returns the settings before it (for Undo), or None if cancelled.
+/// If the profile makes the Dock replace the taskbar while UI is on, "Keep
+/// these changes?" asks first; no answer puts the old settings back.
+#[tauri::command]
+pub async fn profile_import(app: AppHandle) -> Result<Option<Value>, String> {
+    let Some(path) = ask(&app, false).await? else { return Ok(None) };
+    import_from(&app, &path).map(Some)
+}
+
+/// Import a profile file; returns the settings from before it.
+pub fn import_from(app: &AppHandle, path: &std::path::Path) -> Result<Value, String> {
+    let text = std::fs::read_to_string(path).map_err(|_| "That file could not be read.".to_string())?;
+    let cfg = app.state::<Config>();
+    let before = cfg.get();
+    let next = from_profile(&before, &text)?;
+    // A copy of the settings before, next to config.json (ours, replaced each time).
+    if let Ok(b) = serde_json::to_vec_pretty(&before) {
+        let _ = uis_restore::paths::write_atomic(&uis_restore::paths::config_dir().join("config.before-import.json"), &b);
+    }
+    cfg.replace(app, next.clone())?;
+    uis_restore::log::line("app", "profile imported");
+    settle(app, &before, &next);
+    Ok(before)
+}
+
+/// Undo an import: the settings from before it, exactly.
+#[tauri::command]
+pub fn profile_undo(app: AppHandle, before: Value) -> Result<(), String> {
+    let cfg = app.state::<Config>();
+    let now = cfg.get();
+    cfg.replace(&app, before.clone())?;
+    uis_restore::log::line("app", "profile import undone");
+    settle(&app, &now, &before);
+    Ok(())
+}
+
+/// Windows follows the new modules; a newly replaced taskbar asks first.
+fn settle(app: &AppHandle, before: &Value, after: &Value) {
+    let (was, now) = (crate::modules::plan(before), crate::modules::plan(after));
+    crate::config::later_on_main(app, crate::modules::apply);
+    if !was.hide_taskbar && now.hide_taskbar && !crate::safety::is_suspended() {
+        let old = before.clone();
+        crate::confirm::ask_then(app, "a profile makes the Dock replace the taskbar", move |a| {
+            let _ = a.state::<Config>().replace(a, old);
+            uis_restore::log::line("app", "profile reverted (not confirmed)");
+            crate::config::later_on_main(a, crate::modules::apply);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> Value {
+        json!({
+            "version": crate::modules::VERSION,
+            "modules": crate::modules::defaults(),
+            "theme": "mac-classic",
+            "pinned": ["C:\\Apps\\editor.exe"],
+            "general": { "startWithWindows": true, "firstRunDone": true },
+            "overrides": {
+                "appearance": { "mode": "dark", "wallpaper": "C:\\Users\\someone\\Pictures\\a.jpg" },
+                "dock": { "position": "left", "appScale": { "editor.exe": 1.2 } }
+            }
+        })
+    }
+
+    #[test]
+    fn export_holds_nothing_personal() {
+        let p = to_profile(&cfg());
+        let text = p.to_string();
+        assert_eq!(p["kind"], json!(KIND));
+        assert!(!text.contains("someone") && !text.contains("editor.exe") && !text.contains("wallpaper"), "{text}");
+        assert!(p.get("pinned").is_none() && p.get("general").is_none());
+        assert_eq!(p["overrides"]["dock"]["position"], json!("left"));
+    }
+
+    #[test]
+    fn import_round_trips_and_keeps_this_pcs_own() {
+        let mine = cfg();
+        let mut other = cfg();
+        other["overrides"]["dock"]["position"] = json!("right");
+        other["modules"]["topBar"]["enabled"] = json!(false);
+        other["overrides"]["appearance"]["wallpaper"] = json!("D:\\elsewhere.jpg");
+        let text = to_profile(&other).to_string();
+        let next = from_profile(&mine, &text).unwrap();
+        assert_eq!(next["overrides"]["dock"]["position"], json!("right"));
+        assert_eq!(next["modules"]["topBar"]["enabled"], json!(false));
+        assert_eq!(next["overrides"]["appearance"]["wallpaper"], mine["overrides"]["appearance"]["wallpaper"]);
+        assert_eq!(next["overrides"]["dock"]["appScale"], mine["overrides"]["dock"]["appScale"]);
+        assert_eq!(next["pinned"], mine["pinned"]);
+        assert_eq!(next["general"], mine["general"]);
+    }
+
+    #[test]
+    fn import_refuses_what_is_not_a_profile() {
+        let mine = cfg();
+        assert!(from_profile(&mine, "not json").unwrap_err().contains("not a UI profile"));
+        assert!(from_profile(&mine, r#"{"theme":"x"}"#).unwrap_err().contains("not a UI profile"));
+        assert!(from_profile(&mine, r#"{"kind":"ui-profile","version":99}"#).unwrap_err().contains("newer version"));
+        assert!(from_profile(&mine, r#"{"kind":"ui-profile","modules":[1]}"#).unwrap_err().contains("damaged"));
+        assert!(from_profile(&mine, &"x".repeat(MAX_BYTES + 1)).unwrap_err().contains("too large"));
+    }
+}
