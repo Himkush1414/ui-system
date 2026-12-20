@@ -71,6 +71,11 @@ thread_local! {
     static CTX: RefCell<Option<Ctx>> = const { RefCell::new(None) };
 }
 
+/// Is the mouse hook installed?
+pub fn is_on() -> bool {
+    THREAD.load(Ordering::SeqCst) != 0
+}
+
 /// Turn the gesture on with this hold time, or off (`None`) to remove the hook.
 #[tauri::command]
 pub fn grab_set(hold_ms: Option<u32>) {

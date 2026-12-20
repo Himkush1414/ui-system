@@ -127,15 +127,15 @@ pub fn unapply(reason: &str) {
     notify();
 }
 
-/// Follow the "hide the taskbar" setting.
+/// Follow the modules: only the Dock with "Replace the Windows taskbar" hides it.
 pub fn sync(app: &AppHandle) {
     let cfg = app.state::<crate::config::Config>();
-    let want = cfg.general_bool("hideTaskbar", true);
+    let want = cfg.plan().hide_taskbar;
     WANT_HIDE.store(want, Ordering::SeqCst);
     if want {
         apply();
     } else if APPLIED.load(Ordering::SeqCst) {
-        unapply("setting turned off");
+        unapply("dock or its taskbar option turned off");
     }
 }
 
@@ -236,9 +236,10 @@ pub fn is_on() -> bool {
 /// close every overlay window. User files and apps are never touched.
 pub fn turn_off(app: &AppHandle, reason: &str) {
     let _ = paths::write_atomic(&suspended_marker(), b"off");
+    unapply(reason);
+    crate::modules::all_off(app);
     crate::shell::close_all(app);
     crate::appbar::clear_all();
-    unapply(reason);
     log::line("app", &format!("switched off ({reason})"));
     notify();
 }
@@ -247,8 +248,7 @@ pub fn turn_off(app: &AppHandle, reason: &str) {
 /// Then "Keep UI System on?": no answer within 15 s turns it Off again.
 pub fn turn_on(app: &AppHandle) {
     let _ = std::fs::remove_file(suspended_marker());
-    crate::shell::ensure(app);
-    sync(app);
+    crate::modules::apply(app);
     log::line("app", "switched on");
     notify();
     crate::confirm::ask_to_keep(app, "switched on");

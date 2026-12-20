@@ -14,14 +14,14 @@ pub struct Config {
 
 pub fn defaults() -> Value {
     json!({
-        "version": 1,
+        "version": crate::modules::VERSION,
+        "modules": crate::modules::defaults(),
         "theme": "mac-classic",
         "overrides": {},
         "pinned": null,
         "general": {
             "startWithWindows": true,
             "monitors": "all",
-            "hideTaskbar": true,
             "desktopFolders": false,
             "performanceMode": false,
             "checkUpdates": false
@@ -51,7 +51,19 @@ impl Config {
         let path = uis_restore::paths::config_dir().join("config.json");
         if let Ok(bytes) = std::fs::read(&path) {
             match serde_json::from_slice::<Value>(&bytes) {
-                Ok(user) => merge(&mut v, &user),
+                Ok(mut user) => {
+                    // Older settings: brought up to date once, with a copy of
+                    // the old file kept next to it (config.v<N>.json).
+                    let old = user["version"].as_u64().unwrap_or(1);
+                    if crate::modules::migrate(&mut user) {
+                        let _ = std::fs::copy(&path, path.with_file_name(format!("config.v{old}.json")));
+                        if let Ok(b) = serde_json::to_vec_pretty(&user) {
+                            let _ = uis_restore::paths::write_atomic(&path, &b);
+                        }
+                        uis_restore::log::line("app", &format!("settings migrated from version {old} to {}", crate::modules::VERSION));
+                    }
+                    merge(&mut v, &user)
+                }
                 Err(e) => {
                     uis_restore::log::line("app", &format!("config.json unreadable ({e}); using defaults, kept a copy"));
                     let _ = std::fs::copy(&path, path.with_file_name("config.corrupt.json"));
@@ -67,6 +79,11 @@ impl Config {
 
     pub fn general_bool(&self, key: &str, default: bool) -> bool {
         self.value.read().unwrap()["general"][key].as_bool().unwrap_or(default)
+    }
+
+    /// What the modules ask for (see modules.rs).
+    pub fn plan(&self) -> crate::modules::Plan {
+        crate::modules::plan(&self.value.read().unwrap())
     }
 
     pub fn general_str(&self, key: &str, default: &str) -> String {
@@ -102,6 +119,15 @@ impl Config {
     }
 }
 
+/// Run `f` on the main thread after the current event has been handled.
+pub fn later_on_main(app: &AppHandle, f: fn(&AppHandle)) {
+    let a = app.clone();
+    std::thread::spawn(move || {
+        let b = a.clone();
+        let _ = a.run_on_main_thread(move || f(&b));
+    });
+}
+
 #[tauri::command]
 pub fn get_config(cfg: tauri::State<'_, Config>) -> Value {
     cfg.get()
@@ -113,11 +139,17 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
     if let Some(on) = patch["general"]["startWithWindows"].as_bool() {
         crate::autostart::set(on)?;
     }
-    if patch.get("general").is_some() {
-        // Monitors, taskbar hiding, etc. take effect immediately.
-        crate::shell::ensure(&app);
-        let a = app.clone();
-        std::thread::spawn(move || crate::safety::sync(&a));
+    // Windows are created and destroyed on the main thread, but not inside this
+    // call: building a WebView window while a synchronous command (or the
+    // single-instance callback) holds the event loop deadlocks on Windows.
+    // Called from the main thread, run_on_main_thread runs its closure at once
+    // (tauri-runtime-wry), so it is queued from a helper thread instead.
+    if patch.get("modules").is_some() {
+        // A module on or off: create or remove what it needs, in a safe order.
+        later_on_main(&app, crate::modules::apply);
+    } else if patch.get("general").is_some() {
+        // Monitors etc. take effect immediately.
+        later_on_main(&app, crate::shell::ensure);
     }
     Ok(v)
 }

@@ -65,6 +65,19 @@ struct Visit {
 static MONS: Mutex<Option<HashMap<String, Mon>>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// Hot Corners module off: forget every monitor's corners (the watcher thread
+/// ends by itself when none are left).
+pub fn clear() {
+    if let Some(m) = MONS.lock().unwrap().as_mut() {
+        m.clear();
+    }
+}
+
+/// Is any corner registered (tests and the safety log)?
+pub fn active() -> bool {
+    MONS.lock().unwrap().as_ref().is_some_and(|m| !m.is_empty())
+}
+
 /// The top bar of a monitor sets (or with `None` clears) its corners.
 #[tauri::command]
 pub fn corners_set(window: tauri::WebviewWindow, corners: Option<Corners>) -> Result<(), String> {

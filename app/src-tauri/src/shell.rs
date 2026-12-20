@@ -29,6 +29,28 @@ pub fn wanted_monitors(app: &AppHandle) -> Vec<Monitor> {
     monitors::list().into_iter().filter(|m| mode != "primary" || m.primary).collect()
 }
 
+/// The dock replaces the taskbar (it may use the whole screen). Otherwise the
+/// dock keeps to the work area, so it sits beside the real Windows taskbar
+/// (above a bottom taskbar) and never covers it.
+static DOCK_FULL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_dock_full(full: bool) -> bool {
+    DOCK_FULL.swap(full, std::sync::atomic::Ordering::SeqCst) != full
+}
+
+/// The rectangle a shell view lays itself out in: its monitor, except for a
+/// dock that keeps the taskbar, which gets the monitor's work area.
+pub fn view_monitor(label: &str) -> Option<Monitor> {
+    let mut m = monitors::by_index(monitor_index(label)?)?;
+    if label.starts_with("dock-") && !DOCK_FULL.load(std::sync::atomic::Ordering::SeqCst) {
+        let [l, t, r, b] = m.work;
+        if r - l > 200 && b - t > 200 {
+            (m.x, m.y, m.width, m.height) = (l, t, r - l, b - t);
+        }
+    }
+    Some(m)
+}
+
 /// Close every shell window (Restore Windows / paused).
 pub fn close_all(app: &AppHandle) {
     for (label, w) in app.webview_windows() {
@@ -51,9 +73,11 @@ pub fn ensure(app: &AppHandle) {
         return;
     }
     let mons = wanted_monitors(app);
+    let plan = app.state::<crate::config::Config>().plan();
+    let kinds: Vec<&str> = KINDS.iter().copied().filter(|k| match *k { "dock" => plan.dock, _ => plan.host }).collect();
     let wanted: Vec<String> = mons
         .iter()
-        .flat_map(|m| KINDS.iter().map(move |k| format!("{k}-{}", m.index)))
+        .flat_map(|m| kinds.iter().map(move |k| format!("{k}-{}", m.index)))
         .collect();
     for (label, w) in app.webview_windows() {
         let is_shell = KINDS.iter().chain(["popup", "float"].iter()).any(|k| label.starts_with(&format!("{k}-")));
@@ -63,14 +87,18 @@ pub fn ensure(app: &AppHandle) {
             crate::dockcover::forget(&label);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());
+            let _ = crate::corners::corners_set(w.clone(), None);
+            crate::appbar::forget(&label);
+            uis_restore::log::line("app", &format!("shell: closing {label}"));
             let _ = w.destroy();
         }
     }
     for m in &mons {
         crate::popup::ensure(app, m);
-        for kind in KINDS {
+        for kind in kinds.iter().copied() {
             let label = format!("{kind}-{}", m.index);
             if app.get_webview_window(&label).is_none() {
+                uis_restore::log::line("app", &format!("shell: creating {label}"));
                 if let Err(e) = create(app, kind, m) {
                     uis_restore::log::line("app", &format!("cannot create {label}: {e}"));
                 }
@@ -140,7 +168,7 @@ pub struct ViewMonitor {
 
 #[tauri::command]
 pub fn shell_monitor(window: WebviewWindow) -> Option<ViewMonitor> {
-    let m = monitors::by_index(monitor_index(window.label())?)?;
+    let m = view_monitor(window.label())?;
     Some(ViewMonitor {
         index: m.index,
         id: m.id.clone(),
@@ -154,7 +182,7 @@ pub fn shell_monitor(window: WebviewWindow) -> Option<ViewMonitor> {
 /// Place the calling window at `x, y, w, h` (CSS px relative to its monitor).
 #[tauri::command]
 pub fn shell_place(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, visible: bool) -> Result<(), String> {
-    let m = monitors::by_index(monitor_index(window.label()).ok_or("not a shell window")?).ok_or("monitor gone")?;
+    let m = view_monitor(window.label()).ok_or("monitor gone")?;
     let hw = hwnd(&window).ok_or("no hwnd")?;
     let s = m.scale;
     unsafe {

@@ -86,7 +86,7 @@ pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4
         map.remove(&key);
         return Ok(());
     };
-    let m = crate::monitors::by_index(crate::shell::monitor_index(&label).ok_or("not a shell window")?).ok_or("monitor gone")?;
+    let m = crate::shell::view_monitor(&label).ok_or("monitor gone")?;
     let r = strip_rect([x, y, w, h], m.scale, [m.x, m.y, m.x + m.width, m.y + m.height], edge.as_deref(), px);
     let delay = Duration::from_millis(delay_ms.max(0.0) as u64);
     match map.get_mut(&key) {
@@ -187,6 +187,18 @@ mod tests {
         // A second monitor to the right at 200 %: offsets carried, depth unchanged.
         let mon = [1920, 0, 1920 + 3840, 2160];
         assert_eq!(strip_rect([600.0, 1077.0, 720.0, 3.0], 2.0, mon, Some("bottom"), Some(8)), [1920 + 1200, 2152, 1920 + 2640, 2160]);
+    }
+}
+
+/// Watched strips, as "label:id" (tests).
+pub fn ids() -> Vec<String> {
+    STRIPS.lock().unwrap().as_ref().map(|m| m.keys().map(|(l, i)| format!("{l}:{i}")).collect()).unwrap_or_default()
+}
+
+/// A watched strip of every window goes (its module was turned off).
+pub fn forget_id(id: &str) {
+    if let Some(m) = STRIPS.lock().unwrap().as_mut() {
+        m.retain(|(_, i), _| i != id);
     }
 }
 

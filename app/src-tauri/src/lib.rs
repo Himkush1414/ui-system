@@ -15,6 +15,7 @@ pub mod glass;
 pub mod grab;
 pub mod hub;
 pub mod icons;
+pub mod modules;
 pub mod monitors;
 pub mod names;
 pub mod safety;
@@ -162,6 +163,23 @@ pub fn run() {
                         }
                     });
                 }
+                return;
+            }
+            // Debug builds only: log what the modules have made exist (windows,
+            // hooks, watchers, the taskbar change) as one JSON line in app.log.
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-modules-state") {
+                let mut wins: Vec<String> = tauri::Manager::webview_windows(app).keys().filter(|l| shell::KINDS.iter().any(|k| l.starts_with(&format!("{k}-")))).cloned().collect();
+                wins.sort();
+                let st = serde_json::json!({
+                    "windows": wins,
+                    "corners": corners::active(),
+                    "grab": grab::is_on(),
+                    "edges": edges::ids(),
+                    "applied": safety::state().applied,
+                    "plan": format!("{:?}", tauri::Manager::state::<config::Config>(app).plan()),
+                });
+                uis_restore::log::line("app", &format!("dev modules state {st}"));
                 return;
             }
             // Debug builds only: `--dev-size <w> <h> [zoom]`: size the Settings
@@ -325,7 +343,7 @@ pub fn run() {
             system::net::start();
             system::desktops::start();
             system::privacy::start();
-            shell::ensure(app.handle());
+            modules::apply(app.handle());
             safety::start(app.handle().clone());
             tray(app.handle());
             // Turning on always asks "Keep UI System on?": no answer in 15 s

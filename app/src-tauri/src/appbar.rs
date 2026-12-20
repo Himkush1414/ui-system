@@ -94,6 +94,19 @@ pub fn shell_reserve(window: WebviewWindow, edge: String, thickness: f64) -> Res
     Ok(())
 }
 
+/// A shell window went away (its module was turned off): drop its monitor's
+/// registration for that kind of window.
+pub fn forget(label: &str) {
+    let Some(m) = shell::monitor_index(label).and_then(monitors::by_index) else { return };
+    let edges: &[Edge] = if label.starts_with("topbar-") { &[Edge::Top] } else { &[] };
+    let mut wants = WANTS.lock().unwrap();
+    for e in edges {
+        wants.remove(&(m.id.clone(), *e));
+    }
+    drop(wants);
+    hub::post(hub::WM_HUB_APPBARS, 0, 0);
+}
+
 /// Forget every reservation (Restore Windows / exit). Runs synchronously when
 /// called on the hub thread, otherwise via the hub.
 pub fn clear_all() {
