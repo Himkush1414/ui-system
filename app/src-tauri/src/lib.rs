@@ -356,6 +356,7 @@ pub fn run() {
             // Opened by hand (Start menu, desktop shortcut): show Settings. Only
             // the switch in Settings turns UI System on or off.
             if !autostart {
+                splash(app.handle());
                 open_settings(app.handle());
             }
             Ok(())
@@ -438,6 +439,38 @@ mod tests {
         // The minimum itself fits 200 % on 1080p and 150 % on 1366 x 768.
         assert!(SETTINGS_MIN.0 <= 960.0 && SETTINGS_MIN.1 <= 516.0);
         assert!(SETTINGS_MIN.0 <= 1366.0 / 1.5 && SETTINGS_MIN.1 <= (768.0 - 48.0) / 1.5);
+    }
+}
+
+/// A short splash (the logo, "UI", "System") when UI is opened by hand: a
+/// small clear window that never takes focus. The page closes itself about
+/// 1.3 s after its first paint; this closes it after 4 s whatever happens.
+fn splash(app: &tauri::AppHandle) {
+    let (w, h) = (300.0, 300.0);
+    let made = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html?view=splash".into()))
+        .title("UI")
+        .inner_size(w, h)
+        .decorations(false)
+        .shadow(false)
+        .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .resizable(false)
+        .center()
+        .build();
+    match made {
+        Ok(win) => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(4000));
+                let _ = app.run_on_main_thread(move || {
+                    let _ = win.destroy();
+                });
+            });
+        }
+        Err(e) => uis_restore::log::line("app", &format!("splash skipped: {e}")),
     }
 }
 
