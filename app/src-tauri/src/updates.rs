@@ -143,8 +143,22 @@ pub fn update_state() -> UpdateState {
     STATE.lock().unwrap().clone().unwrap_or(UpdateState { current: CURRENT.into(), ..Default::default() })
 }
 
-/// At start: if "Check for updates" is on, check once after a minute and
-/// then once a day while UI runs.
+/// Open the release page the last check found. The page comes from that
+/// check (github.com only), never from the caller.
+#[tauri::command]
+pub fn update_open_release() -> Result<(), String> {
+    let url = STATE.lock().unwrap().as_ref().and_then(|s| s.url.clone()).ok_or("No release page to open.")?;
+    crate::system::actions::open(&url)
+}
+
+/// Is a scheduled check due? Never checked, or the last one a day ago.
+pub fn due(last: u64, now: u64) -> bool {
+    last == 0 || now.saturating_sub(last) >= 24 * 3600
+}
+
+/// While UI runs: if "Check for updates" is on, check a minute after start
+/// and then once a day (looked at hourly, so turning it on takes effect
+/// within the hour).
 pub fn start(app: &tauri::AppHandle) {
     use tauri::Manager;
     let app = app.clone();
@@ -153,11 +167,13 @@ pub fn start(app: &tauri::AppHandle) {
         .spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(60));
             loop {
-                if app.state::<crate::config::Config>().general_bool("checkUpdates", false) {
+                let last = STATE.lock().unwrap().as_ref().map(|s| s.checked_at).unwrap_or(0);
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                if due(last, now) && app.state::<crate::config::Config>().general_bool("checkUpdates", false) {
                     let st = check();
                     let _ = tauri::Emitter::emit(&app, "update-state", &st);
                 }
-                std::thread::sleep(std::time::Duration::from_secs(24 * 3600));
+                std::thread::sleep(std::time::Duration::from_secs(3600));
             }
         })
         .ok();
@@ -179,6 +195,14 @@ mod tests {
         assert!(!is_newer("0.1.0", "0.1.0"));
         assert!(!is_newer("0.0.9", "0.1.0"));
         assert!(!is_newer("nonsense", "0.1.0"));
+    }
+
+    #[test]
+    fn daily() {
+        assert!(due(0, 100));
+        assert!(!due(1000, 1000 + 3600));
+        assert!(due(1000, 1000 + 24 * 3600));
+        assert!(!due(5000, 1000), "a clock going back never checks in a loop");
     }
 
     #[test]

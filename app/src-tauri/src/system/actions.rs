@@ -62,7 +62,7 @@ fn enable_shutdown_privilege() -> Result<(), String> {
     }
 }
 
-fn open(target: &str) -> Result<(), String> {
+pub(crate) fn open(target: &str) -> Result<(), String> {
     crate::apps::shell_open(target, None)
 }
 

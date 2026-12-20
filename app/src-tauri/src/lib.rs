@@ -363,6 +363,7 @@ pub fn run() {
             notes::notes_read,
             updates::update_check,
             updates::update_state,
+            updates::update_open_release,
             notes::notes_write,
             system::usage::sys_usage,
             launcher::launcher_state,
