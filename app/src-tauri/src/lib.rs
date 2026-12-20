@@ -164,6 +164,19 @@ pub fn run() {
                 }
                 return;
             }
+            // Debug builds only: `--dev-size <w> <h> [zoom]`: size the Settings
+            // window (logical px) and zoom its page, for screenshots.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-size") {
+                let num = |k: usize, d: f64| args.get(i + k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
+                if let Some(win) = tauri::Manager::get_webview_window(app, "settings") {
+                    let _ = win.unmaximize();
+                    let _ = win.set_size(tauri::LogicalSize::new(num(1, SETTINGS_MIN.0), num(2, SETTINGS_MIN.1)));
+                    let _ = win.set_zoom(num(3, 1.0));
+                    let _ = win.center();
+                }
+                return;
+            }
             // Debug builds only: `--dev-layout <w> <h> <zoom> [textScale]`: size
             // the Settings window (logical px) and zoom its page (zoom 1.5 lays the
             // page out as 150 % scaling does at the same physical size), then the

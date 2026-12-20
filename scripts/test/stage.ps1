@@ -20,12 +20,16 @@ using System.Runtime.InteropServices;
 public class UisStage : Form {
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   public static void Dpi() { SetProcessDPIAware(); }
   // To the top of the normal (not topmost) windows without taking the focus:
   // a background process may not activate a window, but it may raise one.
   // (HWND_TOP is ignored then; briefly topmost and back puts it at the top of
   // the normal band, still below UI System's own topmost windows.)
   public void Raise() {
+    // Started with a hidden console (-WindowStyle Hidden), the first show
+    // takes that hint and stays hidden: show explicitly.
+    ShowWindow(Handle, 5);
     SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
     SetWindowPos(Handle, new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
   }
