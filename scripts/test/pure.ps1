@@ -9,7 +9,7 @@ $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation
 $fails = @()
 Push-Location (Join-Path $root "app")
 try {
-  foreach ($t in "scripts\test\modules.test.mjs", "scripts\test\styles.test.mjs", "scripts\test\search.test.mjs", "scripts\test\launcher.test.mjs") {
+  foreach ($t in "scripts\test\modules.test.mjs", "scripts\test\styles.test.mjs", "scripts\test\search.test.mjs", "scripts\test\launcher.test.mjs", "scripts\test\frames.test.mjs") {
     $out = node (Join-Path $root $t) 2>&1 | Select-Object -Last 1
     if ($LASTEXITCODE) { $fails += $t; "  FAIL $t" } else { "  $out" }
   }

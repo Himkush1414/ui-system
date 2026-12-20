@@ -9,6 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
+import { probe } from "../lib/frameProbe";
 import { ipc, on, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
@@ -175,6 +176,24 @@ export default function Settings() {
     const un = on<[string, string]>("open-setting", ([page, label]) => {
       const hit = settingsIndex().find((h) => h.page === page && h.label === label);
       if (hit) jumpRef.current(hit);
+    });
+    return () => void un.then((f) => f());
+  }, []);
+  // `--dev-frames` (debug builds): time frames for 4 s while pages switch and
+  // scroll smoothly (docs/PERFORMANCE.md).
+  useEffect(() => {
+    const un = on<string>("dev-frames", async () => {
+      const ids = PAGES.map((p) => p.id);
+      let i = 0;
+      const t = setInterval(() => {
+        setPage(ids[i++ % ids.length]);
+        setTimeout(() => scroller.current?.scrollTo({ top: 400, behavior: "smooth" }), 80);
+      }, 400);
+      const idle = await probe(1000);
+      const busy = await probe(4000);
+      clearInterval(t);
+      void ipc.log(`frames settings idle ${JSON.stringify(idle)} busy ${JSON.stringify(busy)}`);
+      setPage("home");
     });
     return () => void un.then((f) => f());
   }, []);

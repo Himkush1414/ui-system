@@ -239,6 +239,12 @@ pub fn run() {
                 });
                 return;
             }
+            // Debug builds only: time Settings' frames (logged to ui.log).
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-frames") {
+                let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("settings"), "dev-frames", "");
+                return;
+            }
             // Debug builds only: press a key inside Settings (dispatched to the
             // focused element in the page; never a real key, so nothing else
             // can receive it). `ctrl+k`, `ArrowDown`, `Escape`...
