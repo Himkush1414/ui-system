@@ -68,3 +68,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .uis-logo { animation: uis-logo calc(700ms * var(--uis-speed, 1)) cubic-bezier(.2, .8, .2, 1) both; }
 .uis-glow { animation: uis-glow calc(2600ms * var(--uis-speed, 1)) ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .uis-in, .uis-logo, .uis-glow { animation: none; } }
+
+/* A search result's row, found: a short accent ring that fades. */
+@keyframes uis-flash { 0%, 35% { box-shadow: 0 0 0 2px var(--uis-accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+.uis-flash { border-radius: 10px; animation: uis-flash 1600ms ease-out both; }

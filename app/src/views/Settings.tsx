@@ -15,6 +15,9 @@ import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type S
 import { PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
+import { buildIndex, search as searchIndex, type Hit } from "../lib/searchIndex";
+// This file's own source: the search index is read from its rows.
+import settingsSource from "./Settings.tsx?raw";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
@@ -51,6 +54,16 @@ const KEYWORDS: Record<Page, string> = {
   motion: "animations speed motion reduce",
   about: "version uninstall about logo",
 };
+
+let INDEX: Hit[] | undefined;
+/** Every row and section of every page, plus every module card. */
+function settingsIndex(): Hit[] {
+  INDEX ??= [
+    ...MODULES.filter((m) => m.built).map((m): Hit => ({ page: "home", label: m.name, hint: m.summary, kind: "module" })),
+    ...buildIndex(settingsSource),
+  ];
+  return INDEX;
+}
 
 const ACCENTS = [
   ["Blue", "#0A84FF"], ["Purple", "#BF5AF2"], ["Pink", "#FF375F"], ["Red", "#FF453A"],
@@ -95,11 +108,19 @@ export default function Settings() {
   const [page, setPage] = useState<Page>("home");
   // "Run setup again" from Home (or `--dev-page setup`).
   const [firstRun, setFirstRun] = useState<false | Step>(false);
+  // The latest "open this search result" (set below, used by --dev-page jump:).
+  const jumpRef = useRef<(h: Hit) => void>(() => {});
   // `--dev-page <id>` (sent only by debug builds): open a page without
   // clicking, for screenshots.
   useEffect(() => {
     // `<page>@<px>` also scrolls the page down by px (after it has drawn).
+    // `search:<words>` types into the search; `jump:<words>` opens its first result.
     const un = on<string>("dev-page", (arg) => {
+      if (arg.startsWith("search:")) return setQuery(arg.slice(7).replace(/_/g, " "));
+      if (arg.startsWith("jump:")) {
+        const hit = searchIndex(settingsIndex(), arg.slice(5).replace(/_/g, " "))[0];
+        return hit && jumpRef.current(hit);
+      }
       const [id, at] = arg.split("@");
       if (id.startsWith("setup")) setFirstRun((id.split("-")[1] as Step) || "welcome");
       else if (PAGES.some((p) => p.id === id)) {
@@ -213,10 +234,27 @@ export default function Settings() {
     setPage(id);
     setRailOpen(false);
   };
+  // A search result: open its page, bring the row into view and light it up.
+  const jump = (jumpRef.current = (h: Hit) => {
+    setQuery("");
+    go(h.page as Page);
+    setTimeout(() => {
+      const els = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+      const el = els.find((e) => e.dataset.row === h.label) ?? els.find((e) => (e.dataset.row ?? "").startsWith(h.label));
+      if (!el) return;
+      el.scrollIntoView({ block: "center", behavior: live.settings.animations.reduceMotion ? "auto" : "smooth" });
+      el.classList.remove("uis-flash");
+      void el.offsetWidth;
+      el.classList.add("uis-flash");
+      el.querySelector<HTMLElement>("button, input, select, [tabindex]")?.focus({ preventScroll: true });
+    }, 120);
+  });
   const more = live.settings.appearance.increaseContrast;
   const t: Theme = more ? { ...(dark ? DARK : LIGHT), secondary: dark ? "rgba(255,255,255,.86)" : "rgba(0,0,0,.82)", divider: dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.2)" } : dark ? DARK : LIGHT;
   const q = query.trim().toLowerCase();
   const pages = q ? PAGES.filter((p) => `${p.label} ${KEYWORDS[p.id]}`.toLowerCase().includes(q)) : PAGES;
+  const pageLabel = (id: string) => PAGES.find((p) => p.id === id)?.label ?? id;
+  const results = q ? searchIndex(settingsIndex(), q, pageLabel).slice(0, 40) : [];
 
   return (
     <div className="h-full" style={{ padding: M }} onPointerDown={(e) => e.target === e.currentTarget && resizeFrom(e)}>
@@ -257,7 +295,7 @@ export default function Settings() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && pages[0]) go(pages[0].id);
+                if (e.key === "Enter") results[0] ? jump(results[0]) : pages[0] && go(pages[0].id);
                 if (e.key === "Escape") query ? setQuery("") : setRailOpen(false);
               }}
               placeholder="Search"
@@ -268,7 +306,7 @@ export default function Settings() {
           </label>
         )}
         <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto" aria-label="Settings pages">
-          {pages.length === 0 && (
+          {!rail && pages.length === 0 && results.length === 0 && (
             <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
               No results
             </div>
@@ -304,6 +342,8 @@ export default function Settings() {
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="h-[44px] shrink-0" data-tauri-drag-region />
         <div ref={scroller} className={`uis-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[28px] ${narrow ? "px-[18px]" : "px-[28px]"}`}>
+          {q && <SearchResults q={query.trim()} results={results} t={t} pageLabel={pageLabel} onPick={jump} />}
+          <div hidden={Boolean(q)}>
           {page === "home" && <PowerCard safety={safety} t={t} />}
           <div className={page === "home" ? "mt-[22px]" : ""}>
             {page === "home" && <HomePage live={live} t={t} go={go} dark={dark} onSetup={() => setFirstRun("welcome")} />}
@@ -316,6 +356,7 @@ export default function Settings() {
             {page === "corners" && <CornersPage s={live.settings} t={t} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
+          </div>
           </div>
         </div>
       </main>
@@ -559,6 +600,41 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
   );
 }
 
+/** Search results across every page: rows, sections and module cards. */
+function SearchResults({ q, results, t, pageLabel, onPick }: { q: string; results: Hit[]; t: Theme; pageLabel: (id: string) => string; onPick: (h: Hit) => void }) {
+  return (
+    <section aria-label="Search results" className="uis-in pt-[6px]">
+      <h1 className="text-[20px] font-bold">Results for “{q}”</h1>
+      {results.length === 0 ? (
+        <p className="mt-[8px] text-[12.5px]" style={{ color: t.secondary }}>
+          Nothing matches. Try another word, like dock, clock, taskbar or contrast.
+        </p>
+      ) : (
+        <div className="mt-[12px] flex flex-col overflow-hidden rounded-[12px]" style={{ background: t.card, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}` }}>
+          {results.map((h, i) => (
+            <button
+              key={`${h.page}-${h.label}-${i}`}
+              type="button"
+              onClick={() => onPick(h)}
+              className="flex min-w-0 items-center gap-[10px] px-[14px] py-[9px] text-left outline-none focus-visible:bg-[var(--uis-accent)] focus-visible:text-white"
+              style={{ borderTop: i ? `1px solid ${t.divider}` : undefined }}
+            >
+              <PageTile id={h.page} color={PAGE_COLORS[h.page] ?? "#8E8E93"} size={22} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{h.label}</span>
+                {h.hint && (
+                  <span className="block truncate text-[11.5px] opacity-70">{h.hint}</span>
+                )}
+              </span>
+              <span className="shrink-0 text-[11px] opacity-70">{h.kind === "module" ? "Module" : pageLabel(h.page)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** A preset's picture, as wide as its card. */
 function PresetThumb({ id, dark }: { id: PresetId; dark: boolean }) {
   const box = useRef<HTMLDivElement>(null);
@@ -759,6 +835,7 @@ function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { inf
   const icon = info.id === "launcher" ? "launcher" : info.page ?? "home";
   return (
     <div
+      data-row={info.name}
       className="flex min-w-0 flex-col gap-[6px] rounded-[12px] p-[12px]"
       style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}`, opacity: info.built ? 1 : 0.6 }}
     >
@@ -1515,7 +1592,7 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
 
 function SectionTitle({ children, t }: { children: ReactNode; t: Theme }) {
   return (
-    <div className="mb-[6px] mt-[18px] px-[4px] text-[12px] font-semibold" style={{ color: t.secondary }}>
+    <div data-row={typeof children === "string" ? children : undefined} className="mb-[6px] mt-[18px] px-[4px] text-[12px] font-semibold" style={{ color: t.secondary }}>
       {children}
     </div>
   );
@@ -1536,6 +1613,7 @@ function Card({ children, t }: { children: ReactNode; t: Theme }) {
 function Row({ label, hint, children, t, disabled }: { label: string; hint?: string; children?: ReactNode; t: Theme; disabled?: boolean }) {
   return (
     <div
+      data-row={label}
       className="mx-[16px] flex min-h-[48px] flex-wrap items-center gap-x-[16px] gap-y-[6px] py-[8px]"
       style={{ borderColor: t.divider, opacity: disabled ? 0.45 : 1, pointerEvents: disabled ? "none" : undefined }}
     >

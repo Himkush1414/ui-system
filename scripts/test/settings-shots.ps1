@@ -84,7 +84,7 @@ try {
         $c = [UisZ]::Rect($h)
         $foreign = [UisZ]::Foreign($c, @([uint32]$p.Id), [uint32]$stage.Id)
         if ($foreign) { "  SKIP $mode $size $page (privacy: $foreign above the stage)"; continue }
-        $file = Join-Path $Out "$page-$mode-$size.png"
+        $file = Join-Path $Out "$($page -replace '[:@<>|?*\\/"]', '_')-$mode-$size.png"
         $bmp = New-Object System.Drawing.Bitmap $c[2], $c[3]
         $g = [System.Drawing.Graphics]::FromImage($bmp)
         $g.CopyFromScreen($c[0], $c[1], 0, 0, $bmp.Size)
