@@ -42,6 +42,7 @@ export type Config = {
   overrides: Record<string, unknown>;
   pinned: Pin[] | null;
   general: Record<string, unknown>;
+  modules?: import("./modules").Modules;
 };
 
 export const ipc = {

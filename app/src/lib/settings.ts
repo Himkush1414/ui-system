@@ -2,6 +2,7 @@
 // Packs and overrides may leave anything out; the defaults always fill the gaps.
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
+import { activeMap, applyModules } from "./modules";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -96,6 +97,9 @@ export const DEFAULTS = {
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },
   folders: { enabled: true, side: "right" as "right" | "left" },
   gestures: { grabDesktop: true, holdMs: 350 },
+  /** Which modules are working (filled from config.modules by resolve; not a
+   *  setting of its own). */
+  active: activeMap(undefined),
 };
 
 export type Settings = typeof DEFAULTS;
@@ -127,6 +131,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   const pack = packs.find((p) => p.id === config.theme) ?? packs.find((p) => p.id === "mac-classic");
   let s = merge(DEFAULTS, pick(DEFAULTS, pack?.theme ?? {}));
   s = merge(s, pick(DEFAULTS, config.overrides ?? {}));
+  // A module that is off has its settings switched off here: every view follows.
+  s = applyModules(s, config.modules);
   return { settings: s, pack };
 }
 
