@@ -323,6 +323,14 @@ pub fn run() {
                 });
                 return;
             }
+            // Debug builds only: mark the primary monitor full screen as if the
+            // shell had said so, with no full-screen app open. The heartbeat must
+            // find no covering window and clear it (scripts/test/shell-events.ps1).
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-fullscreen-mark") {
+                appbar::dev_mark_fullscreen();
+                return;
+            }
             // Debug builds only: the bars ignore covering windows (screenshots
             // over a test backdrop).
             #[cfg(debug_assertions)]

@@ -278,6 +278,14 @@ pub fn dev_ignore_fullscreen(on: bool) {
     }
 }
 
+#[cfg(debug_assertions)]
+pub fn dev_mark_fullscreen() {
+    if let Some(m) = monitors::list().into_iter().find(|m| m.primary) {
+        FULLSCREEN.lock().unwrap().insert(m.id.clone(), true);
+        log::line("app", &format!("dev: {} marked full screen", m.id));
+    }
+}
+
 fn set_fullscreen(monitor: &str, on: bool) {
     log::line("app", &format!("fullscreen app {} on {monitor}", if on { "opened" } else { "closed" }));
     if IGNORE_FULLSCREEN.load(std::sync::atomic::Ordering::SeqCst) {
@@ -286,7 +294,7 @@ fn set_fullscreen(monitor: &str, on: bool) {
     apply_fullscreen(monitor, on);
 }
 
-fn apply_fullscreen(monitor: &str, on: bool) {("app", &format!("fullscreen app {} on {monitor}", if on { "opened" } else { "closed" }));
+fn apply_fullscreen(monitor: &str, on: bool) {
     let Some(app) = hub::app() else { return };
     let Some(m) = monitors::list().into_iter().find(|m| m.id == monitor) else { return };
     for kind in ["topbar", "dock", "island"] {
@@ -302,6 +310,94 @@ fn apply_fullscreen(monitor: &str, on: bool) {("app", &format!("fullscreen app {
     }
 }
 
+/// Does a window at `w` cover the whole monitor `m` (left, top, right, bottom)?
+pub fn covers(w: [i32; 4], m: [i32; 4]) -> bool {
+    w[0] <= m[0] && w[1] <= m[1] && w[2] >= m[2] && w[3] >= m[3]
+}
+
+/// Heartbeat (hub thread, every 2 s): a monitor marked full screen must still
+/// have a visible window covering it. If the shell's "full screen closed"
+/// never came (Explorer restarted, our bar went away), clear the mark so the
+/// bars come back and the hot corners work again: never stuck hidden.
+pub fn check_fullscreen() {
+    let marked: Vec<String> = FULLSCREEN.lock().unwrap().iter().filter(|(_, v)| **v).map(|(k, _)| k.clone()).collect();
+    if marked.is_empty() {
+        return;
+    }
+    let wins = full_windows();
+    for id in marked {
+        let Some(r) = monitor_rect(&id) else {
+            FULLSCREEN.lock().unwrap().remove(&id);
+            continue;
+        };
+        let m = [r.left, r.top, r.right, r.bottom];
+        if !wins.iter().any(|w| covers(*w, m)) {
+            FULLSCREEN.lock().unwrap().insert(id.clone(), false);
+            log::line("app", &format!("fullscreen app on {id} is gone (no notice came): bars back"));
+            if !IGNORE_FULLSCREEN.load(std::sync::atomic::Ordering::SeqCst) {
+                apply_fullscreen(&id, false);
+            }
+        }
+    }
+}
+
+/// Rectangles of visible, uncloaked, not minimized top-level windows of other
+/// processes, except the desktop's own.
+fn full_windows() -> Vec<[i32; 4]> {
+    use windows::core::BOOL;
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        unsafe {
+            let out = &mut *(l.0 as *mut Vec<[i32; 4]>);
+            if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+                return true.into();
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if pid == std::process::id() {
+                return true.into();
+            }
+            let mut cloaked = 0u32;
+            let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut _, 4);
+            if cloaked != 0 {
+                return true.into();
+            }
+            let mut cls = [0u16; 32];
+            let n = GetClassNameW(h, &mut cls) as usize;
+            let cls = String::from_utf16_lossy(&cls[..n]);
+            if cls == "Progman" || cls == "WorkerW" {
+                return true.into();
+            }
+            let mut r = RECT::default();
+            if GetWindowRect(h, &mut r).is_ok() {
+                out.push([r.left, r.top, r.right, r.bottom]);
+            }
+            true.into()
+        }
+    }
+    let mut out: Vec<[i32; 4]> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut _ as isize));
+    }
+    out
+}
+
 pub fn is_fullscreen(monitor: &str) -> bool {
     !IGNORE_FULLSCREEN.load(std::sync::atomic::Ordering::SeqCst) && FULLSCREEN.lock().unwrap().get(monitor).copied().unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::covers;
+
+    #[test]
+    fn a_full_screen_window_covers_its_monitor() {
+        let m = [0, 0, 1920, 1080];
+        assert!(covers([0, 0, 1920, 1080], m));
+        assert!(covers([-8, -8, 1928, 1088], m), "a borderless window a little larger still covers");
+        assert!(!covers([0, 0, 1920, 1040], m), "a maximized window leaves the taskbar's strip");
+        assert!(!covers([1920, 0, 3840, 1080], m), "a window on the next monitor does not count");
+        let second = [1920, 0, 3840, 1080];
+        assert!(covers([1920, 0, 3840, 1080], second));
+    }
 }

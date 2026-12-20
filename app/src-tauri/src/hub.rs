@@ -207,6 +207,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             WM_TIMER if w.0 == TIMER_HEARTBEAT => {
                 heartbeat();
                 enforce();
+                crate::appbar::check_fullscreen();
                 LRESULT(0)
             }
             WM_QUERYENDSESSION => LRESULT(1),
