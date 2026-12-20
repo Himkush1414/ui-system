@@ -24,6 +24,8 @@ exactly as it was.
 | Window overview | Windows and Desktops | Built | Never |
 | Desktop strip | Windows and Desktops | Built | Never |
 | Search launcher | Extras | Off by default | Never |
+| Quick notes | Panels | Built | Never |
+| System monitor | Top Bar | Built | Never |
 | Custom icons | Look and Glass | Coming later | Never |
 | Custom cursor | Look and Glass | Coming later | Never |
 
@@ -106,6 +108,18 @@ The active app, status icons and menus across the top.
   * Status icons, their order, and the UI icon
   * Reveal and hide delays
 
+### System monitor
+
+Processor and memory use in the top bar; click for Task Manager.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Top Bar (it waits while that is off).
+* **Quick style on its card (Shows):** Processor and memory, Processor, Memory.
+* **Options:**
+  * Show processor and memory, or one of them
+  * Read every 2 s, only while it is on
+
 ## Panels
 
 ### Control Centre
@@ -130,6 +144,16 @@ Rest at the right edge: notifications, calendar, world clocks, Now Playing.
 * **Quick style on its card (Opens after):** A moment, Normal, A rest.
 * **Options:**
   * Wait before it opens
+
+### Quick notes
+
+A plain-text note in the right-edge panel, saved as you type, kept only on this PC.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Shows inside:** Right-edge panel (it waits while that is off).
+* **Options:**
+  * Saved to UI's own folder as you type; never sent anywhere; the uninstaller keeps it
 
 ## Hot Corners and Gestures
 

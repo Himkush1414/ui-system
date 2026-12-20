@@ -88,6 +88,10 @@ export const ipc = {
   launcherState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("launcher_state"),
   launcherHide: () => invoke("launcher_hide"),
   settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),
+  /** Quick notes (one plain-text note) and the system monitor. */
+  notesRead: () => invoke<string>("notes_read"),
+  notesWrite: (text: string) => invoke("notes_write", { text }),
+  usage: () => invoke<{ cpu: number; memory: number; memory_used_gb: number; memory_total_gb: number }>("sys_usage"),
   glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
     invoke("glass_place", { rect, radius, panel, clip }),
   glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number, shadow?: number) =>

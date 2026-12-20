@@ -386,7 +386,7 @@ export default function Popup() {
       ) : p.kind === "privacy" ? (
         <PrivacyPanel dark={dark} state={privacy} onRun={(a) => (run(a), close())} />
       ) : p.kind === "notification-center" ? (
-        <NotificationCenter dark={dark} onRun={(a) => (run(a), close())} />
+        <NotificationCenter dark={dark} notes={Boolean(live?.settings.active.quickNotes)} onRun={(a) => (run(a), close())} />
       ) : p.kind === "control-center" ? (
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : (

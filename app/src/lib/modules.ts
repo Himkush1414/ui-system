@@ -9,7 +9,10 @@ import type { HotCorner, StatusItem } from "./settings";
 
 export type ModuleId =
   | "dock" | "topBar" | "clock" | "controlCentre" | "hotCorners" | "desktopStrip" | "windowOverview"
-  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "customIcons" | "customCursor";
+  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor";
+
+/** New modules start Off (a module saved before it existed stays off too). */
+export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "quickNotes", "systemMonitor"];
 
 export type Category = "Dock" | "Time and Clock" | "Top Bar" | "Panels" | "Hot Corners and Gestures" | "Windows and Desktops" | "Look and Glass" | "Extras";
 
@@ -46,6 +49,8 @@ export const MODULES: ModuleInfo[] = [
   { id: "windowOverview", name: "Window overview", category: "Windows and Desktops", summary: "Live pictures of this desktop's windows, from a hot corner.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Started from a hot corner of your choice"] },
   { id: "desktopStrip", name: "Desktop strip", category: "Windows and Desktops", summary: "Rest at the top centre: your desktops with their wallpapers drop down.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Wait at the top centre before it drops down"] },
   { id: "launcher", name: "Search launcher", category: "Extras", summary: "A Spotlight-style search: apps, UI and Windows settings, and sums, from a hotkey.", taskbar: "never", built: true, page: "launcher", options: ["Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while UI runs this module), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space", "Finds apps from Start, UI's own settings, Windows Settings pages, and works out sums", "Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer"] },
+  { id: "quickNotes", name: "Quick notes", category: "Panels", summary: "A plain-text note in the right-edge panel, saved as you type, kept only on this PC.", taskbar: "never", built: true, needs: ["rightPanel"], page: "topbar", options: ["Saved to UI's own folder as you type; never sent anywhere; the uninstaller keeps it"] },
+  { id: "systemMonitor", name: "System monitor", category: "Top Bar", summary: "Processor and memory use in the top bar; click for Task Manager.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Show processor and memory, or one of them", "Read every 2 s, only while it is on"] },
   { id: "customIcons", name: "Custom icons", category: "Look and Glass", summary: "Your own picture for any app in the dock (never changes the app). Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
   { id: "customCursor", name: "Custom cursor", category: "Look and Glass", summary: "An optional cursor that Off restores. Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
 ];
@@ -58,7 +63,7 @@ export function isOn(m: Modules | undefined, id: ModuleId): boolean {
   const info = MODULES.find((x) => x.id === id);
   if (!info?.built) return false;
   const v = m?.[id]?.enabled;
-  return v === undefined ? id !== "launcher" : v;
+  return v === undefined ? !OFF_BY_DEFAULT.includes(id) : v;
 }
 
 /** On and everything it lives inside is on too. */

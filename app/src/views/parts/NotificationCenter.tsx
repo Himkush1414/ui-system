@@ -4,7 +4,8 @@
 // month calendar, clocks in a few cities and Now Playing. All real: no made-up
 // events or weather.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ipc } from "../../lib/ipc";
 import type { Action } from "./menu";
 import { NowPlaying } from "./Controls";
 import { glassIcon } from "./Panels";
@@ -117,7 +118,57 @@ function Clocks({ dark }: { dark: boolean }) {
   );
 }
 
-export function NotificationCenter({ dark, onRun }: { dark: boolean; onRun: (a: Action) => void }) {
+/** Quick notes: one plain-text note, saved as you type (a moment after the
+ *  last key) and when the panel closes. */
+function Notes({ dark }: { dark: boolean }) {
+  const [text, setText] = useState<string | null>(null);
+  const [saved, setSaved] = useState(true);
+  const latest = useRef("");
+  const timer = useRef(0);
+  useEffect(() => {
+    void ipc.notesRead().then((t) => {
+      latest.current = t;
+      setText(t);
+    });
+    return () => {
+      // Closing the panel: save what is still waiting.
+      if (timer.current) {
+        clearTimeout(timer.current);
+        void ipc.notesWrite(latest.current);
+      }
+    };
+  }, []);
+  const change = (t: string) => {
+    latest.current = t;
+    setText(t);
+    setSaved(false);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      timer.current = 0;
+      void ipc.notesWrite(latest.current).then(() => setSaved(true));
+    }, 400);
+  };
+  return (
+    <Widget title="Notes" dark={dark}>
+      <textarea
+        value={text ?? ""}
+        disabled={text === null}
+        onChange={(e) => change(e.target.value)}
+        maxLength={60000}
+        rows={5}
+        aria-label="Quick notes"
+        placeholder="Jot something down…"
+        spellCheck
+        className={`block w-full resize-none rounded-[8px] px-[8px] py-[6px] text-[13px] leading-[1.4] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${dark ? "bg-black/20 placeholder:text-white/40" : "bg-white/60 placeholder:text-black/40"}`}
+      />
+      <div className="mt-[4px] text-right text-[10.5px] opacity-[.6]" aria-live="polite">
+        {saved ? "Saved on this PC" : "Saving…"}
+      </div>
+    </Widget>
+  );
+}
+
+export function NotificationCenter({ dark, onRun, notes = false }: { dark: boolean; onRun: (a: Action) => void; notes?: boolean }) {
   const row = `flex w-full items-center gap-[10px] rounded-[var(--uis-row-r,8px)] px-[6px] py-[5px] text-left outline-none ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`;
   return (
     <div className="flex w-[340px] flex-col gap-[10px] p-[10px]">
@@ -147,6 +198,7 @@ export function NotificationCenter({ dark, onRun }: { dark: boolean; onRun: (a: 
           <NowPlaying />
         </div>
       </Widget>
+      {notes && <Notes dark={dark} />}
     </div>
   );
 }

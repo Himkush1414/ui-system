@@ -12,6 +12,15 @@ const pos = (p: string) => ({ dock: { position: p } });
 const key = (k: string) => ({ launcher: { hotkey: k } });
 
 export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
+  systemMonitor: {
+    label: "Shows",
+    options: [
+      { id: "both", name: "Processor and memory", patch: { monitor: { show: "both" } } },
+      { id: "cpu", name: "Processor", patch: { monitor: { show: "cpu" } } },
+      { id: "memory", name: "Memory", patch: { monitor: { show: "memory" } } },
+    ],
+    current: (s) => s.monitor.show,
+  },
   launcher: {
     label: "Hotkey",
     options: [

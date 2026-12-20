@@ -501,6 +501,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       </svg>
     </Item>
   ) : null;
+  const usageItem = s.active.systemMonitor ? <Usage key="usage" show={s.monitor.show} /> : null;
   const right = items.map((it) => {
     switch (it) {
       case "tray":
@@ -602,13 +603,13 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           <div className="flex-1" />
           <div className="flex items-center">{left}</div>
           <div className="w-2" />
-          <div className="flex items-center">{uis}{right}</div>
+          <div className="flex items-center">{uis}{usageItem}{right}</div>
         </>
       ) : mode === "left" ? (
         <>
           <div className="flex items-center">{left}</div>
           <div className="w-2" />
-          <div className="flex items-center">{uis}{right}</div>
+          <div className="flex items-center">{uis}{usageItem}{right}</div>
           <div className="flex-1" />
         </>
       ) : (
@@ -618,7 +619,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           </div>
           <div className="flex-1" />
           <div className="flex items-center" ref={(el) => void (el && (rightStart.current = el.getBoundingClientRect().left))}>
-            {uis}{right}
+            {uis}{usageItem}{right}
           </div>
         </>
       )}
@@ -635,6 +636,44 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         </div>
       )}
     </>
+  );
+}
+
+/** System monitor module: processor and memory, read every 2 s while shown.
+ *  Click: Task Manager. */
+function Usage({ show }: { show: "both" | "cpu" | "memory" }) {
+  const [u, setU] = useState<{ cpu: number; memory: number; memory_used_gb: number; memory_total_gb: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const tick = () => void ipc.usage().then((v) => alive && setU(v)).catch(() => {});
+    tick();
+    const t = setInterval(tick, 2000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  if (!u) return null;
+  const cpu = `${Math.round(u.cpu)}%`;
+  const mem = `${Math.round(u.memory)}%`;
+  const label = `Processor ${cpu}, memory ${mem} (${u.memory_used_gb.toFixed(1)} of ${u.memory_total_gb.toFixed(0)} GB). Opens Task Manager.`;
+  return (
+    <Item label={label} onClick={() => void ipc.launch("taskmgr.exe").catch(() => {})}>
+      <span className="flex items-center gap-[7px] text-[0.82em] font-medium tabular-nums">
+        {show !== "memory" && (
+          <span className="flex items-center gap-[3px]">
+            <span aria-hidden className="text-[0.85em] opacity-70">CPU</span>
+            <span className="inline-block w-[3.1ch] text-right">{cpu}</span>
+          </span>
+        )}
+        {show !== "cpu" && (
+          <span className="flex items-center gap-[3px]">
+            <span aria-hidden className="text-[0.85em] opacity-70">MEM</span>
+            <span className="inline-block w-[3.1ch] text-right">{mem}</span>
+          </span>
+        )}
+      </span>
+    </Item>
   );
 }
 

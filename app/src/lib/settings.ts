@@ -99,6 +99,8 @@ export const DEFAULTS = {
   gestures: { grabDesktop: true, holdMs: 350 },
   /** Search launcher module: its hotkey (one of the choices in moduleStyles). */
   launcher: { hotkey: "alt+space" },
+  /** System monitor module: what it shows in the top bar. */
+  monitor: { show: "both" as "both" | "cpu" | "memory" },
   /** Which modules are working (filled from config.modules by resolve; not a
    *  setting of its own). */
   active: activeMap(undefined),

@@ -5,7 +5,7 @@
 //
 //   node scripts/test/modules.test.mjs      (Node 22.18+ runs .ts directly)
 import assert from "node:assert/strict";
-import { MODULES, PRESETS, activeMap, applyModules, hidesTaskbar, isActive, isOn, matchPreset, presetModules } from "../../app/src/lib/modules.ts";
+import { MODULES, OFF_BY_DEFAULT, PRESETS, activeMap, applyModules, hidesTaskbar, isActive, isOn, matchPreset, presetModules } from "../../app/src/lib/modules.ts";
 
 const base = () => ({
   dock: { enabled: true },
@@ -56,7 +56,7 @@ for (const replace of [false, true]) {
 }
 // Old settings without modules: everything built counts as on except the
 // new launcher (new modules are Off by default).
-for (const x of MODULES) assert.equal(isOn(undefined, x.id), x.built && x.id !== "launcher", x.id);
+for (const x of MODULES) assert.equal(isOn(undefined, x.id), x.built && !OFF_BY_DEFAULT.includes(x.id), x.id);
 
 // Presets: one click sets every module exactly; each is recognised again;
 // only the dock presets hide the taskbar.

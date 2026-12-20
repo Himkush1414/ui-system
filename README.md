@@ -79,6 +79,8 @@ taskbar is never touched. Full details: [docs/FEATURES.md](docs/FEATURES.md).
 | **Window overview** | Live pictures of this desktop's windows, from a hot corner. | Never |
 | **Desktop strip** | Rest at the top centre: your desktops with their wallpapers drop down. | Never |
 | **Search launcher** | A Spotlight-style search: apps, UI and Windows settings, and sums, from a hotkey. | Never |
+| **Quick notes** | A plain-text note in the right-edge panel, saved as you type, kept only on this PC. | Never |
+| **System monitor** | Processor and memory use in the top bar; click for Task Manager. | Never |
 | **Custom icons** | Your own picture for any app in the dock (never changes the app). *(coming later)* | Never |
 | **Custom cursor** | An optional cursor that Off restores. *(coming later)* | Never |
 
