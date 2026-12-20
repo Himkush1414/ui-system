@@ -24,6 +24,7 @@ pub mod launcher;
 pub mod notes;
 pub mod popup;
 pub mod uiprofile;
+pub mod updates;
 pub mod shell;
 pub mod system;
 pub mod themes;
@@ -170,6 +171,14 @@ pub fn run() {
             }
             // Debug builds only: the system monitor's reading (two samples 1 s
             // apart) and a notes round trip, logged (lengths only, never text).
+            // Debug builds only: one update check now (the result is logged).
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-update-check") {
+                std::thread::spawn(|| {
+                    let _ = updates::check();
+                });
+                return;
+            }
             #[cfg(debug_assertions)]
             if args.iter().any(|a| a == "--dev-usage") {
                 std::thread::spawn(|| {
@@ -352,6 +361,8 @@ pub fn run() {
             uiprofile::profile_export,
             launcher::launcher_apps,
             notes::notes_read,
+            updates::update_check,
+            updates::update_state,
             notes::notes_write,
             system::usage::sys_usage,
             launcher::launcher_state,
@@ -435,6 +446,7 @@ pub fn run() {
             system::privacy::start();
             modules::apply(app.handle());
             safety::start(app.handle().clone());
+            updates::start(app.handle());
             tray(app.handle());
             // Turning on always asks "Keep UI System on?": no answer in 15 s
             // turns it Off again (docs/SAFETY.md).
