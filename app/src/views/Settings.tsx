@@ -14,6 +14,7 @@ import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
+import { STYLES } from "../lib/moduleStyles";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
@@ -97,9 +98,14 @@ export default function Settings() {
   // `--dev-page <id>` (sent only by debug builds): open a page without
   // clicking, for screenshots.
   useEffect(() => {
-    const un = on<string>("dev-page", (id) => {
+    // `<page>@<px>` also scrolls the page down by px (after it has drawn).
+    const un = on<string>("dev-page", (arg) => {
+      const [id, at] = arg.split("@");
       if (id.startsWith("setup")) setFirstRun((id.split("-")[1] as Step) || "welcome");
-      else if (PAGES.some((p) => p.id === id)) setPage(id as Page);
+      else if (PAGES.some((p) => p.id === id)) {
+        setPage(id as Page);
+        if (at) setTimeout(() => scroller.current?.scrollTo({ top: Number(at) }), 300);
+      }
     });
     return () => void un.then((f) => f());
   }, []);
@@ -543,7 +549,7 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
             <SectionTitle t={t}>{cat}</SectionTitle>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[10px]">
               {mods.map((x) => (
-                <ModuleCard key={x.id} info={x} modules={m} t={t} onToggle={(v) => setModules({ [x.id]: { enabled: v } })} onCustomize={PAGES.some((p) => p.id === x.page) ? () => go(x.page as Page) : undefined} />
+                <ModuleCard key={x.id} info={x} modules={m} settings={live.settings} t={t} onToggle={(v) => setModules({ [x.id]: { enabled: v } })} onCustomize={PAGES.some((p) => p.id === x.page) ? () => go(x.page as Page) : undefined} />
               ))}
             </div>
           </section>
@@ -745,8 +751,9 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
 
 const PAGE_COLORS: Record<string, string> = Object.fromEntries(PAGES.map((p) => [p.id, p.color]));
 
-function ModuleCard({ info, modules, t, onToggle, onCustomize }: { info: ModuleInfo; modules: Modules | undefined; t: Theme; onToggle: (v: boolean) => void; onCustomize?: () => void }) {
+function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { info: ModuleInfo; modules: Modules | undefined; settings: S; t: Theme; onToggle: (v: boolean) => void; onCustomize?: () => void }) {
   const on = isOn(modules, info.id);
+  const style = STYLES[info.id];
   const waiting = on && !isActive(modules, info.id);
   const needs = (info.needs ?? []).map((n) => MODULES.find((x) => x.id === n)?.name).join(" and ");
   const icon = info.id === "launcher" ? "launcher" : info.page ?? "home";
@@ -767,6 +774,25 @@ function ModuleCard({ info, modules, t, onToggle, onCustomize }: { info: ModuleI
         {info.taskbar === "option" && <span className="rounded-full px-[7px] py-[1px]" style={{ background: t.field }}>Taskbar: only if you choose</span>}
         {needs && <span className="rounded-full px-[7px] py-[1px]" style={{ background: t.field, color: waiting ? "var(--uis-accent)" : undefined }}>{waiting ? `Turn on ${needs} to see it` : `Inside ${needs}`}</span>}
         <span className="flex-1" />
+        {style && info.built && (
+          <select
+            value={style.current(settings)}
+            aria-label={`${info.name}: ${style.label}`}
+            title={style.label}
+            onChange={(e) => {
+              const o = style.options.find((x) => x.id === e.target.value);
+              if (o) void ipc.setConfig({ overrides: o.patch });
+            }}
+            className="h-[26px] min-w-0 max-w-[150px] truncate rounded-[7px] px-[6px] text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            style={{ background: t.button, color: t.text, boxShadow: `inset 0 1px 0 ${t.edge}` }}
+          >
+            {style.options.map((o) => (
+              <option key={o.id} value={o.id} style={{ color: "#111", background: "#fff" }}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        )}
         {onCustomize && info.built && (
           <LinkButton t={t} onClick={onCustomize}>
             Customize

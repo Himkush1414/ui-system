@@ -1,0 +1,48 @@
+// Home-card style choices: every option's patch must be a real setting (the
+// app keeps only keys that exist in its defaults) and, applied, must read back
+// as that option. Pure, no Windows calls.
+//
+//   node scripts/test/styles.test.mjs      (Node 22.18+; app/node_modules installed)
+import assert from "node:assert/strict";
+import { register } from "node:module";
+
+// The app's sources import "./ipc" without an extension (Vite resolves it):
+// let Node try ".ts" for such relative imports.
+const hook = `export async function resolve(s, c, next) {
+  try { return await next(s, c); } catch (e) {
+    if (s.startsWith(".") && !/\\.[a-z]+$/.test(s)) return next(s + ".ts", c);
+    throw e;
+  }
+}`;
+register("data:text/javascript," + encodeURIComponent(hook));
+// ipc.ts adds error listeners when loaded; nothing is sent in this test.
+globalThis.window ??= { addEventListener() {} };
+const { STYLES } = await import("../../app/src/lib/moduleStyles.ts");
+const { MODULES } = await import("../../app/src/lib/modules.ts");
+const { DEFAULTS, merge } = await import("../../app/src/lib/settings.ts");
+
+// Every key of `patch` exists in `base`, at every depth.
+function known(base, patch, path = "") {
+  for (const [k, v] of Object.entries(patch)) {
+    assert.ok(base && typeof base === "object" && k in base, `unknown setting ${path}${k}`);
+    if (v && typeof v === "object" && !Array.isArray(v)) known(base[k], v, `${path}${k}.`);
+  }
+}
+
+let n = 0;
+for (const [id, st] of Object.entries(STYLES)) {
+  const info = MODULES.find((m) => m.id === id);
+  assert.ok(info?.built, `${id}: style for a module that is not built`);
+  assert.ok(st.options.length >= 2, `${id}: fewer than two choices`);
+  assert.ok(st.options.some((o) => o.id === st.current(DEFAULTS)), `${id}: the default matches no choice`);
+  for (const o of st.options) {
+    known(DEFAULTS, o.patch);
+    // From each other option too, so every switch reads back right.
+    for (const from of st.options) {
+      const s = merge(merge(DEFAULTS, from.patch), o.patch);
+      assert.equal(st.current(s), o.id, `${id}: ${from.id} -> ${o.id} reads back as ${st.current(s)}`);
+      n++;
+    }
+  }
+}
+console.log(`styles: ${Object.keys(STYLES).length} modules, ${n} switches PASS`);
