@@ -237,7 +237,7 @@ impl Effects for Live<'_> {
         }
     }
     fn launcher(&mut self, on: bool) {
-        uis_restore::log::line("app", &format!("launcher module {}", if on { "on" } else { "off" }));
+        if on { crate::launcher::start(self.app) } else { crate::launcher::stop(self.app) }
     }
 }
 

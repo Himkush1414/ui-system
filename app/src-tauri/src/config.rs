@@ -179,6 +179,10 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
         // Monitors etc. take effect immediately.
         later_on_main(&app, crate::shell::ensure);
     }
+    if patch["overrides"].get("launcher").is_some() {
+        // A new hotkey for the search launcher.
+        later_on_main(&app, crate::launcher::refresh);
+    }
     Ok(v)
 }
 

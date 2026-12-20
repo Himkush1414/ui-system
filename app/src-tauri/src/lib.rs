@@ -20,6 +20,7 @@ pub mod monitors;
 pub mod names;
 pub mod safety;
 pub mod shortcuts;
+pub mod launcher;
 pub mod popup;
 pub mod uiprofile;
 pub mod shell;
@@ -166,6 +167,26 @@ pub fn run() {
                 }
                 return;
             }
+            // Debug builds only: open or close the launcher as its hotkey does
+            // (no real key), and type a query into it.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-launcher") {
+                let q = args.get(i + 1).cloned();
+                let a = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    launcher::toggle(&a);
+                    if let Some(q) = q {
+                        let b = a.clone();
+                        std::thread::spawn(move || {
+                            for wait in [700, 900] {
+                                std::thread::sleep(std::time::Duration::from_millis(wait));
+                                let _ = tauri::Emitter::emit_to(&b, tauri::EventTarget::webview_window("launcher"), "launcher-dev-query", q.clone());
+                            }
+                        });
+                    }
+                });
+                return;
+            }
             // Debug builds only: press a key inside Settings (dispatched to the
             // focused element in the page; never a real key, so nothing else
             // can receive it). `ctrl+k`, `ArrowDown`, `Escape`...
@@ -188,6 +209,9 @@ pub fn run() {
                     "grab": grab::is_on(),
                     "edges": edges::ids(),
                     "applied": safety::state().applied,
+                    "launcher": launcher::is_on(),
+                    "launcherWindow": tauri::Manager::get_webview_window(app, "launcher").map(|w| w.is_visible().unwrap_or(false)),
+                    "launcherKey": launcher::launcher_state(),
                     "plan": format!("{:?}", tauri::Manager::state::<config::Config>(app).plan()),
                 });
                 uis_restore::log::line("app", &format!("dev modules state {st}"));
@@ -304,6 +328,10 @@ pub fn run() {
             config::get_config,
             config::set_config,
             uiprofile::profile_export,
+            launcher::launcher_apps,
+            launcher::launcher_state,
+            launcher::launcher_hide,
+            launcher::settings_jump,
             uiprofile::profile_import,
             uiprofile::profile_undo,
             shell::shell_monitor,
