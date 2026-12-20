@@ -2,6 +2,20 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Session 2026-12-20 (plan: items 1-6 from the user, many small PRs)
+
+Start: safety check `Windows state: normal`; UI System Off (`suspended` marker);
+SAFETY, DECISIONS, DESIGN_SPEC read. Rules: real on-screen tests only for features
+that never touch the taskbar or reserved space (bursts <= 2 min); anything touching
+the taskbar is dry-run only, the real test waits for the user at the end.
+
+1. Hot Corners page fit + no horizontal scrolling anywhere: in progress.
+2. Modular architecture (modules, presets, test matrix): queued.
+3. First run + Settings redesign, app named "UI", logo: queued.
+4. docs/FEATURES.md + README module list: queued.
+5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
+6. Production polish + docs/PERFORMANCE.md: queued.
+
 ## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
 
 Phase 1, protections: DONE (merged).
