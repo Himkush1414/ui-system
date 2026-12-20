@@ -84,17 +84,34 @@ pub fn defaults() -> Value {
     Value::Object(m)
 }
 
-/// Settings version this build writes.
-pub const VERSION: u64 = 2;
+/// Settings version this build writes. 2: modules. 3: the welcome screen.
+pub const VERSION: u64 = 3;
 
 /// Bring a user's config.json (before it is merged with the defaults) up to
-/// `VERSION`. Version 1 had no modules: they are derived from its switches, so
-/// nothing changes for the user. Returns true when something was changed.
+/// `VERSION`, one step at a time. Returns true when something was changed.
+/// (A new install has no file at all: it gets the defaults, welcome included.)
 pub fn migrate(user: &mut Value) -> bool {
     let v = user["version"].as_u64().unwrap_or(1);
     if v >= VERSION || !user.is_object() {
         return false;
     }
+    if v < 2 {
+        to_modules(user);
+    }
+    if v < 3 {
+        // Someone upgrading has set things up already: no welcome screen.
+        if !user["general"].is_object() {
+            user["general"] = json!({});
+        }
+        user["general"]["firstRunDone"] = json!(true);
+    }
+    user["version"] = json!(VERSION);
+    true
+}
+
+/// Version 1 had no modules: they are derived from its switches, so nothing
+/// changes for the user.
+fn to_modules(user: &mut Value) {
     let o = &user["overrides"];
     let mode = o["topbar"]["mode"].as_str().unwrap_or("macbook");
     let items: Option<Vec<&str>> = o["topbar"]["items"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect());
@@ -110,14 +127,6 @@ pub fn migrate(user: &mut Value) -> bool {
     set(&mut m, "rightPanel", not_false(&o["reveal"]["rightEdge"]));
     set(&mut m, "grabDesktops", not_false(&o["gestures"]["grabDesktop"]));
     user["modules"] = m;
-    user["version"] = json!(VERSION);
-    // Someone upgrading has set things up already: no welcome screen.
-    if user["general"].is_object() {
-        user["general"]["firstRunDone"] = json!(true);
-    } else {
-        user["general"] = json!({ "firstRunDone": true });
-    }
-    true
 }
 
 /// What turning modules on and off does to Windows and to UI System's windows.
@@ -429,10 +438,20 @@ mod tests {
     }
 
     #[test]
-    fn migrate_v1_skips_the_welcome() {
+    fn upgrades_skip_the_welcome_and_keep_modules() {
         let mut u = json!({ "version": 1 });
         assert!(migrate(&mut u));
         assert_eq!(u["general"]["firstRunDone"], json!(true));
+        // A v2 file (modules already chosen) keeps them exactly.
+        let mods = json!({ "dock": { "enabled": false, "replaceTaskbar": false }, "topBar": { "enabled": true } });
+        let mut v2 = json!({ "version": 2, "modules": mods.clone(), "general": { "monitors": "all" } });
+        assert!(migrate(&mut v2));
+        assert_eq!(v2["modules"], mods);
+        assert_eq!(v2["general"]["firstRunDone"], json!(true));
+        assert_eq!(v2["general"]["monitors"], json!("all"));
+        assert_eq!(v2["version"], json!(VERSION));
+        // A new install has no file: the defaults show the welcome.
+        assert_eq!(crate::config::defaults()["general"]["firstRunDone"], json!(false));
     }
 
     #[test]
@@ -443,7 +462,7 @@ mod tests {
         });
         assert!(migrate(&mut u));
         let m = &u["modules"];
-        assert_eq!(u["version"], json!(2));
+        assert_eq!(u["version"], json!(VERSION));
         assert!(on(m, "dock") && m["dock"]["replaceTaskbar"] == json!(true));
         assert!(!on(m, "topBar") && !on(m, "grabDesktops") && on(m, "hotCorners"));
         assert!(!on(m, "launcher") && !on(m, "customIcons"));
