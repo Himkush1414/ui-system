@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
-import { ipc, on, type Config, type PackInfo, type SafetyState, type ShortcutState } from "../lib/ipc";
+import { ipc, on, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PageTile } from "./parts/settingsIcons";
@@ -1009,6 +1009,62 @@ function Profiles({ t }: { t: Theme }) {
   );
 }
 
+/** Updates: a check of GitHub releases only. Nothing is downloaded or
+ *  installed; a newer version shows a link to its release page. */
+function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boolean) => void; t: Theme }) {
+  const [st, setSt] = useState<UpdateState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void ipc.updateState().then(setSt);
+    const off = on<UpdateState>("update-state", setSt);
+    return () => void off.then((f) => f());
+  }, []);
+  const check = async () => {
+    setBusy(true);
+    try {
+      setSt(await ipc.updateCheck());
+    } finally {
+      setBusy(false);
+    }
+  };
+  const result = busy
+    ? "Checking…"
+    : !st || !st.checkedAt
+      ? null
+      : st.error
+        ? st.error
+        : st.newer
+          ? `Version ${st.latest} is available.`
+          : "You have the newest version.";
+  return (
+    <>
+      <SectionTitle t={t}>Updates</SectionTitle>
+      <Card t={t}>
+        <Row label="Check for updates" hint="Once a day UI asks GitHub for its newest release. Nothing about you or this PC is sent, and nothing is downloaded or installed." t={t}>
+          <Toggle value={enabled} onChange={onToggle} />
+        </Row>
+        <Row label={`Version ${st?.current ?? ""}`} hint="Checking now asks GitHub once, even when the switch is off." t={t}>
+          <LinkButton t={t} onClick={() => void check()}>
+            Check now
+          </LinkButton>
+        </Row>
+        {result && (
+          <div className="mx-[16px] flex flex-wrap items-center gap-[10px] py-[8px] text-[12px]" role="status" aria-live="polite">
+            <span className="min-w-0 flex-1" style={{ color: t.secondary }}>
+              {result}
+            </span>
+            {!busy && st?.newer && st.url && (
+              <LinkButton t={t} onClick={() => void ipc.updateOpenRelease()}>
+                Open the release page
+              </LinkButton>
+            )}
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
+
 function GeneralPage({ live, t }: { live: Live; t: Theme }) {
   const g = live.config.general as Record<string, unknown>;
   const setGeneral = (k: string, v: unknown) => ipc.setConfig({ general: { [k]: v } });
@@ -1039,6 +1095,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         </Row>
       </Card>
       <Profiles t={t} />
+      <Updates enabled={g.checkUpdates === true} onToggle={(v) => setGeneral("checkUpdates", v)} t={t} />
       <Shortcuts t={t} />
       <Card t={t}>
         <Row label="Emergency restore" hint="Works from anywhere, even if UI stops responding." t={t}>

@@ -19,6 +19,7 @@ const PAGE_FNS: Record<string, string> = {
   AboutPage: "about",
   // Parts drawn inside a page.
   Shortcuts: "general",
+  Updates: "general",
   Profiles: "general",
 };
 

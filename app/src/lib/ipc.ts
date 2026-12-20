@@ -89,6 +89,10 @@ export const ipc = {
   launcherHide: () => invoke("launcher_hide"),
   settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),
   /** Quick notes (one plain-text note) and the system monitor. */
+  /** Update check: reads only GitHub releases; nothing is downloaded. */
+  updateCheck: () => invoke<UpdateState>("update_check"),
+  updateState: () => invoke<UpdateState>("update_state"),
+  updateOpenRelease: () => invoke("update_open_release"),
   notesRead: () => invoke<string>("notes_read"),
   notesWrite: (text: string) => invoke("notes_write", { text }),
   usage: () => invoke<{ cpu: number; memory: number; memory_used_gb: number; memory_total_gb: number }>("sys_usage"),
@@ -157,3 +161,5 @@ export const fileUrl = (path: string) => convertFileSrc(path);
 // Uncaught frontend errors go to logs\ui.log.
 window.addEventListener("error", (e) => void ipc.log(`error: ${e.message} @ ${e.filename}:${e.lineno}`));
 window.addEventListener("unhandledrejection", (e) => void ipc.log(`rejection: ${String(e.reason)}`));
+
+export type UpdateState = { current: string; latest: string | null; newer: boolean; url: string | null; error: string | null; checkedAt: number };
