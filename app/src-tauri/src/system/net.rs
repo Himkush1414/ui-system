@@ -178,6 +178,10 @@ pub async fn radio_set(kind: String, on: bool) -> Result<(), String> {
         "bluetooth" => RadioKind::Bluetooth,
         _ => return Err("unknown radio".into()),
     };
+    if crate::system::actions::dry() {
+        uis_restore::log::line("app", &format!("radio {kind} -> {on} (dry run: not done)"));
+        return Ok(());
+    }
     let r = radio(k).ok_or("this PC has no such radio")?;
     let status = r
         .SetStateAsync(if on { RadioState::On } else { RadioState::Off })

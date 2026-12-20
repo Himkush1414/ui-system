@@ -1,5 +1,6 @@
 //! Real actions: Start menu, lock, sleep, restart, shut down, sign out, and
-//! Windows Settings pages. Nothing is simulated.
+//! Windows Settings pages. `plan` says what a name does (tested for every
+//! name); `perform` does it; a debug dry run only logs it.
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
@@ -72,56 +73,110 @@ pub fn show_desktop() {
     chord(&[VK_LWIN, VK_D]);
 }
 
-#[tauri::command]
-pub async fn sys_action(name: String) -> Result<(), String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        VK_A, VK_B, VK_CONTROL, VK_H, VK_K, VK_L, VK_LWIN, VK_N, VK_OEM_PERIOD, VK_OEM_PLUS, VK_P, VK_R, VK_S, VK_SHIFT, VK_TAB, VK_V, VK_W,
-    };
+/// What an action does, worked out without doing it (so every name can be
+/// tested, and a dry run can log it instead).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Effect {
+    /// Press these keys now (Windows' own shortcuts).
+    Keys(Vec<u16>),
+    /// Press these keys once the popup has given focus back.
+    KeysLater(Vec<u16>),
+    Lock,
+    Sleep,
+    Restart,
+    Shutdown,
+    SignOut,
+    /// Open a Windows page, tool or folder.
+    Open(&'static str),
+}
+
+impl Effect {
+    /// Ends the session or puts the PC to sleep: never done in a dry run, and
+    /// the menus ask first (restart, shut down, sign out).
+    pub fn is_power(&self) -> bool {
+        matches!(self, Effect::Lock | Effect::Sleep | Effect::Restart | Effect::Shutdown | Effect::SignOut)
+    }
+}
+
+/// The action behind each name the views send.
+pub fn plan(name: &str) -> Result<Effect, String> {
+    use Effect::*;
+    let k = |v: &[VIRTUAL_KEY]| v.iter().map(|x| x.0).collect::<Vec<u16>>();
+    Ok(match name {
+        "start" => Keys(k(&[VK_LWIN])),
+        "quick-settings" => Keys(k(&[VK_LWIN, VK_A])),
+        "notifications" => Keys(k(&[VK_LWIN, VK_N])),
+        "widgets" => Keys(k(&[VK_LWIN, VK_W])),
+        "task-view" => Keys(k(&[VK_LWIN, VK_TAB])),
+        "tray" => Keys(k(&[VK_LWIN, VK_B])),
+        "project" => Keys(k(&[VK_LWIN, VK_P])),
+        "lock" => Lock,
+        "sleep" => Sleep,
+        "restart" => Restart,
+        "shutdown" => Shutdown,
+        "signout" => SignOut,
+        "about" => Open("ms-settings:about"),
+        "settings" => Open("ms-settings:"),
+        "task-manager" => Open("taskmgr.exe"),
+        "recycle-bin" => Open("shell:RecycleBinFolder"),
+        // Controls panel (top bar). Windows' own shortcuts and tools; the keys go
+        // once the panel has closed, so the window the user was in gets them.
+        "live-captions" => KeysLater(k(&[VK_LWIN, VK_CONTROL, VK_L])),
+        "voice-typing" => KeysLater(k(&[VK_LWIN, VK_H])),
+        "snip" => KeysLater(k(&[VK_LWIN, VK_SHIFT, VK_S])),
+        "screen-record" => KeysLater(k(&[VK_LWIN, VK_SHIFT, VK_R])),
+        "emoji" => KeysLater(k(&[VK_LWIN, VK_OEM_PERIOD])),
+        "clipboard" => KeysLater(k(&[VK_LWIN, VK_V])),
+        "cast" => KeysLater(k(&[VK_LWIN, VK_K])),
+        "magnifier" => KeysLater(k(&[VK_LWIN, VK_OEM_PLUS])),
+        "on-screen-keyboard" => Open("osk.exe"),
+        "timer" => Open("ms-clock:"),
+        other => return Err(format!("unknown action {other}")),
+    })
+}
+
+/// Do it.
+fn perform(e: Effect) -> Result<(), String> {
+    let vks = |v: &[u16]| v.iter().map(|&x| VIRTUAL_KEY(x)).collect::<Vec<_>>();
     let reason = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED;
-    match name.as_str() {
-        "start" => chord(&[VK_LWIN]),
-        "quick-settings" => chord(&[VK_LWIN, VK_A]),
-        "notifications" => chord(&[VK_LWIN, VK_N]),
-        "widgets" => chord(&[VK_LWIN, VK_W]),
-        "task-view" => chord(&[VK_LWIN, VK_TAB]),
-        "tray" => chord(&[VK_LWIN, VK_B]),
-        "project" => chord(&[VK_LWIN, VK_P]),
-        "lock" => unsafe { LockWorkStation().map_err(|e| e.to_string())? },
-        "sleep" => {
+    match e {
+        Effect::Keys(v) => chord(&vks(&v)),
+        Effect::KeysLater(v) => later(&vks(&v)),
+        Effect::Lock => unsafe { LockWorkStation().map_err(|e| e.to_string())? },
+        Effect::Sleep => {
             enable_shutdown_privilege()?;
             // (hibernate = false, force = false, wake events allowed)
             if unsafe { SetSuspendState(0, 0, 0) } == 0 {
                 return Err("sleep was refused".into());
             }
         }
-        "restart" => {
+        Effect::Restart => {
             enable_shutdown_privilege()?;
             unsafe { ExitWindowsEx(EWX_REBOOT, reason).map_err(|e| e.to_string())? }
         }
-        "shutdown" => {
+        Effect::Shutdown => {
             enable_shutdown_privilege()?;
             unsafe { ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF, reason).map_err(|e| e.to_string())? }
         }
-        "signout" => unsafe { ExitWindowsEx(EWX_LOGOFF, reason).map_err(|e| e.to_string())? },
-        "about" => open("ms-settings:about")?,
-        "settings" => open("ms-settings:")?,
-        "task-manager" => open("taskmgr.exe")?,
-        "recycle-bin" => open("shell:RecycleBinFolder")?,
-        // Controls panel (top bar). Windows' own shortcuts and tools; the keys go
-        // once the panel has closed, so the window the user was in gets them.
-        "live-captions" => later(&[VK_LWIN, VK_CONTROL, VK_L]),
-        "voice-typing" => later(&[VK_LWIN, VK_H]),
-        "snip" => later(&[VK_LWIN, VK_SHIFT, VK_S]),
-        "screen-record" => later(&[VK_LWIN, VK_SHIFT, VK_R]),
-        "emoji" => later(&[VK_LWIN, VK_OEM_PERIOD]),
-        "clipboard" => later(&[VK_LWIN, VK_V]),
-        "cast" => later(&[VK_LWIN, VK_K]),
-        "magnifier" => later(&[VK_LWIN, VK_OEM_PLUS]),
-        "on-screen-keyboard" => open("osk.exe")?,
-        "timer" => open("ms-clock:")?,
-        other => return Err(format!("unknown action {other}")),
+        Effect::SignOut => unsafe { ExitWindowsEx(EWX_LOGOFF, reason).map_err(|e| e.to_string())? },
+        Effect::Open(t) => open(t)?,
     }
     Ok(())
+}
+
+/// Debug builds run with `--dev-dry-apply`: actions are logged, never done.
+pub fn dry() -> bool {
+    crate::safety::dry_apply()
+}
+
+#[tauri::command]
+pub async fn sys_action(name: String) -> Result<(), String> {
+    let e = plan(&name)?;
+    if dry() {
+        uis_restore::log::line("app", &format!("action {name}: {e:?} (dry run: not done)"));
+        return Ok(());
+    }
+    perform(e)
 }
 
 /// Open a Windows Settings page. Only `ms-settings:` URIs are accepted.
@@ -131,4 +186,57 @@ pub fn sys_open_settings(page: String) -> Result<(), String> {
         return Err("not a settings page".into());
     }
     open(&page)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_action_name_maps_to_its_effect() {
+        let k = |v: &[VIRTUAL_KEY]| v.iter().map(|x| x.0).collect::<Vec<u16>>();
+        let cases: Vec<(&str, Effect)> = vec![
+            ("start", Effect::Keys(k(&[VK_LWIN]))),
+            ("quick-settings", Effect::Keys(k(&[VK_LWIN, VK_A]))),
+            ("notifications", Effect::Keys(k(&[VK_LWIN, VK_N]))),
+            ("widgets", Effect::Keys(k(&[VK_LWIN, VK_W]))),
+            ("task-view", Effect::Keys(k(&[VK_LWIN, VK_TAB]))),
+            ("tray", Effect::Keys(k(&[VK_LWIN, VK_B]))),
+            ("project", Effect::Keys(k(&[VK_LWIN, VK_P]))),
+            ("lock", Effect::Lock),
+            ("sleep", Effect::Sleep),
+            ("restart", Effect::Restart),
+            ("shutdown", Effect::Shutdown),
+            ("signout", Effect::SignOut),
+            ("about", Effect::Open("ms-settings:about")),
+            ("settings", Effect::Open("ms-settings:")),
+            ("task-manager", Effect::Open("taskmgr.exe")),
+            ("recycle-bin", Effect::Open("shell:RecycleBinFolder")),
+            ("live-captions", Effect::KeysLater(k(&[VK_LWIN, VK_CONTROL, VK_L]))),
+            ("voice-typing", Effect::KeysLater(k(&[VK_LWIN, VK_H]))),
+            ("snip", Effect::KeysLater(k(&[VK_LWIN, VK_SHIFT, VK_S]))),
+            ("screen-record", Effect::KeysLater(k(&[VK_LWIN, VK_SHIFT, VK_R]))),
+            ("emoji", Effect::KeysLater(k(&[VK_LWIN, VK_OEM_PERIOD]))),
+            ("clipboard", Effect::KeysLater(k(&[VK_LWIN, VK_V]))),
+            ("cast", Effect::KeysLater(k(&[VK_LWIN, VK_K]))),
+            ("magnifier", Effect::KeysLater(k(&[VK_LWIN, VK_OEM_PLUS]))),
+            ("on-screen-keyboard", Effect::Open("osk.exe")),
+            ("timer", Effect::Open("ms-clock:")),
+        ];
+        for (name, want) in cases {
+            assert_eq!(plan(name), Ok(want), "{name}");
+        }
+        assert!(plan("format-c").is_err(), "unknown names do nothing");
+        assert!(plan("empty-recycle-bin").is_err(), "nothing empties the Recycle Bin");
+    }
+
+    #[test]
+    fn power_actions_are_marked() {
+        for n in ["lock", "sleep", "restart", "shutdown", "signout"] {
+            assert!(plan(n).unwrap().is_power(), "{n}");
+        }
+        for n in ["start", "settings", "snip", "recycle-bin"] {
+            assert!(!plan(n).unwrap().is_power(), "{n}");
+        }
+    }
 }
