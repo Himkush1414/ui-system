@@ -34,6 +34,7 @@ const MARK: usize = 0x5549_5347; // "UISG"
 const WM_REPLAY: u32 = WM_APP + 1;
 const WM_SWITCH: u32 = WM_APP + 2;
 const WM_GRAB_END: u32 = WM_APP + 3;
+const WM_GRAB_CANCEL: u32 = WM_APP + 4;
 const TIMER_HOLD: usize = 1;
 /// Movement that still counts as holding still (physical px).
 const STILL: i32 = 5;
@@ -101,6 +102,30 @@ pub fn grab_set(hold_ms: Option<u32>) {
     }
 }
 
+/// The PC is locking, switching user or going to sleep: drop any press held
+/// back and any grab, so nothing is half done when the person comes back. A
+/// held-back press was never delivered, so dropping it leaves no button down;
+/// the hand window hides, so the cursor is the normal one.
+pub fn cancel() {
+    if is_on() {
+        post(WM_GRAB_CANCEL, 0, 0);
+    }
+}
+
+fn cancel_now() {
+    let was = state();
+    if let Some(w) = win() {
+        unsafe {
+            let _ = KillTimer(Some(w), TIMER_HOLD);
+        }
+    }
+    show_hand(false, None);
+    set_state(State::Idle);
+    if !matches!(was, State::Idle) {
+        uis_restore::log::line("app", "grab: cancelled (session locked, switched or asleep)");
+    }
+}
+
 fn run(ready: std::sync::mpsc::Sender<()>) {
     unsafe {
         let hinst: HINSTANCE = GetModuleHandleW(None).map(|h| h.into()).unwrap_or_default();
@@ -124,6 +149,7 @@ fn run(ready: std::sync::mpsc::Sender<()>) {
                 WM_REPLAY => replay(msg.wParam.0, msg.lParam.0 != 0),
                 WM_SWITCH => switch(msg.wParam.0 as i32),
                 WM_GRAB_END => show_hand(false, None),
+                WM_GRAB_CANCEL => cancel_now(),
                 _ => {
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);

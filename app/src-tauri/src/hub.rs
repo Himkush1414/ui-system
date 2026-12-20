@@ -112,6 +112,11 @@ unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
             let _ = RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(h.0), &g, DEVICE_NOTIFY_WINDOW_HANDLE);
         }
         crate::system::recycle::watch(h, WM_HUB_RECYCLE);
+        // Lock, unlock, user switching and remote desktop connect/disconnect.
+        let _ = windows::Win32::System::RemoteDesktop::WTSRegisterSessionNotification(h, windows::Win32::System::RemoteDesktop::NOTIFY_FOR_THIS_SESSION);
+        if GetSystemMetrics(SM_REMOTESESSION) != 0 {
+            log::line("app", "running in a remote desktop session");
+        }
         SetTimer(Some(h), TIMER_HEARTBEAT, 2000, None);
         heartbeat();
         let _ = ready.send(());
@@ -251,7 +256,16 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 rerelease();
                 LRESULT(0)
             }
+            WM_WTSSESSION_CHANGE => {
+                if let Some((what, r, on)) = session_event(m, w.0) {
+                    react(what, r, on);
+                }
+                LRESULT(0)
+            }
             WM_POWERBROADCAST => {
+                if let Some((what, r, on)) = session_event(m, w.0) {
+                    react(what, r, on);
+                }
                 if let Some(app) = APP.get() {
                     let _ = app.emit("power-changed", crate::system::power::power_state());
                 }
@@ -259,6 +273,86 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             }
             _ => DefWindowProcW(h, m, w, l),
         }
+    }
+}
+
+/// Why the person is away. Each reason is set and cleared by its own pair of
+/// events, so waking up on the lock screen is still away.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Away {
+    pub locked: bool,
+    pub asleep: bool,
+    /// Switched to another user, or a remote desktop disconnected.
+    pub gone: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Reason {
+    Locked,
+    Asleep,
+    Gone,
+}
+
+impl Away {
+    pub fn any(&self) -> bool {
+        self.locked || self.asleep || self.gone
+    }
+    /// Set or clear one reason; true if it changed.
+    pub fn set(&mut self, r: Reason, on: bool) -> bool {
+        let f = match r {
+            Reason::Locked => &mut self.locked,
+            Reason::Asleep => &mut self.asleep,
+            Reason::Gone => &mut self.gone,
+        };
+        std::mem::replace(f, on) != on
+    }
+}
+
+static AWAY_STATE: std::sync::Mutex<Away> = std::sync::Mutex::new(Away { locked: false, asleep: false, gone: false });
+
+const WM_WTSSESSION_CHANGE: u32 = 0x02B1;
+
+/// Session and power messages: a name, the reason they set or clear, and
+/// whether they set it. Battery notes, logon/logoff and the rest: nothing.
+pub fn session_event(m: u32, w: usize) -> Option<(&'static str, Reason, bool)> {
+    use Reason::*;
+    match (m, w) {
+        (WM_WTSSESSION_CHANGE, 7) => Some(("locked", Locked, true)),
+        (WM_WTSSESSION_CHANGE, 8) => Some(("unlocked", Locked, false)),
+        (WM_WTSSESSION_CHANGE, 2) => Some(("switched away (console disconnect)", Gone, true)),
+        (WM_WTSSESSION_CHANGE, 1) => Some(("switched back (console connect)", Gone, false)),
+        (WM_WTSSESSION_CHANGE, 4) => Some(("remote desktop disconnected", Gone, true)),
+        (WM_WTSSESSION_CHANGE, 3) => Some(("remote desktop connected", Gone, false)),
+        (WM_POWERBROADCAST, 4) => Some(("going to sleep", Asleep, true)),
+        (WM_POWERBROADCAST, 7) | (WM_POWERBROADCAST, 0x12) => Some(("woke up", Asleep, false)),
+        _ => None,
+    }
+}
+
+/// Is the person away (locked, switched user, disconnected or asleep)? The
+/// hot corners do nothing then.
+pub fn away() -> bool {
+    AWAY_STATE.lock().unwrap().any()
+}
+
+fn react(what: &str, r: Reason, on: bool) {
+    let mut a = AWAY_STATE.lock().unwrap();
+    // Wake sends two "resume" messages, and a lock may repeat: act on changes.
+    if !a.set(r, on) {
+        return;
+    }
+    let now_away = a.any();
+    drop(a);
+    log::line("app", &format!("session: {what}{}", if now_away { " (away)" } else { " (back)" }));
+    if on {
+        crate::grab::cancel();
+    } else {
+        // Explorer may have rebuilt the taskbar or the monitors changed
+        // (remote desktop picks its own resolution): check it all again.
+        unsafe { rehook() };
+        enforce();
+        crate::appbar::reregister();
+        on_displays_changed();
     }
 }
 
@@ -333,5 +427,55 @@ fn on_displays_changed() {
             crate::shell::ensure(&a);
             let _ = a.emit("displays-changed", ());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_events_map_to_reasons() {
+        use Reason::*;
+        let cases = [
+            ((WM_WTSSESSION_CHANGE, 7), (Locked, true)),
+            ((WM_WTSSESSION_CHANGE, 8), (Locked, false)),
+            ((WM_WTSSESSION_CHANGE, 2), (Gone, true)),
+            ((WM_WTSSESSION_CHANGE, 1), (Gone, false)),
+            ((WM_WTSSESSION_CHANGE, 4), (Gone, true)),
+            ((WM_WTSSESSION_CHANGE, 3), (Gone, false)),
+            ((WM_POWERBROADCAST, 4), (Asleep, true)),
+            ((WM_POWERBROADCAST, 7), (Asleep, false)),
+            ((WM_POWERBROADCAST, 0x12), (Asleep, false)),
+        ];
+        for ((m, w), (r, on)) in cases {
+            let (_, got_r, got_on) = session_event(m, w).expect("known");
+            assert_eq!((got_r, got_on), (r, on), "{m:#x}/{w}");
+        }
+        // Battery changes, logon/logoff notes and other messages change nothing.
+        for (m, w) in [(WM_POWERBROADCAST, 0x8013), (WM_POWERBROADCAST, 10), (WM_WTSSESSION_CHANGE, 5), (WM_WTSSESSION_CHANGE, 6), (WM_TIMER, 7)] {
+            assert_eq!(session_event(m, w), None, "{m:#x}/{w}");
+        }
+    }
+
+    #[test]
+    fn waking_on_the_lock_screen_is_still_away() {
+        let mut a = Away::default();
+        let step = |a: &mut Away, m: u32, w: usize| {
+            let (_, r, on) = session_event(m, w).unwrap();
+            a.set(r, on)
+        };
+        assert!(step(&mut a, WM_WTSSESSION_CHANGE, 7)); // lock
+        assert!(step(&mut a, WM_POWERBROADCAST, 4)); // sleep
+        assert!(step(&mut a, WM_POWERBROADCAST, 0x12)); // wake
+        assert!(!step(&mut a, WM_POWERBROADCAST, 7), "the second resume changes nothing");
+        assert!(a.any(), "still on the lock screen");
+        assert!(step(&mut a, WM_WTSSESSION_CHANGE, 8)); // unlock
+        assert!(!a.any());
+        // Another user, then back.
+        step(&mut a, WM_WTSSESSION_CHANGE, 2);
+        assert!(a.any());
+        step(&mut a, WM_WTSSESSION_CHANGE, 1);
+        assert!(!a.any());
     }
 }

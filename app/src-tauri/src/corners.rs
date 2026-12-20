@@ -179,7 +179,7 @@ fn run() {
         if v.fired {
             continue;
         }
-        if buttons_held() || crate::appbar::is_fullscreen(&mon) {
+        if buttons_held() || crate::appbar::is_fullscreen(&mon) || crate::hub::away() {
             // A drag or a click into the corner, or a full-screen app: nothing now,
             // and the rest starts again afterwards (a sleep note goes away).
             if v.asked.take().is_some() {
