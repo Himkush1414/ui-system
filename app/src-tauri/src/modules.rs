@@ -111,6 +111,12 @@ pub fn migrate(user: &mut Value) -> bool {
     set(&mut m, "grabDesktops", not_false(&o["gestures"]["grabDesktop"]));
     user["modules"] = m;
     user["version"] = json!(VERSION);
+    // Someone upgrading has set things up already: no welcome screen.
+    if user["general"].is_object() {
+        user["general"]["firstRunDone"] = json!(true);
+    } else {
+        user["general"] = json!({ "firstRunDone": true });
+    }
     true
 }
 
@@ -420,6 +426,13 @@ mod tests {
         let mut fx = Mock::default();
         reconcile(&off(), &p, &mut fx);
         assert!(!fx.calls.iter().any(|c| c.starts_with("taskbar")), "{:?}", fx.calls);
+    }
+
+    #[test]
+    fn migrate_v1_skips_the_welcome() {
+        let mut u = json!({ "version": 1 });
+        assert!(migrate(&mut u));
+        assert_eq!(u["general"]["firstRunDone"], json!(true));
     }
 
     #[test]

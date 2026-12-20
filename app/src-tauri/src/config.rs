@@ -24,7 +24,9 @@ pub fn defaults() -> Value {
             "monitors": "all",
             "desktopFolders": false,
             "performanceMode": false,
-            "checkUpdates": false
+            "checkUpdates": false,
+            // The welcome and setup are shown until this is true.
+            "firstRunDone": false
         }
     })
 }

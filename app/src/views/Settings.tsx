@@ -13,7 +13,8 @@ import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "..
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PageTile } from "./parts/settingsIcons";
-import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleInfo, type Modules } from "../lib/modules";
+import { ScreenPreview } from "./parts/ScreenPreview";
+import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
 type Page = "home" | "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
@@ -91,10 +92,15 @@ export default function Settings() {
   const live = useLive();
   const safety = useSafety();
   const [page, setPage] = useState<Page>("home");
+  // "Run setup again" from Home (or `--dev-page setup`).
+  const [firstRun, setFirstRun] = useState<false | Step>(false);
   // `--dev-page <id>` (sent only by debug builds): open a page without
   // clicking, for screenshots.
   useEffect(() => {
-    const un = on<string>("dev-page", (id) => PAGES.some((p) => p.id === id) && setPage(id as Page));
+    const un = on<string>("dev-page", (id) => {
+      if (id.startsWith("setup")) setFirstRun((id.split("-")[1] as Step) || "welcome");
+      else if (PAGES.some((p) => p.id === id)) setPage(id as Page);
+    });
     return () => void un.then((f) => f());
   }, []);
   // `--dev-layout` (debug builds only): visit every page and log anything that
@@ -284,13 +290,17 @@ export default function Settings() {
         {page !== "home" && <PowerCard safety={safety} t={t} compact mini={rail} />}
       </aside>
 
+      {/* First run: welcome and setup over everything (nothing changes Windows
+          until "Turn on", which asks to keep the changes for 15 s). */}
+      {(firstRun || live.config.general.firstRunDone !== true) && <FirstRun key={firstRun || "welcome"} start={firstRun || "welcome"} live={live} t={t} dark={dark} radius={R} onDone={() => setFirstRun(false)} />}
+
       {/* Content */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="h-[44px] shrink-0" data-tauri-drag-region />
         <div ref={scroller} className={`uis-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[28px] ${narrow ? "px-[18px]" : "px-[28px]"}`}>
           {page === "home" && <PowerCard safety={safety} t={t} />}
           <div className={page === "home" ? "mt-[22px]" : ""}>
-            {page === "home" && <HomePage live={live} t={t} go={go} />}
+            {page === "home" && <HomePage live={live} t={t} go={go} dark={dark} onSetup={() => setFirstRun("welcome")} />}
             {page === "general" && <GeneralPage live={live} t={t} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} modules={live.config.modules} />}
@@ -469,7 +479,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
 
 /** Home: presets and every module as a card (docs/FEATURES.md). Each switch
  *  takes effect at once; Undo puts the modules back as they were. */
-function HomePage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => void }) {
+function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p: Page) => void; dark: boolean; onSetup: () => void }) {
   const m = live.config.modules;
   const [undo, setUndo] = useState<Modules | null>(null);
   const preset = matchPreset(m);
@@ -496,7 +506,8 @@ function HomePage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => void
               className="flex min-w-0 flex-col items-start rounded-[12px] p-[10px] text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
               style={{ background: t.card, boxShadow: sel ? "0 0 0 2px var(--uis-accent)" : `inset 0 1px 0 ${t.edge}, 0 0 0 1px ${t.divider}` }}
             >
-              <span className="text-[12.5px] font-semibold">{p.name}</span>
+              <PresetThumb id={p.id} dark={dark} />
+              <span className="mt-[8px] text-[12.5px] font-semibold">{p.name}</span>
               <span className="mt-[3px] text-[11px] leading-[1.35]" style={{ color: t.secondary }}>
                 {p.summary}
               </span>
@@ -508,6 +519,10 @@ function HomePage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => void
         <span>
           {preset === "custom" ? "Custom: your own combination." : `Using ${PRESETS.find((p) => p.id === preset)?.name}.`} Windows taskbar: {hidesTaskbar(m) ? "replaced by the Dock" : "kept, untouched"}.
         </span>
+        <span className="flex-1" />
+        <Button t={t} onClick={onSetup}>
+          Run setup again
+        </Button>
         {undo && (
           <Button
             t={t}
@@ -535,6 +550,196 @@ function HomePage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => void
         );
       })}
     </>
+  );
+}
+
+/** A preset's picture, as wide as its card. */
+function PresetThumb({ id, dark }: { id: PresetId; dark: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(140);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(80, Math.floor(el.clientWidth))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="w-full">
+      <ScreenPreview modules={presetModules(id)} width={w} dark={dark} />
+    </div>
+  );
+}
+
+type Step = "welcome" | "choose" | "custom" | "review";
+
+/** First run: welcome, then a preset or modules one by one with a live
+ *  preview, then a summary. Nothing changes Windows until "Turn on"; then
+ *  "Keep these changes?" gives 15 s, and no answer puts everything back. */
+function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live: Live; t: Theme; dark: boolean; radius: number; onDone: () => void }) {
+  const [step, setStep] = useState<Step>(start);
+  const [chosen, setChosen] = useState<Modules>(() => (matchPreset(live.config.modules) === "custom" ? structuredClone(live.config.modules ?? presetModules("full-mac")) : presetModules(matchPreset(live.config.modules) as PresetId)));
+  const [busy, setBusy] = useState(false);
+  const primary = useRef<HTMLButtonElement>(null);
+  useEffect(() => primary.current?.focus(), [step]);
+  const finish = async (turnOn: boolean) => {
+    setBusy(true);
+    try {
+      // Every module set exactly (a preset or the list), then On.
+      await ipc.setConfig({ modules: chosen, general: { firstRunDone: true } });
+      if (turnOn) await ipc.setEnabled(true);
+    } finally {
+      setBusy(false);
+      onDone();
+    }
+  };
+  const skip = async () => {
+    await ipc.setConfig({ general: { firstRunDone: true } });
+    onDone();
+  };
+  const preset = matchPreset(chosen);
+  const turningOn = MODULES.filter((x) => isOn(chosen, x.id));
+  const toggle = (id: ModuleId, v: boolean) => setChosen((m) => ({ ...m, [id]: { ...(m[id] ?? {}), enabled: v } }));
+  const btn = "h-[32px] rounded-[9px] px-[16px] text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1 disabled:opacity-50";
+  const accentBtn = { background: "var(--uis-accent)", color: "#fff", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.2)" };
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Set up UI"
+      className="absolute inset-0 z-40 flex flex-col overflow-hidden"
+      style={{ borderRadius: radius, background: dark ? "linear-gradient(180deg, #232329, #1A1A1F)" : "linear-gradient(180deg, #FBFBFD, #F1F1F5)", color: t.text }}
+      onKeyDown={(e) => e.key === "Escape" && step !== "welcome" && setStep(step === "review" ? "choose" : "welcome")}
+    >
+      <div className="flex h-[40px] shrink-0 items-center px-[14px]" data-tauri-drag-region>
+        <TrafficLights />
+      </div>
+      <div key={step} className="uis-in uis-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-[clamp(16px,5vw,44px)] pb-[24px]">
+        {step === "welcome" && (
+          <div className="m-auto flex max-w-[460px] flex-col items-center text-center">
+            <div className="relative">
+              <div className="uis-glow absolute -inset-[18px] rounded-full blur-[22px]" style={{ background: "radial-gradient(circle, rgba(90,45,255,.65), rgba(20,211,230,.35) 60%, transparent 72%)" }} />
+              <img src={logoUrl} width={112} height={112} alt="" draggable={false} className="uis-logo relative" />
+            </div>
+            <div className="mt-[18px] text-[40px] font-bold leading-none tracking-[-0.02em]">UI</div>
+            <div className="mt-[4px] text-[13px] font-medium uppercase tracking-[0.3em]" style={{ color: t.secondary }}>
+              System
+            </div>
+            <p className="mt-[16px] text-[13.5px] leading-[1.5]" style={{ color: t.secondary }}>
+              The parts of a Mac desktop you like, on Windows. Every part is its own module: take all of them, a few, or one. Nothing changes until you confirm, and one switch puts Windows back exactly as it was.
+            </p>
+            <div className="mt-[22px] flex flex-wrap justify-center gap-[10px]">
+              <button ref={primary} type="button" className={btn} style={accentBtn} onClick={() => setStep("choose")}>
+                Get started
+              </button>
+              <button type="button" className={btn} style={{ background: t.button }} onClick={skip}>
+                Skip setup
+              </button>
+            </div>
+          </div>
+        )}
+        {step === "choose" && (
+          <>
+            <h1 className="text-[22px] font-bold">Choose a start</h1>
+            <p className="mt-[4px] text-[12.5px]" style={{ color: t.secondary }}>
+              A preset sets every module at once. You can change any of them later on Home.
+            </p>
+            <div className="mt-[14px] grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-[12px]">
+              {PRESETS.map((p, i) => (
+                <button
+                  key={p.id}
+                  ref={i === 0 ? primary : undefined}
+                  type="button"
+                  onClick={() => {
+                    setChosen(presetModules(p.id));
+                    setStep("review");
+                  }}
+                  className="flex min-w-0 flex-col items-start rounded-[12px] p-[10px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+                  style={{ background: t.card, boxShadow: preset === p.id ? "0 0 0 2px var(--uis-accent)" : `inset 0 1px 0 ${t.edge}, 0 0 0 1px ${t.divider}` }}
+                >
+                  <PresetThumb id={p.id} dark={dark} />
+                  <span className="mt-[8px] text-[13px] font-semibold">{p.name}</span>
+                  <span className="mt-[2px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
+                    {p.summary}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setStep("custom")}
+                className="flex min-h-[120px] min-w-0 flex-col items-center justify-center rounded-[12px] p-[10px] text-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+                style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}
+              >
+                <PageTile id="home" color="#8E8E93" size={32} />
+                <span className="mt-[8px] text-[13px] font-semibold">Choose modules one by one</span>
+              </button>
+            </div>
+            <div className="mt-[16px] flex">
+              <button type="button" className={btn} style={{ background: t.button }} onClick={() => setStep("welcome")}>
+                Back
+              </button>
+            </div>
+          </>
+        )}
+        {step === "custom" && (
+          <>
+            <h1 className="text-[22px] font-bold">Your modules</h1>
+            <div className="sticky top-0 z-10 mt-[10px] flex flex-wrap items-center gap-[14px] py-[8px]" style={{ background: dark ? "#1E1E23" : "#F5F5F8" }}>
+              <ScreenPreview modules={chosen} width={190} dark={dark} />
+              <div className="min-w-[160px] flex-1 text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
+                The picture follows your choices. Windows taskbar: <b style={{ color: t.text }}>{hidesTaskbar(chosen) ? "replaced by the Dock" : "kept"}</b>.
+              </div>
+            </div>
+            <Card t={t}>
+              {MODULES.filter((x) => x.built).map((x) => (
+                <Row key={x.id} label={x.name} hint={x.needs ? `${x.summary} Shows inside ${x.needs.map((n) => MODULES.find((m) => m.id === n)?.name).join(" and ")}.` : x.summary} t={t}>
+                  <Toggle value={isOn(chosen, x.id)} onChange={(v) => toggle(x.id, v)} label={x.name} />
+                </Row>
+              ))}
+              <Row label="Replace the Windows taskbar with the Dock" hint="Only with the Dock on. Off: the dock sits above your taskbar." t={t} disabled={!isOn(chosen, "dock")}>
+                <Toggle value={hidesTaskbar(chosen)} onChange={(v) => setChosen((m) => ({ ...m, dock: { enabled: isOn(m, "dock"), replaceTaskbar: v } }))} label="Replace the Windows taskbar" />
+              </Row>
+            </Card>
+            <div className="mt-[16px] flex flex-wrap gap-[10px]">
+              <button type="button" className={btn} style={{ background: t.button }} onClick={() => setStep("choose")}>
+                Back
+              </button>
+              <span className="flex-1" />
+              <button ref={primary} type="button" className={btn} style={accentBtn} onClick={() => setStep("review")}>
+                Continue
+              </button>
+            </div>
+          </>
+        )}
+        {step === "review" && (
+          <div className="m-auto flex w-full max-w-[520px] flex-col items-center text-center">
+            <h1 className="text-[22px] font-bold">{preset === "custom" ? "Your own combination" : PRESETS.find((p) => p.id === preset)?.name}</h1>
+            <div className="mt-[14px]">
+              <ScreenPreview modules={chosen} width={260} dark={dark} />
+            </div>
+            <p className="mt-[14px] text-[12.5px] leading-[1.5]" style={{ color: t.secondary }}>
+              {turningOn.length ? <>Turning on: {turningOn.map((x) => x.name).join(", ")}.</> : "No modules: UI stays out of the way."}
+              <br />
+              Windows taskbar: <b style={{ color: t.text }}>{hidesTaskbar(chosen) ? "replaced by the Dock while UI is on" : "kept, untouched"}</b>.
+            </p>
+            <p className="mt-[10px] rounded-[10px] px-[12px] py-[8px] text-[12px] leading-[1.45]" style={{ background: t.field, color: t.secondary }}>
+              Nothing has changed yet. After Turn on you have 15 seconds to keep the changes; with no answer, Windows goes back exactly as it was. Ctrl+Alt+Shift+R also turns UI off at any time.
+            </p>
+            <div className="mt-[18px] flex flex-wrap justify-center gap-[10px]">
+              <button type="button" className={btn} style={{ background: t.button }} onClick={() => setStep("choose")} disabled={busy}>
+                Back
+              </button>
+              <button type="button" className={btn} style={{ background: t.button }} onClick={() => finish(false)} disabled={busy}>
+                Not now
+              </button>
+              <button ref={primary} type="button" className={btn} style={accentBtn} onClick={() => finish(true)} disabled={busy}>
+                Turn on
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

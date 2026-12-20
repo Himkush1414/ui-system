@@ -58,3 +58,13 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   animation: uis-scroll-fade linear both;
   animation-timeline: scroll(self block);
 }
+
+/* Steps and screens arrive with a short fade and lift; the logo settles in.
+   --uis-speed is 0 with Reduce motion (no movement at all). */
+@keyframes uis-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes uis-logo { 0% { opacity: 0; transform: scale(.82); } 60% { opacity: 1; transform: scale(1.03); } 100% { transform: scale(1); } }
+@keyframes uis-glow { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
+.uis-in { animation: uis-in calc(240ms * var(--uis-speed, 1)) cubic-bezier(.2, .8, .2, 1) both; }
+.uis-logo { animation: uis-logo calc(700ms * var(--uis-speed, 1)) cubic-bezier(.2, .8, .2, 1) both; }
+.uis-glow { animation: uis-glow calc(2600ms * var(--uis-speed, 1)) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .uis-in, .uis-logo, .uis-glow { animation: none; } }
