@@ -1,67 +1,66 @@
-<p align="center"><img src="assets/brand/readme-banner.svg" alt="UI - System" width="760"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-banner.svg">
+    <img src="assets/brand/readme-banner-light.svg" alt="UI - System: a Mac-inspired desktop for Windows, one module at a time" width="760">
+  </picture>
+</p>
 
-# UI
+<p align="center">
+  <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-F59E0B">
+  <img alt="Licence: proprietary" src="https://img.shields.io/badge/licence-proprietary-6B7280">
+</p>
 
-*System*: a macOS-inspired desktop for Windows 11, one module at a time. A
-floating glass dock with magnification, a transparent top bar with real status
-controls, a control centre, hot corners, panels and switchable UI packs. Take
-all of them, a few, or one. It runs on top of Windows and changes nothing
-permanently. One switch turns it off and Windows is back exactly as it was.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.webp">
+  <img src="assets/readme/hero-light.webp" alt="The UI top bar and glass dock over UI's own wallpaper, with a demo notes window" width="100%">
+</picture>
 
-## Install
+<p align="center"><b>Take all of it, a few pieces, or one.</b> One switch gives Windows back exactly as it was.</p>
 
-Open **PowerShell** (no admin needed) and run:
+## Top bar and dock
 
-```powershell
-irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/topbar-dark.webp">
+  <img src="assets/readme/topbar-light.webp" alt="Top bar: app name, status icons and clock" width="100%">
+</picture>
 
-This installs for your user only, to `%LOCALAPPDATA%\Programs\UISystem`, and
-adds a **UI** shortcut to the Start menu and the desktop. It needs the
-Microsoft Edge WebView2 Runtime, which Windows 11 already has.
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/dock-dark.webp">
+  <img src="assets/readme/dock-light.webp" alt="Glass dock with magnification" width="90%">
+</picture></p>
 
-## Uninstall
+<table>
+<tr>
+<td width="50%" align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/control-dark.webp">
+  <img src="assets/readme/control-light.webp" alt="Control Centre" width="100%">
+</picture><br><b>Control Centre</b></td>
+<td width="50%" align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/corners-dark.webp">
+  <img src="assets/readme/corners-light.webp" alt="Hot corners settings" width="100%">
+</picture><br><b>Hot corners</b></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/strip-dark.webp">
+  <img src="assets/readme/strip-light.webp" alt="Desktop strip" width="70%">
+</picture><br><b>Desktop strip</b></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/readme/settings-light.webp" alt="Settings, Light" width="100%"><br><b>Settings · Light</b></td>
+<td align="center"><img src="assets/readme/settings-dark.webp" alt="Settings, Dark" width="100%"><br><b>Settings · Dark</b></td>
+</tr>
+</table>
 
-```powershell
-irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
-```
+## Pick what you want
 
-This puts Windows back exactly as it was, then removes everything UI
-added: its program folder, shortcuts, start-up entries, Apps & features entry,
-settings and caches. You can also uninstall from **Settings → Apps → Installed
-apps → UI**.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/presets-dark.webp">
+  <img src="assets/readme/presets-light.webp" alt="Presets: Full Mac, Mac top bar only, Mac dock only, Windows plus extras, Minimal" width="100%">
+</picture>
 
-## Using it
-
-Open **UI** from the Start menu or the desktop. The first time, a short setup
-lets you pick a preset (Full Mac, Mac top bar only, Mac dock only, Windows plus
-extras, Minimal) or choose modules one by one, with a live picture of each.
-Nothing changes until you press **Turn on**, and then you have 15 seconds to
-keep the change; with no answer Windows goes back as it was. The window has:
-
-* **The On/Off switch** at the top. **Off** restores your normal Windows UI
-  (taskbar and everything else UI changed) and closes every overlay.
-  **On** brings back your last UI pack and settings. No restart needed, and the
-  choice is remembered after a restart.
-* **UI Packs:** Mac Classic, Island and Minimal ship built in. Packs are folders
-  of JSON and SVG; add your own with **Open Packs Folder**.
-* **Customisation** without code: dock size, position (left, bottom, right),
-  magnification strength and reach, glass, corner curve, spacing, top-bar layout
-  and status icons, clock, light/dark, accent colour, text size, animation speed
-  and reduced motion.
-
-In the dock, click an app to open or switch to it, right-click for its windows
-and options, drag icons to reorder them, and drag one off the dock to remove it.
-
-**Emergency restore:** press **Ctrl + Alt + Shift + R** at any time. Windows is
-restored and UI switches off, even if UI has stopped responding.
-
-## Modules
-
-Every feature is a module with its own switch, a quick style choice and its own
-settings. Any combination works: a Mac top bar with the real Windows taskbar,
-the dock with no top bar, or just hot corners. With the Dock off, the Windows
-taskbar is never touched. Full details: [docs/FEATURES.md](docs/FEATURES.md).
+Every module has its own switch. With the Dock off, the Windows taskbar is never touched.
 
 <!-- modules:start (made by scripts/docs/features.mjs; details in docs/FEATURES.md) -->
 
@@ -86,56 +85,36 @@ taskbar is never touched. Full details: [docs/FEATURES.md](docs/FEATURES.md).
 
 <!-- modules:end -->
 
-## Known limitations
-
-* **Unsigned app.** The program is not code-signed, so Microsoft Defender
-  SmartScreen may show "Windows protected your PC" on first run, and some
-  antivirus tools may flag or quarantine it. Click **More info > Run anyway**
-  only if you installed it from this repository.
-* **Tested on Windows 11 only** (24H2 and later Insider builds). Windows 10 may
-  work but is untested, as are multi-user, tablet-mode and ARM64 PCs.
-* **What Windows does not allow**, so UI does not do it:
-  * Mac-style title bars, traffic-light buttons or the "genie" minimize on other
-    apps' windows: those apps draw their own frames.
-  * Stage Manager, or moving other apps' windows between desktops from the
-    overview: there is no safe public API for it.
-  * Showing your notifications in our Notification Centre: Windows lets only
-    packaged apps read them.
-  * Trackpad gestures such as three-finger swipes: Windows keeps them.
-  * Pinning UI to the Windows taskbar: apps may not pin themselves. Use
-    the Start menu entry, the desktop shortcut or the tray icon instead.
-  * Apple's own fonts, icons and wallpapers: UI uses its own art and the
-    Inter font.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) for what is possible, partly possible or
-not possible.
-
-## Safety
-
-* Per user, no administrator rights, no drivers, no system files, no shell
-  replacement.
-* Before UI changes a Windows setting it saves the original to
-  `%APPDATA%\UISystem\backup.json`. Off, the hotkey, a crash, the logon check and
-  uninstall all restore from that backup.
-* Turning UI off or uninstalling it never deletes or moves your own
-  files or apps.
-* No telemetry. The app makes no network calls.
-
-## Building from source
-
-Requirements: Windows 10/11 x64, Rust (stable, MSVC), Visual Studio Build Tools
-(C++), Node.js 22+.
+## Install in one command (PowerShell, no admin)
 
 ```powershell
-cd app
-npm ci
-npx tauri build            # target\release\ui-system.exe
-cargo build --release -p ui-system-watchdog
+irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex
 ```
 
-Design notes: [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md) ·
-decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
+Uninstall (Windows comes back exactly as it was):
+
+```powershell
+irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
+```
+
+**Emergency restore:** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd>, even if UI stops responding.
+
+<details>
+<summary><b>Known limitations</b></summary>
+
+* **Beta, and no release yet.** Until the first one is published, the install command says so and changes nothing.
+* **Unsigned.** SmartScreen may warn on first run.
+* **Windows 11 only** (24H2 and later). Windows 10, ARM64 and tablet mode are untested.
+* **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, reading your notifications, trackpad gestures, or pinning UI to the taskbar.
+* **Privacy:** no telemetry. The only network call is the optional update check (GitHub releases only).
+* Not affiliated with Apple. No Apple fonts, icons or wallpapers: UI's art is its own.
+
+More: [ROADMAP](docs/ROADMAP.md) · [SAFETY](docs/SAFETY.md) · [Building](docs/BUILDING.md)
+
+</details>
 
 ## Licence
 
-Proprietary; free to install and use. See [LICENSE](LICENSE).
+Proprietary; free to install and use. See [LICENSE](LICENSE). Every module, option and setting: [docs/FEATURES.md](docs/FEATURES.md).
+
+<sub>Pictures show demo content only: invented apps, UI's own wallpaper and logo.</sub>
