@@ -164,6 +164,29 @@ pub fn run() {
                 }
                 return;
             }
+            // Debug builds only: `--dev-layout <w> <h> <zoom> [textScale]`: size
+            // the Settings window (logical px) and zoom its page (zoom 1.5 lays the
+            // page out as 150 % scaling does at the same physical size), then the
+            // page visits every Settings page and logs anything that would need
+            // sideways scrolling (ui.log, "layout ...").
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-layout") {
+                let num = |k: usize, d: f64| args.get(i + k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
+                let (w, h, zoom, text) = (num(1, SETTINGS_MIN.0), num(2, SETTINGS_MIN.1), num(3, 1.0), num(4, 1.0));
+                open_settings(app);
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(900));
+                    if let Some(win) = tauri::Manager::get_webview_window(&app, "settings") {
+                        let _ = win.unmaximize();
+                        let _ = win.set_size(tauri::LogicalSize::new(w, h));
+                        let _ = win.set_zoom(zoom);
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        let _ = tauri::Emitter::emit_to(&app, tauri::EventTarget::webview_window("settings"), "dev-layout-check", serde_json::json!({ "label": format!("{w}x{h} zoom {zoom} text {text}"), "text": text }));
+                    }
+                });
+                return;
+            }
             // Debug builds only: the bars ignore covering windows (screenshots
             // over a test backdrop).
             #[cfg(debug_assertions)]
@@ -345,6 +368,46 @@ fn tray(app: &tauri::AppHandle) {
     }
 }
 
+/// Smallest Settings window (logical px, the 18 px glass margin included). It
+/// fits a 1920 x 1080 screen at 200 % scaling (960 x 516 logical work area)
+/// and a 1366 x 768 screen at 150 %; below ~680 px wide the page shows its
+/// sidebar as a rail of icons, and nothing on any page scrolls sideways.
+pub const SETTINGS_MIN: (f64, f64) = (560.0, 440.0);
+
+/// The first size: DESIGN_SPEC's 760 x 760 (plus margin), shrunk to fit the
+/// main display's work area at its scaling, never below the minimum.
+fn settings_size(app: &tauri::AppHandle) -> (f64, f64) {
+    let want = (760.0 + 36.0, 760.0 + 36.0);
+    let Ok(Some(m)) = app.primary_monitor() else { return want };
+    let s = m.scale_factor().max(1.0);
+    let wa = m.work_area().size;
+    fit_size(want, (wa.width as f64 / s, wa.height as f64 / s))
+}
+
+fn fit_size(want: (f64, f64), room: (f64, f64)) -> (f64, f64) {
+    let w = want.0.min(room.0 - 24.0).max(SETTINGS_MIN.0);
+    let h = want.1.min(room.1 - 24.0).max(SETTINGS_MIN.1);
+    (w, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn settings_fits_every_scaling() {
+        // 1920 x 1080 minus a 48 px taskbar at 100, 150, 200 %.
+        for (s, expect) in [(1.0, (796.0, 796.0)), (1.5, (796.0, 664.0)), (2.0, (936.0f64.min(796.0), 492.0))] {
+            let room = (1920.0 / s, 1032.0 / s);
+            let got = fit_size((796.0, 796.0), room);
+            assert_eq!(got, expect, "scale {s}");
+            assert!(got.0 <= room.0 && got.1 <= room.1, "scale {s}: window larger than the screen");
+        }
+        // The minimum itself fits 200 % on 1080p and 150 % on 1366 x 768.
+        assert!(SETTINGS_MIN.0 <= 960.0 && SETTINGS_MIN.1 <= 516.0);
+        assert!(SETTINGS_MIN.0 <= 1366.0 / 1.5 && SETTINGS_MIN.1 <= (768.0 - 48.0) / 1.5);
+    }
+}
+
 pub fn open_settings(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(w) = app.get_webview_window("settings") {
@@ -358,10 +421,11 @@ pub fn open_settings(app: &tauri::AppHandle) {
     // inside an 18 px margin that holds the shadow. Windows' acrylic and
     // rounding would cap the curve at 8 px, so both are off.
     let bg = tauri::window::Color(0, 0, 0, 0);
+    let (w, h) = settings_size(app);
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
         .title("UI System")
-        .inner_size(760.0 + 36.0, 760.0 + 36.0)
-        .min_inner_size(720.0 + 36.0, 560.0 + 36.0)
+        .inner_size(w, h)
+        .min_inner_size(SETTINGS_MIN.0, SETTINGS_MIN.1)
         .decorations(false)
         .shadow(false)
         .transparent(true)
