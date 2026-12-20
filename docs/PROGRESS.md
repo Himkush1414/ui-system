@@ -40,7 +40,7 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      796x796; layout check 10 pages x 8 cases fit.
    * On screen (`scripts/test/dock-beside-taskbar.ps1`, 15 s): Dock On, taskbar
      kept: the dock sits ~14 px above the real taskbar's top edge, taskbar visible.
-3. First run + Settings redesign, app named "UI", logo: IN PROGRESS.
+3. First run + Settings redesign, app named "UI", logo: DONE.
    * Done: new original logo (scripts/brand/make_logo.py: aurora tile, glass pane,
      white U, amber I, spark), icon.ico 16-256, README banner (#94). Name "UI" with
      "System" as subtitle everywhere; UI.lnk, our old "UI System.lnk" renamed only
@@ -50,8 +50,13 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      presets with previews or modules one by one, summary, Turn on -> 15 s confirm
      (#98; shots Light/Dark at 560x440 and 796x796 checked). Settings v3: upgrades
      skip the welcome (#99). Splash (#100, splash.ps1 PASS).
-   * Left: style picker on each Home card, search across cards and rows,
-     profile import/export, keyboard pass, Light/Dark shots.
+   * Style picker on each Home card (#102, styles.test.mjs 78 switches PASS).
+     Search across every row, section and card, index read from the Settings
+     source (#103, search.test.mjs PASS). Profiles export/import with Windows'
+     dialogs, nothing personal, Undo, 15 s confirm (#104-105, profile-live.ps1
+     16 checks PASS incl. the real dialog). Keyboard: Ctrl+F/K, arrows (#106,
+     keys.ps1 PASS). Light/Dark shots at 560x440 and 796x796 reviewed for every
+     new screen; layout.ps1 8/8 PASS after each change.
 4. docs/FEATURES.md + README module list: queued.
 5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
 6. Production polish + docs/PERFORMANCE.md: queued.
