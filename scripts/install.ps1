@@ -57,7 +57,13 @@ try {
     Say "installing from $zip"
   } else {
     Say 'finding the latest release'
-    $rel = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'ui-system-installer' } "https://api.github.com/repos/$Repo/releases/latest"
+    try {
+      $rel = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'ui-system-installer' } "https://api.github.com/repos/$Repo/releases/latest"
+    } catch {
+      $code = try { [int]$_.Exception.Response.StatusCode } catch { 0 }
+      if ($code -eq 404) { throw 'no release has been published yet; nothing was changed' }
+      throw "could not reach GitHub ($($_.Exception.Message)); nothing was changed"
+    }
     $asset = $rel.assets | Where-Object { $_.name -like 'UISystem-*-x64.zip' } | Select-Object -First 1
     $sum = $rel.assets | Where-Object { $_.name -eq "$($asset.name).sha256" } | Select-Object -First 1
     if (-not $asset -or -not $sum) { throw 'the latest release has no installable package' }
