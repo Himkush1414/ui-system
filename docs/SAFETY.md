@@ -50,7 +50,7 @@ end of every session, and after every test burst.
 | Path | Status |
 |---|---|
 | Off switch, quit, Ctrl+Alt+Shift+R | restore via `restore_all` (done) |
-| Crash / kill of the app | watchdog restores (done) |
+| Crash / kill of the app | watchdog restores (done); the crash is logged (panic hook, no personal data); an unexpected end while On (non-zero exit, no Off marker) starts UI again once (`--autostart --after-crash`); a second one within 10 minutes leaves UI Off with marker `crashed`, and Settings says why (`crashes.json` holds the times; done) |
 | Kill of the watchdog | app restores, starts a new watchdog (done) |
 | Hang | the app writes a heartbeat every 2 s; 10 stale checks (20 s) while applied: the watchdog ends the app, restores, leaves UI System Off (done) |
 | Sign-out / shutdown / reboot | `WM_ENDSESSION` in the app's hub and in the watchdog: quick restore (done); nothing persistent is left anyway |
@@ -60,6 +60,10 @@ end of every session, and after every test burst.
 While applied, the hub checks every 2 s that the taskbar is hidden and its space
 released, and redoes whichever part Explorer undid (no half state: never the taskbar
 beside the dock, never an empty strip where it was).
+
+Crash restart test: `scripts\test\crash-recovery.ps1` (dry run; the restarted app gets
+`--dev-dry-apply` too; in other dry tests a kill is never restarted unless the test sets
+`UIS_TEST_CRASH_RESTART=1`).
 
 Tests: `scripts\test\exit-paths.ps1 -Burst <name>` (debug builds; `--dev-dry-apply` runs
 every safety step without touching the taskbar) and `scripts\test\taskbar-space.ps1`

@@ -1,7 +1,8 @@
 //! ui-system-watchdog: the safety net.
 //!
 //! Modes:
-//!   --parent <pid>      supervise the app (started by the app itself)
+//!   --parent <pid> [--dry]  supervise the app (started by the app itself;
+//!                       --dry when the app only pretends to apply, in tests)
 //!   --restore           restore Windows now (uninstaller, Settings fallback)
 //!   --recover-if-dirty  at logon: restore if UI System's changes are applied
 //!                       but the app is not running (e.g. after a power loss)
@@ -13,6 +14,9 @@
 //!   * reads the app's heartbeat every 2 s. If the app is alive but its
 //!     heartbeat stalls for about 20 s while changes are applied (a hang), it
 //!     ends the app, restores Windows and leaves UI System Off;
+//!   * if the app ends unexpectedly (a non-zero exit while UI is On), starts it
+//!     again once; a second unexpected end within 10 minutes leaves UI Off
+//!     (marker "crashed"), so it can never loop (uis_restore::crashes);
 //!   * restores at sign-out, shutdown and restart (WM_ENDSESSION);
 //!   * owns the Ctrl+Alt+Shift+R hotkey: it asks the app to quit, terminates it if
 //!     it hangs, restores Windows, and leaves UI System paused until it is resumed.
@@ -24,8 +28,8 @@ use uis_restore::{backup, log, paths, recovery, restore_all, restore_all_quick, 
 use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, OpenProcess, SetEvent, TerminateProcess, WaitForSingleObject,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    CreateEventW, CreateMutexW, GetExitCodeProcess, OpenProcess, QueryFullProcessImageNameW, SetEvent, TerminateProcess,
+    WaitForSingleObject, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -33,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     RegisterClassW, TranslateMessage, MSG, PM_REMOVE, QS_ALLINPUT, WM_ENDSESSION, WM_HOTKEY,
     WM_QUERYENDSESSION, WM_QUIT, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
-use windows::core::{w, PCWSTR};
+use windows::core::{w, PCWSTR, PWSTR};
 
 const HOTKEY_ID: i32 = 0x5552; // "UR"
 const READY_EVENT: PCWSTR = w!("Local\\UISystem.Watchdog.Ready");
@@ -47,7 +51,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let code = match args.get(1).map(String::as_str) {
         Some("--parent") => match args.get(2).and_then(|s| s.parse::<u32>().ok()) {
-            Some(pid) => supervise(pid),
+            Some(pid) => supervise(pid, args.iter().any(|a| a == "--dry")),
             None => 2,
         },
         Some("--restore") => {
@@ -122,7 +126,7 @@ fn message_window() -> Option<HWND> {
     }
 }
 
-fn supervise(pid: u32) -> i32 {
+fn supervise(pid: u32, dry: bool) -> i32 {
     unsafe {
         // One watchdog per session.
         let _instance = CreateMutexW(None, true, SINGLE_INSTANCE);
@@ -138,6 +142,15 @@ fn supervise(pid: u32) -> i32 {
                 log::line("watchdog", &format!("cannot open app process {pid}: {e}; running recovery check"));
                 return recover_if_dirty();
             }
+        };
+
+        // The app's own file, to start it again after a crash.
+        let app_exe = {
+            let mut buf = [0u16; 1024];
+            let mut len = buf.len() as u32;
+            QueryFullProcessImageNameW(parent, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
+                .ok()
+                .map(|_| std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
         };
 
         let hwnd = message_window();
@@ -171,10 +184,17 @@ fn supervise(pid: u32) -> i32 {
                     log::line("watchdog", "app exited while changes were applied -> restoring");
                     let rep = restore_all("app crashed or was killed");
                     write_report(&rep);
-                } else {
-                    log::line("watchdog", "app exited cleanly");
                 }
+                let mut code = 0u32;
+                let _ = GetExitCodeProcess(parent, &mut code);
                 let _ = CloseHandle(parent);
+                if code == 0 {
+                    log::line("watchdog", "app exited cleanly");
+                } else if paths::config_dir().join("suspended").exists() {
+                    log::line("watchdog", &format!("app ended (code {code:#x}) while UI is Off: nothing to restart"));
+                } else {
+                    after_crash(code, app_exe.as_deref(), dry);
+                }
                 return 0;
             }
             let mut msg = MSG::default();
@@ -189,6 +209,38 @@ fn supervise(pid: u32) -> i32 {
                 }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
+            }
+        }
+    }
+}
+
+/// UI ended unexpectedly while On: start it again once, or (a second time
+/// within 10 minutes) leave it Off. In a dry test run nothing is recorded or
+/// started unless the test asks (UIS_TEST_CRASH_RESTART=1), and a started
+/// app is dry too, so tests never touch the taskbar.
+fn after_crash(code: u32, app_exe: Option<&std::path::Path>, dry: bool) {
+    log::line("watchdog", &format!("app ended unexpectedly (code {code:#x})"));
+    if dry && std::env::var("UIS_TEST_CRASH_RESTART").as_deref() != Ok("1") {
+        log::line("watchdog", "dry run: not restarting");
+        return;
+    }
+    match uis_restore::crashes::record() {
+        uis_restore::crashes::After::StayOff => {
+            let _ = paths::write_atomic(&paths::config_dir().join("suspended"), b"crashed");
+            log::line("watchdog", "second unexpected end within 10 minutes: UI stays Off");
+        }
+        uis_restore::crashes::After::Restart => {
+            let Some(exe) = app_exe else {
+                return log::line("watchdog", "app file unknown: not restarting");
+            };
+            let mut cmd = std::process::Command::new(exe);
+            cmd.arg("--autostart").arg("--after-crash");
+            if dry {
+                cmd.arg("--dev-dry-apply");
+            }
+            match cmd.spawn() {
+                Ok(c) => log::line("watchdog", &format!("restarted UI after a crash (pid {})", c.id())),
+                Err(e) => log::line("watchdog", &format!("could not restart UI: {e}")),
             }
         }
     }

@@ -43,6 +43,8 @@ pub struct SafetyState {
     pub suspended: bool,
     pub taskbar_visible: bool,
     pub backup: Option<bool>,
+    /// Why UI is Off: "off" (the switch), "hotkey", "hung", "crashed".
+    pub off_reason: Option<String>,
 }
 
 pub fn suspended_marker() -> std::path::PathBuf {
@@ -60,6 +62,7 @@ pub fn state() -> SafetyState {
         suspended: is_suspended(),
         taskbar_visible: taskbar::is_visible(),
         backup: backup::load().original_autohide(),
+        off_reason: std::fs::read_to_string(suspended_marker()).ok().map(|s| s.trim().to_string()),
     }
 }
 
@@ -178,11 +181,13 @@ fn supervise_watchdog(app: AppHandle) {
             restarts.push(Instant::now());
 
             let _ = ResetEvent(ready);
-            let child = match std::process::Command::new(&exe)
-                .arg("--parent")
-                .arg(std::process::id().to_string())
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
+            let mut cmd = std::process::Command::new(&exe);
+            cmd.arg("--parent").arg(std::process::id().to_string()).creation_flags(CREATE_NO_WINDOW);
+            if dry_apply() {
+                // So a restart after a crash in a test stays dry as well.
+                cmd.arg("--dry");
+            }
+            let child = match cmd.spawn()
             {
                 Ok(c) => c,
                 Err(e) => {

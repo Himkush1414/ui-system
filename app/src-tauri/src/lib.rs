@@ -95,6 +95,16 @@ pub fn run() {
         }
         return;
     }
+    // A crash is written to the log (no personal data: log::line scrubs it)
+    // before the process ends; the watchdog then restores and restarts UI.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        uis_restore::log::line("app", &format!("crash: {info}"));
+        default_hook(info);
+    }));
+    if std::env::args().any(|a| a == "--after-crash") {
+        uis_restore::log::line("app", "started again after a crash");
+    }
     let autostart = std::env::args().any(|a| a == "--autostart");
     if autostart && safety::is_suspended() {
         // Switched Off: stay off after a restart. Nothing starts, nothing changes.
@@ -171,6 +181,17 @@ pub fn run() {
             }
             // Debug builds only: the system monitor's reading (two samples 1 s
             // apart) and a notes round trip, logged (lengths only, never text).
+            // Debug builds only: crash on purpose (a panic, then the exit code
+            // a panic gives), to test that it is logged and recovered. Not an
+            // abort, so no Windows error dialog can appear during a test.
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-crash") {
+                std::thread::spawn(|| {
+                    let _ = std::thread::spawn(|| panic!("test crash (--dev-crash)")).join();
+                    std::process::exit(101);
+                });
+                return;
+            }
             // Debug builds only: one update check now (the result is logged).
             #[cfg(debug_assertions)]
             if args.iter().any(|a| a == "--dev-update-check") {
