@@ -16,7 +16,7 @@ export type NetState = {
   wifiPresent: boolean; wifiOn: boolean | null; wifiConnected: boolean; ssid: string | null; signal: number;
   bluetoothPresent: boolean; bluetoothOn: boolean | null; connectivity: "none" | "local" | "constrained" | "internet";
 };
-export type SafetyState = { watchdog: boolean; applied: boolean; suspended: boolean; taskbarVisible: boolean; backup: boolean | null };
+export type SafetyState = { watchdog: boolean; applied: boolean; suspended: boolean; taskbarVisible: boolean; backup: boolean | null; offReason?: string | null };
 /** The dock's layout, for the native glass to follow magnification (glass.rs). */
 export type GlassTrack = {
   restStart: number; restLen: number; pitch: number; m: number; reach: number; mainLen: number;

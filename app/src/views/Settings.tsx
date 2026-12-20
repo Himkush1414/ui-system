@@ -541,7 +541,11 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
         <div className="mt-[2px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>
           {on
             ? "Turn it off to get your normal Windows back exactly as it was. Your settings are kept."
-            : "Windows looks exactly as it did before. Turn it on to bring back your last UI and settings."}
+            : safety?.offReason === "crashed"
+              ? "UI stopped unexpectedly twice in a few minutes, so it gave Windows back and turned itself off. Turn it on when you are ready."
+              : safety?.offReason === "hung"
+                ? "UI stopped responding, so it gave Windows back and turned itself off. Turn it on when you are ready."
+                : "Windows looks exactly as it did before. Turn it on to bring back your last UI and settings."}
         </div>
       </div>
       <button
