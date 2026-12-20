@@ -1,0 +1,67 @@
+# Performance
+
+Targets: smooth at the display's refresh rate, idle processor use under 1 %,
+little memory. Measured on 2026-12-20 with `scripts\perf\run.ps1` (each
+scenario is one short burst; UI is Off before and after).
+
+**What is counted:** UI's own process tree only: `ui-system.exe`, its watchdog
+and its WebView2 processes, found by parent process id. Processor use is a
+share of the whole PC, as Task Manager shows it. "One core" is the same time
+as a share of a single core, the stricter number for small laptops. Memory is
+Task Manager's "Memory" column (private working set), summed over the tree.
+
+**Test PC:** 28 logical processors, 60 Hz display.
+
+**Build:** the debug build of today's code. Its Rust process is unoptimized,
+so these numbers are an upper bound. The WebView2 processes, which use most
+of the time, are the same in both builds. Release numbers come after the real
+taskbar test, because no release is built before it is approved.
+
+## Results
+
+| State | Processor, whole PC (avg / busiest second) | One core (avg) | Memory |
+|---|---|---|---|
+| UI Off, Settings closed | nothing runs (the app quits) | 0 % | 0 MB |
+| UI On: launcher, screensaver and browser profiles, idle | **0.03 %** / 0.63 % | 0.8 % | 95 MB |
+| Launcher open, idle | 0.18 % / 0.66 % | 5.1 % | 159 MB |
+| Settings open, idle | 0.14 to 0.27 % / 1.47 % | 3.8 to 7.6 % | 166 to 212 MB |
+
+All states are well under the 1 % target. Of the Settings idle time, UI's own
+process used 0.36 % of one core. The rest was WebView2: renderer 3.3 %,
+GPU 1.9 %, browser 1.8 %.
+
+### Frames
+
+Settings, timed with `requestAnimationFrame` for 1 s idle, then for 4 s while
+it switches page every 0.4 s and scrolls smoothly:
+
+| | Frames per second | Median | 95th percentile | Worst | Long frames |
+|---|---|---|---|---|---|
+| Idle | 60 | 16.7 ms | 16.8 ms | 16.9 ms | 0 |
+| Switching and scrolling | 60 | 16.7 ms | 16.8 ms | 16.9 ms | 0 |
+
+A "long frame" is a gap over 1.5 times the usual one, that is, a frame the
+display showed without a new picture. None were seen at 60 Hz.
+
+## Not measured yet
+
+These are measured during the real taskbar test, which needs approval:
+- The Dock and the top bar. They are always on screen, so their idle cost
+  matters most.
+- Hot corners and the right-edge panel (hosted with the top bar).
+- A release build.
+
+Command, while UI runs with them on (the app's process id from Task Manager):
+
+    powershell -ExecutionPolicy Bypass -File scripts\perf\measure.ps1 -AppPid <pid> -Seconds 60 -Label "full set"
+
+## Follow-ups
+- Settings idle: WebView2 still uses 4 to 8 % of one core with nothing
+  moving. Find out what it repaints.
+
+## How to run
+
+    powershell -ExecutionPolicy Bypass -File scripts\perf\run.ps1 -Scenario settings|tray|frames|on
+
+`frames` and `on` use debug-build test hooks; `on` runs dry (the taskbar is
+never touched) with only modules that show nothing until used.

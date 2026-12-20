@@ -75,7 +75,7 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      cap, text never logged). They live in the top bar / right panel, which
      reserves screen space, so they were not shown live: part of the final
      real test. Uninstall keeps notes.txt and removes our backups (#116).
-6. Production polish + docs/PERFORMANCE.md: IN PROGRESS.
+6. Production polish + docs/PERFORMANCE.md: DONE (see below).
    * Logs scrubbed of the profile folder and user name; no network use
      anywhere except the update check (#120).
    * Update check, GitHub releases only (#122): unit tests; live check
@@ -87,6 +87,23 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      only, no debug info for dependencies (#121): a fresh debug build is
      about 2 GB; D: 24 GB free. Rule: if D: drops below 5 GB, stop and tell
      the user.
+   * Settings > General > Updates: switch, Check now, result, release page
+     link (#124-125).
+   * Crash recovery (#126-128): panic logged; the watchdog restores, restarts
+     UI once, and a second crash within 10 min leaves it Off ("crashed",
+     explained in Settings). crash-recovery.ps1 15 PASS; exit-paths
+     keep/watchdog/hang PASS.
+   * docs/PERFORMANCE.md: all measured states under 1 % of the PC; 60 fps at
+     60 Hz with 0 long frames. Debug build (no release before the real test).
+     Dock, top bar and hosted modules: measured at the real taskbar test.
+   Item 6: DONE (apart from those real-test measurements).
+
+Queued next (user, 2026-12-20): A. visual README (<=120 lines, <picture>
+light/dark, image budget <500 KB PNG/WebP, <4 MB GIF, 8 MB total, demo content
+only, every image checked for personal info). B. foundation review:
+behaviour tests with mocked calls (one npm test / cargo test), shell edge
+cases, security (capabilities, CSP, installer SHA-256, audits, licences). No
+release until the real taskbar test is approved.
 
 ## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
 
