@@ -37,7 +37,7 @@ pub fn dev_ignore(on: bool) {
 /// The dock reports its area at rest: CSS px relative to its monitor.
 #[tauri::command]
 pub fn dock_area(window: tauri::WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
-    let m = crate::monitors::by_index(crate::shell::monitor_index(window.label()).ok_or("not a dock")?).ok_or("monitor gone")?;
+    let m = crate::shell::view_monitor(window.label()).ok_or("monitor gone")?;
     let s = m.scale;
     let r = RECT {
         left: m.x + (x * s).floor() as i32,

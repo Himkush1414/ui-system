@@ -111,6 +111,11 @@ pub fn popup_open(app: AppHandle, window: WebviewWindow, kind: String, anchor: [
     let idx = shell::monitor_index(window.label()).ok_or("not a shell window")?;
     let m = monitors::by_index(idx).ok_or("monitor gone")?;
     let popup = app.get_webview_window(&format!("float-{idx}")).ok_or("popup window missing")?;
+    // A dock beside the taskbar lays out in the work area: anchors move to
+    // the monitor's coordinates the popup uses.
+    let v = shell::view_monitor(window.label()).unwrap_or_else(|| m.clone());
+    let (dx, dy) = ((v.x - m.x) as f64 / m.scale, (v.y - m.y) as f64 / m.scale);
+    let anchor = [anchor[0] + dx, anchor[1] + dy, anchor[2], anchor[3]];
     let open = PopupOpen {
         kind,
         anchor,

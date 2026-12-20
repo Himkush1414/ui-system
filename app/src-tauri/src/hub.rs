@@ -239,6 +239,9 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 // ("ImmersiveColorSet") both arrive here.
                 if w.0 as u32 == SPI_SETWORKAREA.0 && KEEP_HIDDEN.load(Ordering::SeqCst) {
                     SetTimer(Some(h), TIMER_WORKAREA, 150, None);
+                } else if w.0 as u32 == SPI_SETWORKAREA.0 {
+                    // The taskbar moved or resized: a dock beside it follows.
+                    emit("displays-changed");
                 }
                 emit("settings-changed");
                 LRESULT(0)
