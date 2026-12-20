@@ -13,7 +13,7 @@ import { usePrivacy } from "../lib/shellHooks";
 import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
-const CONFIRM = {
+export const CONFIRM = {
   restart: { title: "Restart now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Restart" },
   shutdown: { title: "Shut down now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Shut Down" },
   signout: { title: "Sign out now?", body: "Your apps will close and you will return to the sign-in screen.", button: "Sign Out" },
@@ -61,7 +61,7 @@ function roomFor(p: PopupOpen, mh: number, gap: number) {
   return side === "bottom" ? p.anchor[1] - g - gap : mh - 2 * gap;
 }
 
-function menuFor(p: PopupOpen): Row[] {
+export function menuFor(p: PopupOpen): Row[] {
   switch (p.kind) {
     case "system":
       return [

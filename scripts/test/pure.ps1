@@ -1,7 +1,7 @@
 <#
-  Every test that never touches Windows: the Node tests (modules matrix,
-  styles, search), the docs-in-sync check and the Rust unit tests (mocked
-  Windows). Safe to run any time, UI on or off.
+  Every test that never touches Windows: `npm test` (the Node tests: modules
+  matrix, styles, search, behaviour with a mocked Tauri bridge, and the
+  docs-in-sync check) and `cargo test --workspace` (mocked Windows). Safe to run any time, UI on or off.
     powershell -ExecutionPolicy Bypass -File scripts\test\pure.ps1
 #>
 $ErrorActionPreference = "Continue"
@@ -9,12 +9,8 @@ $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation
 $fails = @()
 Push-Location (Join-Path $root "app")
 try {
-  foreach ($t in "scripts\test\modules.test.mjs", "scripts\test\styles.test.mjs", "scripts\test\search.test.mjs", "scripts\test\launcher.test.mjs", "scripts\test\frames.test.mjs") {
-    $out = node (Join-Path $root $t) 2>&1 | Select-Object -Last 1
-    if ($LASTEXITCODE) { $fails += $t; "  FAIL $t" } else { "  $out" }
-  }
-  $out = node (Join-Path $root "scripts\docs\features.mjs") --check 2>&1 | Select-Object -Last 1
-  if ($LASTEXITCODE) { $fails += "docs"; "  FAIL $out" } else { "  $out" }
+  npm test --silent 2>&1 | ForEach-Object { "$_" }
+  if ($LASTEXITCODE) { $fails += "npm test" }
 } finally { Pop-Location }
 Push-Location $root
 try {

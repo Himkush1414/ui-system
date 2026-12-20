@@ -1462,7 +1462,7 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
   );
 }
 
-const CORNER_ACTIONS: [HotCorner, string][] = [
+export const CORNER_ACTIONS: [HotCorner, string][] = [
   ["none", "Nothing"],
   ["screensaver", "Screen saver"],
   ["start", "Start menu"],
