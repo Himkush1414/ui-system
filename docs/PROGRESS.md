@@ -57,7 +57,11 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      16 checks PASS incl. the real dialog). Keyboard: Ctrl+F/K, arrows (#106,
      keys.ps1 PASS). Light/Dark shots at 560x440 and 796x796 reviewed for every
      new screen; layout.ps1 8/8 PASS after each change.
-4. docs/FEATURES.md + README module list: queued.
+4. docs/FEATURES.md + README module list: DONE. Both are made from the app's module
+   list (app/src/lib/modules.ts, now with each module's options) by
+   scripts/docs/features.mjs; `--check` fails when either is stale (mutation
+   caught). README: banner, name UI / System, first-run, Modules section (#108-109).
+   scripts/test/pure.ps1 runs every Windows-free test in one go: all PASS.
 5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
 6. Production polish + docs/PERFORMANCE.md: queued.
 
