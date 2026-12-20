@@ -92,6 +92,9 @@ struct Glass {
     /// Soft shadow under the slab: faint rounded layers, each a little larger and
     /// lower (light from above). Off (transparent) unless the style asks for it.
     shadow: Vec<(SpriteVisual, CompositionRoundedRectangleGeometry, CompositionColorBrush)>,
+    /// The look the page asked for (high contrast paints over it, and gives it
+    /// back when high contrast goes off).
+    look: Look,
 }
 
 const SHADOW_LAYERS: usize = 6;
@@ -246,7 +249,7 @@ impl State {
 
             let four = |v: Vec<CompositionColorGradientStop>| -> [CompositionColorGradientStop; 4] { v.try_into().ok().unwrap() };
             let three = |v: Vec<CompositionColorGradientStop>| -> [CompositionColorGradientStop; 3] { v.try_into().ok().unwrap() };
-            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush, sheen: four(sheen), rim_geom, rim: three(rim), shadow });
+            win.panels.insert(id.to_string(), Glass { outer, root, glass, clip_geom, blur, tint_brush, stroke, stroke_geom, stroke_brush, sheen: four(sheen), rim_geom, rim: three(rim), shadow, look: Look::CLEAR });
         }
         Ok(win.panels.get_mut(id).unwrap())
     }
@@ -348,21 +351,11 @@ pub async fn glass_style(
     let e = edge.unwrap_or(0.0).clamp(0.0, 1.0);
     let rf = reflection.unwrap_or(0.0).clamp(0.0, 1.0);
     let sh = shadow.unwrap_or(0.0).clamp(0.0, 1.0);
-    let white = |a: f32| rgba([255.0, 255.0, 255.0, a]);
+    let look = Look { tint, stroke, blur, edge: e, reflection: rf, shadow: sh };
+    let hc = high_contrast();
     run(move |st| {
         if let Ok(g) = st.panel(h, &panel) {
-            let _ = g.tint_brush.SetColor(rgba(tint));
-            let _ = g.stroke_brush.SetColor(rgba(stroke));
-            let _ = g.blur.SetOpacity((blur / 24.0).clamp(0.0, 1.0));
-            for (s, a) in g.sheen.iter().zip([0.30 * rf, 0.07 * rf, 0.0, 0.10 * rf]) {
-                let _ = s.SetColor(white(a));
-            }
-            for (s, a) in g.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
-                let _ = s.SetColor(white(a));
-            }
-            for (_, _, b) in &g.shadow {
-                let _ = b.SetColor(rgba([0.0, 0.0, 0.0, 0.045 * sh]));
-            }
+            g.paint(look, hc);
         }
     });
     Ok(())
@@ -418,7 +411,7 @@ pub struct Item {
     pub r: f64,
 }
 
-#[derive(serde::Deserialize, Clone, Copy)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub tint: [f32; 4],
     pub stroke: [f32; 4],
@@ -428,6 +421,90 @@ pub struct Look {
     /// Soft shadow under each piece, 0-1.
     #[serde(default)]
     pub shadow: f32,
+}
+
+impl Look {
+    const CLEAR: Look = Look { tint: [0.0; 4], stroke: [0.0; 4], blur: 0.0, edge: 0.0, reflection: 0.0, shadow: 0.0 };
+}
+
+/// Windows high contrast: its window and text colours, if it is on.
+pub fn high_contrast() -> Option<([f32; 4], [f32; 4])> {
+    use windows::Win32::Graphics::Gdi::{GetSysColor, COLOR_WINDOW, COLOR_WINDOWTEXT};
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
+    #[cfg(debug_assertions)]
+    if DEV_HC.load(std::sync::atomic::Ordering::SeqCst) {
+        return Some(([0.0, 0.0, 0.0, 1.0], [255.0, 255.0, 0.0, 1.0]));
+    }
+    let mut hc = HIGHCONTRASTW { cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
+    let ok = unsafe { SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, Some(&mut hc as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }.is_ok();
+    if !ok || (hc.dwFlags & HCF_HIGHCONTRASTON).0 == 0 {
+        return None;
+    }
+    let c = |i| {
+        let v = unsafe { GetSysColor(i) };
+        [(v & 0xff) as f32, ((v >> 8) & 0xff) as f32, ((v >> 16) & 0xff) as f32, 1.0]
+    };
+    Some((c(COLOR_WINDOW), c(COLOR_WINDOWTEXT)))
+}
+
+/// Debug builds only: act as if high contrast were on (`--dev-high-contrast`).
+#[cfg(debug_assertions)]
+pub static DEV_HC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What is painted: the look asked for, or in high contrast a solid panel in
+/// the system window colour with a text-colour outline, no blur, sheen or shadow.
+pub fn contrast(look: Look, hc: Option<([f32; 4], [f32; 4])>) -> Look {
+    match hc {
+        None => look,
+        Some((bg, fg)) => Look { tint: bg, stroke: fg, blur: 0.0, edge: 0.0, reflection: 0.0, shadow: 0.0 },
+    }
+}
+
+impl Glass {
+    /// Remember `look` and paint it (as high contrast allows).
+    fn paint(&mut self, look: Look, hc: Option<([f32; 4], [f32; 4])>) {
+        self.look = look;
+        let l = contrast(look, hc);
+        let white = |a: f32| rgba([255.0, 255.0, 255.0, a]);
+        let _ = self.tint_brush.SetColor(rgba(l.tint));
+        let _ = self.stroke_brush.SetColor(rgba(l.stroke));
+        let _ = self.blur.SetOpacity((l.blur / 24.0).clamp(0.0, 1.0));
+        let (e, rf) = (l.edge.clamp(0.0, 1.0), l.reflection.clamp(0.0, 1.0));
+        for (s, a) in self.sheen.iter().zip([0.30 * rf, 0.07 * rf, 0.0, 0.10 * rf]) {
+            let _ = s.SetColor(white(a));
+        }
+        for (s, a) in self.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
+            let _ = s.SetColor(white(a));
+        }
+        for (_, _, b) in &self.shadow {
+            let _ = b.SetColor(rgba([0.0, 0.0, 0.0, 0.045 * l.shadow.clamp(0.0, 1.0)]));
+        }
+    }
+}
+
+/// High contrast went on or off: paint every panel again, and drop the haze
+/// (a blur) while it is on.
+pub fn refresh_contrast() {
+    let hc = high_contrast();
+    run(move |st| {
+        let mut n = 0;
+        for win in st.wins.values_mut() {
+            for g in win.panels.values_mut() {
+                let l = g.look;
+                g.paint(l, hc);
+                n += 1;
+            }
+            if hc.is_some() {
+                if let Some(hz) = &win.haze {
+                    for (v, _, _) in &hz.layers {
+                        let _ = v.SetOpacity(0.0);
+                    }
+                }
+            }
+        }
+        uis_restore::log::line("app", &format!("glass: high contrast {}, {n} panel(s) repainted", if hc.is_some() { "on" } else { "off" }));
+    });
 }
 
 impl State {
@@ -466,25 +543,15 @@ pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: L
     let h = hwnd_of(&window)?;
     let s = scale_of(&window) as f32;
     let prefix = prefix.unwrap_or_else(|| "item".into());
-    let white = |a: f32| rgba([255.0, 255.0, 255.0, a]);
+    let hc = high_contrast();
+    // No haze (a blur behind the controls) in high contrast.
+    let haze = if hc.is_some() { None } else { haze };
     run(move |st| {
         let n = items.len();
         for (i, it) in items.iter().enumerate() {
             if let Ok(g) = st.panel(h, &format!("{prefix}{i}")) {
                 let _ = g.place(it.x as f32 * s, it.y as f32 * s, it.w as f32 * s, it.h as f32 * s, it.r as f32 * s);
-                let _ = g.tint_brush.SetColor(rgba(look.tint));
-                let _ = g.stroke_brush.SetColor(rgba(look.stroke));
-                let _ = g.blur.SetOpacity((look.blur / 24.0).clamp(0.0, 1.0));
-                let (e, rf) = (look.edge.clamp(0.0, 1.0), look.reflection.clamp(0.0, 1.0));
-                for (st_, a) in g.sheen.iter().zip([0.30 * rf, 0.07 * rf, 0.0, 0.10 * rf]) {
-                    let _ = st_.SetColor(white(a));
-                }
-                for (st_, a) in g.rim.iter().zip([0.70 * e, 0.10 * e, 0.32 * e]) {
-                    let _ = st_.SetColor(white(a));
-                }
-                for (_, _, b) in &g.shadow {
-                    let _ = b.SetColor(rgba([0.0, 0.0, 0.0, 0.045 * look.shadow.clamp(0.0, 1.0)]));
-                }
+                g.paint(look, hc);
                 let _ = g.root.SetOpacity(1.0);
             }
         }
@@ -741,5 +808,22 @@ mod spring_tests {
         let (x, v) = spring(0.0, 0.0, 1.0, 0.04, w);
         let (x2, v2) = spring(x, v, 0.0, 0.0, w);
         assert!((x2 - x).abs() < 1e-12 && (v2 - v).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn high_contrast_paints_solid_system_colours() {
+        let look = Look { tint: [30.0, 30.0, 40.0, 0.4], stroke: [255.0, 255.0, 255.0, 0.2], blur: 24.0, edge: 0.6, reflection: 0.5, shadow: 1.0 };
+        assert_eq!(contrast(look, None), look, "no high contrast: as asked");
+        let bg = [0.0, 0.0, 0.0, 1.0];
+        let fg = [255.0, 255.0, 0.0, 1.0];
+        let l = contrast(look, Some((bg, fg)));
+        assert_eq!((l.tint, l.stroke), (bg, fg));
+        assert_eq!((l.blur, l.edge, l.reflection, l.shadow), (0.0, 0.0, 0.0, 0.0), "no blur, sheen, rim or shadow");
+        assert_eq!(l.tint[3], 1.0, "opaque");
     }
 }

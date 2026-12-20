@@ -64,6 +64,9 @@ try {
   [void][T.W]::PostMessageW($hub, [T.W]::RegisterWindowMessageW("TaskbarCreated"), [UIntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300
   [void][T.W]::PostMessageW($hub, 0x007E, [UIntPtr]::new(32), [IntPtr]::new(0x04380780)); Start-Sleep -Milliseconds 300   # WM_DISPLAYCHANGE 1920x1080
   [void][T.W]::PostMessageW($hub, 0x001A, [UIntPtr]::new(0x43), [IntPtr]::Zero); Start-Sleep -Milliseconds 1200          # WM_SETTINGCHANGE SPI_SETHIGHCONTRAST
+  # High contrast on and off (debug stand-in; the Windows setting is not touched).
+  Start-Process $app -ArgumentList '--dev-high-contrast', 'on' -Wait; Start-Sleep -Milliseconds 400
+  Start-Process $app -ArgumentList '--dev-high-contrast', 'off' -Wait; Start-Sleep -Milliseconds 400
   # A full-screen mark with no full-screen app open: the heartbeat clears it.
   Start-Process $app -ArgumentList '--dev-fullscreen-mark' -Wait
   Start-Sleep -Milliseconds 4500
@@ -74,6 +77,7 @@ try {
   Check "back events re-check the screens" (@($lines | Where-Object { $_ -like '*display configuration changed*' }).Count -ge 4) ""
   Check "Explorer restart handled" (@($lines | Where-Object { $_ -like '*Explorer restarted (TaskbarCreated)*' }).Count -eq 1) ""
   Check "a stale full-screen mark is cleared" (@($lines | Where-Object { $_ -like '*is gone (no notice came): bars back*' }).Count -eq 1) ""
+  Check "high contrast repaints the glass, then gives it back" ((@($lines | Where-Object { $_ -like '*glass: high contrast on,*' }).Count -eq 1) -and (@($lines | Where-Object { $_ -like '*glass: high contrast off,*' }).Count -ge 1)) ""
   Check "no errors or panics" (-not ($lines | Where-Object { $_ -match 'crash:|panick|failed' })) (($lines | Where-Object { $_ -match 'crash:|panick|failed' }) -join ' | ')
   $r = [UIntPtr]::Zero
   Check "the app still answers" ([T.W]::SendMessageTimeoutW($hub, 0, [UIntPtr]::Zero, [IntPtr]::Zero, 2, 2000, [ref]$r) -ne [IntPtr]::Zero) ""

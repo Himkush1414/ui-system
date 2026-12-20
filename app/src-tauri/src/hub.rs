@@ -249,6 +249,9 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                     // The taskbar moved or resized: a dock beside it follows.
                     emit("displays-changed");
                 }
+                if w.0 as u32 == SPI_SETHIGHCONTRAST.0 {
+                    crate::glass::refresh_contrast();
+                }
                 emit("settings-changed");
                 LRESULT(0)
             }

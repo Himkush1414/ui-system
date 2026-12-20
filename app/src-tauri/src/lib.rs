@@ -323,6 +323,15 @@ pub fn run() {
                 });
                 return;
             }
+            // Debug builds only: act as if Windows high contrast were on (or
+            // `off`) and repaint the glass, without changing the setting.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-high-contrast") {
+                let on = args.get(i + 1).map(|v| v != "off").unwrap_or(true);
+                glass::DEV_HC.store(on, std::sync::atomic::Ordering::SeqCst);
+                glass::refresh_contrast();
+                return;
+            }
             // Debug builds only: mark the primary monitor full screen as if the
             // shell had said so, with no full-screen app open. The heartbeat must
             // find no covering window and clear it (scripts/test/shell-events.ps1).
