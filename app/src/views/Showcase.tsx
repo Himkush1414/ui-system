@@ -34,7 +34,10 @@ function ends(t: Track, p: number, a: number): [number, number] {
   return [s, e];
 }
 
-const frames: { id: string; view: string; extra?: string }[] = [
+// The README banners, to check how they draw (scene "banner").
+const banners = import.meta.glob("../../../assets/brand/readme-banner*.svg", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+
+const frames: { id: string; view: string; extra?: string }[] = SCENE === "banner" ? [] : [
   { id: "topbar", view: "topbar" },
   { id: "dock", view: "dock" },
   ...(SCENE === "control" ? [{ id: "popup", view: "popup", extra: "&popup=control-center" }] : []),
@@ -121,6 +124,14 @@ export default function Showcase() {
   }, []);
 
   const dark = MODE === "dark";
+  if (SCENE === "banner")
+    return (
+      <div style={{ position: "fixed", inset: 0, display: "grid", gap: 24, padding: 24, background: dark ? "#0d1117" : "#ffffff", alignContent: "start" }}>
+        {Object.values(banners).map((u) => (
+          <img key={u} src={u} width={760} alt="" />
+        ))}
+      </div>
+    );
   return (
     <div style={{ position: "fixed", left: 0, top: 0, width: W, height: H, overflow: "hidden", background: wall ? `#222 url("${wall}") center / cover` : "#334" }}>
       <DemoWindow dark={dark} />

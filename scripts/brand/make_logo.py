@@ -101,19 +101,21 @@ def logo():
 </svg>
 '''
 
-def banner():
-    """README banner, 1280 x 400: the mark, the name and one line."""
+def banner(light=False):
+    """README banner, 1280 x 400: the mark, the name and one line. `light`:
+    for GitHub's light theme (pale card, dark letters)."""
+    bg0, bg1, ink, k = ("#F6F8FF", "#E6ECFF", "#141A3C", 0.45) if light else ("#0C0F2E", "#17205A", "#FFFFFF", 1.0)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400">
   <title>UI - System</title>
   <defs>
 {defs("m")}
     <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0C0F2E"/>
-      <stop offset="1" stop-color="#17205A"/>
+      <stop offset="0" stop-color="{bg0}"/>
+      <stop offset="1" stop-color="{bg1}"/>
     </linearGradient>
-    <radialGradient id="a1" cx="0.18" cy="0.2" r="0.5"><stop offset="0" stop-color="#5A2DFF" stop-opacity="0.55"/><stop offset="1" stop-color="#5A2DFF" stop-opacity="0"/></radialGradient>
-    <radialGradient id="a2" cx="0.85" cy="0.9" r="0.55"><stop offset="0" stop-color="#14D3E6" stop-opacity="0.35"/><stop offset="1" stop-color="#14D3E6" stop-opacity="0"/></radialGradient>
-    <radialGradient id="a3" cx="0.55" cy="1.0" r="0.45"><stop offset="0" stop-color="#FF4FC6" stop-opacity="0.28"/><stop offset="1" stop-color="#FF4FC6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="a1" cx="0.18" cy="0.2" r="0.5"><stop offset="0" stop-color="#5A2DFF" stop-opacity="{0.55 * k:.3g}"/><stop offset="1" stop-color="#5A2DFF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="a2" cx="0.85" cy="0.9" r="0.55"><stop offset="0" stop-color="#14D3E6" stop-opacity="{0.35 * k:.3g}"/><stop offset="1" stop-color="#14D3E6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="a3" cx="0.55" cy="1.0" r="0.45"><stop offset="0" stop-color="#FF4FC6" stop-opacity="{0.28 * k:.3g}"/><stop offset="1" stop-color="#FF4FC6" stop-opacity="0"/></radialGradient>
   </defs>
   <rect width="1280" height="400" rx="28" fill="url(#night)"/>
   <rect width="1280" height="400" rx="28" fill="url(#a1)"/>
@@ -123,11 +125,11 @@ def banner():
 {mark("m")}
   </g>
   <g fill="none" stroke-linecap="round" stroke-width="44" transform="translate(410 96)">
-    <path d="M0 0 V92 A56 56 0 0 0 112 92 V0" stroke="#FFFFFF"/>
+    <path d="M0 0 V92 A56 56 0 0 0 112 92 V0" stroke="{ink}"/>
     <path d="M172 0 V148" stroke="#FFB45E"/>
   </g>
-  <text x="650" y="244" font-family="Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" font-size="58" font-weight="600" fill="#FFFFFF" fill-opacity="0.92">System</text>
-  <text x="412" y="330" font-family="Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" font-size="27" fill="#FFFFFF" fill-opacity="0.72">A Mac-inspired desktop for Windows, one module at a time.</text>
+  <text x="650" y="244" font-family="Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" font-size="58" font-weight="600" fill="{ink}" fill-opacity="0.92">System</text>
+  <text x="412" y="330" font-family="Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif" font-size="27" fill="{ink}" fill-opacity="0.72">A Mac-inspired desktop for Windows, one module at a time.</text>
 </svg>
 '''
 
@@ -157,4 +159,5 @@ OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "ui-glyph.svg").write_text(glyph())
 (OUT / "ui-logo-mono.svg").write_text(mono())
 (OUT / "readme-banner.svg").write_text(banner())
+(OUT / "readme-banner-light.svg").write_text(banner(light=True))
 print("wrote", *sorted(p.name for p in OUT.glob("*.svg")))
