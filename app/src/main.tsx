@@ -16,6 +16,7 @@ const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | 
   saver: lazy(() => import("./views/Saver")),
   splash: lazy(() => import("./views/Splash")),
   launcher: lazy(() => import("./views/Launcher")),
+  showcase: lazy(() => import("./views/Showcase")),
 };
 
 function Fallback() {

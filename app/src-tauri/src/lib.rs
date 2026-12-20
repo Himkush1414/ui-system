@@ -239,6 +239,18 @@ pub fn run() {
                 });
                 return;
             }
+            // Debug builds only: the README showcase (`close` closes it).
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-showcase") {
+                let q = args.get(i + 1).cloned().unwrap_or_default();
+                // Window work off this event, or making and closing windows here deadlocks.
+                let a = app.clone();
+                std::thread::spawn(move || {
+                    let b = a.clone();
+                    let _ = a.run_on_main_thread(move || showcase(&b, &q));
+                });
+                return;
+            }
             // Debug builds only: time Settings' frames (logged to ui.log).
             #[cfg(debug_assertions)]
             if args.iter().any(|a| a == "--dev-frames") {
@@ -573,6 +585,47 @@ mod tests {
 /// A short splash (the logo, "UI", "System") when UI is opened by hand: a
 /// small clear window that never takes focus. The page closes itself about
 /// 1.3 s after its first paint; this closes it after 4 s whatever happens.
+/// Debug builds only: the README showcase window (views/Showcase.tsx). Its
+/// pages run in demo mode: they never call Rust, so it needs no capability.
+/// `query` gives w and h in physical pixels; the page is zoomed so one CSS
+/// pixel is one physical pixel, for crisp pictures at any scaling.
+#[cfg(debug_assertions)]
+fn showcase(app: &tauri::AppHandle, query: &str) {
+    // A new label each time: closing the last one finishes later.
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    for (label, old) in tauri::Manager::webview_windows(app) {
+        if label.starts_with("showcase-") {
+            let _ = old.destroy();
+        }
+    }
+    if query == "close" {
+        return;
+    }
+    let num = |k: &str, d: f64| query.split('&').find_map(|kv| kv.strip_prefix(&format!("{k}=")).and_then(|v| v.parse::<f64>().ok())).unwrap_or(d);
+    let (w, h) = (num("w", 1600.0), num("h", 1000.0));
+    let label = format!("showcase-{}", N.fetch_add(1, std::sync::atomic::Ordering::SeqCst));
+    let made = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("index.html?view=showcase&demo=1&{query}").into()))
+        .title("UI showcase")
+        .decorations(false)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .resizable(false)
+        .position(0.0, 0.0)
+        .inner_size(100.0, 100.0)
+        .build();
+    match made {
+        Ok(win) => {
+            let s = win.scale_factor().unwrap_or(1.0);
+            let _ = win.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+            let _ = win.set_zoom(1.0 / s);
+            uis_restore::log::line("app", &format!("showcase open {w}x{h} (scale {s})"));
+        }
+        Err(e) => uis_restore::log::line("app", &format!("showcase: {e}")),
+    }
+}
+
 fn splash(app: &tauri::AppHandle) {
     let (w, h) = (300.0, 300.0);
     let made = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html?view=splash".into()))
