@@ -15,9 +15,7 @@ import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type S
 import { PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
-import { buildIndex, search as searchIndex, type Hit } from "../lib/searchIndex";
-// This file's own source: the search index is read from its rows.
-import settingsSource from "./Settings.tsx?raw";
+import { search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
@@ -67,16 +65,6 @@ function arrowNav(e: React.KeyboardEvent<HTMLElement>, sel: string, axis: "y" | 
   const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : next ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
   e.preventDefault();
   items[to]?.focus();
-}
-
-let INDEX: Hit[] | undefined;
-/** Every row and section of every page, plus every module card. */
-function settingsIndex(): Hit[] {
-  INDEX ??= [
-    ...MODULES.filter((m) => m.built).map((m): Hit => ({ page: "home", label: m.name, hint: m.summary, kind: "module" })),
-    ...buildIndex(settingsSource),
-  ];
-  return INDEX;
 }
 
 const ACCENTS = [
@@ -181,6 +169,14 @@ export default function Settings() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // The launcher opened one of these settings: show its row.
+  useEffect(() => {
+    const un = on<[string, string]>("open-setting", ([page, label]) => {
+      const hit = settingsIndex().find((h) => h.page === page && h.label === label);
+      if (hit) jumpRef.current(hit);
+    });
+    return () => void un.then((f) => f());
   }, []);
   // `--dev-key <key>` (debug builds): the key goes to the focused element as a
   // page event (never a real key), then what has focus is logged.

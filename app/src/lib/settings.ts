@@ -97,6 +97,8 @@ export const DEFAULTS = {
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },
   folders: { enabled: true, side: "right" as "right" | "left" },
   gestures: { grabDesktop: true, holdMs: 350 },
+  /** Search launcher module: its hotkey (one of the choices in moduleStyles). */
+  launcher: { hotkey: "alt+space" },
   /** Which modules are working (filled from config.modules by resolve; not a
    *  setting of its own). */
   active: activeMap(undefined),

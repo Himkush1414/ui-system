@@ -83,6 +83,11 @@ export const ipc = {
   profileExport: () => invoke<string | null>("profile_export"),
   profileImport: () => invoke<Config | null>("profile_import"),
   profileUndo: (before: Config) => invoke("profile_undo", { before }),
+  /** Search launcher: every Start app; its hotkey state; hide it; open a UI setting. */
+  launcherApps: () => invoke<{ name: string; target: string }[]>("launcher_apps"),
+  launcherState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("launcher_state"),
+  launcherHide: () => invoke("launcher_hide"),
+  settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),
   glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
     invoke("glass_place", { rect, radius, panel, clip }),
   glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number, shadow?: number) =>

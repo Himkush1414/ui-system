@@ -9,7 +9,19 @@ export type ModuleStyle = { label: string; options: StyleOption[]; current: (s: 
 
 const pos = (p: string) => ({ dock: { position: p } });
 
+const key = (k: string) => ({ launcher: { hotkey: k } });
+
 export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
+  launcher: {
+    label: "Hotkey",
+    options: [
+      { id: "alt+space", name: "Alt+Space", patch: key("alt+space") },
+      { id: "ctrl+space", name: "Ctrl+Space", patch: key("ctrl+space") },
+      { id: "ctrl+alt+space", name: "Ctrl+Alt+Space", patch: key("ctrl+alt+space") },
+      { id: "ctrl+shift+space", name: "Ctrl+Shift+Space", patch: key("ctrl+shift+space") },
+    ],
+    current: (s) => s.launcher.hotkey,
+  },
   dock: {
     label: "Position",
     options: [
