@@ -36,18 +36,31 @@ fi
 [[ -n "$GITHUB_TOKEN" ]] || { echo "ship: GITHUB_TOKEN empty" >&2; exit 2; }
 
 api() { # api METHOD PATH [JSON]
-  local method="$1" path="$2" data="${3:-}"
-  printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" |
-    curl -sS -K - -X "$method" -H "Accept: application/vnd.github+json" \
-      -H "X-GitHub-Api-Version: 2022-11-28" ${data:+-d "$data"} \
-      "https://api.github.com/repos/${REPO_SLUG}${path}"
+  # A GET is tried again (up to 4 times) when GitHub answers with no JSON (its
+  # API sometimes returns 503 for a moment); a POST/PUT is sent once.
+  local method="$1" path="$2" data="${3:-}" out tries=1
+  [[ "$method" == GET ]] && tries=4
+  for ((i = 1; i <= tries; i++)); do
+    out="$(printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" |
+      curl -sS -K - -X "$method" -H "Accept: application/vnd.github+json" \
+        -H "X-GitHub-Api-Version: 2022-11-28" ${data:+-d "$data"} \
+        "https://api.github.com/repos/${REPO_SLUG}${path}")" || true
+    if python3 -c 'import sys,json; json.loads(sys.argv[1])' "$out" 2>/dev/null; then break; fi
+    (( i < tries )) && sleep 3
+  done
+  printf '%s' "$out"
 }
 gitauth() {
   git -c credential.helper= \
       -c 'credential.helper=!f() { test "$1" = get && echo username=x-access-token && echo "password=$GITHUB_TOKEN"; }; f' \
       "$@"
 }
-json() { python3 -c "import sys,json; d=json.load(sys.stdin); print($1)"; }
+# Read a field; an answer that is not JSON reads as empty (never a crash
+# half way through a ship).
+json() { python3 -c "import sys,json
+try: d=json.load(sys.stdin)
+except ValueError: d={}
+print($1)"; }
 
 # ---------------------------------------------------------------- stage
 if (( ${#paths[@]} )); then git add -A -- "${paths[@]}"; else git add -A; fi
