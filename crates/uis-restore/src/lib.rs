@@ -11,6 +11,7 @@
 //!   call it (docs/SAFETY.md).
 
 pub mod backup;
+pub mod crashes;
 pub mod log;
 pub mod paths;
 pub mod recovery;
