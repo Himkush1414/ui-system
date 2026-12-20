@@ -14,6 +14,20 @@ Windows must always come back exactly as it was. This file is the rulebook.
 
 Wallpaper, desktop icons, theme and cursor are only read, never written.
 
+## Modules
+Every feature is a module (docs/FEATURES.md). Only the **Dock** module, with its
+own "Replace the Windows taskbar" option, ever hides the taskbar; with the Dock
+Off the taskbar is never touched, whatever else is on (a dock that keeps the
+taskbar lays out in the work area, beside it). Switching modules goes through
+`modules.rs` `reconcile()` in a fixed order: the taskbar comes back before the
+dock goes, and the dock exists before the taskbar hides. Turning a module off
+removes everything it added (windows, the grab hook, hot corners, watched edges,
+app bar registration, open overview or screen saver). UI System Off runs the
+same path for every module. Tests: the matrix in `modules.rs` (all 2^14
+combinations x the taskbar option, against a mock of Windows),
+`scripts/test/modules.test.mjs` (the frontend side) and
+`scripts/test/modules-live.ps1` (nine combinations in the running app, dry).
+
 ## Originals
 `%APPDATA%\UISystem-Originals\` was written once on 2026-12-18 by
 `scripts\safety-check.ps1 -CreateOriginals`, while Windows matched the

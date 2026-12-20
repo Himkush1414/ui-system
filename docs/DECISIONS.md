@@ -151,6 +151,31 @@ bottom of each section.
   Windows builds, and installs the Caption Buttons Customizer mod through
   `windhawk-cli` where available. Otherwise it shows exact manual steps.
 
+## Modules
+
+* **D-070 · Every feature is a module.** `config.json` holds `modules.<id>.enabled`
+  (settings version 2; version 1 is migrated once, keeping what the user had,
+  with a copy kept as `config.v1.json`). Rust's `modules::plan()` decides which
+  windows, hooks and watchers exist and whether the taskbar is replaced; the
+  frontend's `applyModules()` switches a module's settings off in the resolved
+  settings so every view follows without its own checks.
+* **D-071 · Only the Dock replaces the taskbar**, and only with its explicit
+  option (`modules.dock.replaceTaskbar`; supersedes `general.hideTaskbar`). New
+  installs default to keeping the taskbar.
+* **D-072 · The top bar window is the monitor's host.** Hot corners, the
+  right-edge panel and the grab gesture live in it whether or not the bar is
+  shown, so any combination works (a Mac dock with no top bar keeps its corners).
+  Modules that are drawn inside the bar (clock, Control Centre, desktop strip)
+  say so ("Inside Top Bar").
+* **D-073 · Presets set every module exactly** (Full Mac, Mac top bar only, Mac
+  dock only, Windows plus extras, Minimal); anything else shows as Custom. Undo
+  in Settings puts the previous modules back.
+* **D-074 · Window work never runs inside a synchronous call.** Creating a
+  WebView window while a synchronous command or the single-instance callback
+  holds the event loop deadlocks on Windows, and `run_on_main_thread` called on
+  the main thread runs at once; so it is queued from a helper thread
+  (`config::later_on_main`).
+
 ## Window animations
 
 * **D-060 · We do not animate other apps' windows.** Genie minimize and round

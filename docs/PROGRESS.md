@@ -25,7 +25,21 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      setting (that would resize the user's windows).
    * Shots (`scripts/test/settings-shots.ps1`, privacy-guarded): Hot Corners and
      General in Dark and Light at 560 x 440 and 796 x 796: fit, readable.
-2. Modular architecture (modules, presets, test matrix): in progress.
+2. Modular architecture: DONE (PRs #86-#91). D-070..D-074, SAFETY "Modules".
+   * 14 modules (12 built; Custom icons and Custom cursor listed as "later").
+     Only the Dock with "Replace the Windows taskbar" hides it; Dock Off = taskbar
+     never touched; a dock that keeps the taskbar sits in the work area above it.
+   * Settings v2 + migration (the user's v1 file becomes exactly "Full Mac").
+   * Tested: Rust matrix 2^14 x 2 on and off + switching pairs, mocked Windows
+     (a wrong order is caught: mutation test); frontend matrix 32768 + presets
+     (mutation caught); live dry run `modules-live.ps1`: 9 combinations x 6
+     checks all PASS, the real taskbar visible throughout.
+   * Found by the live test and fixed: switching the dock back on hung the app
+     (window created inside a synchronous call; D-074).
+   * Home page (presets, module cards, Undo): shots Dark/Light at 560x440 and
+     796x796; layout check 10 pages x 8 cases fit.
+   * Not tested on screen: the dock laid out above a visible taskbar (needs the
+     user's look; dry tests do not draw a real taskbar change).
 3. First run + Settings redesign, app named "UI", logo: queued.
 4. docs/FEATURES.md + README module list: queued.
 5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
