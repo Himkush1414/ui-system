@@ -98,7 +98,16 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      Dock, top bar and hosted modules: measured at the real taskbar test.
    Item 6: DONE (apart from those real-test measurements).
 
-Queued next (user, 2026-12-20): A. visual README (<=120 lines, <picture>
+A. Visual README: DONE (#132-139). Demo mode (?demo=1: invented data, never
+   calls Rust) + debug-only showcase window drawing the real views over our
+   wallpaper with CSS glass; shots copied from that window only (PrintWindow);
+   16 WebP images, 0.29 MB, each checked by eye for personal data; README 120
+   lines with <picture> light/dark, verified on GitHub (render keeps 8
+   pictures, details, tables; raw files and badges 200). Installer says
+   "no release has been published yet" and changes nothing (tested).
+B. Foundation review: next.
+
+Queued (user, 2026-12-20): A. visual README (<=120 lines, <picture>
 light/dark, image budget <500 KB PNG/WebP, <4 MB GIF, 8 MB total, demo content
 only, every image checked for personal info). B. foundation review:
 behaviour tests with mocked calls (one npm test / cargo test), shell edge
