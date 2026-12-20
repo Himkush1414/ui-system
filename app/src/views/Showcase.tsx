@@ -113,12 +113,18 @@ export default function Showcase() {
     return () => clearInterval(t);
   }, []);
   const [sent, setSent] = useState(0);
+  // The desktop strip picture: the same page event a hot corner sends.
+  useEffect(() => {
+    if (SCENE !== "strip") return;
+    const ts = [1500, 2000, 2500, 3000].map((ms) => setTimeout(() => refs.current.topbar?.contentWindow?.dispatchEvent(new Event("uis-open-strip")), ms));
+    return () => ts.forEach(clearTimeout);
+  }, []);
 
   const dark = MODE === "dark";
   return (
     <div style={{ position: "fixed", left: 0, top: 0, width: W, height: H, overflow: "hidden", background: wall ? `#222 url("${wall}") center / cover` : "#334" }}>
       <DemoWindow dark={dark} />
-      {q.get("debug") && <div style={{ position: "absolute", left: 20, top: 60, color: "#fff", font: "20px monospace", zIndex: 9 }}>sent {sent} dock {JSON.stringify(rects.dock)}</div>}
+      {q.get("debug") && <div style={{ position: "absolute", left: 20, top: 60, color: "#fff", font: "20px monospace", zIndex: 9 }}>sent {sent} dock {JSON.stringify(rects.dock)} topbar {JSON.stringify(rects.topbar)} glass {Object.keys(glass).join(",")}</div>}
       {Object.entries(glass).map(([key, g]) => {
         const r = rects[key.split("/")[0]];
         if (!r || r.visible === false) return null;
