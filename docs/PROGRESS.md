@@ -105,6 +105,31 @@ behaviour tests with mocked calls (one npm test / cargo test), shell edge
 cases, security (capabilities, CSP, installer SHA-256, audits, licences). No
 release until the real taskbar test is approved.
 
+Queued after A and B (user, 2026-12-20): new modules, each Off by default,
+researched first (numbers in DESIGN_SPEC.md), no Apple artwork or Apple
+product names in public files:
+  1. Notch (extend the existing Island mode): attached notch or floating pill;
+     idle time only (always, now and then, hidden until hover; optional
+     original mascot eyes); spring morph on hover; now playing from the media
+     session (only while playing), volume, brightness, battery, desktops,
+     timers, UI's own alerts (Windows does not share other apps'
+     notifications: say so); smart-hide like the dock; never blocks clicks
+     outside its shape; Settings page; conflicts in DECISIONS.md.
+  2. Keyboard shortcuts page: RegisterHotKey only, conflicts warned, reset,
+     per-shortcut on/off, Mac-to-Windows cheat sheet.
+  3. Updates: Update available card (Settings, tray, notch/top bar), Later
+     (daily/weekly/never); Update now = download, verify signature and
+     SHA-256, UI Off cleanly, install, restart, restore; roll back on failure;
+     signing key outside the repo (path and password in .env, never printed);
+     release step (pre-release); mock server test with a tampered package.
+  4. Voice control "Sarah": offline only, consent screen, listening
+     indicator, memory-only audio, no network, no transcripts; offline engine
+     with a permissive licence (model downloaded on enable, checksum); orb in
+     our own design (never steals focus); data-driven commands, dictation mode,
+     risky commands confirmed (10 s auto-cancel), never deletes files, never
+     types into password fields; tests with generated audio and mocks, typing
+     only into our own Notepad; phases a-e, each with its own PRs.
+
 ## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
 
 Phase 1, protections: DONE (merged).
