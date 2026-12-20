@@ -105,7 +105,23 @@ A. Visual README: DONE (#132-139). Demo mode (?demo=1: invented data, never
    lines with <picture> light/dark, verified on GitHub (render keeps 8
    pictures, details, tables; raw files and badges 200). Installer says
    "no release has been published yet" and changes nothing (tested).
-B. Foundation review: next.
+B. Foundation review:
+   1. Behaviour tests: DONE (#141, #142). actions.rs split into plan/perform
+      (every action name tested; dry run logs actions and radio toggles).
+      scripts/test/behaviour.test.mjs bundles the real views (rolldown) with a
+      mocked Tauri bridge: 18 Control Centre tiles, 45 menu rows, 10 hot
+      corners, 79 commands wired; restart/shut down/sign out only via a card;
+      nothing empties the Recycle Bin. `npm test` (scripts/test/all.mjs) and
+      `cargo test --workspace`; pure.ps1 runs both. Gap: Settings controls
+      are covered by the wiring check and the styles test (103 switches),
+      not by clicking each rendered control (no DOM in the tests).
+   2. Shell edge cases: DONE (#143-145). Session/power reasons tracked apart
+      (wake on the lock screen stays away); corners pause and grabs drop while
+      away; re-check on return; stale full-screen mark cleared by heartbeat;
+      high contrast paints glass solid. shell-events.ps1 10 PASS. Table in
+      SAFETY.md. Not possible here: a real monitor hot-plug, a real remote
+      session, the real high-contrast setting (never changed on this PC).
+   3. Security: next.
 
 Queued (user, 2026-12-20): A. visual README (<=120 lines, <picture>
 light/dark, image budget <500 KB PNG/WebP, <4 MB GIF, 8 MB total, demo content

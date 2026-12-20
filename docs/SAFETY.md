@@ -69,6 +69,25 @@ Tests: `scripts\test\exit-paths.ps1 -Burst <name>` (debug builds; `--dev-dry-app
 every safety step without touching the taskbar) and `scripts\test\taskbar-space.ps1`
 (the real test: needs the user's go-ahead).
 
+## Shell edge cases
+
+No half state, no stuck pointer. Tested by `scripts/test/shell-events.ps1`,
+which sends the real messages to UI's own hub window only, and by unit tests.
+
+| Event | What UI does | Tested |
+|---|---|---|
+| Explorer restarts | Taskbar hidden again (if the Dock replaces it), app bars registered again | live message |
+| Monitor added/removed, resolution or DPI change | Bars made or removed per monitor, positions redone | live message (no real hot-plug) |
+| Lock, switch user, remote desktop disconnect, sleep | Away: hot corners pause, a desktop grab in progress is dropped (the held press was never delivered, so no button stays down; the hand window hides) | unit + live message |
+| Unlock, switch back, reconnect, wake | Back once every reason has cleared (waking on the lock screen is still away); taskbar, hook, app bars and monitors checked again | unit + live message |
+| Sign out, restart, shut down | Windows restored first (WM_ENDSESSION) | exit-path tests |
+| High contrast | Native glass solid in the system colours, no blur/sheen/shadow/haze; pages drop blur and shadows; the look comes back when it goes off | unit + debug stand-in |
+| Full-screen app | Bars hide on that monitor, corners quiet; if the shell's "closed" notice never comes, the 2 s heartbeat finds no covering window and brings them back | unit + debug mark |
+| Remote desktop session | Logged at start; reconnects re-check monitors | live message |
+
+The pointer is never confined (`ClipCursor` is not used) and no system cursor
+is replaced: the grab hand belongs to UI's own window and goes with it.
+
 ## Testing rules
 * Bursts of at most 2 minutes. Afterwards turn UI System fully off and run the safety check.
 * Never leave UI System running while idle or unattended.
