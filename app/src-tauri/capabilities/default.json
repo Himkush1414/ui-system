@@ -1,17 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for UI System's own windows (local content only).",
-  "windows": ["settings", "splash", "launcher", "dock-*", "topbar-*", "island-*", "popup-*", "float-*", "overview-*"],
-  "permissions": [
-    "core:default",
-    "core:window:allow-show",
-    "core:window:allow-hide",
-    "core:window:allow-close",
-    "core:window:allow-minimize",
-    "core:window:allow-toggle-maximize",
-    "core:window:allow-start-dragging",
-    "core:window:allow-start-resize-dragging",
-    "core:window:allow-set-focus"
-  ]
+  "description": "Every UI window (local content only): events between UI's own windows, nothing else. App commands are checked in Rust.",
+  "windows": ["settings", "splash", "launcher", "dock-*", "topbar-*", "island-*", "popup-*", "float-*", "overview-*", "saver-*"],
+  "permissions": ["core:event:default"]
 }
