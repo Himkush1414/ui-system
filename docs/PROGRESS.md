@@ -38,8 +38,8 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      (window created inside a synchronous call; D-074).
    * Home page (presets, module cards, Undo): shots Dark/Light at 560x440 and
      796x796; layout check 10 pages x 8 cases fit.
-   * Not tested on screen: the dock laid out above a visible taskbar (needs the
-     user's look; dry tests do not draw a real taskbar change).
+   * On screen (`scripts/test/dock-beside-taskbar.ps1`, 15 s): Dock On, taskbar
+     kept: the dock sits ~14 px above the real taskbar's top edge, taskbar visible.
 3. First run + Settings redesign, app named "UI", logo: queued.
 4. docs/FEATURES.md + README module list: queued.
 5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
