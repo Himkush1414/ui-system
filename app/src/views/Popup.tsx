@@ -26,6 +26,8 @@ export type DockAppMenu = {
   profiles?: (BrowserProfile | null)[];
   /** This app's own icon size in the dock (1 = as the others). */
   scale?: number;
+  /** Browser profile menu module off: plain window rows, profiles never read. */
+  profilesOff?: boolean;
 };
 
 /** A window's title without the app's name after it, at most 40 letters. */
@@ -101,7 +103,7 @@ function menuFor(p: PopupOpen): Row[] {
       });
       let rows: Row[];
       const profs = d.profiles;
-      if (isBrowser(d.exe) || profs?.some(Boolean)) rows = profileRows(d);
+      if (!d.profilesOff && (isBrowser(d.exe) || profs?.some(Boolean))) rows = profileRows(d);
       else rows = wins.map((w) => winRow(w));
       if (rows.length) rows.push({ sep: true });
       rows.push({ label: wins.length ? "New Window" : "Open", action: { do: "launch", target: d.target } });
@@ -196,7 +198,7 @@ export default function Popup() {
       // more than 0.4 s), so the popup appears once, at its final size.
       if (o.kind === "dock-app" || o.kind === "dock-profiles") {
         const d = o.data as DockAppMenu;
-        if (d.windows.length && d.profiles === undefined) {
+        if (d.windows.length && d.profiles === undefined && !d.profilesOff) {
           const profiles = await Promise.race([
             ipc.windowProfiles(d.windows.map((w) => w.hwnd)).catch(() => undefined),
             new Promise<undefined>((r) => setTimeout(() => r(undefined), 400)),

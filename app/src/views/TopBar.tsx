@@ -20,45 +20,46 @@ export default function TopBar() {
   }, [live?.settings]);
   if (!live || !mon) return null;
   const mode = live.settings.topbar.mode;
-  if (mode === "hidden" || mode === "island") return <Gone />;
-  return <Bar s={live.settings} width={mon.width} height={mon.height} monIndex={mon.index} />;
+  const barOn = mode !== "hidden" && mode !== "island";
+  // This window is the monitor's host: the watchers (hot corners, right edge,
+  // grab) run whether or not the Top Bar module shows the bar.
+  return (
+    <>
+      <Watchers s={live.settings} width={mon.width} height={mon.height} monIndex={mon.index} />
+      {barOn ? <Bar s={live.settings} width={mon.width} height={mon.height} monIndex={mon.index} /> : <Gone />}
+    </>
+  );
 }
 
-/** Hidden: give the space back and stay out of the way. */
+/** No bar (Top Bar module off): the window stays out of the way, invisible. */
 function Gone() {
   useEffect(() => {
-    ipc.reserve("top", 0);
     ipc.place(0, 0, 1, 1, false);
   }, []);
   return null;
 }
 
-const SLIDE_MS = 300;
-const STRIP_MS = 220;
+/** Bar height in CSS px (the watchers keep clear of where the bar would be). */
+const barHeight = (s: Settings, height: number) => Math.round((s.topbar.heightVh / 100) * height);
 
-function Bar({ s, width, height, monIndex }: { s: Settings; width: number; height: number; monIndex: number }) {
-  const h = Math.round((s.topbar.heightVh / 100) * height);
-  const { apps, fg } = useApps();
-  const power = usePower();
-  const audio = useAudio();
-  const net = useNet();
-  const popup = usePopupState();
-  const privacy = usePrivacy();
-  const t = s.topbar;
-
-  const desktops = useDesktops();
-  const deskCount = desktops?.desktops.length ?? 1;
-
-  // Notification Center: rest at the right edge (not in its corners, not with
-  // a mouse button held, not over a fullscreen app, not when the dock lives on
-  // that edge) and the panel comes out.
+/** Hot corners, the right-edge panel and the grab gesture: each is its own
+ *  module and works with or without the bar. Unmounting (module off, window
+ *  gone, UI System Off) removes what each installed. */
+function Watchers({ s, width, height, monIndex }: { s: Settings; width: number; height: number; monIndex: number }) {
+  const h = barHeight(s, height);
+  // Registered with no thickness, only to hear about full-screen apps (corners
+  // and edges stay quiet over them). It reserves no space.
+  useEffect(() => {
+    ipc.reserve("top", 1);
+    return () => void ipc.reserve("top", 0);
+  }, []);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     const un = onOwn<boolean>("fullscreen", setFullscreen);
     return () => void un.then((f) => f());
   }, []);
   // Grab the empty desktop to switch desktops (one hook for all monitors: the
-  // first monitor's bar owns it; going away, or Off, removes it).
+  // first monitor's window owns it; going away, or Off, removes it).
   const grabMs = monIndex === 0 && s.gestures.grabDesktop ? s.gestures.holdMs : null;
   // (Settled a moment later, so on/off calls can't reach the app out of order.)
   useEffect(() => {
@@ -66,7 +67,10 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     return () => window.clearTimeout(t);
   }, [grabMs]);
   useEffect(() => () => void ipc.grab(null), []);
-  const rightOn = s.reveal.rightEdge && s.dock.position !== "right" && !fullscreen && height > 0;
+  // Notification Center: rest at the right edge (not in its corners, not with
+  // a mouse button held, not over a fullscreen app, not when the dock lives on
+  // that edge) and the panel comes out.
+  const rightOn = s.reveal.rightEdge && !(s.active.dock && s.dock.position === "right") && !fullscreen && height > 0;
   useEffect(() => {
     if (!rightOn) return void ipc.edgeWatch("right", null);
     ipc.edgeWatch("right", [width - 2, h + 8, 2, Math.max(40, height - h - 56)], s.reveal.rightEdgeMs, true);
@@ -76,19 +80,20 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       ipc.edgeWatch("right", null);
     };
   }, [rightOn, width, height, h, s.reveal.rightEdgeMs]);
-
-  // Hot corners (corners.rs watches; this bar registers its monitor's four and
-  // opens UI System's own actions). Sleep's note sits in its corner.
+  // Hot corners (corners.rs watches; this window registers its monitor's four
+  // and opens UI System's own actions). Sleep's note sits in its corner.
   const hc = s.hotCorners;
+  const anyCorner = [hc.tl, hc.tr, hc.bl, hc.br].some((c) => c !== "none");
   useEffect(() => {
+    if (!anyCorner) return void ipc.cornersSet(null);
     ipc.cornersSet({ tl: hc.tl, tr: hc.tr, bl: hc.bl, br: hc.br, delayMs: hc.delayMs, lockSaver: hc.lockSaver });
     return () => void ipc.cornersSet(null);
-  }, [hc.tl, hc.tr, hc.bl, hc.br, hc.delayMs, hc.lockSaver]);
+  }, [anyCorner, hc.tl, hc.tr, hc.bl, hc.br, hc.delayMs, hc.lockSaver]);
   useEffect(() => {
     const act = onOwn<string>("corner-action", (a) => {
       if (a === "notifications") void ipc.popupOpen("notification-center", [width - 1, 0, 1, h], null);
       else if (a === "controls") void ipc.popupOpen("controls", [width - 120, 0, 30, h], null);
-      else if (a === "strip") F.current.openStrip();
+      else if (a === "strip") window.dispatchEvent(new Event("uis-open-strip"));
     });
     const note = onOwn<string>("corner-note", (c) => {
       if (!c) return;
@@ -101,6 +106,33 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       void note.then((f) => f());
     };
   }, [width, height, h]);
+  return null;
+}
+
+const SLIDE_MS = 300;
+const STRIP_MS = 220;
+
+function Bar({ s, width, height, monIndex }: { s: Settings; width: number; height: number; monIndex: number }) {
+  const h = barHeight(s, height);
+  const { apps, fg } = useApps();
+  const power = usePower();
+  const audio = useAudio();
+  const net = useNet();
+  const popup = usePopupState();
+  const privacy = usePrivacy();
+  const t = s.topbar;
+
+  const desktops = useDesktops();
+  const deskCount = desktops?.desktops.length ?? 1;
+
+  // The Desktop strip module on or off: watch the top centre or stop.
+  useEffect(() => F.current.watchEdges(), [s.active.desktopStrip]);
+  // The strip also drops from a hot corner (Watchers sends the event).
+  useEffect(() => {
+    const open = () => F.current.openStrip();
+    window.addEventListener("uis-open-strip", open);
+    return () => window.removeEventListener("uis-open-strip", open);
+  }, []);
   const strip = stripGeometry(width, deskCount);
   const stripTop = h + s.topbar.dropdown.gap; // the same clear gap as every drop-down
   const stripX = Math.round((width - strip.w) / 2);
@@ -162,7 +194,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const [a, b] = centre();
     ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
     ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs, false, "top", r.zonePx);
-    ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
+    if (s.active.desktopStrip) ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
+    else ipc.edgeWatch("centre", null);
   };
   const apply = () => {
     const hide = S.covered && S.holds.size === 0 && !S.stripOpen && !S.popupOpen;
@@ -220,6 +253,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
 
   // ------------------------------------------------------------ desktops strip
   const openStrip = () => {
+    if (!s.active.desktopStrip) return;
     if (S.stripOpen || deskCount < 1 || s.topbar.mode !== "macbook") return;
     S.stripOpen = true;
     S.holds.add("hover");

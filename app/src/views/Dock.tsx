@@ -949,6 +949,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       fgHwnd: fg?.hwnd ?? null,
       scale: settings.dock.appScale[it.key] ?? 1,
       profiles,
+      profilesOff: !settings.active.browserProfiles,
     };
   };
   const contextMenu = (it: Item, el: HTMLElement) => {
@@ -1011,7 +1012,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const wins = it.app?.windows ?? [];
     // A browser with windows in several profiles: a list of the profiles
     // (picture and short name only); pick one to bring it forward.
-    if (wins.length >= 2 && isBrowser(it.app?.exe)) {
+    if (settings.active.browserProfiles && wins.length >= 2 && isBrowser(it.app?.exe)) {
       const profiles = await profilesOf(wins.map((w) => w.hwnd));
       if (groupByProfile(wins, profiles, it.name).length >= 2) return void openMenu(it, el, "dock-profiles", appMenuData(it, profiles));
     }
