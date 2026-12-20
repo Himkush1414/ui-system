@@ -88,6 +88,22 @@ export const GLYPHS: Record<string, ReactNode> = {
       <rect x="2.8" y="11.7" width="6" height="1.6" rx=".8" opacity=".45" />
     </>
   ),
+  // Home: four module tiles, one lit.
+  home: (
+    <>
+      <rect x="2.6" y="2.6" width="6.4" height="6.4" rx="1.7" />
+      <rect x="11" y="2.6" width="6.4" height="6.4" rx="1.7" opacity=".55" />
+      <rect x="2.6" y="11" width="6.4" height="6.4" rx="1.7" opacity=".55" />
+      <rect x="11" y="11" width="6.4" height="6.4" rx="1.7" opacity=".55" />
+    </>
+  ),
+  // The search launcher: a lens with a spark.
+  launcher: (
+    <>
+      <path fillRule="evenodd" d="M8.6 2.8a5.8 5.8 0 1 1 0 11.6a5.8 5.8 0 0 1 0-11.6zm0 2.3a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z" />
+      <rect x="12.4" y="13.2" width="2.6" height="6.2" rx="1.3" transform="rotate(-45 13.7 16.3)" />
+    </>
+  ),
   // Information.
   about: (
     <>

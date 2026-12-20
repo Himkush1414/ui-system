@@ -13,11 +13,13 @@ import { ipc, on, type PackInfo, type SafetyState, type ShortcutState } from "..
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PageTile } from "./parts/settingsIcons";
+import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleInfo, type Modules } from "../lib/modules";
 import logoUrl from "../../../assets/brand/ui-logo.svg?url";
 
-type Page = "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
+type Page = "home" | "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
+  { id: "home", label: "Home", color: "#0A84FF" },
   { id: "general", label: "General", color: "#8E8E93" },
   { id: "packs", label: "UI Packs", color: "#BF5AF2" },
   { id: "dock", label: "Dock", color: "#0A84FF" },
@@ -36,6 +38,7 @@ const FRAME_RADIUS = 24; // the video (DESIGN_SPEC §7)
 
 /** Words each page answers to in the sidebar search. */
 const KEYWORDS: Record<Page, string> = {
+  home: "home modules features presets full mac top bar only dock only windows extras minimal custom on off taskbar replace " + MODULES.map((m) => `${m.name} ${m.summary}`).join(" ").toLowerCase(),
   general: "on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
@@ -87,7 +90,7 @@ function useSafety(): SafetyState | null {
 export default function Settings() {
   const live = useLive();
   const safety = useSafety();
-  const [page, setPage] = useState<Page>("general");
+  const [page, setPage] = useState<Page>("home");
   // `--dev-page <id>` (sent only by debug builds): open a page without
   // clicking, for screenshots.
   useEffect(() => {
@@ -277,19 +280,20 @@ export default function Settings() {
             );
           })}
         </nav>
-        {/* The On/Off switch, always in reach (the full card is on General). */}
-        {page !== "general" && <PowerCard safety={safety} t={t} compact mini={rail} />}
+        {/* The On/Off switch, always in reach (the full card is on Home). */}
+        {page !== "home" && <PowerCard safety={safety} t={t} compact mini={rail} />}
       </aside>
 
       {/* Content */}
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="h-[44px] shrink-0" data-tauri-drag-region />
         <div ref={scroller} className={`uis-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[28px] ${narrow ? "px-[18px]" : "px-[28px]"}`}>
-          {page === "general" && <PowerCard safety={safety} t={t} />}
-          <div className={page === "general" ? "mt-[22px]" : ""}>
+          {page === "home" && <PowerCard safety={safety} t={t} />}
+          <div className={page === "home" ? "mt-[22px]" : ""}>
+            {page === "home" && <HomePage live={live} t={t} go={go} />}
             {page === "general" && <GeneralPage live={live} t={t} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
-            {page === "dock" && <DockPage s={live.settings} t={t} />}
+            {page === "dock" && <DockPage s={live.settings} t={t} modules={live.config.modules} />}
             {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
@@ -461,6 +465,111 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
 
 // ------------------------------------------------------------------ pages
 
+/** Home: presets and every module as a card (docs/FEATURES.md). Each switch
+ *  takes effect at once; Undo puts the modules back as they were. */
+function HomePage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => void }) {
+  const m = live.config.modules;
+  const [undo, setUndo] = useState<Modules | null>(null);
+  const preset = matchPreset(m);
+  const setModules = (patch: Modules) => {
+    setUndo(structuredClone(m ?? {}));
+    return ipc.setConfig({ modules: patch });
+  };
+  return (
+    <>
+      <Header title="Home" t={t}>
+        Every feature is its own module: turn each on or off, in any combination. Only the Dock, with its own option, ever hides the Windows taskbar.
+      </Header>
+      <SectionTitle t={t}>Presets</SectionTitle>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" role="radiogroup" aria-label="Presets">
+        {PRESETS.map((p) => {
+          const sel = preset === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={sel}
+              onClick={() => !sel && setModules(presetModules(p.id))}
+              className="flex min-w-0 flex-col items-start rounded-[12px] p-[10px] text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+              style={{ background: t.card, boxShadow: sel ? "0 0 0 2px var(--uis-accent)" : `inset 0 1px 0 ${t.edge}, 0 0 0 1px ${t.divider}` }}
+            >
+              <span className="text-[12.5px] font-semibold">{p.name}</span>
+              <span className="mt-[3px] text-[11px] leading-[1.35]" style={{ color: t.secondary }}>
+                {p.summary}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-[8px] flex min-h-[28px] flex-wrap items-center gap-[10px] px-[4px] text-[11.5px]" style={{ color: t.secondary }}>
+        <span>
+          {preset === "custom" ? "Custom: your own combination." : `Using ${PRESETS.find((p) => p.id === preset)?.name}.`} Windows taskbar: {hidesTaskbar(m) ? "replaced by the Dock" : "kept, untouched"}.
+        </span>
+        {undo && (
+          <Button
+            t={t}
+            onClick={() => {
+              void ipc.setConfig({ modules: undo });
+              setUndo(null);
+            }}
+          >
+            Undo
+          </Button>
+        )}
+      </div>
+      {CATEGORIES.map((cat) => {
+        const mods = MODULES.filter((x) => x.category === cat);
+        if (!mods.length) return null;
+        return (
+          <section key={cat} aria-label={cat}>
+            <SectionTitle t={t}>{cat}</SectionTitle>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[10px]">
+              {mods.map((x) => (
+                <ModuleCard key={x.id} info={x} modules={m} t={t} onToggle={(v) => setModules({ [x.id]: { enabled: v } })} onCustomize={PAGES.some((p) => p.id === x.page) ? () => go(x.page as Page) : undefined} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+const PAGE_COLORS: Record<string, string> = Object.fromEntries(PAGES.map((p) => [p.id, p.color]));
+
+function ModuleCard({ info, modules, t, onToggle, onCustomize }: { info: ModuleInfo; modules: Modules | undefined; t: Theme; onToggle: (v: boolean) => void; onCustomize?: () => void }) {
+  const on = isOn(modules, info.id);
+  const waiting = on && !isActive(modules, info.id);
+  const needs = (info.needs ?? []).map((n) => MODULES.find((x) => x.id === n)?.name).join(" and ");
+  const icon = info.id === "launcher" ? "launcher" : info.page ?? "home";
+  return (
+    <div
+      className="flex min-w-0 flex-col gap-[6px] rounded-[12px] p-[12px]"
+      style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}`, opacity: info.built ? 1 : 0.6 }}
+    >
+      <div className="flex min-w-0 items-center gap-[10px]">
+        <PageTile id={icon} color={info.id === "launcher" ? "#5E5CE6" : PAGE_COLORS[icon] ?? "#8E8E93"} size={28} />
+        <div className="min-w-0 flex-1 truncate font-semibold">{info.name}</div>
+        {info.built ? <Toggle value={on} onChange={onToggle} label={`${info.name} module`} /> : <span className="shrink-0 text-[11px]" style={{ color: t.secondary }}>Later</span>}
+      </div>
+      <div className="text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
+        {info.summary}
+      </div>
+      <div className="mt-auto flex min-w-0 flex-wrap items-center gap-[6px] pt-[2px] text-[11px]" style={{ color: t.secondary }}>
+        {info.taskbar === "option" && <span className="rounded-full px-[7px] py-[1px]" style={{ background: t.field }}>Taskbar: only if you choose</span>}
+        {needs && <span className="rounded-full px-[7px] py-[1px]" style={{ background: t.field, color: waiting ? "var(--uis-accent)" : undefined }}>{waiting ? `Turn on ${needs} to see it` : `Inside ${needs}`}</span>}
+        <span className="flex-1" />
+        {onCustomize && info.built && (
+          <LinkButton t={t} onClick={onCustomize}>
+            Customize
+          </LinkButton>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function GeneralPage({ live, t }: { live: Live; t: Theme }) {
   const g = live.config.general as Record<string, unknown>;
   const setGeneral = (k: string, v: unknown) => ipc.setConfig({ general: { [k]: v } });
@@ -481,8 +590,13 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
             onChange={(v) => setGeneral("monitors", v)}
           />
         </Row>
-        <Row label="Hide the Windows taskbar" hint="Your taskbar comes back whenever UI System is off or closes." t={t}>
-          <Toggle value={g.hideTaskbar !== false} onChange={(v) => setGeneral("hideTaskbar", v)} />
+        <Row
+          label="Replace the Windows taskbar with the Dock"
+          hint={isOn(live.config.modules, "dock") ? "Only the Dock may hide the taskbar. It comes back whenever the Dock or UI System is off, or UI System closes." : "The Dock is off, so the Windows taskbar is never touched."}
+          t={t}
+          disabled={!isOn(live.config.modules, "dock")}
+        >
+          <Toggle value={hidesTaskbar(live.config.modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
       </Card>
       <Shortcuts t={t} />
@@ -592,7 +706,7 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
   );
 }
 
-function DockPage({ s, t }: { s: S; t: Theme }) {
+function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefined }) {
   const d = s.dock;
   const set = (k: string[], v: unknown) => setOverride(["dock", ...k], v);
   return (
@@ -601,8 +715,11 @@ function DockPage({ s, t }: { s: S; t: Theme }) {
         Your apps along the edge of the screen. Drag icons to reorder them, drag one off to remove it, right-click for more.
       </Header>
       <Card t={t}>
-        <Row label="Show the dock" t={t}>
-          <Toggle value={d.enabled} onChange={(v) => set(["enabled"], v)} />
+        <Row label="Dock module" hint="Off: no dock, and the Windows taskbar is not touched." t={t}>
+          <Toggle value={isOn(modules, "dock")} onChange={(v) => ipc.setConfig({ modules: { dock: { enabled: v } } })} />
+        </Row>
+        <Row label="Replace the Windows taskbar" hint="Hides the taskbar while the Dock is on and gives its space to your windows. Off: the dock sits above the taskbar." t={t} disabled={!isOn(modules, "dock")}>
+          <Toggle value={hidesTaskbar(modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
         <Row label="Position on screen" t={t}>
           <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
@@ -1207,13 +1324,14 @@ function LinkButton({ children, onClick, t }: { children: ReactNode; onClick: ()
   );
 }
 
-function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
   const shapes = document.documentElement.dataset.shapes === "on";
   return (
     <button
       type="button"
       role="switch"
       aria-checked={value}
+      aria-label={label}
       onClick={() => onChange(!value)}
       className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
       style={{ background: value ? "var(--uis-accent)" : "rgba(127,127,135,.35)" }}
