@@ -123,7 +123,7 @@ export function NotificationCenter({ dark, onRun }: { dark: boolean; onRun: (a: 
     <div className="flex w-[340px] flex-col gap-[10px] p-[10px]">
       <Clocks dark={dark} />
       <Widget title="Notifications" dark={dark}>
-        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; UI System can open it for you.</div>
+        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; UI can open it for you.</div>
         <button type="button" className={row} onClick={() => onRun(sys("notifications"))}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
             <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden>

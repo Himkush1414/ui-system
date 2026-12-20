@@ -337,6 +337,8 @@ pub fn run() {
             themes::theme_asset,
         ])
         .setup(move |app| {
+            // The app is now called "UI": our old "UI System" shortcuts follow.
+            std::thread::spawn(shortcuts::rename_legacy);
             hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
             system::audio::start();
@@ -374,10 +376,10 @@ fn tray(app: &tauri::AppHandle) {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     let build = || -> tauri::Result<()> {
-        let settings = MenuItem::with_id(app, "uis-settings", "UI System Settings…", true, None::<&str>)?;
-        let off = MenuItem::with_id(app, "uis-off", "Turn UI System Off", true, None::<&str>)?;
+        let settings = MenuItem::with_id(app, "uis-settings", "UI Settings…", true, None::<&str>)?;
+        let off = MenuItem::with_id(app, "uis-off", "Turn UI Off", true, None::<&str>)?;
         let menu = Menu::with_items(app, &[&settings, &PredefinedMenuItem::separator(app)?, &off])?;
-        let mut b = TrayIconBuilder::with_id("uis").tooltip("UI System").menu(&menu).show_menu_on_left_click(false);
+        let mut b = TrayIconBuilder::with_id("uis").tooltip("UI - System").menu(&menu).show_menu_on_left_click(false);
         if let Some(icon) = app.default_window_icon() {
             b = b.icon(icon.clone());
         }
@@ -454,7 +456,7 @@ pub fn open_settings(app: &tauri::AppHandle) {
     let bg = tauri::window::Color(0, 0, 0, 0);
     let (w, h) = settings_size(app);
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
-        .title("UI System")
+        .title("UI")
         .inner_size(w, h)
         .min_inner_size(SETTINGS_MIN.0, SETTINGS_MIN.1)
         .decorations(false)

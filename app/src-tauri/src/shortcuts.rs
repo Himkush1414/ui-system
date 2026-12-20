@@ -1,4 +1,4 @@
-//! "UI System" shortcuts in the Start menu and on the desktop, so Settings and
+//! "UI" shortcuts in the Start menu and on the desktop, so Settings and
 //! the On/Off switch can be reached while Windows' taskbar is hidden. Windows
 //! does not let apps pin themselves to its taskbar, so that is not attempted.
 //!
@@ -12,7 +12,9 @@ use windows::core::{Interface, HSTRING, PWSTR};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READ};
 use windows::Win32::UI::Shell::{IShellLinkW, SHGetKnownFolderPath, ShellLink, FOLDERID_Desktop, FOLDERID_Programs, KF_FLAG_DEFAULT};
 
-const NAME: &str = "UI System.lnk";
+const NAME: &str = "UI.lnk";
+/// The name before the app was called "UI" (Dec 2026). Ours are renamed.
+const LEGACY: &str = "UI System.lnk";
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +49,30 @@ fn folder(p: Place) -> Option<PathBuf> {
 
 fn link_path(p: Place) -> Option<PathBuf> {
     folder(p).map(|f| f.join(NAME))
+}
+
+fn legacy_path(p: Place) -> Option<PathBuf> {
+    folder(p).map(|f| f.join(LEGACY))
+}
+
+/// The app is now called "UI": an old "UI System" shortcut that points at
+/// this very program becomes "UI" (the new one is made first; the old one is
+/// removed only once the new one exists and only if it is ours). Anything
+/// else is left alone.
+pub fn rename_legacy() {
+    for p in [Place::StartMenu, Place::Desktop] {
+        let Some(old) = legacy_path(p) else { continue };
+        if !old.exists() || !is_ours(&old) {
+            continue;
+        }
+        let made = create(p).is_ok() && link_path(p).is_some_and(|l| l.exists() && is_ours(&l));
+        if made {
+            match std::fs::remove_file(&old) {
+                Ok(()) => uis_restore::log::line("app", &format!("shortcut renamed to \"UI\": {p:?}")),
+                Err(e) => uis_restore::log::line("app", &format!("old shortcut kept ({p:?}): {e}")),
+            }
+        }
+    }
 }
 
 fn this_exe() -> Option<PathBuf> {
@@ -113,7 +139,7 @@ pub fn create(p: Place) -> Result<(), String> {
         if let Some(dir) = exe.parent() {
             let _ = link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()));
         }
-        let _ = link.SetDescription(&HSTRING::from("UI System Settings and the On/Off switch"));
+        let _ = link.SetDescription(&HSTRING::from("UI - System: settings and the On/Off switch"));
         let _ = link.SetIconLocation(&HSTRING::from(exe.as_os_str()), 0);
         link.cast::<IPersistFile>()
             .map_err(|e| e.to_string())?
@@ -131,9 +157,13 @@ pub fn remove(p: Place) -> Result<(), String> {
         return Ok(());
     }
     if !is_ours(&lnk) {
-        return Err(format!("\"{NAME}\" there is not UI System's; left as is"));
+        return Err(format!("\"{NAME}\" there is not UI's; left as is"));
     }
     std::fs::remove_file(&lnk).map_err(|e| e.to_string())?;
+    // An old "UI System" one of ours goes too.
+    if let Some(old) = legacy_path(p).filter(|o| o.exists() && is_ours(o)) {
+        let _ = std::fs::remove_file(old);
+    }
     uis_restore::log::line("app", &format!("shortcut removed: {p:?}"));
     Ok(())
 }

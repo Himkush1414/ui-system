@@ -449,7 +449,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
 
   // The app name follows the foreground window; our own windows don't count.
   const lastName = useRef("File Explorer");
-  const name = fg?.name && fg.name !== "UI System" ? fg.name : lastName.current;
+  const name = fg?.name && fg.name !== "UI System" && fg.name !== "UI" ? fg.name : lastName.current;
   lastName.current = name === "Desktop" ? "File Explorer" : name;
   const fgApp = useMemo(() => apps.find((a) => a.key === fg?.key), [apps, fg]);
 
@@ -494,7 +494,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
 
   // UI System's own menu (Settings, Off): reachable while Windows' taskbar is hidden.
   const uis = t.showUiSystem ? (
-    <Item key="uis" pressed={popup.open === "uis"} label="UI System" onClick={(el) => popup.toggle("uis", el)}>
+    <Item key="uis" pressed={popup.open === "uis"} label="UI" onClick={(el) => popup.toggle("uis", el)}>
       <svg width={15} height={15} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden>
         <path d="M8 1.8v5.4" />
         <path d="M4.6 3.9a5.4 5.4 0 1 0 6.8 0" />

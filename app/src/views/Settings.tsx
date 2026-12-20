@@ -398,8 +398,8 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           type="button"
           role="switch"
           aria-checked={on}
-          aria-label="UI System on or off"
-          title={`UI System is ${on ? "On" : "Off"}`}
+          aria-label="UI on or off"
+          title={`UI is ${on ? "On" : "Off"}`}
           disabled={!safety || busy}
           onClick={flip}
           className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
@@ -414,7 +414,9 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
       <div className="mt-[8px] flex h-[40px] shrink-0 items-center gap-[9px] rounded-[10px] px-[8px]" style={{ background: t.card }}>
         <img src={logoUrl} width={22} height={22} alt="" draggable={false} />
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="text-[12.5px] font-semibold">UI System</div>
+          <div className="text-[12.5px] font-semibold">
+            UI <span className="font-normal" style={{ color: t.secondary }}>System</span>
+          </div>
           <div className="text-[11px]" style={{ color: t.secondary }}>
             {safety ? (on ? "On" : "Off") : "…"}
           </div>
@@ -423,7 +425,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           type="button"
           role="switch"
           aria-checked={on}
-          aria-label="UI System on or off"
+          aria-label="UI on or off"
           disabled={!safety || busy}
           onClick={flip}
           className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
@@ -437,7 +439,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
     <section className="flex items-center gap-[16px] rounded-[12px] px-[18px] py-[16px]" style={{ background: t.card }}>
       <img src={logoUrl} width={44} height={44} alt="" draggable={false} />
       <div className="min-w-0 flex-1">
-        <div className="text-[17px] font-bold">UI System is {safety ? (on ? "On" : "Off") : "…"}</div>
+        <div className="text-[17px] font-bold">UI is {safety ? (on ? "On" : "Off") : "…"}</div>
         <div className="mt-[2px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>
           {on
             ? "Turn it off to get your normal Windows back exactly as it was. Your settings are kept."
@@ -448,7 +450,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
         type="button"
         role="switch"
         aria-checked={on}
-        aria-label="UI System on or off"
+        aria-label="UI on or off"
         disabled={!safety || busy}
         onClick={flip}
         className="relative h-[36px] w-[64px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-2 disabled:opacity-60"
@@ -576,7 +578,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
   return (
     <>
       <Header title="General" t={t}>
-        How UI System starts and where it appears.
+        How UI starts and where it appears.
       </Header>
       <Card t={t}>
         <Row label="Start with Windows" t={t}>
@@ -592,7 +594,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         </Row>
         <Row
           label="Replace the Windows taskbar with the Dock"
-          hint={isOn(live.config.modules, "dock") ? "Only the Dock may hide the taskbar. It comes back whenever the Dock or UI System is off, or UI System closes." : "The Dock is off, so the Windows taskbar is never touched."}
+          hint={isOn(live.config.modules, "dock") ? "Only the Dock may hide the taskbar. It comes back whenever the Dock or UI is off, or UI closes." : "The Dock is off, so the Windows taskbar is never touched."}
           t={t}
           disabled={!isOn(live.config.modules, "dock")}
         >
@@ -601,7 +603,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
       </Card>
       <Shortcuts t={t} />
       <Card t={t}>
-        <Row label="Emergency restore" hint="Works from anywhere, even if UI System stops responding." t={t}>
+        <Row label="Emergency restore" hint="Works from anywhere, even if UI stops responding." t={t}>
           <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
             Ctrl Alt Shift R
           </kbd>
@@ -609,7 +611,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Mouse, trackpad and pointer</SectionTitle>
       <Card t={t}>
-        <Row label="Tracking speed, scrolling, primary button" hint="Windows' own settings: UI System opens them but never changes them for you." t={t}>
+        <Row label="Tracking speed, scrolling, primary button" hint="Windows' own settings: UI opens them but never changes them for you." t={t}>
           <LinkButton t={t} onClick={() => ipc.openSettingsPage("ms-settings:mousetouchpad")}>Open…</LinkButton>
         </Row>
         <Row label="Pointer size and colour" hint="Windows' own setting." t={t}>
@@ -632,15 +634,15 @@ function Shortcuts({ t }: { t: Theme }) {
   if (!st) return null;
   return (
     <>
-      <SectionTitle t={t}>Opening UI System</SectionTitle>
+      <SectionTitle t={t}>Opening UI</SectionTitle>
       <Card t={t}>
-        <Row label="In the Start menu" hint={st.startMenuForeign ? "Another \"UI System\" shortcut is there; it is left as is." : "Search \"UI System\" in Start to open these Settings."} t={t}>
+        <Row label="In the Start menu" hint={st.startMenuForeign ? "Another \"UI\" shortcut is there; it is left as is." : "Search \"UI\" in Start to open these Settings."} t={t}>
           <Toggle value={st.startMenu} onChange={(v) => set("startMenu", v)} />
         </Row>
-        <Row label="On the desktop" hint={st.desktopForeign ? "Another \"UI System\" shortcut is there; it is left as is." : "If Windows hides your desktop icons, it is there but not shown."} t={t}>
+        <Row label="On the desktop" hint={st.desktopForeign ? "Another \"UI\" shortcut is there; it is left as is." : "If Windows hides your desktop icons, it is there but not shown."} t={t}>
           <Toggle value={st.desktop} onChange={(v) => set("desktop", v)} />
         </Row>
-        <Row label="Also always here" hint="The UI System icon in the dock and in the top bar, and in the notification area. Windows does not let apps pin themselves to its taskbar." t={t} />
+        <Row label="Also always here" hint="The UI icon in the dock and in the top bar, and in the notification area. Windows does not let apps pin themselves to its taskbar." t={t} />
       </Card>
       {err && <p className="mt-[6px] px-[4px] text-[11.5px]" style={{ color: t.secondary }}>{err}</p>}
     </>
@@ -783,7 +785,7 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
         <Row label="Show dots under open apps" t={t}>
           <Toggle value={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
         </Row>
-        <Row label="Show UI System in the Dock" hint="Click for these Settings; right-click to turn UI System off." t={t}>
+        <Row label="Show UI in the Dock" hint="Click for these Settings; right-click to turn UI off." t={t}>
           <Toggle value={d.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
         </Row>
         <Row label="Show the Recycle Bin" t={t}>
@@ -815,7 +817,7 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
             onChange={(v) => set(["mode"], v)}
           />
         </Row>
-        <Row label="Show the UI System icon" hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
+        <Row label="Show the UI icon" hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
           <Toggle value={b.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
         </Row>
         <Row label="Show the active app's name" t={t} disabled={mode === "hidden"}>
@@ -922,10 +924,10 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Accessibility</SectionTitle>
       <Card t={t}>
-        <Row label="Increase contrast" hint="Thicker glass, brighter edges and darker secondary text in UI System." t={t}>
+        <Row label="Increase contrast" hint="Thicker glass, brighter edges and darker secondary text in UI." t={t}>
           <Toggle value={a.increaseContrast} onChange={(v) => set("increaseContrast", v)} />
         </Row>
-        <Row label="Reduce transparency" hint="UI System's glass becomes nearly solid." t={t}>
+        <Row label="Reduce transparency" hint="UI's glass becomes nearly solid." t={t}>
           <Toggle value={a.reduceTransparency} onChange={(v) => set("reduceTransparency", v)} />
         </Row>
         <Row label="Differentiate without colour" hint="Switches also show on and off with a mark, not only with colour." t={t}>
@@ -936,7 +938,7 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
         </Row>
       </Card>
       <p className="mt-[10px] px-[4px] text-[11.5px] leading-[1.4]" style={{ color: t.secondary }}>
-        These change only UI System. Windows' own theme, contrast and transparency stay as you set them in Windows.
+        These change only UI. Windows' own theme, contrast and transparency stay as you set them in Windows.
       </p>
     </>
   );
@@ -1064,14 +1066,17 @@ function AboutPage({ t }: { t: Theme }) {
     <>
       <div className="flex flex-col items-center pb-[6px] pt-[8px] text-center">
         <img src={logoUrl} width={64} height={64} alt="" draggable={false} />
-        <div className="mt-[10px] text-[22px] font-bold">UI System</div>
+        <div className="mt-[10px] text-[22px] font-bold leading-none">UI</div>
+        <div className="mt-[3px] text-[13px] font-medium tracking-[0.18em] uppercase" style={{ color: t.secondary }}>
+          System
+        </div>
         <div className="text-[12px]" style={{ color: t.secondary }}>
           Version {version}
         </div>
       </div>
       <Card t={t}>
-        <Row label="Your files are safe" hint="Turning UI System off or uninstalling it never moves or deletes your own files or apps." t={t} />
-        <Row label="Uninstall" hint="Removes UI System completely and puts Windows back as it was. Run it in PowerShell:" t={t} />
+        <Row label="Your files are safe" hint="Turning UI off or uninstalling it never moves or deletes your own files or apps." t={t} />
+        <Row label="Uninstall" hint="Removes UI completely and puts Windows back as it was. Run it in PowerShell:" t={t} />
         <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
           <code className="min-w-0 flex-1 select-text break-all rounded-[8px] px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
             {UNINSTALL_COMMAND}

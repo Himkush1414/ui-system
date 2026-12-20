@@ -73,7 +73,7 @@ fn ensure_float(app: &AppHandle, m: &monitors::Monitor) {
     }
     let url = WebviewUrl::App(format!("index.html?view=popup&float=1&monitor={}", m.index).into());
     let b = WebviewWindowBuilder::new(app, &label, url)
-        .title("UI System")
+        .title("UI")
         .decorations(false)
         .transparent(true)
         .shadow(false)

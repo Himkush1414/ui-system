@@ -22,7 +22,7 @@ $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISystem'
 $problems = @()
 
-function Say($m) { Write-Host "UI System: $m" }
+function Say($m) { Write-Host "UI: $m" }
 function Ours($path) { $path -and $path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }
 
 $m = $null
@@ -31,7 +31,7 @@ if (Test-Path $Manifest) { $m = Get-Content $Manifest -Raw | ConvertFrom-Json }
 # ------------------------------------------------------------ 1. stop and restore
 $app = Get-Process ui-system -ErrorAction SilentlyContinue | Where-Object { Ours $_.Path }
 if ($app) {
-  Say 'closing UI System'
+  Say 'closing UI'
   $app | Stop-Process -Force   # its watchdog restores Windows at once
   Start-Sleep -Milliseconds 1500
 }
@@ -70,11 +70,11 @@ Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue | Where-
 if ($restored) { Say 'Windows is restored' } else { $problems += 'restore reported a problem (see %LOCALAPPDATA%\UISystem\logs)' }
 
 # ------------------------------------------------------------ 2. what UI System added
-# Shortcuts: only ours (listed in the manifest, or named "UI System" and pointing at our exe).
+# Shortcuts: only ours (listed in the manifest, or named "UI" or "UI System" and pointing at our exe).
 $shell = New-Object -ComObject WScript.Shell
 $lnks = @()
 if ($m) { $lnks += @($m.shortcuts) }
-$lnks += @((Join-Path ([Environment]::GetFolderPath('Programs')) 'UI System.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'UI System.lnk'))
+foreach ($n in 'UI.lnk', 'UI System.lnk') { $lnks += @((Join-Path ([Environment]::GetFolderPath('Programs')) $n), (Join-Path ([Environment]::GetFolderPath('Desktop')) $n)) }
 foreach ($l in ($lnks | Select-Object -Unique)) {
   if ($l -and (Test-Path -LiteralPath $l)) {
     if (Ours $shell.CreateShortcut($l).TargetPath) { Remove-Item -LiteralPath $l -Force; Say "removed shortcut $l" }

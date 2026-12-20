@@ -28,12 +28,12 @@ $Watchdog = Join-Path $Dir 'ui-system-watchdog.exe'
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISystem'
 
-function Say($m) { Write-Host "UI System: $m" }
+function Say($m) { Write-Host "UI: $m" }
 
 # ------------------------------------------------------------ checks
-if (-not [Environment]::Is64BitOperatingSystem) { throw 'UI System needs 64-bit Windows.' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'UI needs 64-bit Windows.' }
 $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
-if ($build -lt 19041) { throw "UI System needs Windows 10 (2004) or Windows 11; this is build $build." }
+if ($build -lt 19041) { throw "UI needs Windows 10 (2004) or Windows 11; this is build $build." }
 $wv = @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
         'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') |
       Where-Object { Test-Path $_ } | ForEach-Object { (Get-ItemProperty $_).pv } | Where-Object { $_ -and $_ -ne '0.0.0.0' }
@@ -103,15 +103,19 @@ try {
   $shortcuts = @()
   $ours = @(); if ($old) { $ours = @($old.shortcuts) }
   foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-    $lnk = Join-Path $folder 'UI System.lnk'
-    if ((Test-Path $lnk) -and ($ours -notcontains $lnk)) { Say "kept your existing $lnk (not replaced)"; continue }
+    $lnk = Join-Path $folder 'UI.lnk'
+    if ((Test-Path $lnk) -and ($ours -notcontains $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -ne $Exe)) { Say "kept your existing $lnk (not replaced)"; continue }
     $s = $shell.CreateShortcut($lnk)
     $s.TargetPath = $Exe
     $s.WorkingDirectory = $Dir
     $s.IconLocation = "$Exe,0"
-    $s.Description = 'UI System settings: choose a UI pack, customise it, or turn it off'
+    $s.Description = 'UI - System: settings, modules and the On/Off switch'
     $s.Save()
     $shortcuts += $lnk
+    # The app used to be called "UI System": our own old shortcut is renamed
+    # (removed only now that the new one exists, and only if it points at us).
+    $legacy = Join-Path $folder 'UI System.lnk'
+    if ((Test-Path $legacy) -and ($shell.CreateShortcut($legacy).TargetPath -eq $Exe)) { Remove-Item -LiteralPath $legacy -Force; Say "renamed shortcut to $lnk" }
   }
 
   # ---------------------------------------------------------- start with Windows + logon recovery
@@ -131,7 +135,7 @@ try {
   if ($verInfo) { $version = $verInfo }
   New-Item $UninstallKey -Force | Out-Null
   $p = @{
-    DisplayName = 'UI System'; DisplayVersion = $version; Publisher = 'UI System'
+    DisplayName = 'UI'; DisplayVersion = $version; Publisher = 'UI System'
     InstallLocation = $Dir; DisplayIcon = "$Exe,0"
     UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Dir\uninstall.ps1`""
     URLInfoAbout = "https://github.com/$Repo"
@@ -149,7 +153,7 @@ try {
   Say "installed $version to $Dir"
   if ($env:UIS_NO_LAUNCH -ne '1') {
     Start-Process -FilePath $Exe -WorkingDirectory $Dir
-    Say 'opening Settings. Use the switch at the top to turn UI System on or off.'
+    Say 'opening UI. Pick a preset or your own modules; nothing changes until you confirm.'
   }
   Say 'emergency restore at any time: Ctrl+Alt+Shift+R'
 } finally {

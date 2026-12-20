@@ -68,7 +68,7 @@ function menuFor(p: PopupOpen): Row[] {
         { label: "About This PC", action: { do: "settings", page: "ms-settings:about" } },
         { sep: true },
         { label: "Windows Settings…", action: { do: "sys", name: "settings" } },
-        { label: "UI System Settings…", action: { do: "ui-settings" } },
+        { label: "UI Settings…", action: { do: "ui-settings" } },
         { label: "Task Manager", action: { do: "sys", name: "task-manager" }, hint: "Ctrl Shift Esc" },
         { sep: true },
         { label: "Sleep", action: { do: "sys", name: "sleep" } },
@@ -128,11 +128,11 @@ function menuFor(p: PopupOpen): Row[] {
     case "dock-uis":
     case "uis":
       return [
-        { header: "UI System" },
+        { header: "UI" },
         { sep: true },
-        { label: "UI System Settings…", action: { do: "ui-settings" } },
+        { label: "UI Settings…", action: { do: "ui-settings" } },
         { sep: true },
-        { label: "Turn UI System Off", action: { do: "uis-off" } },
+        { label: "Turn UI Off", action: { do: "uis-off" } },
       ];
     case "dock-trash": {
       // Open only: UI System never empties the Recycle Bin.

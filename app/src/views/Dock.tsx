@@ -80,7 +80,7 @@ function buildItems(pins: Pin[], apps: RunningApp[], s: Settings): Item[] {
   }
   // UI System itself: Settings and the On/Off switch are always one click away,
   // even while Windows' own taskbar is hidden.
-  if (s.dock.showUiSystem) items.push({ kind: "uis", key: "§uis", name: "UI System" });
+  if (s.dock.showUiSystem) items.push({ kind: "uis", key: "§uis", name: "UI" });
   if (s.dock.showTrash) {
     if (s.dock.showSeparator) items.push({ kind: "separator", key: "§separator" });
     items.push({ kind: "trash", key: "§trash", name: "Recycle Bin" });
