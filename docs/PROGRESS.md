@@ -40,7 +40,18 @@ the taskbar is dry-run only, the real test waits for the user at the end.
      796x796; layout check 10 pages x 8 cases fit.
    * On screen (`scripts/test/dock-beside-taskbar.ps1`, 15 s): Dock On, taskbar
      kept: the dock sits ~14 px above the real taskbar's top edge, taskbar visible.
-3. First run + Settings redesign, app named "UI", logo: queued.
+3. First run + Settings redesign, app named "UI", logo: IN PROGRESS.
+   * Done: new original logo (scripts/brand/make_logo.py: aurora tile, glass pane,
+     white U, amber I, spark), icon.ico 16-256, README banner (#94). Name "UI" with
+     "System" as subtitle everywhere; UI.lnk, our old "UI System.lnk" renamed only
+     if it points at our exe (#95). "Keep these changes?" (15 s) also when a module
+     change makes the Dock replace the taskbar; revert restores the old modules
+     (#96, modules-live.ps1 PASS). Drawn screen previews (#97). First run: welcome,
+     presets with previews or modules one by one, summary, Turn on -> 15 s confirm
+     (#98; shots Light/Dark at 560x440 and 796x796 checked). Settings v3: upgrades
+     skip the welcome (#99). Splash (#100, splash.ps1 PASS).
+   * Left: style picker on each Home card, search across cards and rows,
+     profile import/export, keyboard pass, Light/Dark shots.
 4. docs/FEATURES.md + README module list: queued.
 5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
 6. Production polish + docs/PERFORMANCE.md: queued.
