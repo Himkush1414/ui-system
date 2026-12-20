@@ -62,7 +62,15 @@ the taskbar is dry-run only, the real test waits for the user at the end.
    scripts/docs/features.mjs; `--check` fails when either is stale (mutation
    caught). README: banner, name UI / System, first-run, Modules section (#108-109).
    scripts/test/pure.ps1 runs every Windows-free test in one go: all PASS.
-5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: queued.
+5. Research (docs/FEATURE_IDEAS.md) + new modules, Spotlight-style launcher first: IN PROGRESS.
+   * Research by web search only (no browser, no profile): docs/FEATURE_IDEAS.md,
+     14 ideas ranked, possible/partly/not, credits, GPL/AGPL ideas only (#111).
+   * Search launcher module built, Off by default (#112-114): Alt+Space (or 3
+     other keys), apps, UI settings, Windows Settings pages, calculator.
+     launcher.test.mjs PASS; launcher-live.ps1 14 checks PASS (only launcher on,
+     dry apply, hotkey freed when off). Dark shots checked; the Light shot was
+     skipped by the privacy guard (a browser window was above our stage): retry.
+   * Next: Quick notes, System monitor (ideas 2 and 3), Off by default.
 6. Production polish + docs/PERFORMANCE.md: queued.
 
 ## Session 2026-12-19 (safety first; plan: phases 1-5 from the user)
