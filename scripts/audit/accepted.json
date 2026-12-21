@@ -1,0 +1,5 @@
+{
+  "RUSTSEC-2026-0370": { "why": "zvariant is unmaintained, not vulnerable. Linux only: tauri-plugin-single-instance uses it for D-Bus.", "notInWindowsBuild": "zvariant" },
+  "RUSTSEC-2026-0371": { "why": "zbus_names is unmaintained, not vulnerable. Linux only, as above.", "notInWindowsBuild": "zbus_names" },
+  "RUSTSEC-2026-0372": { "why": "zvariant_derive is unmaintained, not vulnerable. Linux only, as above.", "notInWindowsBuild": "zvariant_derive" }
+}

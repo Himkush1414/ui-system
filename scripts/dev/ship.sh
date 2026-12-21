@@ -5,6 +5,9 @@
 #
 # With "-- path ..." only those paths are staged; everything else stays as is.
 #
+# RESUME_PR=<number>: finish an open PR. Run it on that PR's branch, with main
+# merged in; the change becomes one more commit there and the PR is merged.
+#
 # 1. stages everything, 2. scans for secrets / personal data, 3. commits on a new
 # branch, 4. pushes it, 5. opens a PR, 6. merges it into main (fast-forward), 7. syncs
 # local main. The token is read from .env into this process only. It is never
@@ -83,15 +86,24 @@ if [[ -z "$remote_main" ]]; then
   exit 0
 fi
 
-git branch -m "$branch" 2>/dev/null || git checkout -q -b "$branch"
+if [[ -n "${RESUME_PR:-}" ]]; then
+  branch="$(git branch --show-current)"
+  [[ "$branch" == change/* ]] || { echo "ship: RESUME_PR needs the PR's own branch checked out" >&2; exit 2; }
+else
+  git branch -m "$branch" 2>/dev/null || git checkout -q -b "$branch"
+fi
 if ! push_out="$(gitauth push -q "$REMOTE_URL" "HEAD:refs/heads/${branch}" 2>&1)"; then
   echo "$push_out" | grep -vE '^remote:( |$)' >&2; echo "ship: push failed" >&2; exit 5
 fi
 
+if [[ -n "${RESUME_PR:-}" ]]; then
+  pr="$RESUME_PR"
+else
 body="$(python3 -c 'import json,sys; print(json.dumps({"title":sys.argv[1],"head":sys.argv[2],"base":"main","body":"Single change shipped by scripts/dev/ship.sh. Secret scan passed.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}))' "$msg" "$branch")"
 pr_json="$(api POST /pulls "$body")"
 pr="$(echo "$pr_json" | json 'd.get("number","")')"
 [[ -n "$pr" ]] || { echo "ship: PR creation failed: $(echo "$pr_json" | json 'd.get("message")')" >&2; exit 3; }
+fi
 
 # NO_MERGE=1: half-done work stays on its branch with the PR open; local main
 # goes back to the remote main (the branch keeps the work).

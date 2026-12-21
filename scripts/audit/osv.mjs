@@ -4,7 +4,9 @@
 // versions. Exit 1 if any advisory applies that is not listed, with a reason,
 // in scripts/audit/accepted.json.
 //   node scripts/audit/osv.mjs
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const root = new URL("../../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -21,10 +23,23 @@ for (const [path, p] of Object.entries(lock.packages ?? {})) {
   if (!path || !p.version || p.link) continue;
   pkgs.push({ ecosystem: "npm", name: path.split("node_modules/").pop(), version: p.version, dev: !!p.dev });
 }
-let accepted = {};
-try {
-  accepted = JSON.parse(read("scripts/audit/accepted.json"));
-} catch {}
+const accepted = JSON.parse(read("scripts/audit/accepted.json"));
+
+// An advisory accepted because its crate is not in the Windows build is
+// accepted only while that is true: cargo is asked every time.
+function inWindowsBuild(crate) {
+  const r = spawnSync("cargo", ["tree", "--workspace", "--target", "x86_64-pc-windows-msvc", "--prefix", "none"], {
+    cwd: fileURLToPath(root), encoding: "utf8", maxBuffer: 1 << 26,
+  });
+  if (r.status !== 0) throw new Error(`cargo tree failed: ${r.stderr || r.error}`);
+  return r.stdout.split(/\r?\n/).some((l) => l.startsWith(`${crate} v`));
+}
+for (const [id, a] of Object.entries(accepted)) {
+  if (a.notInWindowsBuild && inWindowsBuild(a.notInWindowsBuild)) {
+    console.log(`  ${id}: ${a.notInWindowsBuild} is now in the Windows build, no longer accepted`);
+    delete accepted[id];
+  }
+}
 
 const found = [];
 for (let i = 0; i < pkgs.length; i += 500) {
@@ -50,7 +65,7 @@ const crates = pkgs.filter((p) => p.ecosystem === "crates.io").length;
 console.log(`osv: ${crates} Rust crates, ${pkgs.length - crates} npm packages checked`);
 let open = 0;
 for (const f of found) {
-  const why = accepted[f.id];
+  const why = accepted[f.id]?.why;
   const tag = f.informational ? ` [${f.informational}]` : "";
   console.log(`  ${why ? "accepted" : "OPEN    "} ${f.id} ${f.ecosystem}/${f.name} ${f.version}${f.dev ? " (dev only)" : ""}${tag}: ${f.summary}${why ? ` -- ${why}` : ""}`);
   if (!why) open++;
