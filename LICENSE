@@ -14,8 +14,8 @@ Publication does not grant any licence beyond the following:
    without prior written permission from the copyright holder.
 
 Third-party components keep their own licences, including the Inter typeface
-(SIL Open Font License 1.1) and the open-source libraries listed in
-app/package.json and Cargo.lock.
+(SIL Open Font License 1.1) and the open-source libraries. They are listed with
+their full licence texts in THIRD_PARTY_NOTICES.txt.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS

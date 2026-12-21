@@ -18,10 +18,13 @@ out="release-out"; stage="$out/$name"
 scripts/dev/win.sh -C app 'npx tauri build 2>&1 | Select-String -Pattern "error|warning: unused|Finished|Built" | Select-Object -First 20; exit $LASTEXITCODE'
 scripts/dev/win.sh 'cargo build --release -p ui-system-watchdog 2>&1 | Select-String -Pattern "error|Finished"; exit $LASTEXITCODE'
 
+# The notices must match what is linked in.
+scripts/dev/win.sh 'node scripts/audit/licences.mjs --check; exit $LASTEXITCODE'
+
 rm -rf "$stage" "$out/$name.zip" "$out/$name.zip.sha256"; mkdir -p "$stage"
 cp target/release/ui-system.exe target/release/ui-system-watchdog.exe "$stage/"
 cp -r themes "$stage/themes"
-cp scripts/uninstall.ps1 LICENSE README.md "$stage/"
+cp scripts/uninstall.ps1 LICENSE THIRD_PARTY_NOTICES.txt README.md "$stage/"
 winstage="$(wslpath -w "$root/$stage")"; winzip="$(wslpath -w "$root/$out")\\$name.zip"
 scripts/dev/win.sh "Compress-Archive -Path '$winstage\\*' -DestinationPath '$winzip' -Force"
 ( cd "$out" && sha256sum "$name.zip" | awk '{print $1"  "$2}' > "$name.zip.sha256" )
