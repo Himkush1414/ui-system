@@ -98,7 +98,7 @@ A large clock over your wallpaper, from a hot corner; ends with Windows' own loc
 
 ### Notch
 
-A small clock at the top centre that opens into your song, controls, desktops, timers and alerts.
+A small clock at the top centre that opens into 15 pages: music, search, calendar, clipboard, notes, timers and more.
 
 * **Status:** Off by default.
 * **Touches the Windows taskbar:** Never.
@@ -106,10 +106,14 @@ A small clock at the top centre that opens into your song, controls, desktops, t
 * **Options:**
   * Attached to the screen edge or a floating pill
   * Hides from windows, always there, now and then, or only when called
-  * Size, curves, glass, blur, edge light, shadow and speed
-  * Which pages it has; messages for songs, timers and battery
-  * Two blinking eyes
-  * Notifications of your apps (off until you allow it; never stored)
+  * Width and height of each shape, closed and open, with presets and a live preview
+  * Time and date: 12 or 24 h, date format, seconds
+  * A face with eyebrows and moods that blinks, glances around and can follow the cursor
+  * Colours for closed and open, gradients, glass or solid, and moving backgrounds
+  * Which of its 15 pages it has, and their order
+  * Clipboard history with drag and drop: off until switched on, in memory only unless you choose otherwise
+  * Weather and screen time: off until switched on
+  * Messages for songs, timers, reminders and battery; notifications of your apps (off until you allow it; never stored), or the app's name only
 
 ### Top Bar
 

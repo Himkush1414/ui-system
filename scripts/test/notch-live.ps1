@@ -39,6 +39,9 @@ public static class N {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(P p);
   [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [StructLayout(LayoutKind.Sequential)] struct L { public uint size, time; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref L l);
+  public static uint Idle() { var l = new L(); l.size = 8; GetLastInputInfo(ref l); return (uint)Environment.TickCount - l.time; }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -66,6 +69,10 @@ public static class N {
 }
 '@
 [void][N]::SetProcessDPIAware()
+# Only while nobody uses the PC: their windows and mouse would be in the way.
+$quiet = [DateTime]::Now.AddSeconds(420)
+while ([N]::Idle() -lt 20000 -and [DateTime]::Now -lt $quiet) { Start-Sleep -Milliseconds 500 }
+if ([N]::Idle() -lt 20000) { "notch-live: SKIP (the PC is in use)"; exit 2 }
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $fails = 0; $t0 = [DateTime]::Now
 function Check($name, $ok, $detail) { if ($ok) { "  PASS $name" } else { "  FAIL $name  $detail"; $script:fails++ } }
@@ -100,7 +107,7 @@ $cursor = [N]::Cursor()
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
 $off.notch = @{ enabled = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; look = $Look; eyes = $true } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; look = $Look; face = @{ on = $true }; songSign = $false; messages = @{ song = $false; battery = $false } } } }
 $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
 try {
   Start-Sleep -Seconds 3
@@ -133,18 +140,38 @@ try {
   Shot "closed"
   # Opening, picture by picture (as fast as the screen can be copied).
   if ($Out -and [N]::Clean([uint32]$p.Id, [uint32]$stage.Id, $area)) {
-    Start-Process $app -ArgumentList '--dev-notch', 'open:now'
+    Start-Process $app -ArgumentList '--dev-notch', 'open:calendar'
     $shots = New-Object System.Collections.ArrayList; $sw = [Diagnostics.Stopwatch]::StartNew()
     while ($sw.ElapsedMilliseconds -lt 1600) { [void]$shots.Add(@($sw.ElapsedMilliseconds, (Grab $area))) }
     foreach ($s in $shots) { $s[1].Save((Join-Path $Out ("open-{0:d4}.png" -f [int]$s[0])), [System.Drawing.Imaging.ImageFormat]::Png); $s[1].Dispose() }
     "  $($shots.Count) pictures of the opening"
-  } else { Hold 'open:now' }
+  } else { Hold 'open:calendar' }
   Start-Sleep -Milliseconds 900
   Check "open: clicks on it are its own" ((At 0 130) -eq $p.Id -and (At 270 ($gap + 60)) -eq $p.Id) "$(At 0 130) $(At 270 60)"
   Check "open: clicks beside it go through, the shadow too" ((At 296 130) -eq $stage.Id -and (At -296 130) -eq $stage.Id -and (At 0 ($gap + 266)) -eq $stage.Id) "$(At 296 130) $(At -296 130) $(At 0 ($gap + 266))"
-  foreach ($t in 'controls', 'timers') { Hold "open:$t"; Start-Sleep -Milliseconds 500; Shot $t }
+  # Pages that show nothing of the person's (no songs, recent files or apps).
+  foreach ($t in 'timers', 'tools', 'notes', 'clipboard', 'weather', 'screentime') { Hold "open:$t"; Start-Sleep -Milliseconds 450; Shot $t }
+  # The others are only opened, one after the other: none may fail.
+  $from = (Get-Item $log).Length
+  foreach ($t in 'music', 'search', 'shelf', 'system', 'launch', 'desktops', 'alerts', 'controls') { Hold "open:$t"; Start-Sleep -Milliseconds 350 }
+  $fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite'); [void]$fs.Seek($from, 'Begin'); $txt = (New-Object IO.StreamReader($fs)).ReadToEnd(); $fs.Close()
+  Check "every page opens without an error" ($txt -notmatch '(?i)error|panick') (($txt -split "`n") | Where-Object { $_ -match '(?i)error|panick' } | Select-Object -First 1)
   Check "the focus never moved" ([N]::GetForegroundWindow() -eq $fg) ""
   Hold 'off'; Start-Sleep -Milliseconds 700
+  # A message made here: the badge, the words, the badge again, then as before.
+  Start-Process $app -ArgumentList '--dev-notch', 'say'
+  $shots = New-Object System.Collections.ArrayList; $sw = [Diagnostics.Stopwatch]::StartNew(); $wide = -1; $small = -1
+  $film = $Out -and [N]::Clean([uint32]$p.Id, [uint32]$stage.Id, $area)
+  while ($sw.ElapsedMilliseconds -lt 7000 -and $small -lt 0) {
+    $big = (At 170 ($gap + 20)) -eq $p.Id
+    if ($big -and $wide -lt 0) { $wide = $sw.ElapsedMilliseconds }
+    if (-not $big -and $wide -ge 0) { $small = $sw.ElapsedMilliseconds }
+    if ($film -and ($wide -lt 0 -or $sw.ElapsedMilliseconds - $wide -lt 500 -or $sw.ElapsedMilliseconds - $wide -gt 3800)) { [void]$shots.Add(@($sw.ElapsedMilliseconds, (Grab $area))) } else { Start-Sleep -Milliseconds 25 }
+  }
+  $end = $sw.ElapsedMilliseconds + 1100
+  while ($film -and $sw.ElapsedMilliseconds -lt $end) { [void]$shots.Add(@($sw.ElapsedMilliseconds, (Grab $area))) }
+  foreach ($q in $shots) { $q[1].Save((Join-Path $Out ("say-{0:d4}.png" -f [int]$q[0])), [System.Drawing.Imaging.ImageFormat]::Png); $q[1].Dispose() }
+  Check "a message widens to its words, and is small again" ($wide -ge 0 -and $small - $wide -gt 3500 -and $small - $wide -lt 5000) "wide at $wide, small at $small ms"
   # What the closed notch costs while nothing happens (scripts\perf\measure.ps1).
   if ($Measure) { & (Join-Path $here '..\perf\measure.ps1') -AppPid $p.Id -Seconds $Measure -Label "notch closed, idle" }
   # A window (the stage) reaches its place: the smart notch goes, its zone stays.

@@ -76,7 +76,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 |---|---|---|
 | **Dock** | Your apps in a glass dock with magnification, running dots and the Recycle Bin. | Only with its own option |
 | **Browser profile menu** | Click a browser in the dock to pick a profile's window. | Never |
-| **Notch** | A small clock at the top centre that opens into your song, controls, desktops, timers and alerts. | Never |
+| **Notch** | A small clock at the top centre that opens into 15 pages: music, search, calendar, clipboard, notes, timers and more. | Never |
 | **Clock and Time** | Day, date and time in the top bar; world clocks in the Notification Centre. | Never |
 | **Screen saver** | A large clock over your wallpaper, from a hot corner; ends with Windows' own lock. | Never |
 | **Top Bar** | The active app, status icons and menus across the top. | Never |
@@ -115,7 +115,10 @@ irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninsta
 * **Unsigned.** SmartScreen may warn on first run.
 * **Windows 11 only** (24H2 and later). Windows 10, ARM64 and tablet mode are untested.
 * **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, trackpad gestures, or pinning Dream UI to the taskbar.
-* **Privacy:** no telemetry. The only network call is the optional update check (GitHub releases only). The notch can show other apps' notifications if you allow it: Off by default, kept in memory only, never stored or sent.
+* **Privacy:** no telemetry. The only network calls are the optional update check (GitHub releases only) and the notch's weather page, Off by default, which sends the place you typed to open-meteo.com. Everything else stays on your PC:
+  * *Notifications* of other apps: Off until you allow it, in memory only, never stored or sent.
+  * *Clipboard history:* Off until you switch it on, in memory only. "Keep across restarts" is a separate choice and encrypts the file for your Windows account. What password managers mark as private is never recorded.
+  * *Screen time:* Off until you switch it on; names of apps and minutes for seven days, no window titles.
 * Not affiliated with Apple. No Apple fonts, icons or wallpapers: the art is our own.
 
 More: [ROADMAP](docs/ROADMAP.md) · [SAFETY](docs/SAFETY.md) · [Building](docs/BUILDING.md)

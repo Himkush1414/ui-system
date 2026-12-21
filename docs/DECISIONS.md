@@ -206,6 +206,23 @@ bottom of each section.
 * **D-084 · Always visible is a choice, not the default.** It covers the middle
   of title bars and browser tabs, and Settings says so. The default steps aside
   for windows. A full-screen app always hides it.
+* **D-085 · Clipboard history has its own switch**, is in memory, and starts
+  with the next copy: what is on the clipboard already is never read. Copies
+  marked private (ExcludeClipboardContentFromMonitorProcessing, Clipboard
+  Viewer Ignore, CanIncludeInClipboardHistory = 0) are never read past their
+  mark. Keeping it across restarts is a second switch and seals the file with
+  DPAPI. Text goes before pictures, because spreadsheets offer both.
+* **D-086 · No lyrics, no online wallpapers, no "end task".** Lyrics would tell a
+  service every song played; wallpapers would change a Windows setting; ending
+  other apps can lose work, and Task Manager is one click away.
+* **D-087 · Switches Windows gives no public way to** (airplane mode, energy
+  saver, night light, Do Not Disturb) open their Windows page and carry a small
+  arrow, instead of pretending to be switches or writing undocumented values.
+* **D-088 · The notch never takes the keyboard by itself.** A click into a field
+  asks for it, and leaving gives it back to the window it came from.
+* **D-089 · Every edge on a whole physical pixel, and 2 px above the screen.**
+  Sizes are snapped at every scaling, the centre too, so nothing shimmers; the
+  attached outline begins above the screen's edge, so no seam can show.
 
 ## Window animations
 

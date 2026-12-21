@@ -20,11 +20,19 @@ preparation, 12 the real taskbar test (ask first).
   behind a consent screen (D-083), Settings page with a preview. Live test:
   `scripts/test/notch-live.ps1` (both styles), taskbar untouched.
 
-* NOW: notch round 2 (the owner's list of 21 Dec), before item 5:
-  0 study the recording again, coverage table in NOTCH_SPEC.md; 1 sizes per style
-  and state; 2 date and time; 3 eyes; 4 at least 12 tiles, own icon set,
-  ICONS.md; 5 clipboard; 6 song line; 7 notification sequence; 8 backgrounds and
-  colours; 9 pixel-perfect shape; 10 quality. Then item 5 and the rest.
+* Notch round 2 (the owner's list of 21 Dec): built. 15 pages, own icons (#159),
+  sizes per style and state, date and time, face with moods, clipboard history
+  with drag out, song line drawn every frame, message sequence, gradients and
+  moving backgrounds, whole-pixel shape. Coverage table: NOTCH_SPEC.md, section
+  4. Tests: `notch.test.mjs`, `notch-pages.test.mjs`, `clipboard.ps1` (its own
+  clipboard), `notch-drop.ps1`, `notch-live.ps1`. Pictures without touching the
+  screen: `scripts/readme/web-shots.mjs`.
+* NEXT: the commercial direction of 21 Dec, in its order: 1 completion audit
+  (COMPLETION.md, IMPOSSIBLES.md), 2 Microsoft Store readiness, 3 live wallpaper,
+  4 icons and vectors, 5 notch against the recording once more, 6 polish, 7
+  licence audit, 8 the one question about the real taskbar test. The audit takes
+  in what is left of the 12 items below: dock styles, keyboard shortcuts, signed
+  updates, voice, more modules.
 * 5 designed, not started: `themes/dock-styles/<id>.json` (mac, minimal, glass,
   compact), read by themes.rs; `dock.style` picks one; each style keeps its own
   options in `overrides.dockStyles.<id>` (mac: `overrides.dock`); shared by all:

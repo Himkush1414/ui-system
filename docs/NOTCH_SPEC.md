@@ -141,30 +141,30 @@ ours stands. *Improved* means it is there and does more.
 
 | In the recording | Ours |
 |---|---|
-| **Shape**: hanging from the edge with hollow shoulders | partial: a seam can show at some scalings; both styles, own sizes to come |
-| **Closed**: bold time, dimmed date (`6:44 PM  Mon 7 Dec`) | partial: the time only |
+| **Shape**: hanging from the edge with hollow shoulders | improved: whole pixels at every scaling, no seam, own sizes for each style and state |
+| **Closed**: bold time, dimmed date (`6:44 PM  Mon 7 Dec`) | improved: 12/24 h, seconds, five date formats, a face with moods |
 | **Opening and closing springs** | done (measured, tested) |
-| **Row of 14 tabs**, dim, the active one white with a dot | partial: 5 tabs |
-| Music: art, app badge, title, artist in the art's colour | partial: no colour from the art |
-| Music: previous, pause, next, volume | partial: no volume |
-| Music: wavy line, taper before a pill handle, flat when paused | partial: jumps once a second |
-| Music: two lyric lines | not planned: needs an online lyrics service that learns every song played |
-| Search: field, recent files, clear | to do |
-| AI: grid of web services | to do as own links in Quick launch, no brands of others |
-| Calendar: day, week number, month grid, dots, reminders in plain words | partial: month grid |
-| Notes: list, editor, saved sign, delete | to do |
-| Widgets: weather, drives, timer presets | partial: timers |
-| Wallpapers: online picture categories, daily | not planned: changes a Windows setting of yours and fetches pictures |
-| Tools: screenshot area or screen, converter | partial: screenshot |
-| File shelf: drop, drag all, copy or move | to do |
-| Task manager: graphs, app list, end task | to do, without ending tasks |
-| Screen time | to do |
-| Clipboard: cards, filters, search, pause, pin, delete | to do |
-| Notifications: list by app, clear, mute | partial: list and clear |
+| **Row of 14 tabs**, dim, the active one white with a dot | improved: 15 pages, chosen and ordered in Settings, filled active icons, wheel and touchpad |
+| Music: art, app badge, title, artist in the art's colour | done |
+| Music: previous, pause, next, volume | improved: shuffle and repeat where the player has them |
+| Music: wavy line, taper before a pill handle, flat when paused | done: 17 px waves, 3.2 high, drawn every frame from the player's clock; click or drag to seek |
+| Music: two lyric lines | not planned: an online service would learn every song played (D-086) |
+| Search: field, recent files, clear | improved: apps, settings and sums too, nothing online |
+| AI: grid of web services | done as your own web links in Quick launch; no brands of others |
+| Calendar: day, week number, month grid, dots, reminders in plain words | done; reminders also come as a message |
+| Notes: list, editor, saved sign, delete | done, asks before deleting |
+| Widgets: weather, drives, timer presets | done, spread over Weather, System and Timers |
+| Wallpapers: online picture categories, daily | not planned: changes a Windows setting and fetches pictures (D-086) |
+| Tools: screenshot area or screen, converter | done with 12 tools; no file converter |
+| File shelf: drop, drag all, copy or move | done; files stay where they are |
+| Task manager: graphs, app list, end task | done, without ending tasks (D-086) |
+| Screen time | done, off until switched on |
+| Clipboard: cards, filters, search, pause, pin, delete | improved: own snippets, drag into any app, private copies left out |
+| Notifications: list by app, clear, mute | done; mute opens Windows' page |
 | Quick controls: volume, brightness, battery, Wi-Fi, Bluetooth | done |
-| Quick controls: airplane, energy saver, captions, accessibility | opens the Windows page: no public way to switch them |
-| Notification banner sequence | partial: a message, without the icon steps |
-| Setup window: switches, accent colour, live choice | done in Settings |
+| Quick controls: airplane, energy saver, captions, accessibility | opens the Windows page: no public way to switch them (D-087) |
+| Notification banner sequence | done: icon, message, icon, closed; waits while the cursor is on it |
+| Setup window: switches, accent colour, live choice | improved: gradients, moving backgrounds, live preview |
 
 ## 5. Other sources
 
