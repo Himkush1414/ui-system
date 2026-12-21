@@ -32,5 +32,13 @@ Ported so far:
 |---|---|---|
 | `app/src-tauri/src/notch.rs` | `src/render/shoulder.rs` | Handing a Direct2D outline to Windows' compositor as a path (`GeometrySource`) |
 | `app/src-tauri/src/notices.rs` | `src/notifications/listener.rs` | Reading the notification list by polling, through the generic toast binding |
+| `app/src-tauri/src/clip.rs` | `src/clipboard/watch.rs`, `secret.rs` | Reading the clipboard's formats, and which marks mean "do not record" |
+| `app/src-tauri/src/drag.rs` | `src/clipboard/dragout.rs` | The data object and drop source for dragging out |
 
-The rest of the notch (outline, springs, shadow, pages, settings) is our own.
+The rest of the notch (outline, springs, shadow, pages, icons, settings) is our own.
+
+## Services
+
+| Service | Used for | Terms |
+|---|---|---|
+| Open-Meteo (open-meteo.com) | The notch's weather page, only when switched on and only for the place typed | Data CC BY 4.0, credited on the page. The free API is for **non-commercial use**: a sold version needs their paid plan, or a different source |

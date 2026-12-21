@@ -7,8 +7,10 @@ Packages under MPL-2.0 are used unmodified; their source is at the address given
 
 ==============================================================================
 PixelPerch 1.3.0 (https://github.com/Rover1218/PixelPerch)
-Parts of its code are ported in app/src-tauri/src/notch.rs (geometry source) and
-app/src-tauri/src/notices.rs (reading the notification list).
+Parts of its code are ported in app/src-tauri/src/notch.rs (geometry source),
+app/src-tauri/src/notices.rs (reading the notification list),
+app/src-tauri/src/clip.rs (clipboard formats) and app/src-tauri/src/drag.rs
+(the source of a drag).
 
 MIT License
 

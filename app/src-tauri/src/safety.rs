@@ -296,6 +296,8 @@ pub fn end_session() {
 
 /// Process exit: restore synchronously.
 pub fn shutdown() {
+    // What was copied in the last seconds is saved, if it is to be kept.
+    crate::clip::stop();
     crate::appbar::remove_all_now();
     if APPLIED.load(Ordering::SeqCst) || backup::load().applied {
         unapply("app exit");

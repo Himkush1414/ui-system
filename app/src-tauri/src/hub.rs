@@ -340,6 +340,9 @@ pub fn away() -> bool {
 }
 
 fn react(what: &str, r: Reason, on: bool) {
+    if on && r == Reason::Locked {
+        crate::clip::locked();
+    }
     let mut a = AWAY_STATE.lock().unwrap();
     // Wake sends two "resume" messages, and a lock may repeat: act on changes.
     if !a.set(r, on) {

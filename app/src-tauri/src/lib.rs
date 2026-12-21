@@ -14,6 +14,13 @@ pub mod profiles;
 pub mod glass;
 pub mod notch;
 pub mod notices;
+pub mod clip;
+pub mod drag;
+pub mod http;
+pub mod kept;
+pub mod picture;
+pub mod screentime;
+pub mod weather;
 pub mod timers;
 pub mod grab;
 pub mod hub;
@@ -280,6 +287,13 @@ pub fn run() {
                 let _ = tauri::Emitter::emit(app, "dev-notch", args.get(i + 1).cloned().unwrap_or_default());
                 return;
             }
+            // Debug builds only: `--dev-clip <file>`: test items in the clipboard
+            // history (a text, a picture, that file), not on the clipboard.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-clip") {
+                clip::dev_items(args.get(i + 1).map(String::as_str).unwrap_or_default());
+                return;
+            }
             // Debug builds only: log what the modules have made exist (windows,
             // hooks, watchers, the taskbar change) as one JSON line in app.log.
             #[cfg(debug_assertions)]
@@ -471,10 +485,29 @@ pub fn run() {
             notch::notch_shape,
             notch::notch_look,
             notch::notch_hit,
+            notch::notch_keyboard,
             notices::notices_state,
             notices::notices_access,
             notices::notice_open,
             notices::notice_hide,
+            clip::clip_set,
+            clip::clip_state,
+            clip::clip_do,
+            clip::clip_add,
+            drag::drag_out,
+            kept::kept_read,
+            kept::kept_write,
+            kept::recent_files,
+            kept::files_info,
+            screentime::screentime_set,
+            screentime::screentime_state,
+            screentime::screentime_clear,
+            weather::weather_get,
+            system::audio::audio_peak,
+            system::mic::mic_state,
+            system::mic::mic_mute,
+            system::usage::sys_detail,
+            system::usage::sys_detail_stop,
             timers::timers_state,
             timers::timer_add,
             timers::timer_do,
@@ -521,6 +554,8 @@ pub fn run() {
         .setup(move |app| {
             // Shortcuts of ours under an earlier name get the current one.
             std::thread::spawn(shortcuts::rename_legacy);
+            // A picture that was dragged out before the app ended unexpectedly.
+            std::thread::spawn(drag::tidy);
             hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
             system::audio::start();

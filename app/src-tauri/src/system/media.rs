@@ -14,6 +14,7 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
+use windows::Media::MediaPlaybackAutoRepeatMode;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK};
 
 #[derive(Serialize, Default, Clone, Debug, PartialEq)]
@@ -34,6 +35,14 @@ pub struct MediaState {
     pub can_next: bool,
     pub can_previous: bool,
     pub can_seek: bool,
+    /// How fast it plays (1 = as recorded).
+    pub rate: f64,
+    /// None: this player does not say.
+    pub shuffle: Option<bool>,
+    pub can_shuffle: bool,
+    /// "none", "track" or "list".
+    pub repeat: Option<&'static str>,
+    pub can_repeat: bool,
 }
 
 /// Bigger pictures than this are left out.
@@ -70,6 +79,22 @@ fn describe(s: &Session, with_art: bool) -> windows::core::Result<MediaState> {
         m.can_next = c.IsNextEnabled().unwrap_or(false);
         m.can_previous = c.IsPreviousEnabled().unwrap_or(false);
         m.can_seek = c.IsPlaybackPositionEnabled().unwrap_or(false);
+    }
+    m.rate = 1.0;
+    if let Ok(i) = s.GetPlaybackInfo() {
+        if let Ok(r) = i.PlaybackRate().and_then(|r| r.Value()) && r > 0.0 {
+            m.rate = r;
+        }
+        m.shuffle = i.IsShuffleActive().and_then(|v| v.Value()).ok();
+        m.repeat = i.AutoRepeatMode().and_then(|v| v.Value()).ok().map(|r| match r {
+            MediaPlaybackAutoRepeatMode::Track => "track",
+            MediaPlaybackAutoRepeatMode::List => "list",
+            _ => "none",
+        });
+        if let Ok(c) = i.Controls() {
+            m.can_shuffle = c.IsShuffleEnabled().unwrap_or(false);
+            m.can_repeat = c.IsRepeatEnabled().unwrap_or(false);
+        }
     }
     if let Ok(t) = s.GetTimelineProperties() {
         let ms = |v: windows::core::Result<windows::Foundation::TimeSpan>| v.map(|t| t.duration / TICKS_PER_MS).unwrap_or(0);
@@ -301,7 +326,7 @@ fn quiet(s: &Session, t: &[i64; 3]) {
 }
 
 /// The notch's buttons, on the session it shows: "play-pause", "next",
-/// "previous", or "seek" to `ms`.
+/// "previous", "seek" to `ms`, "shuffle" (on or off) and "repeat" (all, one, off).
 #[tauri::command]
 pub async fn media_do(action: String, ms: Option<i64>) -> Result<(), String> {
     let Some(s) = lock().shown.clone() else { return Err("nothing is playing".into()) };
@@ -312,6 +337,19 @@ pub async fn media_do(action: String, ms: Option<i64>) -> Result<(), String> {
         "seek" => {
             let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map(|t| t.duration).unwrap_or(0);
             s.TryChangePlaybackPositionAsync(start + ms.unwrap_or(0).max(0) * TICKS_PER_MS).map(drop)
+        }
+        "shuffle" => {
+            let on = s.GetPlaybackInfo().and_then(|i| i.IsShuffleActive()).and_then(|v| v.Value()).unwrap_or(false);
+            s.TryChangeShuffleActiveAsync(!on).map(drop)
+        }
+        "repeat" => {
+            use MediaPlaybackAutoRepeatMode as R;
+            let next = match s.GetPlaybackInfo().and_then(|i| i.AutoRepeatMode()).and_then(|v| v.Value()) {
+                Ok(R::List) => R::Track,
+                Ok(R::Track) => R::None,
+                _ => R::List,
+            };
+            s.TryChangeAutoRepeatModeAsync(next).map(drop)
         }
         _ => return Err("unknown media action".into()),
     }

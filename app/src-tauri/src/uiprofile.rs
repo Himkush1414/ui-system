@@ -12,8 +12,10 @@ use tauri::{AppHandle, Manager};
 pub const KIND: &str = "ui-profile";
 const MAX_BYTES: usize = 1 << 20;
 
-/// Settings that stay on this PC (never exported, kept on import).
-const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale")];
+/// Settings that stay on this PC (never exported, kept on import): paths, apps
+/// and places, and every choice to record or to ask the network. Someone
+/// else's profile can never switch those on.
+const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale"), ("notch", "clipboard"), ("notch", "weather"), ("notch", "screentime")];
 
 /// The profile for a config.
 pub fn to_profile(cfg: &Value) -> Value {
@@ -66,6 +68,13 @@ pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
             o.remove(*key);
         }
         if !mine.is_null() {
+            let all = &mut next["overrides"];
+            if !all.is_object() {
+                *all = json!({});
+            }
+            if !all[*section].is_object() {
+                all[*section] = json!({});
+            }
             next["overrides"][*section][*key] = mine.clone();
         }
     }
@@ -217,7 +226,8 @@ mod tests {
             "general": { "startWithWindows": true, "firstRunDone": true },
             "overrides": {
                 "appearance": { "mode": "dark", "wallpaper": "C:\\Users\\someone\\Pictures\\a.jpg" },
-                "dock": { "position": "left", "appScale": { "editor.exe": 1.2 } }
+                "dock": { "position": "left", "appScale": { "editor.exe": 1.2 } },
+                "notch": { "style": "floating", "weather": { "on": true, "place": "Smalltown" }, "clipboard": { "on": false } }
             }
         })
     }
@@ -227,7 +237,7 @@ mod tests {
         let p = to_profile(&cfg());
         let text = p.to_string();
         assert_eq!(p["kind"], json!(KIND));
-        assert!(!text.contains("someone") && !text.contains("editor.exe") && !text.contains("wallpaper"), "{text}");
+        assert!(!text.contains("someone") && !text.contains("editor.exe") && !text.contains("wallpaper") && !text.contains("Smalltown") && !text.contains("clipboard"), "{text}");
         assert!(p.get("pinned").is_none() && p.get("general").is_none());
         assert_eq!(p["overrides"]["dock"]["position"], json!("left"));
     }
@@ -247,6 +257,16 @@ mod tests {
         assert_eq!(next["overrides"]["dock"]["appScale"], mine["overrides"]["dock"]["appScale"]);
         assert_eq!(next["pinned"], mine["pinned"]);
         assert_eq!(next["general"], mine["general"]);
+    }
+
+    #[test]
+    fn a_profile_never_switches_recording_on() {
+        let mine = cfg();
+        let bad = r#"{"kind":"ui-profile","overrides":{"notch":{"style":"attached","clipboard":{"on":true,"remember":true},"screentime":{"on":true},"weather":{"on":true,"place":"x"}}}}"#;
+        let n = &from_profile(&mine, bad).unwrap()["overrides"]["notch"];
+        assert_eq!((&n["style"], &n["clipboard"], &n["weather"], n.get("screentime")), (&json!("attached"), &mine["overrides"]["notch"]["clipboard"], &mine["overrides"]["notch"]["weather"], None));
+        // Wrong forms inside are replaced, not tripped over.
+        assert!(from_profile(&mine, r#"{"kind":"ui-profile","overrides":{"notch":5,"dock":[],"appearance":"x"}}"#).is_ok());
     }
 
     #[test]

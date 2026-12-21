@@ -65,8 +65,11 @@ impl Shape {
 
 /// Steps per corner.
 const STEPS: usize = 14;
+/// An attached notch goes on this far above the screen's edge, so no line of
+/// the desktop can show between the two.
+const OVER: f64 = 2.0;
 
-/// The outline, from the top left end down, along the bottom and up again.
+/// The outline (over the screen's edge when it hangs), from the top left end down, along the bottom and up again.
 /// Always the same number of points, so one shape can turn into another.
 /// The body's corners are continuous curves (superellipses reaching 1.2 radii
 /// along each side, passing where a circle of the radius would).
@@ -84,7 +87,8 @@ pub fn outline(sh: Shape) -> Vec<(f64, f64)> {
         let a = std::f64::consts::FRAC_PI_2 * i as f64 / STEPS as f64;
         (1.0 - a.sin().max(0.0).powf(2.0 / n), 1.0 - a.cos().max(0.0).powf(2.0 / n))
     };
-    let mut left = Vec::with_capacity(2 * (STEPS + 1));
+    let mut left = Vec::with_capacity(4 * (STEPS + 1) + 2);
+    left.push(if hangs { (x0 - s, top - OVER) } else { (x0 + reach, top) });
     for i in 0..=STEPS {
         if hangs {
             let a = std::f64::consts::FRAC_PI_2 * i as f64 / STEPS as f64;
@@ -303,9 +307,23 @@ impl Notch {
         Ok(())
     }
 
-    fn look(&self, look: glass::Look) {
+    /// `ms`: how long the colour takes to change (0: at once).
+    fn look(&self, c: &Compositor, look: glass::Look, ms: u32) {
         let white = |a: f32| glass::rgba([look.stroke[0], look.stroke[1], look.stroke[2], look.stroke[3] * a]);
-        let _ = self.tint.SetColor(glass::rgba(look.tint));
+        let to = glass::rgba(look.tint);
+        let name = HSTRING::from("Color");
+        let faded = ms > 0
+            && (|| {
+                let a = c.CreateColorKeyFrameAnimation()?;
+                a.InsertKeyFrame(1.0, to)?;
+                a.SetDuration(TimeSpan { duration: ms.min(2000) as i64 * 10_000 })?;
+                self.tint.StartAnimation(&name, &a)
+            })()
+            .is_ok();
+        if !faded {
+            let _ = self.tint.StopAnimation(&name);
+            let _ = self.tint.SetColor(to);
+        }
         let _ = self.blur.SetOpacity((look.blur / 24.0).clamp(0.0, 1.0));
         for (s, a) in self.edge.iter().zip([0.0, 0.55, 1.0]) {
             let _ = s.SetColor(white(a));
@@ -415,12 +433,13 @@ pub async fn notch_shape(window: tauri::WebviewWindow, shape: Shape, w: f64, z: 
 
 /// Tint, edge light, blur and shadow of the notch's glass.
 #[tauri::command]
-pub async fn notch_look(window: tauri::WebviewWindow, look: glass::Look) -> Result<(), String> {
+pub async fn notch_look(window: tauri::WebviewWindow, look: glass::Look, ms: Option<u32>) -> Result<(), String> {
     only_notch(&window)?;
     let hwnd = glass::hwnd_of(&window)?;
     let look = glass::contrast(look, glass::high_contrast());
-    with(hwnd, move |_, n| {
-        n.look(look);
+    let ms = ms.unwrap_or(0);
+    with(hwnd, move |c, n| {
+        n.look(c, look, ms);
         Ok(())
     });
     Ok(())
@@ -459,6 +478,35 @@ fn grown(s: Shape, by: f64) -> Shape {
     Shape { y: s.y - top, w: s.w + 2.0 * by, h: s.h + by + top, r: s.r + by, ..s }
 }
 
+/// The window that had the keyboard before a field in the notch took it.
+static BEFORE: std::sync::Mutex<Option<isize>> = std::sync::Mutex::new(None);
+
+/// The notch never takes the keyboard by itself. A click on one of its text
+/// fields does; leaving the field gives it back to the window that had it.
+#[tauri::command]
+pub fn notch_keyboard(window: tauri::WebviewWindow, on: bool) -> Result<(), String> {
+    only_notch(&window)?;
+    let own = HWND(glass::hwnd_of(&window)? as *mut _);
+    let mut before = BEFORE.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let front = GetForegroundWindow();
+        if on {
+            if front != own {
+                *before = Some(front.0 as isize);
+                let _ = SetForegroundWindow(own);
+            }
+        } else if let Some(h) = before.take() {
+            // Only if it is still ours: the person may have clicked elsewhere.
+            let h = HWND(h as *mut _);
+            if front == own && IsWindow(Some(h)).as_bool() {
+                let _ = SetForegroundWindow(h);
+            }
+        }
+    }
+    drop(before);
+    if on { window.set_focus().map_err(|e| e.to_string()) } else { Ok(()) }
+}
+
 /// A full-screen app opened or closed: the shadow goes and comes with the notch.
 pub fn show_shadow(hwnd: isize, visible: bool) {
     glass::run(move |_| {
@@ -495,10 +543,10 @@ mod tests {
     fn an_attached_notch_spreads_into_the_screen_edge() {
         let p = outline(CLOSED);
         let b = bounds(&p);
-        assert_eq!([b[0], b[1], b[3]], [300.0 - 74.0 - 12.0, 0.0, 30.0]);
+        assert_eq!([b[0], b[1], b[3]], [300.0 - 74.0 - 12.0, -OVER, 30.0]);
         assert!((b[2] - (300.0 + 74.0 + 12.0)).abs() < 1e-9);
         // The curve is hollow: its middle lies on a circle around the outer corner.
-        let (x, y) = p[STEPS / 2];
+        let (x, y) = p[1 + STEPS / 2];
         assert!((((x - 214.0).powi(2) + (y - 12.0).powi(2)).sqrt() - 12.0).abs() < 1e-9);
     }
 
@@ -513,7 +561,7 @@ mod tests {
     fn every_shape_has_the_same_points_and_is_symmetric() {
         for s in [CLOSED, OPEN, PILL, Shape { w: 0.0, h: 0.0, ..OPEN }, Shape { y: -40.0, ..CLOSED }] {
             let p = outline(s);
-            assert_eq!(p.len(), 4 * (STEPS + 1));
+            assert_eq!(p.len(), 4 * (STEPS + 1) + 2);
             for (a, b) in p.iter().zip(p.iter().rev()) {
                 assert!((a.0 + b.0 - 2.0 * s.cx).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9);
             }

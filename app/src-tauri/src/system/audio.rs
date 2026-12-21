@@ -182,3 +182,33 @@ pub fn audio_set(level: Option<f32>, muted: Option<bool>) -> Result<(), String> 
     }
     Ok(())
 }
+
+/// The loudness right now of what the speakers play, 0-1, for the notch's
+/// moving background. Asked for only while that background shows and something
+/// plays. A number: no sound is ever read.
+#[tauri::command]
+pub fn audio_peak() -> f32 {
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+    struct Meter(IAudioMeterInformation);
+    unsafe impl Send for Meter {}
+    static METER: Mutex<Option<Meter>> = Mutex::new(None);
+    mta();
+    let mut m = METER.lock().unwrap_or_else(|e| e.into_inner());
+    for _ in 0..2 {
+        if m.is_none() {
+            *m = unsafe {
+                CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                    .and_then(|e| e.GetDefaultAudioEndpoint(eRender, eConsole))
+                    .and_then(|d| d.Activate::<IAudioMeterInformation>(CLSCTX_ALL, None))
+                    .ok()
+                    .map(Meter)
+            };
+        }
+        match m.as_ref().map(|x| unsafe { x.0.GetPeakValue() }) {
+            Some(Ok(v)) => return v.clamp(0.0, 1.0),
+            Some(Err(_)) => *m = None, // The device went away: ask for the new one.
+            None => break,
+        }
+    }
+    0.0
+}

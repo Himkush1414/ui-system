@@ -6,6 +6,7 @@ pub mod audio;
 pub mod brightness;
 pub mod desktops;
 pub mod media;
+pub mod mic;
 pub mod net;
 pub mod power;
 pub mod privacy;

@@ -23,6 +23,8 @@ try {
   $res = cargo test --workspace 2>&1 | Select-String "test result:"
   $bad = $res | Where-Object { $_ -notlike "*0 failed*" }
   $passed = ($res | ForEach-Object { if ($_ -match "ok\. (\d+) passed") { [int]$Matches[1] } } | Measure-Object -Sum).Sum
+  $out = & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test\clipboard.ps1 2>&1 | Select-Object -Last 1
+  if ("$out" -notlike "*PASS*") { $fails += "clipboard" }; "  $out"
   if ($bad -or -not $res) { $fails += "cargo"; "  FAIL cargo test" } else { "  cargo: $passed tests passed" }
 } finally { Pop-Location }
 if ($fails.Count) { "pure: FAILED ($($fails -join ', '))"; exit 1 } else { "pure: all PASS" }

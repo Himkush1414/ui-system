@@ -50,61 +50,8 @@ pub fn read_release(json: &str) -> Result<(String, Option<String>), String> {
     Ok((tag.trim_start_matches(['v', 'V']).to_string(), url))
 }
 
-#[cfg(windows)]
 fn get() -> Result<(u32, String), String> {
-    use windows::core::{w, HSTRING, PCWSTR};
-    use windows::Win32::Networking::WinHttp::*;
-    struct H(*mut core::ffi::c_void);
-    impl Drop for H {
-        fn drop(&mut self) {
-            if !self.0.is_null() {
-                unsafe {
-                    let _ = WinHttpCloseHandle(self.0);
-                }
-            }
-        }
-    }
-    let offline = || "Could not reach GitHub. Check the internet connection and try again.".to_string();
-    unsafe {
-        let session = H(WinHttpOpen(w!("ui-system-update-check"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0));
-        if session.0.is_null() {
-            return Err(offline());
-        }
-        let _ = WinHttpSetTimeouts(session.0, 10_000, 10_000, 10_000, 10_000);
-        let conn = H(WinHttpConnect(session.0, &HSTRING::from(HOST), INTERNET_DEFAULT_HTTPS_PORT, 0));
-        if conn.0.is_null() {
-            return Err(offline());
-        }
-        let req = H(WinHttpOpenRequest(conn.0, w!("GET"), &HSTRING::from(PATH), PCWSTR::null(), PCWSTR::null(), std::ptr::null(), WINHTTP_FLAG_SECURE));
-        if req.0.is_null() {
-            return Err(offline());
-        }
-        let headers: Vec<u16> = "Accept: application/vnd.github+json\r\n".encode_utf16().collect();
-        WinHttpSendRequest(req.0, Some(&headers), None, 0, 0, 0).map_err(|_| offline())?;
-        WinHttpReceiveResponse(req.0, std::ptr::null_mut()).map_err(|_| offline())?;
-        let mut status = 0u32;
-        let mut len = 4u32;
-        WinHttpQueryHeaders(req.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, PCWSTR::null(), Some(&mut status as *mut u32 as *mut _), &mut len, std::ptr::null_mut()).map_err(|_| offline())?;
-        let mut body = Vec::new();
-        loop {
-            let mut avail = 0u32;
-            WinHttpQueryDataAvailable(req.0, &mut avail).map_err(|_| offline())?;
-            if avail == 0 {
-                break;
-            }
-            let mut buf = vec![0u8; avail as usize];
-            let mut read = 0u32;
-            WinHttpReadData(req.0, buf.as_mut_ptr() as *mut _, avail, &mut read).map_err(|_| offline())?;
-            body.extend_from_slice(&buf[..read as usize]);
-            if body.len() > MAX_BYTES {
-                return Err("GitHub sent too much.".into());
-            }
-            if read == 0 {
-                break;
-            }
-        }
-        Ok((status, String::from_utf8_lossy(&body).into_owned()))
-    }
+    crate::http::get(HOST, PATH, "Accept: application/vnd.github+json\r\n", MAX_BYTES).ok_or_else(|| "Could not reach GitHub. Check the internet connection and try again.".to_string())
 }
 
 /// Check now (blocking: call off the main thread).

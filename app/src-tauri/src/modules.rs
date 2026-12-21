@@ -260,6 +260,10 @@ impl Effects for Live<'_> {
         crate::system::media::watch(on);
         if !on {
             crate::timers::clear();
+            crate::clip::stop();
+            crate::screentime::watch(false);
+            crate::system::usage::sys_detail_stop();
+            crate::weather::forget();
         }
         crate::shell::ensure(self.app);
     }
