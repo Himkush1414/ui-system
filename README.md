@@ -45,6 +45,12 @@
 </tr>
 <tr>
 <td colspan="2" align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/notch-dark.webp">
+  <img src="assets/readme/notch-light.webp" alt="The notch, open: now playing, the time and a timer" width="86%">
+</picture><br><b>Notch</b></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/strip-dark.webp">
   <img src="assets/readme/strip-light.webp" alt="Desktop strip" width="70%">
 </picture><br><b>Desktop strip</b></td>
@@ -70,6 +76,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 |---|---|---|
 | **Dock** | Your apps in a glass dock with magnification, running dots and the Recycle Bin. | Only with its own option |
 | **Browser profile menu** | Click a browser in the dock to pick a profile's window. | Never |
+| **Notch** | A small clock at the top centre that opens into your song, controls, desktops, timers and alerts. | Never |
 | **Clock and Time** | Day, date and time in the top bar; world clocks in the Notification Centre. | Never |
 | **Screen saver** | A large clock over your wallpaper, from a hot corner; ends with Windows' own lock. | Never |
 | **Top Bar** | The active app, status icons and menus across the top. | Never |
@@ -107,8 +114,8 @@ irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninsta
 * **Beta, and no release yet.** Until the first one is published, the install command says so and changes nothing.
 * **Unsigned.** SmartScreen may warn on first run.
 * **Windows 11 only** (24H2 and later). Windows 10, ARM64 and tablet mode are untested.
-* **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, reading your notifications, trackpad gestures, or pinning Dream UI to the taskbar.
-* **Privacy:** no telemetry. The only network call is the optional update check (GitHub releases only).
+* **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, trackpad gestures, or pinning Dream UI to the taskbar.
+* **Privacy:** no telemetry. The only network call is the optional update check (GitHub releases only). The notch can show other apps' notifications if you allow it: Off by default, kept in memory only, never stored or sent.
 * Not affiliated with Apple. No Apple fonts, icons or wallpapers: the art is our own.
 
 More: [ROADMAP](docs/ROADMAP.md) · [SAFETY](docs/SAFETY.md) · [Building](docs/BUILDING.md)

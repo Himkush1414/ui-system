@@ -15,9 +15,10 @@ preparation, 12 the real taskbar test (ask first).
   header; #155 the name Dream UI from one constant, no splash. Left for the
   owner: upload `assets/brand/social-preview.png` in the repository settings,
   and confirm the right to use the logo commercially (docs/NAMING.md).
-* 4 RUNNING: the spec is docs/NOTCH_SPEC.md. Notifications of other apps can be
-  read by an unpackaged process on this PC (access "Allowed", 4 found, contents
-  not looked at), so that part will be built behind a consent screen.
+* 4 notch: built from docs/NOTCH_SPEC.md (#156). Attached and floating styles,
+  five pages, timers, now playing from Windows' events, other apps' notifications
+  behind a consent screen (D-083), Settings page with a preview. Live test:
+  `scripts/test/notch-live.ps1` (both styles), taskbar untouched.
 
 ## Stopped 2026-12-20
 

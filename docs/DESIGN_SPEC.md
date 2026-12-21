@@ -366,7 +366,7 @@ battery. Text-size setting: 90 – 130 %.
 | `widgets.open` / `close` | 180 ms slide / 150 ms |
 | `overview.expand` | 130 ms |
 | `desktop.switch` | 560 ms critically damped spring (native on Windows) |
-| `island.expand` / `collapse` | spring 0.38 s / 0.72 damping, spring 0.30 s / 0.9 |
+| `notch.open` / `close` | spring 22.9 rad/s, damping 0.82 (peak at 240 ms, 1 % over) / spring 30 rad/s, critically damped |
 | `window.minimize` / `restore` | 450 ms / 530 ms genie (Advanced module only) |
 
 The animation-speed setting multiplies every duration (0.5× – 2×). "Reduce motion"

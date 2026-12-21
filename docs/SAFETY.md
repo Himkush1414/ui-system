@@ -22,11 +22,15 @@ taskbar lays out in the work area, beside it). Switching modules goes through
 `modules.rs` `reconcile()` in a fixed order: the taskbar comes back before the
 dock goes, and the dock exists before the taskbar hides. Turning a module off
 removes everything it added (windows, the grab hook, hot corners, watched edges,
-app bar registration, open overview or screen saver). UI System Off runs the
-same path for every module. Tests: the matrix in `modules.rs` (all 2^14
+app bar registration, the notch's window and its shadow, the media, timer and
+notification watchers, open overview or screen saver). UI System Off runs the
+same path for every module. Tests: the matrix in `modules.rs` (all 2^15
 combinations x the taskbar option, against a mock of Windows),
 `scripts/test/modules.test.mjs` (the frontend side) and
-`scripts/test/modules-live.ps1` (nine combinations in the running app, dry).
+`scripts/test/modules-live.ps1` (eleven combinations in the running app, dry).
+`scripts/test/notch-live.ps1` checks the notch alone: clicks beside its shape and
+on its shadow reach the window below, it never takes the focus, and Off leaves
+no window, shadow or watched edge.
 
 ## Originals
 `%APPDATA%\UISystem-Originals\` was written once on 2026-12-18 by

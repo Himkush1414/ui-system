@@ -176,6 +176,37 @@ bottom of each section.
   the main thread runs at once; so it is queued from a helper thread
   (`config::later_on_main`).
 
+## Name
+
+* **D-075 · The product name is one constant** (`productName`, "Dream UI").
+  Folders, registry keys, process names, the install path, the backups and the
+  repository keep "UISystem"/"ui-system", because restoring Windows depends on
+  them. There is no splash: opening the app goes straight to Settings.
+
+## Notch
+
+* **D-080 · At the top centre the notch wins.** With the Notch on, the desktop
+  strip no longer drops down there: the notch has a Desktops page, and the strip
+  still opens from a hot corner. Hot corners end 16 px from the corners, so they
+  never meet the notch. The top bar and the notch may be on together; both come
+  out at the top edge. The notch replaces the old, never finished `island` bar.
+* **D-081 · One outline for everything.** The glass, its edge light, the shadow,
+  the clip of the contents and the area that takes clicks are all made from the
+  same outline and the same spring, so they cannot drift apart. Windows'
+  compositor runs the movement; the page does no work per frame.
+* **D-082 · The shadow is its own window** that clicks pass through. A window's
+  region cuts what it draws as well as what it catches, so a shadow inside the
+  notch's window would either be cut off or block clicks.
+* **D-083 · Reading other apps' notifications is opt-in.** An app like ours can
+  read them on this version of Windows, so the earlier note that it cannot was
+  wrong. It needs our consent screen and Windows' own permission. Apps muted in
+  Windows and Do Not Disturb are respected; the texts stay in memory, go only to
+  the notch, and are never logged, stored or sent. "Clear" empties our list, not
+  Windows'. A settings profile from someone else cannot switch it on.
+* **D-084 · Always visible is a choice, not the default.** It covers the middle
+  of title bars and browser tabs, and Settings says so. The default steps aside
+  for windows. A full-screen app always hides it.
+
 ## Window animations
 
 * **D-060 · We do not animate other apps' windows.** Genie minimize and round
