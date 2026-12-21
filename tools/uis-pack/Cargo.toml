@@ -1,0 +1,10 @@
+[package]
+name = "uis-pack"
+description = "Build tool: packs a folder into an MSIX with Windows' own packaging library, and reads one back. Installs nothing."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies.windows]
+version = "0.101.0"
+features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_Packaging_Appx", "Win32_System_Com", "Win32_System_Com_Urlmon", "Win32_UI_Shell"]

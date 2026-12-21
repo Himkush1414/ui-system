@@ -18,3 +18,13 @@ demo content), then `python3 scripts/readme/make-images.py <shots folder>`.
 
 Design notes: [DESIGN_SPEC.md](DESIGN_SPEC.md) · decisions:
 [DECISIONS.md](DECISIONS.md) · safety: [SAFETY.md](SAFETY.md).
+
+## The Microsoft Store flavour
+
+    node scripts/store/build.mjs            # release build, package, read back
+    uv run --with pillow scripts/store/assets.py   # after the logo changed
+
+The package lands in `target\store-package\`, unsigned (the Store signs it). It is
+never installed by any script here. Windows' own packaging library checks the
+manifest, so no Windows SDK is needed. What to fill in and what is owed:
+[STORE_READINESS.md](STORE_READINESS.md).
