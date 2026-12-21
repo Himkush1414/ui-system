@@ -2,12 +2,12 @@
 
 <!-- Made by scripts/docs/features.mjs from app/src/lib/modules.ts. Edit there, then run it. -->
 
-Every feature of UI is a module with its own On/Off switch, a quick style
+Every feature of Dream UI is a module with its own On/Off switch, a quick style
 choice on its Home card, and its full options on its Settings page. Any
 combination works. Only the Dock, and only with its own **Replace the
 Windows taskbar** option, ever hides the Windows taskbar; with the Dock off
 the taskbar is never touched. Turning a module off removes everything it
-made (windows, hooks, watchers), and turning UI off puts Windows back
+made (windows, hooks, watchers), and turning Dream UI off puts Windows back
 exactly as it was.
 
 | Module | Category | Status | Touches the taskbar |
@@ -53,7 +53,7 @@ Your apps in a glass dock with magnification, running dots and the Recycle Bin.
   * Position: bottom, left or right
   * Icon size, magnification on or off, its strength and reach
   * Auto-hide, and how soon it comes back
-  * Running dots, separator, Recycle Bin and the UI icon
+  * Running dots, separator, Recycle Bin and the app's own icon
   * Glass: blur, frost, edge light, reflection, shadow, corner curve and spacing
   * Bounce on open, per-app icon sizes, drag to reorder or remove
   * Replace the Windows taskbar: off for new installs, and only while the Dock is on
@@ -105,7 +105,7 @@ The active app, status icons and menus across the top.
 * **Options:**
   * Shape: full width, left or right
   * Height, text size, app name, text shadow, background
-  * Status icons, their order, and the UI icon
+  * Status icons, their order, and the app's own icon
   * Reveal and hide delays
 
 ### System monitor
@@ -153,7 +153,7 @@ A plain-text note in the right-edge panel, saved as you type, kept only on this 
 * **Touches the Windows taskbar:** Never.
 * **Shows inside:** Right-edge panel (it waits while that is off).
 * **Options:**
-  * Saved to UI's own folder as you type; never sent anywhere; the uninstaller keeps it
+  * Saved to this app's own folder as you type; never sent anywhere; the uninstaller keeps it
 
 ## Hot Corners and Gestures
 
@@ -225,13 +225,13 @@ An optional cursor that Off restores. Coming later.
 
 ### Search launcher
 
-A Spotlight-style search: apps, UI and Windows settings, and sums, from a hotkey.
+A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey.
 
 * **Status:** Off by default.
 * **Touches the Windows taskbar:** Never.
 * **Quick style on its card (Hotkey):** Alt+Space, Ctrl+Space, Ctrl+Alt+Space, Ctrl+Shift+Space.
 * **Options:**
-  * Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while UI runs this module), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space
-  * Finds apps from Start, UI's own settings, Windows Settings pages, and works out sums
+  * Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while this module is on), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space
+  * Finds apps from Start, this app's own settings, Windows Settings pages, and works out sums
   * Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer
 

@@ -1,7 +1,9 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-banner.svg">
-    <img src="assets/brand/readme-banner-light.svg" alt="UI - System: a Mac-inspired desktop for Windows, one module at a time" width="760">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/brand/readme-header-dark-still.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/readme-header-light-still.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-header-dark.svg">
+    <img src="assets/brand/readme-header-light.svg" alt="Dream UI: your desktop, one module at a time" width="760">
   </picture>
 </p>
 
@@ -13,7 +15,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.webp">
-  <img src="assets/readme/hero-light.webp" alt="The UI top bar and glass dock over UI's own wallpaper, with a demo notes window" width="100%">
+  <img src="assets/readme/hero-light.webp" alt="The top bar and glass dock over our own wallpaper, with a demo notes window" width="100%">
 </picture>
 
 <p align="center"><b>Take all of it, a few pieces, or one.</b> One switch gives Windows back exactly as it was.</p>
@@ -77,7 +79,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 | **Grab to switch desktops** | Hold the empty desktop, then drag left or right to switch desktops. | Never |
 | **Window overview** | Live pictures of this desktop's windows, from a hot corner. | Never |
 | **Desktop strip** | Rest at the top centre: your desktops with their wallpapers drop down. | Never |
-| **Search launcher** | A Spotlight-style search: apps, UI and Windows settings, and sums, from a hotkey. | Never |
+| **Search launcher** | A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey. | Never |
 | **Quick notes** | A plain-text note in the right-edge panel, saved as you type, kept only on this PC. | Never |
 | **System monitor** | Processor and memory use in the top bar; click for Task Manager. | Never |
 | **Custom icons** | Your own picture for any app in the dock (never changes the app). *(coming later)* | Never |
@@ -97,7 +99,7 @@ Uninstall (Windows comes back exactly as it was):
 irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
 ```
 
-**Emergency restore:** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd>, even if UI stops responding.
+**Emergency restore:** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd>, even if Dream UI stops responding.
 
 <details>
 <summary><b>Known limitations</b></summary>
@@ -105,9 +107,9 @@ irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninsta
 * **Beta, and no release yet.** Until the first one is published, the install command says so and changes nothing.
 * **Unsigned.** SmartScreen may warn on first run.
 * **Windows 11 only** (24H2 and later). Windows 10, ARM64 and tablet mode are untested.
-* **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, reading your notifications, trackpad gestures, or pinning UI to the taskbar.
+* **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, reading your notifications, trackpad gestures, or pinning Dream UI to the taskbar.
 * **Privacy:** no telemetry. The only network call is the optional update check (GitHub releases only).
-* Not affiliated with Apple. No Apple fonts, icons or wallpapers: UI's art is its own.
+* Not affiliated with Apple. No Apple fonts, icons or wallpapers: the art is our own.
 
 More: [ROADMAP](docs/ROADMAP.md) · [SAFETY](docs/SAFETY.md) · [Building](docs/BUILDING.md)
 
@@ -115,6 +117,6 @@ More: [ROADMAP](docs/ROADMAP.md) · [SAFETY](docs/SAFETY.md) · [Building](docs/
 
 ## Licence
 
-Proprietary; free to install and use. See [LICENSE](LICENSE). Every module, option and setting: [docs/FEATURES.md](docs/FEATURES.md).
+Proprietary; free to install and use. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt). Every module, option and setting: [docs/FEATURES.md](docs/FEATURES.md).
 
-<sub>Pictures show demo content only: invented apps, UI's own wallpaper and logo.</sub>
+<sub>Pictures show demo content only: invented apps, our own wallpaper and logo.</sub>
