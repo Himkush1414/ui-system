@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Every UI window (local content only): events between UI's own windows, nothing else. App commands are checked in Rust.",
-  "windows": ["settings", "splash", "launcher", "dock-*", "topbar-*", "island-*", "popup-*", "float-*", "overview-*", "saver-*"],
+  "windows": ["settings", "launcher", "dock-*", "topbar-*", "island-*", "popup-*", "float-*", "overview-*", "saver-*"],
   "permissions": ["core:event:default"]
 }

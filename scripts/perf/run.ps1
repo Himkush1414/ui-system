@@ -33,11 +33,11 @@ public static class UisP {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
-  // Close the visible window titled "UI" that belongs to process pid (ours).
+  // Close the visible window titled "Dream UI" that belongs to process pid (ours).
   public static int CloseOwn(uint pid) {
     int n = 0;
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); var s = new StringBuilder(64); GetWindowTextW(h, s, 64);
-      if (p == pid && IsWindowVisible(h) && s.ToString() == "UI") { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); n++; } return true; }, IntPtr.Zero);
+      if (p == pid && IsWindowVisible(h) && s.ToString() == "Dream UI") { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); n++; } return true; }, IntPtr.Zero);
     return n;
   }
 }

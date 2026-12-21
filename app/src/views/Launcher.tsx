@@ -202,7 +202,7 @@ export default function Launcher() {
 
 function ResultIcon({ r, src }: { r: Result; src?: string }) {
   if (src) return <img src={src} width={28} height={28} alt="" draggable={false} className="shrink-0" />;
-  const glyph = r.kind === "sum" ? "=" : r.kind === "windows" ? "⚙" : r.kind === "setting" ? "UI" : (r.title[0] ?? "?").toUpperCase();
+  const glyph = r.kind === "sum" ? "=" : r.kind === "windows" ? "⚙" : r.kind === "setting" ? "✦" : (r.title[0] ?? "?").toUpperCase();
   const bg = r.kind === "sum" ? "#FF9F0A" : r.kind === "windows" ? "#8E8E93" : r.kind === "setting" ? "#5E5CE6" : "#0A84FF";
   return (
     <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: bg }}>

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "UI",
+  "productName": "Dream UI",
   "version": "0.1.0",
   "identifier": "app.uisystem.desktop",
   "build": {

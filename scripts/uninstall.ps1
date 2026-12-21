@@ -1,4 +1,4 @@
-# UI System uninstaller (per user, no admin).
+# Dream UI uninstaller (per user, no admin).
 #
 #   irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
 #
@@ -22,7 +22,8 @@ $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISystem'
 $problems = @()
 
-function Say($m) { Write-Host "UI: $m" }
+$Name = 'Dream UI'   # the same as productName in tauri.conf.json (branding.test.mjs)
+function Say($m) { Write-Host "${Name}: $m" }
 function Ours($path) { $path -and $path.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }
 
 $m = $null
@@ -31,7 +32,7 @@ if (Test-Path $Manifest) { $m = Get-Content $Manifest -Raw | ConvertFrom-Json }
 # ------------------------------------------------------------ 1. stop and restore
 $app = Get-Process ui-system -ErrorAction SilentlyContinue | Where-Object { Ours $_.Path }
 if ($app) {
-  Say 'closing UI'
+  Say "closing $Name"
   $app | Stop-Process -Force   # its watchdog restores Windows at once
   Start-Sleep -Milliseconds 1500
 }
@@ -70,11 +71,11 @@ Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue | Where-
 if ($restored) { Say 'Windows is restored' } else { $problems += 'restore reported a problem (see %LOCALAPPDATA%\UISystem\logs)' }
 
 # ------------------------------------------------------------ 2. what UI System added
-# Shortcuts: only ours (listed in the manifest, or named "UI" or "UI System" and pointing at our exe).
+# Shortcuts: only ours (listed in the manifest, or with our name, now or earlier, and pointing at our exe).
 $shell = New-Object -ComObject WScript.Shell
 $lnks = @()
 if ($m) { $lnks += @($m.shortcuts) }
-foreach ($n in 'UI.lnk', 'UI System.lnk') { $lnks += @((Join-Path ([Environment]::GetFolderPath('Programs')) $n), (Join-Path ([Environment]::GetFolderPath('Desktop')) $n)) }
+foreach ($n in "$Name.lnk", 'UI.lnk', 'UI System.lnk') { $lnks += @((Join-Path ([Environment]::GetFolderPath('Programs')) $n), (Join-Path ([Environment]::GetFolderPath('Desktop')) $n)) }
 foreach ($l in ($lnks | Select-Object -Unique)) {
   if ($l -and (Test-Path -LiteralPath $l)) {
     if (Ours $shell.CreateShortcut($l).TargetPath) { Remove-Item -LiteralPath $l -Force; Say "removed shortcut $l" }
@@ -102,7 +103,7 @@ if (Test-Path $Dir) {
   Remove-Item -LiteralPath $Manifest -Force -ErrorAction SilentlyContinue
   Get-ChildItem $Dir -Recurse -Directory -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending | Where-Object { -not (Get-ChildItem $_.FullName -Force) } | Remove-Item -Force
   if (-not (Get-ChildItem $Dir -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $Dir -Force; Say "removed $Dir" }
-  else { $problems += "$Dir still holds files UI System did not install; they were left alone" }
+  else { $problems += "$Dir still holds files $Name did not install; they were left alone" }
   Pop-Location
 }
 # Settings: our files only. The backup goes only once Windows is restored.

@@ -45,7 +45,8 @@ fn wide(s: &str) -> Vec<u16> {
 fn content(left: u64) -> Vec<u16> {
     wide(&format!(
         "Reverting in {left} s.\n\nIf anything looks wrong, do nothing: Windows is put back exactly as it was. \
-         Ctrl+Alt+Shift+R also turns UI off at any time."
+         Ctrl+Alt+Shift+R also turns {} off at any time.",
+        crate::APP_NAME
     ))
 }
 
@@ -72,7 +73,8 @@ unsafe extern "system" fn callback(h: HWND, msg: u32, wp: WPARAM, _lp: LPARAM, _
 
 /// Ask; runs the dialog's own message loop. Returns (shown, button id).
 fn ask() -> (bool, i32) {
-    let keep = wide("Keep UI on");
+    let keep = wide(&format!("Keep {} on", crate::APP_NAME));
+    let title = wide(crate::APP_NAME);
     let revert = wide("Revert now");
     let buttons = [
         TASKDIALOG_BUTTON { nButtonID: KEEP, pszButtonText: PCWSTR(keep.as_ptr()) },
@@ -82,7 +84,7 @@ fn ask() -> (bool, i32) {
     let cfg = TASKDIALOGCONFIG {
         cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
         dwFlags: TDF_CALLBACK_TIMER | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW,
-        pszWindowTitle: w!("UI"),
+        pszWindowTitle: PCWSTR(title.as_ptr()),
         pszMainInstruction: w!("Keep these changes?"),
         pszContent: PCWSTR(body.as_ptr()),
         cButtons: buttons.len() as u32,

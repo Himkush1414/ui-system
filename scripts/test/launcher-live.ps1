@@ -82,7 +82,7 @@ function State {
 }
 function Shot($name) {
   if (-not $Out) { return }
-  $rect = [UisL]::Find([uint32]$p.Id, "UI search")
+  $rect = [UisL]::Find([uint32]$p.Id, "Dream UI search")
   if (-not $rect) { "  (no shot: launcher not visible)"; return }
   # Privacy: only while our stage is the window right under the launcher area.
   if (-not $stage -or $stage.HasExited) { "  (no shot: stage not running)"; return }
@@ -127,7 +127,7 @@ try {
   Check "taskbar change (dry) off" (-not $st.applied) ""
   $r = Query "note"
   Check "opens and finds apps for 'note'" ($r -like '*apps listed *' -and $r -match '\[app' -and $r -like '*focus true*') $r
-  $rect = [UisL]::Find([uint32]$p.Id, "UI search")
+  $rect = [UisL]::Find([uint32]$p.Id, "Dream UI search")
   Check "launcher window visible" ($rect -ne $null) ""
   Start-Process $app -ArgumentList '--dev-launcher' -Wait; Start-Sleep -Milliseconds 600
   Check "second toggle hides it" ((State).launcherWindow -eq $false) ""

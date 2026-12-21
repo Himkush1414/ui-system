@@ -1,19 +1,19 @@
-# UI System installer (per user, no admin).
+# Dream UI installer (per user, no admin).
 #
 #   irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex
 #
 # Downloads the latest release from GitHub, checks its SHA-256, and installs to
 # %LOCALAPPDATA%\Programs\UISystem. It adds only these, and records each one in
 # install.json so the uninstaller removes exactly what was added:
-#   * Start menu and desktop shortcuts "UI System" (never replacing one that exists)
+#   * Start menu and desktop shortcuts "Dream UI" (never replacing one that exists)
 #   * HKCU Run values "UISystem" (start with Windows) and "UISystemRecover"
-#     (restores Windows at logon if UI System ever crashed with changes applied)
+#     (restores Windows at logon if Dream UI ever crashed with changes applied)
 #   * HKCU Apps & features entry "UISystem"
 # Nothing outside these is created, changed, moved or deleted. Your settings
 # (%APPDATA%\UISystem) are kept across reinstalls.
 #
 # Options (environment variables): UIS_ZIP = install from a local zip instead of
-# downloading; UIS_NO_LAUNCH = 1 to not open UI System when done.
+# downloading; UIS_NO_LAUNCH = 1 to not open Dream UI when done.
 
 & {
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,8 @@ $Watchdog = Join-Path $Dir 'ui-system-watchdog.exe'
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISystem'
 
-function Say($m) { Write-Host "UI: $m" }
+$Name = 'Dream UI'   # the same as productName in tauri.conf.json (branding.test.mjs)
+function Say($m) { Write-Host "${Name}: $m" }
 
 # Only this repository's own release downloads, over HTTPS.
 function Test-ReleaseUrl([string]$Url, [string]$Repo) {
@@ -52,9 +53,9 @@ function Assert-Sha256([string]$Path, [string]$Expected) {
 }
 
 # ------------------------------------------------------------ checks
-if (-not [Environment]::Is64BitOperatingSystem) { throw 'UI needs 64-bit Windows.' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw "$Name needs 64-bit Windows." }
 $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
-if ($build -lt 19041) { throw "UI needs Windows 10 (2004) or Windows 11; this is build $build." }
+if ($build -lt 19041) { throw "$Name needs Windows 10 (2004) or Windows 11; this is build $build." }
 $wv = @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
         'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') |
       Where-Object { Test-Path $_ } | ForEach-Object { (Get-ItemProperty $_).pv } | Where-Object { $_ -and $_ -ne '0.0.0.0' }
@@ -154,19 +155,21 @@ try {
   $shortcuts = @()
   $ours = @(); if ($old) { $ours = @($old.shortcuts) }
   foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))) {
-    $lnk = Join-Path $folder 'UI.lnk'
+    $lnk = Join-Path $folder "$Name.lnk"
     if ((Test-Path $lnk) -and ($ours -notcontains $lnk) -and ($shell.CreateShortcut($lnk).TargetPath -ne $Exe)) { Say "kept your existing $lnk (not replaced)"; continue }
     $s = $shell.CreateShortcut($lnk)
     $s.TargetPath = $Exe
     $s.WorkingDirectory = $Dir
     $s.IconLocation = "$Exe,0"
-    $s.Description = 'UI - System: settings, modules and the On/Off switch'
+    $s.Description = "${Name}: settings, modules and the On/Off switch"
     $s.Save()
     $shortcuts += $lnk
-    # The app used to be called "UI System": our own old shortcut is renamed
-    # (removed only now that the new one exists, and only if it points at us).
-    $legacy = Join-Path $folder 'UI System.lnk'
-    if ((Test-Path $legacy) -and ($shell.CreateShortcut($legacy).TargetPath -eq $Exe)) { Remove-Item -LiteralPath $legacy -Force; Say "renamed shortcut to $lnk" }
+    # The app's earlier names: our own old shortcuts are renamed (removed only
+    # now that the new one exists, and only if they point at us).
+    foreach ($n in 'UI.lnk', 'UI System.lnk') {
+      $legacy = Join-Path $folder $n
+      if ((Test-Path $legacy) -and ($shell.CreateShortcut($legacy).TargetPath -eq $Exe)) { Remove-Item -LiteralPath $legacy -Force; Say "renamed shortcut to $lnk" }
+    }
   }
 
   # ---------------------------------------------------------- start with Windows + logon recovery
@@ -186,7 +189,7 @@ try {
   if ($verInfo) { $version = $verInfo }
   New-Item $UninstallKey -Force | Out-Null
   $p = @{
-    DisplayName = 'UI'; DisplayVersion = $version; Publisher = 'UI System'
+    DisplayName = $Name; DisplayVersion = $version; Publisher = 'Himkush1414'
     InstallLocation = $Dir; DisplayIcon = "$Exe,0"
     UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Dir\uninstall.ps1`""
     URLInfoAbout = "https://github.com/$Repo"
@@ -204,7 +207,7 @@ try {
   Say "installed $version to $Dir"
   if ($env:UIS_NO_LAUNCH -ne '1') {
     Start-Process -FilePath $Exe -WorkingDirectory $Dir
-    Say 'opening UI. Pick a preset or your own modules; nothing changes until you confirm.'
+    Say 'opening it. Pick a preset or your own modules; nothing changes until you confirm.'
   }
   Say 'emergency restore at any time: Ctrl+Alt+Shift+R'
 } finally {

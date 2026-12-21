@@ -33,7 +33,7 @@ fn window_for(app: &AppHandle, m: &monitors::Monitor) -> Option<WebviewWindow> {
     }
     let url = WebviewUrl::App(format!("index.html?view=saver&monitor={}", m.index).into());
     let b = WebviewWindowBuilder::new(app, &label, url)
-        .title("UI")
+        .title(crate::APP_NAME)
         .decorations(false)
         .transparent(true)
         .shadow(false)

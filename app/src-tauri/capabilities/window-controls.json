@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "window-controls",
-  "description": "Settings and the splash screen draw their own title bar: close, minimize, zoom, drag and resize themselves; Settings shows the app version.",
-  "windows": ["settings", "splash"],
+  "description": "Settings draws its own title bar (close, minimize, zoom, drag, resize) and shows the app version.",
+  "windows": ["settings"],
   "permissions": [
     "core:app:allow-version",
     "core:window:allow-close",

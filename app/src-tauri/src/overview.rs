@@ -109,7 +109,7 @@ fn ensure_window(app: &AppHandle, idx: usize) -> Option<WebviewWindow> {
     }
     let url = WebviewUrl::App(format!("index.html?view=overview&monitor={idx}").into());
     let b = WebviewWindowBuilder::new(app, &label, url)
-        .title("UI")
+        .title(crate::APP_NAME)
         .decorations(false)
         .transparent(true)
         .shadow(false)

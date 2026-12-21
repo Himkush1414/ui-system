@@ -14,7 +14,7 @@ import { useIcon, useIconFit } from "../lib/icons";
 import { TrashIcon } from "./parts/TrashIcon";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
-import logoUrl from "../../../assets/brand/ui-logo.svg?url";
+import { APP_NAME, LOGO_TILE } from "../lib/brand";
 import type { DockAppMenu } from "./Popup";
 
 type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null };
@@ -80,7 +80,7 @@ function buildItems(pins: Pin[], apps: RunningApp[], s: Settings): Item[] {
   }
   // UI System itself: Settings and the On/Off switch are always one click away,
   // even while Windows' own taskbar is hidden.
-  if (s.dock.showUiSystem) items.push({ kind: "uis", key: "§uis", name: "UI" });
+  if (s.dock.showUiSystem) items.push({ kind: "uis", key: "§uis", name: APP_NAME });
   if (s.dock.showTrash) {
     if (s.dock.showSeparator) items.push({ kind: "separator", key: "§separator" });
     items.push({ kind: "trash", key: "§trash", name: "Recycle Bin" });
@@ -1127,7 +1127,7 @@ function DockIcon(props: {
         {item.kind === "trash" ? (
           <TrashIcon size={size} full={props.trashFull} />
         ) : item.kind === "uis" ? (
-          <img src={logoUrl} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+          <img src={LOGO_TILE} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
           <img
             src={src}

@@ -5,6 +5,7 @@
 //! and Save dialogs; logs never name the file.
 
 use crate::config::Config;
+use crate::APP_NAME;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
@@ -34,16 +35,16 @@ pub fn to_profile(cfg: &Value) -> Value {
 /// The config after importing `text` over `current`, or a message for the
 /// person (plain words, no codes).
 pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
-    let not_one = "That file is not a UI profile.";
+    let not_one = format!("That file is not a {APP_NAME} profile.");
     if text.len() > MAX_BYTES {
-        return Err("That file is too large to be a UI profile.".into());
+        return Err(format!("That file is too large to be a {APP_NAME} profile."));
     }
-    let mut p: Value = serde_json::from_str(text).map_err(|_| not_one.to_string())?;
+    let mut p: Value = serde_json::from_str(text).map_err(|_| not_one.clone())?;
     if p["kind"] != json!(KIND) {
-        return Err(not_one.into());
+        return Err(not_one);
     }
     if p["version"].as_u64().unwrap_or(1) > crate::modules::VERSION {
-        return Err("This profile comes from a newer version of UI. Update UI, then import it again.".into());
+        return Err(format!("This profile comes from a newer version of {APP_NAME}. Update {APP_NAME}, then import it again."));
     }
     let ok = (p["modules"].is_object() || p["modules"].is_null())
         && (p["overrides"].is_object() || p["overrides"].is_null())
@@ -75,7 +76,7 @@ pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
 
 #[cfg(windows)]
 fn pick(owner: isize, save: bool) -> Result<Option<std::path::PathBuf>, String> {
-    use windows::core::w;
+    use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
@@ -89,14 +90,15 @@ fn pick(owner: isize, save: bool) -> Result<Option<std::path::PathBuf>, String> 
         } else {
             CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).and_then(|d| d.cast()).map_err(|e| e.to_string())?
         };
-        let filters = [COMDLG_FILTERSPEC { pszName: w!("UI profile (*.json)"), pszSpec: w!("*.json") }];
+        let kind: Vec<u16> = format!("{APP_NAME} profile (*.json)\0").encode_utf16().collect();
+        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(kind.as_ptr()), pszSpec: w!("*.json") }];
         let _ = d.SetFileTypes(&filters);
         let _ = d.SetDefaultExtension(w!("json"));
         if save {
-            let _ = d.SetTitle(w!("Export UI profile"));
-            let _ = d.SetFileName(w!("UI profile.json"));
+            let _ = d.SetTitle(&HSTRING::from(format!("Export {APP_NAME} profile")));
+            let _ = d.SetFileName(&HSTRING::from(format!("{APP_NAME} profile.json")));
         } else {
-            let _ = d.SetTitle(w!("Import UI profile"));
+            let _ = d.SetTitle(&HSTRING::from(format!("Import {APP_NAME} profile")));
         }
         let opts = d.GetOptions().map_err(|e| e.to_string())?;
         let extra = if save { FOS_OVERWRITEPROMPT } else { FOS_FILEMUSTEXIST };
@@ -250,8 +252,8 @@ mod tests {
     #[test]
     fn import_refuses_what_is_not_a_profile() {
         let mine = cfg();
-        assert!(from_profile(&mine, "not json").unwrap_err().contains("not a UI profile"));
-        assert!(from_profile(&mine, r#"{"theme":"x"}"#).unwrap_err().contains("not a UI profile"));
+        assert!(from_profile(&mine, "not json").unwrap_err().contains("not a Dream UI profile"));
+        assert!(from_profile(&mine, r#"{"theme":"x"}"#).unwrap_err().contains("not a Dream UI profile"));
         assert!(from_profile(&mine, r#"{"kind":"ui-profile","version":99}"#).unwrap_err().contains("newer version"));
         assert!(from_profile(&mine, r#"{"kind":"ui-profile","modules":[1]}"#).unwrap_err().contains("damaged"));
         assert!(from_profile(&mine, &"x".repeat(MAX_BYTES + 1)).unwrap_err().contains("too large"));

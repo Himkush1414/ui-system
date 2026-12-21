@@ -18,7 +18,7 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
-import logoUrl from "../../../assets/brand/ui-logo.svg?url";
+import { APP_NAME, logoFor } from "../lib/brand";
 
 type Page = "home" | "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
 
@@ -515,8 +515,8 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           type="button"
           role="switch"
           aria-checked={on}
-          aria-label="UI on or off"
-          title={`UI is ${on ? "On" : "Off"}`}
+          aria-label={`${APP_NAME} on or off`}
+          title={`${APP_NAME} is ${on ? "On" : "Off"}`}
           disabled={!safety || busy}
           onClick={flip}
           className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
@@ -529,10 +529,10 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
   if (compact)
     return (
       <div className="mt-[8px] flex h-[40px] shrink-0 items-center gap-[9px] rounded-[10px] px-[8px]" style={{ background: t.card }}>
-        <img src={logoUrl} width={22} height={22} alt="" draggable={false} />
+        <img src={logoFor(t.dark)} width={26} height={26} alt="" draggable={false} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="text-[12.5px] font-semibold">
-            UI <span className="font-normal" style={{ color: t.secondary }}>System</span>
+            {APP_NAME}
           </div>
           <div className="text-[11px]" style={{ color: t.secondary }}>
             {safety ? (on ? "On" : "Off") : "…"}
@@ -542,7 +542,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           type="button"
           role="switch"
           aria-checked={on}
-          aria-label="UI on or off"
+          aria-label={`${APP_NAME} on or off`}
           disabled={!safety || busy}
           onClick={flip}
           className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
@@ -554,24 +554,24 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
     );
   return (
     <section className="flex items-center gap-[16px] rounded-[12px] px-[18px] py-[16px]" style={{ background: t.card }}>
-      <img src={logoUrl} width={44} height={44} alt="" draggable={false} />
+      <img src={logoFor(t.dark)} width={52} height={52} alt="" draggable={false} />
       <div className="min-w-0 flex-1">
-        <div className="text-[17px] font-bold">UI is {safety ? (on ? "On" : "Off") : "…"}</div>
+        <div className="text-[17px] font-bold">{APP_NAME} is {safety ? (on ? "On" : "Off") : "…"}</div>
         <div className="mt-[2px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>
           {on
             ? "Turn it off to get your normal Windows back exactly as it was. Your settings are kept."
             : safety?.offReason === "crashed"
-              ? "UI stopped unexpectedly twice in a few minutes, so it gave Windows back and turned itself off. Turn it on when you are ready."
+              ? `${APP_NAME} stopped unexpectedly twice in a few minutes, so it gave Windows back and turned itself off. Turn it on when you are ready.`
               : safety?.offReason === "hung"
-                ? "UI stopped responding, so it gave Windows back and turned itself off. Turn it on when you are ready."
-                : "Windows looks exactly as it did before. Turn it on to bring back your last UI and settings."}
+                ? `${APP_NAME} stopped responding, so it gave Windows back and turned itself off. Turn it on when you are ready.`
+                : "Windows looks exactly as it did before. Turn it on to bring back your last look and settings."}
         </div>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={on}
-        aria-label="UI on or off"
+        aria-label={`${APP_NAME} on or off`}
         disabled={!safety || busy}
         onClick={flip}
         className="relative h-[36px] w-[64px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-2 disabled:opacity-60"
@@ -764,7 +764,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Set up UI"
+      aria-label={`Set up ${APP_NAME}`}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden"
       style={{ borderRadius: radius, background: dark ? "linear-gradient(180deg, #232329, #1A1A1F)" : "linear-gradient(180deg, #FBFBFD, #F1F1F5)", color: t.text }}
       onKeyDown={(e) => e.key === "Escape" && step !== "welcome" && setStep(step === "review" ? "choose" : "welcome")}
@@ -775,14 +775,8 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
       <div key={step} className="uis-in uis-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-[clamp(16px,5vw,44px)] pb-[24px]">
         {step === "welcome" && (
           <div className="m-auto flex max-w-[460px] flex-col items-center text-center">
-            <div className="relative">
-              <div className="uis-glow absolute -inset-[18px] rounded-full blur-[22px]" style={{ background: "radial-gradient(circle, rgba(90,45,255,.65), rgba(20,211,230,.35) 60%, transparent 72%)" }} />
-              <img src={logoUrl} width={112} height={112} alt="" draggable={false} className="uis-logo relative" />
-            </div>
-            <div className="mt-[18px] text-[40px] font-bold leading-none tracking-[-0.02em]">UI</div>
-            <div className="mt-[4px] text-[13px] font-medium uppercase tracking-[0.3em]" style={{ color: t.secondary }}>
-              System
-            </div>
+            <img src={logoFor(dark)} width={132} height={132} alt="" draggable={false} className="-my-[12px]" />
+            <div className="mt-[8px] text-[38px] font-bold leading-none tracking-[-0.03em]">{APP_NAME}</div>
             <p className="mt-[16px] text-[13.5px] leading-[1.5]" style={{ color: t.secondary }}>
               The parts of a Mac desktop you like, on Windows. Every part is its own module: take all of them, a few, or one. Nothing changes until you confirm, and one switch puts Windows back exactly as it was.
             </p>
@@ -876,12 +870,12 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
               <ScreenPreview modules={chosen} width={260} dark={dark} />
             </div>
             <p className="mt-[14px] text-[12.5px] leading-[1.5]" style={{ color: t.secondary }}>
-              {turningOn.length ? <>Turning on: {turningOn.map((x) => x.name).join(", ")}.</> : "No modules: UI stays out of the way."}
+              {turningOn.length ? <>Turning on: {turningOn.map((x) => x.name).join(", ")}.</> : `No modules: ${APP_NAME} stays out of the way.`}
               <br />
-              Windows taskbar: <b style={{ color: t.text }}>{hidesTaskbar(chosen) ? "replaced by the Dock while UI is on" : "kept, untouched"}</b>.
+              Windows taskbar: <b style={{ color: t.text }}>{hidesTaskbar(chosen) ? `replaced by the Dock while ${APP_NAME} is on` : "kept, untouched"}</b>.
             </p>
             <p className="mt-[10px] rounded-[10px] px-[12px] py-[8px] text-[12px] leading-[1.45]" style={{ background: t.field, color: t.secondary }}>
-              Nothing has changed yet. After Turn on you have 15 seconds to keep the changes; with no answer, Windows goes back exactly as it was. Ctrl+Alt+Shift+R also turns UI off at any time.
+              Nothing has changed yet. After Turn on you have 15 seconds to keep the changes; with no answer, Windows goes back exactly as it was. Ctrl+Alt+Shift+R also turns {APP_NAME} off at any time.
             </p>
             <div className="mt-[18px] flex flex-wrap justify-center gap-[10px]">
               <button type="button" className={btn} style={{ background: t.button }} onClick={() => setStep("choose")} disabled={busy}>
@@ -1063,7 +1057,7 @@ function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boo
     <>
       <SectionTitle t={t}>Updates</SectionTitle>
       <Card t={t}>
-        <Row label="Check for updates" hint="Once a day UI asks GitHub for its newest release. Nothing about you or this PC is sent, and nothing is downloaded or installed." t={t}>
+        <Row label="Check for updates" hint={`Once a day ${APP_NAME} asks GitHub for its newest release. Nothing about you or this PC is sent, and nothing is downloaded or installed.`} t={t}>
           <Toggle value={enabled} onChange={onToggle} />
         </Row>
         <Row label={`Version ${st?.current ?? ""}`} hint="Checking now asks GitHub once, even when the switch is off." t={t}>
@@ -1094,7 +1088,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
   return (
     <>
       <Header title="General" t={t}>
-        How UI starts and where it appears.
+        How {APP_NAME} starts and where it appears.
       </Header>
       <Card t={t}>
         <Row label="Start with Windows" t={t}>
@@ -1110,7 +1104,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         </Row>
         <Row
           label="Replace the Windows taskbar with the Dock"
-          hint={isOn(live.config.modules, "dock") ? "Only the Dock may hide the taskbar. It comes back whenever the Dock or UI is off, or UI closes." : "The Dock is off, so the Windows taskbar is never touched."}
+          hint={isOn(live.config.modules, "dock") ? `Only the Dock may hide the taskbar. It comes back whenever the Dock or ${APP_NAME} is off, or ${APP_NAME} closes.` : "The Dock is off, so the Windows taskbar is never touched."}
           t={t}
           disabled={!isOn(live.config.modules, "dock")}
         >
@@ -1121,7 +1115,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
       <Updates enabled={g.checkUpdates === true} onToggle={(v) => setGeneral("checkUpdates", v)} t={t} />
       <Shortcuts t={t} />
       <Card t={t}>
-        <Row label="Emergency restore" hint="Works from anywhere, even if UI stops responding." t={t}>
+        <Row label="Emergency restore" hint={`Works from anywhere, even if ${APP_NAME} stops responding.`} t={t}>
           <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
             Ctrl Alt Shift R
           </kbd>
@@ -1129,7 +1123,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Mouse, trackpad and pointer</SectionTitle>
       <Card t={t}>
-        <Row label="Tracking speed, scrolling, primary button" hint="Windows' own settings: UI opens them but never changes them for you." t={t}>
+        <Row label="Tracking speed, scrolling, primary button" hint={`Windows' own settings: ${APP_NAME} opens them but never changes them for you.`} t={t}>
           <LinkButton t={t} onClick={() => ipc.openSettingsPage("ms-settings:mousetouchpad")}>Open…</LinkButton>
         </Row>
         <Row label="Pointer size and colour" hint="Windows' own setting." t={t}>
@@ -1152,15 +1146,15 @@ function Shortcuts({ t }: { t: Theme }) {
   if (!st) return null;
   return (
     <>
-      <SectionTitle t={t}>Opening UI</SectionTitle>
+      <SectionTitle t={t}>Opening {APP_NAME}</SectionTitle>
       <Card t={t}>
-        <Row label="In the Start menu" hint={st.startMenuForeign ? "Another \"UI\" shortcut is there; it is left as is." : "Search \"UI\" in Start to open these Settings."} t={t}>
+        <Row label="In the Start menu" hint={st.startMenuForeign ? `Another "${APP_NAME}" shortcut is there; it is left as is.` : `Search "${APP_NAME}" in Start to open these Settings.`} t={t}>
           <Toggle value={st.startMenu} onChange={(v) => set("startMenu", v)} />
         </Row>
-        <Row label="On the desktop" hint={st.desktopForeign ? "Another \"UI\" shortcut is there; it is left as is." : "If Windows hides your desktop icons, it is there but not shown."} t={t}>
+        <Row label="On the desktop" hint={st.desktopForeign ? `Another "${APP_NAME}" shortcut is there; it is left as is.` : "If Windows hides your desktop icons, it is there but not shown."} t={t}>
           <Toggle value={st.desktop} onChange={(v) => set("desktop", v)} />
         </Row>
-        <Row label="Also always here" hint="The UI icon in the dock and in the top bar, and in the notification area. Windows does not let apps pin themselves to its taskbar." t={t} />
+        <Row label="Also always here" hint={`The ${APP_NAME} icon in the dock and in the top bar, and in the notification area. Windows does not let apps pin themselves to its taskbar.`} t={t} />
       </Card>
       {err && <p className="mt-[6px] px-[4px] text-[11.5px]" style={{ color: t.secondary }}>{err}</p>}
     </>
@@ -1303,7 +1297,7 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
         <Row label="Show dots under open apps" t={t}>
           <Toggle value={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
         </Row>
-        <Row label="Show UI in the Dock" hint="Click for these Settings; right-click to turn UI off." t={t}>
+        <Row label={`Show ${APP_NAME} in the Dock`} hint={`Click for these Settings; right-click to turn ${APP_NAME} off.`} t={t}>
           <Toggle value={d.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
         </Row>
         <Row label="Show the Recycle Bin" t={t}>
@@ -1335,7 +1329,7 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
             onChange={(v) => set(["mode"], v)}
           />
         </Row>
-        <Row label="Show the UI icon" hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
+        <Row label={`Show the ${APP_NAME} icon`} hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
           <Toggle value={b.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
         </Row>
         <Row label="Show the active app's name" t={t} disabled={mode === "hidden"}>
@@ -1442,10 +1436,10 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Accessibility</SectionTitle>
       <Card t={t}>
-        <Row label="Increase contrast" hint="Thicker glass, brighter edges and darker secondary text in UI." t={t}>
+        <Row label="Increase contrast" hint={`Thicker glass, brighter edges and darker secondary text in ${APP_NAME}.`} t={t}>
           <Toggle value={a.increaseContrast} onChange={(v) => set("increaseContrast", v)} />
         </Row>
-        <Row label="Reduce transparency" hint="UI's glass becomes nearly solid." t={t}>
+        <Row label="Reduce transparency" hint={`${APP_NAME}'s glass becomes nearly solid.`} t={t}>
           <Toggle value={a.reduceTransparency} onChange={(v) => set("reduceTransparency", v)} />
         </Row>
         <Row label="Differentiate without colour" hint="Switches also show on and off with a mark, not only with colour." t={t}>
@@ -1456,7 +1450,7 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
         </Row>
       </Card>
       <p className="mt-[10px] px-[4px] text-[11.5px] leading-[1.4]" style={{ color: t.secondary }}>
-        These change only UI. Windows' own theme, contrast and transparency stay as you set them in Windows.
+        These change only {APP_NAME}. Windows' own theme, contrast and transparency stay as you set them in Windows.
       </p>
     </>
   );
@@ -1583,18 +1577,15 @@ function AboutPage({ t }: { t: Theme }) {
   return (
     <>
       <div className="flex flex-col items-center pb-[6px] pt-[8px] text-center">
-        <img src={logoUrl} width={64} height={64} alt="" draggable={false} />
-        <div className="mt-[10px] text-[22px] font-bold leading-none">UI</div>
-        <div className="mt-[3px] text-[13px] font-medium tracking-[0.18em] uppercase" style={{ color: t.secondary }}>
-          System
-        </div>
-        <div className="text-[12px]" style={{ color: t.secondary }}>
+        <img src={logoFor(t.dark)} width={96} height={96} alt="" draggable={false} className="-my-[8px]" />
+        <div className="mt-[6px] text-[24px] font-bold leading-none tracking-[-0.02em]">{APP_NAME}</div>
+        <div className="mt-[6px] text-[12px]" style={{ color: t.secondary }}>
           Version {version}
         </div>
       </div>
       <Card t={t}>
-        <Row label="Your files are safe" hint="Turning UI off or uninstalling it never moves or deletes your own files or apps." t={t} />
-        <Row label="Uninstall" hint="Removes UI completely and puts Windows back as it was. Run it in PowerShell:" t={t} />
+        <Row label="Your files are safe" hint={`Turning ${APP_NAME} off or uninstalling it never moves or deletes your own files or apps.`} t={t} />
+        <Row label="Uninstall" hint={`Removes ${APP_NAME} completely and puts Windows back as it was. Run it in PowerShell:`} t={t} />
         <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
           <code className="min-w-0 flex-1 select-text break-all rounded-[8px] px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
             {UNINSTALL_COMMAND}
@@ -1619,11 +1610,13 @@ function AboutPage({ t }: { t: Theme }) {
 
 type Theme = typeof DARK;
 const DARK = {
+  dark: true,
   window: "transparent", sidebar: "rgba(255,255,255,.05)", card: "rgba(255,255,255,.075)", cardTop: "rgba(255,255,255,.11)", edge: "rgba(255,255,255,.14)", selected: "rgba(255,255,255,.2)", field: "rgba(255,255,255,.08)",
   divider: "rgba(255,255,255,.08)", text: "rgba(255,255,255,.92)", secondary: "rgba(255,255,255,.72)",
   switchOff: "rgba(255,255,255,.16)", knob: "#fff", button: "rgba(255,255,255,.14)",
 };
 const LIGHT: Theme = {
+  dark: false,
   window: "transparent", sidebar: "rgba(255,255,255,.4)", card: "rgba(255,255,255,.66)", cardTop: "rgba(255,255,255,.85)", edge: "rgba(255,255,255,.9)", selected: "#fff", field: "rgba(0,0,0,.05)",
   divider: "rgba(0,0,0,.08)", text: "rgba(0,0,0,.88)", secondary: "rgba(0,0,0,.72)",
   switchOff: "rgba(0,0,0,.12)", knob: "#fff", button: "rgba(0,0,0,.06)",

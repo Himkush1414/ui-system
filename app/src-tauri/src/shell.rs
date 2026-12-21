@@ -111,7 +111,7 @@ pub fn create(app: &AppHandle, kind: &str, m: &Monitor) -> tauri::Result<Webview
     let label = format!("{kind}-{}", m.index);
     let url = WebviewUrl::App(format!("index.html?view={kind}&monitor={}", m.index).into());
     let w = WebviewWindowBuilder::new(app, &label, url)
-        .title("UI")
+        .title(crate::APP_NAME)
         .decorations(false)
         .transparent(true)
         .shadow(false)

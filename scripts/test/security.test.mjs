@@ -50,12 +50,12 @@ for (const c of caps) {
   for (const p of c.permissions) {
     const id = typeof p === "string" ? p : p.identifier;
     assert.ok(allowed.has(id), `${c.identifier}: "${id}" is not on the least-privilege list`);
-    if (windowControls.includes(id)) assert.deepEqual([...c.windows].sort(), ["settings", "splash"], `${c.identifier}: window controls only for Settings and the splash`);
+    if (windowControls.includes(id)) assert.deepEqual([...c.windows].sort(), ["settings"], `${c.identifier}: window controls only for Settings`);
   }
 }
 // Every kind of window UI makes can use events (the screen saver could not: fixed).
 const evWindows = caps.filter((c) => c.permissions.includes("core:event:default")).flatMap((c) => c.windows);
-for (const w of ["settings", "splash", "launcher", "dock-*", "topbar-*", "island-*", "popup-*", "float-*", "overview-*", "saver-*"]) assert.ok(evWindows.includes(w), `${w} can use events`);
+for (const w of ["settings", "launcher", "dock-*", "topbar-*", "island-*", "popup-*", "float-*", "overview-*", "saver-*"]) assert.ok(evWindows.includes(w), `${w} can use events`);
 
 // ---------------------------------------------------------------- pages
 function* files(dir) {

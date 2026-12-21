@@ -135,7 +135,7 @@ pub fn toggle(app: &AppHandle) {
         return;
     }
     let made = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?view=launcher".into()))
-        .title("UI search")
+        .title(format!("{} search", crate::APP_NAME))
         .inner_size(680.0, 460.0)
         .decorations(false)
         .shadow(false)

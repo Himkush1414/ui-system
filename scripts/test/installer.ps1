@@ -61,7 +61,7 @@ try {
     $before = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter 'uisystem-install-*' -Directory -ErrorAction SilentlyContinue).Count
     # Shortcuts and Run values that may already exist (the app's own options):
     # the runs must leave them exactly as they are.
-    $lnks = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) | ForEach-Object { Join-Path $_ 'UI.lnk' }
+    $lnks = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) | ForEach-Object { Join-Path $_ 'Dream UI.lnk' }
     $state = { ($lnks | ForEach-Object { if (Test-Path $_) { "$_ $((Get-Item $_).LastWriteTimeUtc.Ticks)" } else { "$_ none" } }) + @('UISystem', 'UISystemRecover' | ForEach-Object { "$_=" + (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name $_ -ErrorAction SilentlyContinue).$_ }) + @("uninstall=" + (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UISystem')) -join '|' }
     $was = & $state
     $noexe = Join-Path $tmp 'noexe.zip'

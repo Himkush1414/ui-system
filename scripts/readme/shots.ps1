@@ -53,7 +53,7 @@ try {
       $q = "scene=$scene&mode=$mode&w=$($wh[0])&h=$($wh[1])$Extra"
       Start-Process $app -ArgumentList '--dev-showcase', ('"' + $q + '"') -Wait
       Start-Sleep -Milliseconds 4500
-      $h = [UisS]::Find([uint32]$p.Id, "UI showcase")
+      $h = [UisS]::Find([uint32]$p.Id, "Showcase")
       if ($h -eq [IntPtr]::Zero) { "  SKIP $scene $mode (no showcase window)"; continue }
       if (-not [UisS]::Responds($h)) { "  SKIP $scene $mode (window not responding)"; continue }
       $s = [UisS]::Size($h)

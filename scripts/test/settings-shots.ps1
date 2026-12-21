@@ -79,7 +79,7 @@ try {
         if (([DateTime]::Now - $t0).TotalSeconds -gt 100) { "  time budget reached: stopping"; break }
         Start-Process $app -ArgumentList '--dev-page', $page -Wait
         Start-Sleep -Milliseconds 1300
-        $h = [UisZ]::Find([uint32]$p.Id, "UI")
+        $h = [UisZ]::Find([uint32]$p.Id, "Dream UI")
         if ($h -eq [IntPtr]::Zero) { "  SKIP $mode $size $page (no Settings window)"; continue }
         $c = [UisZ]::Rect($h)
         $foreign = [UisZ]::Foreign($c, @([uint32]$p.Id), [uint32]$stage.Id)

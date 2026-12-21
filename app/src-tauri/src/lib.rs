@@ -32,6 +32,9 @@ pub mod tracker;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
+/// The product's name (from `productName` in tauri.conf.json, see build.rs).
+pub const APP_NAME: &str = env!("APP_NAME");
+
 /// Frontend diagnostics into `logs\ui.log` (length-capped; never user content).
 #[tauri::command]
 fn ui_log(window: tauri::WebviewWindow, msg: String) {
@@ -493,7 +496,7 @@ pub fn run() {
             themes::theme_asset,
         ])
         .setup(move |app| {
-            // The app is now called "UI": our old "UI System" shortcuts follow.
+            // Shortcuts of ours under an earlier name get the current one.
             std::thread::spawn(shortcuts::rename_legacy);
             hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
@@ -513,7 +516,6 @@ pub fn run() {
             // Opened by hand (Start menu, desktop shortcut): show Settings. Only
             // the switch in Settings turns UI System on or off.
             if !autostart {
-                splash(app.handle());
                 open_settings(app.handle());
             }
             Ok(())
@@ -528,19 +530,16 @@ pub fn run() {
         });
 }
 
-/// UI System's icon in the notification area: left click opens Settings; its
+/// The app's icon in the notification area: left click opens Settings; its
 /// menu has Settings and the Off switch. Gone with the process.
 fn tray(app: &tauri::AppHandle) {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     let build = || -> tauri::Result<()> {
-        let settings = MenuItem::with_id(app, "uis-settings", "UI Settings…", true, None::<&str>)?;
-        let off = MenuItem::with_id(app, "uis-off", "Turn UI Off", true, None::<&str>)?;
+        let settings = MenuItem::with_id(app, "uis-settings", format!("{APP_NAME} Settings…"), true, None::<&str>)?;
+        let off = MenuItem::with_id(app, "uis-off", format!("Turn {APP_NAME} Off"), true, None::<&str>)?;
         let menu = Menu::with_items(app, &[&settings, &PredefinedMenuItem::separator(app)?, &off])?;
-        let mut b = TrayIconBuilder::with_id("uis").tooltip("UI - System").menu(&menu).show_menu_on_left_click(false);
-        if let Some(icon) = app.default_window_icon() {
-            b = b.icon(icon.clone());
-        }
+        let b = TrayIconBuilder::with_id("uis").tooltip(APP_NAME).icon(tauri::include_image!("icons/tray.png")).menu(&menu).show_menu_on_left_click(false);
         b.on_menu_event(|app, e| match e.id().as_ref() {
             "uis-settings" => open_settings(app),
             "uis-off" => safety::turn_off(app, "tray menu"),
@@ -599,9 +598,6 @@ mod tests {
     }
 }
 
-/// A short splash (the logo, "UI", "System") when UI is opened by hand: a
-/// small clear window that never takes focus. The page closes itself about
-/// 1.3 s after its first paint; this closes it after 4 s whatever happens.
 /// Debug builds only: the README showcase window (views/Showcase.tsx). Its
 /// pages run in demo mode: they never call Rust, so it needs no capability.
 /// `query` gives w and h in physical pixels; the page is zoomed so one CSS
@@ -622,7 +618,7 @@ fn showcase(app: &tauri::AppHandle, query: &str) {
     let (w, h) = (num("w", 1600.0), num("h", 1000.0));
     let label = format!("showcase-{}", N.fetch_add(1, std::sync::atomic::Ordering::SeqCst));
     let made = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("index.html?view=showcase&demo=1&{query}").into()))
-        .title("UI showcase")
+        .title("Showcase")
         .decorations(false)
         .shadow(false)
         .always_on_top(true)
@@ -643,35 +639,6 @@ fn showcase(app: &tauri::AppHandle, query: &str) {
     }
 }
 
-fn splash(app: &tauri::AppHandle) {
-    let (w, h) = (300.0, 300.0);
-    let made = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html?view=splash".into()))
-        .title("UI")
-        .inner_size(w, h)
-        .decorations(false)
-        .shadow(false)
-        .transparent(true)
-        .background_color(tauri::window::Color(0, 0, 0, 0))
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .focused(false)
-        .resizable(false)
-        .center()
-        .build();
-    match made {
-        Ok(win) => {
-            let app = app.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(4000));
-                let _ = app.run_on_main_thread(move || {
-                    let _ = win.destroy();
-                });
-            });
-        }
-        Err(e) => uis_restore::log::line("app", &format!("splash skipped: {e}")),
-    }
-}
-
 pub fn open_settings(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(w) = app.get_webview_window("settings") {
@@ -687,7 +654,7 @@ pub fn open_settings(app: &tauri::AppHandle) {
     let bg = tauri::window::Color(0, 0, 0, 0);
     let (w, h) = settings_size(app);
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
-        .title("UI")
+        .title(crate::APP_NAME)
         .inner_size(w, h)
         .min_inner_size(SETTINGS_MIN.0, SETTINGS_MIN.1)
         .decorations(false)

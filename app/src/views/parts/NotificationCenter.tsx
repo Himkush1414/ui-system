@@ -4,6 +4,7 @@
 // month calendar, clocks in a few cities and Now Playing. All real: no made-up
 // events or weather.
 
+import { APP_NAME } from "../../lib/brand";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ipc } from "../../lib/ipc";
 import type { Action } from "./menu";
@@ -174,7 +175,7 @@ export function NotificationCenter({ dark, onRun, notes = false }: { dark: boole
     <div className="flex w-[340px] flex-col gap-[10px] p-[10px]">
       <Clocks dark={dark} />
       <Widget title="Notifications" dark={dark}>
-        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; UI can open it for you.</div>
+        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; {APP_NAME} can open it for you.</div>
         <button type="button" className={row} onClick={() => onRun(sys("notifications"))}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
             <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden>

@@ -18,12 +18,12 @@ function features() {
   out.push("# Features", "");
   out.push("<!-- Made by scripts/docs/features.mjs from app/src/lib/modules.ts. Edit there, then run it. -->", "");
   out.push(
-    "Every feature of UI is a module with its own On/Off switch, a quick style",
+    "Every feature of Dream UI is a module with its own On/Off switch, a quick style",
     "choice on its Home card, and its full options on its Settings page. Any",
     "combination works. Only the Dock, and only with its own **Replace the",
     "Windows taskbar** option, ever hides the Windows taskbar; with the Dock off",
     "the taskbar is never touched. Turning a module off removes everything it",
-    "made (windows, hooks, watchers), and turning UI off puts Windows back",
+    "made (windows, hooks, watchers), and turning Dream UI off puts Windows back",
     "exactly as it was.",
     "",
   );

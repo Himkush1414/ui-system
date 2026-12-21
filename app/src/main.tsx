@@ -14,13 +14,12 @@ const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | 
   settings: lazy(() => import("./views/Settings")),
   overview: lazy(() => import("./views/Overview")),
   saver: lazy(() => import("./views/Saver")),
-  splash: lazy(() => import("./views/Splash")),
   launcher: lazy(() => import("./views/Launcher")),
   showcase: lazy(() => import("./views/Showcase")),
 };
 
 function Fallback() {
-  return <div className="p-4 text-sm text-white/90">UI · {view}</div>;
+  return <div className="p-4 text-sm text-white/90">{view}</div>;
 }
 
 // No browser context menu (Back, Reload, Inspect…) anywhere in the shell;

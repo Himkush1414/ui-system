@@ -11,7 +11,7 @@ import { FloatControls, FloatFrame, NotificationsPanel, PrivacyPanel } from "./p
 import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
 import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
-import logoUrl from "../../../assets/brand/ui-logo.svg?url";
+import { APP_NAME, LOGO_TILE } from "../lib/brand";
 
 export const CONFIRM = {
   restart: { title: "Restart now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Restart" },
@@ -68,7 +68,7 @@ export function menuFor(p: PopupOpen): Row[] {
         { label: "About This PC", action: { do: "settings", page: "ms-settings:about" } },
         { sep: true },
         { label: "Windows Settings…", action: { do: "sys", name: "settings" } },
-        { label: "UI Settings…", action: { do: "ui-settings" } },
+        { label: `${APP_NAME} Settings…`, action: { do: "ui-settings" } },
         { label: "Task Manager", action: { do: "sys", name: "task-manager" }, hint: "Ctrl Shift Esc" },
         { sep: true },
         { label: "Sleep", action: { do: "sys", name: "sleep" } },
@@ -128,11 +128,11 @@ export function menuFor(p: PopupOpen): Row[] {
     case "dock-uis":
     case "uis":
       return [
-        { header: "UI" },
+        { header: APP_NAME },
         { sep: true },
-        { label: "UI Settings…", action: { do: "ui-settings" } },
+        { label: `${APP_NAME} Settings…`, action: { do: "ui-settings" } },
         { sep: true },
-        { label: "Turn UI Off", action: { do: "uis-off" } },
+        { label: `Turn ${APP_NAME} Off`, action: { do: "uis-off" } },
       ];
     case "dock-trash": {
       // Open only: UI System never empties the Recycle Bin.
@@ -404,7 +404,7 @@ function Confirm({ what, dark, onCancel, onOk }: { what: keyof typeof CONFIRM; d
   useEffect(() => ok.current?.focus(), []);
   return (
     <div className="flex w-[326px] flex-col items-center px-[22px] pb-[18px] pt-[22px] text-center">
-      <img src={logoUrl} width={56} height={56} alt="" draggable={false} />
+      <img src={LOGO_TILE} width={56} height={56} alt="" draggable={false} />
       <div className="mt-[12px] text-[14px] font-bold">{c.title}</div>
       <div className={`mt-[4px] text-[12px] leading-[1.35] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{c.body}</div>
       <div className="mt-[16px] flex w-full gap-[8px]">
