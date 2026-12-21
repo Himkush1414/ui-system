@@ -22,7 +22,7 @@ export function steady(shown: number | null, target: number, dt: number, playing
 }
 
 /** The line: 17 px a wave, 3.2 high, flat at its start and before the handle. */
-export const WAVE = { length: 17, height: 3.2, taper: 10, periodMs: 1400, gap: 6 };
+export const WAVE = { length: 17, height: 3.8, taper: 10, periodMs: 1400, gap: 6 };
 
 /** An SVG path from 0 to `width` around y = 0. `swing` 0 is a flat line. */
 export function wavePath(width: number, phase: number, swing: number): string {

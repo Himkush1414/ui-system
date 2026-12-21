@@ -48,9 +48,9 @@ export function MusicPage({ media }: { media: MediaState | null }) {
           </div>
           <div className="flex items-center gap-[4px]">
             {media.canShuffle && <RoundButton icon="shuffle" label={media.shuffle ? "Shuffle is on" : "Shuffle"} size={32} iconSize={17} on={!!media.shuffle} onClick={() => void ipc.mediaDo("shuffle")} />}
-            <RoundButton icon="previous" label="Previous" size={38} iconSize={23} disabled={!media.canPrevious} onClick={() => void ipc.mediaDo("previous")} />
-            <RoundButton icon={media.playing ? "pause" : "play"} label={media.playing ? "Pause" : "Play"} size={44} iconSize={28} onClick={() => void ipc.mediaDo("play-pause")} />
-            <RoundButton icon="next" label="Next" size={38} iconSize={23} disabled={!media.canNext} onClick={() => void ipc.mediaDo("next")} />
+            <RoundButton icon="previous" label="Previous" size={40} iconSize={27} disabled={!media.canPrevious} onClick={() => void ipc.mediaDo("previous")} />
+            <RoundButton icon={media.playing ? "pause" : "play"} label={media.playing ? "Pause" : "Play"} size={46} iconSize={33} onClick={() => void ipc.mediaDo("play-pause")} />
+            <RoundButton icon="next" label="Next" size={40} iconSize={27} disabled={!media.canNext} onClick={() => void ipc.mediaDo("next")} />
             {media.canRepeat && <RoundButton icon={media.repeat === "track" ? "repeat-one" : "repeat"} label={{ none: "Repeat", list: "Repeating all", track: "Repeating this song" }[media.repeat ?? "none"]} size={32} iconSize={17} on={!!media.repeat && media.repeat !== "none"} onClick={() => void ipc.mediaDo("repeat")} />}
             <Volume />
           </div>
@@ -72,6 +72,7 @@ function Volume() {
       <RoundButton icon={audio.muted ? "mute" : waves === 0 ? "volume0" : waves === 1 ? "volume1" : "volume"} label={audio.muted ? "Unmute" : "Mute"} size={30} iconSize={18} onClick={() => void ipc.audioSet(undefined, !audio.muted)} />
       <LineSlider
         label="Volume"
+        accent
         value={level ?? audio.level}
         onChange={(v) => {
           setLevel(v);
@@ -110,8 +111,8 @@ function Art({ media }: { media: MediaState }) {
         </Tile>
       )}
       {media.app && (
-        <span className="absolute -bottom-[5px] -right-[5px]">
-          <AppIcon source={media.app} size={26} />
+        <span className="absolute -bottom-[7px] -right-[7px] rounded-[9px] bg-[rgba(20,20,24,.88)] p-[3px]">
+          <AppIcon source={media.app} size={24} />
         </span>
       )}
     </span>
@@ -226,7 +227,7 @@ function Progress({ media, reduce }: { media: MediaState; reduce: boolean }) {
           if (d && can) seek(Math.min(media.duration, Math.max(0, songAt(media, Date.now()) + d)));
         }}
       >
-        <svg className="absolute inset-0 size-full overflow-visible" fill="none" strokeWidth={3} strokeLinecap="round" aria-hidden>
+        <svg className="absolute inset-0 size-full overflow-visible" fill="none" strokeWidth={3.3} strokeLinecap="round" aria-hidden>
           <g transform="translate(0 11)">
             <path ref={rest} stroke="currentColor" strokeOpacity={0.22} />
             <path ref={wave} stroke="var(--n-accent)" style={{ opacity: media.playing ? 1 : 0.75, transition: "opacity 200ms ease" }} />

@@ -134,7 +134,7 @@ export function Field({ value, onChange, onEnter, placeholder, label, icon, area
 }
 
 /** A thin line with a round knob; drag, wheel or arrow keys. */
-export function LineSlider({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+export function LineSlider({ value, onChange, label, accent }: { value: number; onChange: (v: number) => void; label: string; accent?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const v = Math.min(1, Math.max(0, value));
   const at = (x: number) => {
@@ -164,7 +164,7 @@ export function LineSlider({ value, onChange, label }: { value: number; onChange
       }}
     >
       <span className="absolute left-0 right-0 top-[8px] h-[4px] rounded-full bg-current opacity-20" />
-      <span className="absolute left-0 top-[8px] h-[4px] rounded-full bg-current" style={{ width: `calc(7px + (100% - 14px) * ${v})` }} />
+      <span className="absolute left-0 top-[8px] h-[4px] rounded-full" style={{ background: accent ? "var(--n-accent)" : "currentColor", width: `calc(7px + (100% - 14px) * ${v})` }} />
       <span className="absolute top-[3px] size-[14px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.45)]" style={{ left: `calc((100% - 14px) * ${v})` }} />
     </div>
   );

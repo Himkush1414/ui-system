@@ -147,7 +147,7 @@ ours stands. *Improved* means it is there and does more.
 | **Row of 14 tabs**, dim, the active one white with a dot | improved: 15 pages, chosen and ordered in Settings, filled active icons, wheel and touchpad |
 | Music: art, app badge, title, artist in the art's colour | done |
 | Music: previous, pause, next, volume | improved: shuffle and repeat where the player has them |
-| Music: wavy line, taper before a pill handle, flat when paused | done: 17 px waves, 3.2 high, drawn every frame from the player's clock; click or drag to seek |
+| Music: wavy line, taper before a pill handle, flat when paused | done: 17 px waves, measured against the recording,, drawn every frame from the player's clock; click or drag to seek |
 | Music: two lyric lines | not planned: an online service would learn every song played (D-086) |
 | Search: field, recent files, clear | improved: apps, settings and sums too, nothing online |
 | AI: grid of web services | done as your own web links in Quick launch; no brands of others |
