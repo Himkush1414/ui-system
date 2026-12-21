@@ -261,18 +261,21 @@ our own confirmations (for example "Restore Windows?"): width 17 vw (≈330 px),
 16 px, centred 56 px icon, title Inter 16 px/700, body 13 px/400 at 75 %, full-width
 pill buttons 30 px tall.
 
-## 4. Island mode (our design, not in the recording)
+## 4. Notch (was: Island mode)
 
-* Collapsed notch: black pill, 200 × 32 px @1080 (scales with DPI), radius 16,
-  centred at the top, 6 px from the edge. Shows the time, plus a media glyph when
-  audio is playing.
-* Hover (after 120 ms dwell) expands to a curved floating panel, 440 × 156 px,
-  radius 38, `rgba(0,0,0,.92)`, with a subtle 1 px `rgba(255,255,255,.08)` rim. It holds
-  a large clock and date, media controls (previous / play-pause / next) with title and
-  artist from the Windows media session, the battery ring, and four quick toggles
-  (Wi-Fi, Bluetooth, Do not disturb, Night light) that do the real action.
-* Motion: a spring with response 0.38 s and damping 0.72 (slight overshoot). Content
-  fades in 90 ms after the shape starts. Collapse: spring response 0.30 s, damping 0.9.
+The first idea (a 200 x 32 pill opening to 440 x 156) was never built. The notch
+follows docs/NOTCH_SPEC.md:
+
+| | Value |
+|---|---|
+| Closed body, shoulders | 148 x 30, 12 each side |
+| Open | 560 x 260 |
+| Corner radius closed / open | 17 / 28 (continuous curve) |
+| Floating gap | 8 |
+| Opening spring | damping 0.82, 22.9 rad/s (peak at 240 ms, 1 % over) |
+| Closing spring | damping 1, 30 rad/s |
+| Clock out / contents in | 0-80 ms / 120-280 ms |
+| Rest before opening / reveal zone and rest | 250 ms / 8 physical px, 400 ms |
 
 ## 5. Desktops
 

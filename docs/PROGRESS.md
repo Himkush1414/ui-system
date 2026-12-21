@@ -2,7 +2,24 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
-## Stopped 2026-12-20 (user: "Stop now") -- resume here
+## Session 2026-12-21 (work order of 12 items)
+
+Order: 1 leftovers, 2 branding, 4 notch, 5 dock styles, 6 keyboard shortcuts,
+7 signed updates, 8 voice control, 9 more modules, 10 polish gate, 11 release
+preparation, 12 the real taskbar test (ask first).
+
+* Start: safety check `Windows state: normal`, D: 23 GB free.
+* 1 DONE: #150 (the three D-Bus crates are Linux only, checked with cargo tree
+  on every run), #152 (licence notices of all 235 packages, shipped).
+* 2 DONE: #153 logo cut out, icons, tray, installer, social preview; #154 README
+  header; #155 the name Dream UI from one constant, no splash. Left for the
+  owner: upload `assets/brand/social-preview.png` in the repository settings,
+  and confirm the right to use the logo commercially (docs/NAMING.md).
+* 4 RUNNING: the spec is docs/NOTCH_SPEC.md. Notifications of other apps can be
+  read by an unpackaged process on this PC (access "Allowed", 4 found, contents
+  not looked at), so that part will be built behind a consent screen.
+
+## Stopped 2026-12-20
 
 State at the stop: UI Off (marker "off"), no UI or test process running,
 everything pushed. Merged today up to PR #149. Details of each item further down.
