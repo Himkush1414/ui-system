@@ -22,7 +22,7 @@ ways they did not ask for). Items already queued in PROGRESS.md are marked so.
 | 12 | Traffic-light buttons and rounded corners on every window | not possible | other apps draw their own title bars; changing them needs code injection (not done) |
 | 13 | Minimize "genie" effect | not possible | Windows draws minimize animations for other apps' windows |
 | 14 | Creating and moving windows between desktops from the overview | not possible | no public Windows API for other apps' windows, and the user's rule forbids rearranging desktops |
-| 15 | Notification cards in our Notification Centre | not possible | Windows lets only packaged apps read notifications (UserNotificationListener) |
+| 15 | Notification cards | done in the notch | Opt-in, behind our consent screen and Windows' own permission (D-083) |
 | 16 | Trackpad gestures (three-finger swipes) | not possible | Windows owns them (Settings > Bluetooth & devices > Touchpad) |
 | 17 | System-wide font and icons (SF Pro, SF Symbols) | not allowed | Apple's fonts and symbols may not be copied (user's rule): our own icons and Inter |
 
