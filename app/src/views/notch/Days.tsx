@@ -45,7 +45,7 @@ export function CalendarPage() {
           {items.map((r) => (
             <div key={r.id} className="group flex items-center gap-[8px] py-[3px]">
               <button type="button" aria-label={r.done ? `Not done: ${r.text}` : `Done: ${r.text}`} onClick={() => save(list.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))} className={`flex size-[17px] shrink-0 items-center justify-center rounded-full border-[1.6px] ${ring} ${r.done ? "border-transparent bg-[var(--uis-accent)] text-white" : "border-current opacity-70 hover:opacity-100"}`}>
-                {r.done && <Icon name="check" size={11} weight={3} />}
+                {r.done && <Icon name="check" size={11} fill />}
               </button>
               <span className={`min-w-0 flex-1 truncate text-[12.5px] ${r.done ? "line-through opacity-55" : ""}`}>{r.text}</span>
               <span className={`text-[11.5px] tabular-nums ${!r.done && r.at < now.getTime() ? "text-[var(--n-accent)]" : "opacity-70"}`}>{when(r.at)}</span>
@@ -147,7 +147,7 @@ export function NotesPage() {
     <div className="grid h-full grid-cols-[176px_minmax(0,1fr)] gap-[10px]">
       <div className="flex min-h-0 flex-col gap-[6px]">
         <button type="button" onClick={add} className={`flex h-[30px] shrink-0 items-center gap-[7px] rounded-[10px] bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-[10px] text-[12.5px] font-medium ${ring} ${softer}`}>
-          <Icon name="plus" size={14} weight={2.2} /> New note
+          <Icon name="plus" size={14} fill /> New note
         </button>
         <div className="uis-scroll min-h-0 flex-1 space-y-[2px] overflow-y-auto">
           {notes.map((n) => (

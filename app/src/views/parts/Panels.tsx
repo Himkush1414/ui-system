@@ -3,6 +3,7 @@
 // no API for a switch, the tile opens the matching Settings page instead and
 // says so with an arrow, never pretending to toggle.
 
+import { Icon } from "./Icon";
 import { useEffect, useState, type ReactNode } from "react";
 import { ipc, type WifiNetwork } from "../../lib/ipc";
 import { useAudio, useNet, usePower, volumeWaves, wifiBars } from "../../lib/shellHooks";
@@ -86,7 +87,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
         <span className="flex items-center gap-[6px] font-semibold">
           {onBack && (
             <button type="button" aria-label="Back" onClick={onBack} className={`-ml-[4px] rounded-[5px] px-[4px] ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
-              ‹
+              <Icon name="left" size={14} />
             </button>
           )}
           {net?.wifiPresent ? "Wi-Fi" : "Network"}

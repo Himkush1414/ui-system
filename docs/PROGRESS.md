@@ -32,7 +32,9 @@ preparation, 12 the real taskbar test (ask first).
   scenes, own videos, screen saver, lock screen still, resting (D-090 to D-093),
   tests `wallpaper.ps1`, `wallpaper-live.ps1`. Owed for the owner's PC: several
   screens, sleep, Explorer restart, and the lock screen still (this PC has
-  Windows Spotlight on, so the app rightly refuses). NEXT: 4 icons and vectors.
+  Windows Spotlight on, so the app rightly refuses). 4 icons: one
+  family (D-094), quality check `scripts/icons/quality.py`. NEXT: the logo as a
+  vector, then 5.
 * The commercial direction of 21 Dec, in its order: 1 completion audit
   (COMPLETION.md, IMPOSSIBLES.md), 2 Microsoft Store readiness, 3 live wallpaper,
   4 icons and vectors, 5 notch against the recording once more, 6 polish, 7

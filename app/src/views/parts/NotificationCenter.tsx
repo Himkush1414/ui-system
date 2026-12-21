@@ -4,6 +4,7 @@
 // month calendar, clocks in a few cities and Now Playing. All real: no made-up
 // events or weather.
 
+import { Icon } from "./Icon";
 import { APP_NAME } from "../../lib/brand";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ipc } from "../../lib/ipc";
@@ -58,13 +59,13 @@ function Calendar({ dark }: { dark: boolean }) {
           {first.toLocaleDateString(undefined, { month: "long" })} <span className="opacity-[.72]">{first.getFullYear()}</span>
         </div>
         <button type="button" aria-label="Previous month" className={btn} onClick={() => setShift(shift - 1)}>
-          ‹
+          <Icon name="left" size={14} />
         </button>
         <button type="button" aria-label="This month" className={`${btn} w-auto px-[6px] text-[11px]`} onClick={() => setShift(0)}>
           Today
         </button>
         <button type="button" aria-label="Next month" className={btn} onClick={() => setShift(shift + 1)}>
-          ›
+          <Icon name="right" size={14} />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-y-[2px] text-center text-[11.5px] tabular-nums">
@@ -178,17 +179,13 @@ export function NotificationCenter({ dark, onRun, notes = false }: { dark: boole
         <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; {APP_NAME} can open it for you.</div>
         <button type="button" className={row} onClick={() => onRun(sys("notifications"))}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-              <path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.6 13.4A.9.9 0 0 0 4.4 15h11.2a.9.9 0 0 0 .8-1.6L15 10.7V7.5a5 5 0 0 0-5-5Zm-2 13.5a2 2 0 0 0 4 0H8Z" />
-            </svg>
+            <Icon name="alerts" size={16} fill />
           </span>
           <span>Open Notification Center</span>
         </button>
         <button type="button" className={row} onClick={() => onRun(page("ms-settings:notifications"))}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-              <path d="M15.5 12.8A6.5 6.5 0 0 1 7.2 4.5a6.5 6.5 0 1 0 8.3 8.3Z" />
-            </svg>
+            <Icon name="moon" size={16} fill />
           </span>
           <span>Do Not Disturb and Settings…</span>
         </button>

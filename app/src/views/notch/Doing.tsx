@@ -331,7 +331,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
         <Big icon="lock" label="Lock" onClick={() => void ipc.action("lock")} />
         <Small icon="airplane" label="Airplane mode" onClick={() => page("ms-settings:network-airplanemode")} />
         <Small icon="bolt" label="Energy saver" onClick={() => page("ms-settings:batterysaver")} />
-        <Small icon="people" label="Accessibility" onClick={() => page("ms-settings:easeofaccess")} />
+        <Small icon="accessibility" label="Accessibility" onClick={() => page("ms-settings:easeofaccess")} />
       </div>
     </div>
   );
@@ -359,7 +359,7 @@ function Radio({ label, note, icon, on, disabled, onClick, onMore }: { label: st
         </span>
       </button>
       <button type="button" aria-label={`${label} settings`} onClick={onMore} className={`flex w-[26px] items-center justify-center border-l border-[color-mix(in_srgb,currentColor_18%,transparent)] ${ring}`}>
-        <Icon name="right" size={13} weight={2.2} />
+        <Icon name="right" size={13} fill />
       </button>
     </span>
   );

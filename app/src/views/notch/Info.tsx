@@ -130,7 +130,7 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
   if (asking || !w.on || !w.place)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-[12px] px-[40px] text-center">
-        <Icon name="weather" size={32} weight={1.5} />
+        <Icon name="weather" size={32} />
         <span className="max-w-[420px] text-[12px] leading-[1.45] opacity-80">Type a place. Its name is sent to Open-Meteo (open-meteo.com) to get the weather, about every half hour while this page is open. Nothing else is sent.</span>
         <span className="flex w-full max-w-[380px] items-center gap-[8px]">
           <Field value={place} onChange={setPlace} onEnter={save} icon="search" placeholder="City or town" />
@@ -157,7 +157,7 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
       <div className="flex min-h-0 flex-col justify-between">
         <div className="flex items-center gap-[12px]">
           <span className="text-[var(--n-accent)]">
-            <Icon name={today.icon} size={46} weight={1.4} />
+            <Icon name={today.icon} size={46} />
           </span>
           <span className="text-[44px] font-semibold leading-none tabular-nums tracking-[-.04em]">{deg(c.temperature_2m)}</span>
         </div>
@@ -252,7 +252,7 @@ export function SystemPage() {
   const parts: { icon: IconName; name: string; value: string; line: (number | null)[] }[] = [
     { icon: "cpu", name: "Processor", value: last ? `${Math.round(last.cpu)} %` : "", line: past.map((p) => p.cpu) },
     { icon: "memory", name: "Memory", value: last ? `${memory.used.toFixed(1)} / ${Math.round(memory.total)} GB` : "", line: past.map((p) => p.memory) },
-    { icon: "image", name: "Graphics", value: last?.gpu == null ? "" : `${Math.round(last.gpu)} %`, line: past.map((p) => p.gpu) },
+    { icon: "screen", name: "Graphics", value: last?.gpu == null ? "" : `${Math.round(last.gpu)} %`, line: past.map((p) => p.gpu) },
     { icon: "drive", name: "Disk", value: last?.disk == null ? "" : `${Math.round(last.disk)} %`, line: past.map((p) => p.disk) },
     { icon: "network", name: "Network", value: d ? `${bytes(d.down)}/s` : "", line: past.map((p) => (100 * p.net) / most) },
   ];

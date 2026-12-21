@@ -124,7 +124,7 @@ export function ClipboardPage() {
               <div className="flex h-[27px] shrink-0 items-center gap-[5px] pl-[10px] pr-[3px] text-[11px]">
                 {copied === c.id ? (
                   <span className="flex flex-1 items-center gap-[4px] text-[var(--n-accent)]">
-                    <Icon name="check" size={13} weight={2.4} /> Copied
+                    <Icon name="check" size={13} fill /> Copied
                   </span>
                 ) : (
                   <span className="flex min-w-0 flex-1 items-center gap-[5px] opacity-70">

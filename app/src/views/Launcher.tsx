@@ -1,3 +1,4 @@
+import { Icon } from "./parts/Icon";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calc, formatNumber } from "../lib/calc";
@@ -130,10 +131,9 @@ export default function Launcher() {
         }}
       >
         <div className="flex h-[58px] shrink-0 items-center gap-[12px] px-[18px]">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden fill="none" stroke={sub} strokeWidth="2.2" strokeLinecap="round">
-            <circle cx="10.5" cy="10.5" r="6.5" />
-            <path d="M15.5 15.5 21 21" />
-          </svg>
+          <span style={{ color: sub }}>
+            <Icon name="search" size={23} />
+          </span>
           <input
             ref={input}
             value={q}

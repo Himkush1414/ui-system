@@ -2,6 +2,7 @@
 // Left: glyph (Start), bold active app name. Right: status items and clock.
 // Every item does the real thing or opens the matching Windows page.
 
+import { Icon } from "./parts/Icon";
 import { APP_NAME } from "../lib/brand";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ipc, on, onOwn } from "../lib/ipc";
@@ -499,10 +500,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   // UI System's own menu (Settings, Off): reachable while Windows' taskbar is hidden.
   const uis = t.showUiSystem ? (
     <Item key="uis" pressed={popup.open === "uis"} label={APP_NAME} onClick={(el) => popup.toggle("uis", el)}>
-      <svg width={15} height={15} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden>
-        <path d="M8 1.8v5.4" />
-        <path d="M4.6 3.9a5.4 5.4 0 1 0 6.8 0" />
-      </svg>
+      <Icon name="power" size={17} />
     </Item>
   ) : null;
   const usageItem = s.active.systemMonitor ? <Usage key="usage" show={s.monitor.show} /> : null;

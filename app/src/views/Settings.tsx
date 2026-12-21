@@ -6,6 +6,7 @@
 // follow live. Changes to a pack are stored as `overrides`, so switching packs
 // or resetting never loses the pack itself.
 
+import { Icon } from "./parts/Icon";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -468,10 +469,9 @@ function resizeFrom(e: React.PointerEvent) {
 
 function SearchGlyph({ color }: { color: string }) {
   return (
-    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0">
-      <circle cx="8.5" cy="8.5" r="5.5" />
-      <path d="m13 13 4.5 4.5" />
-    </svg>
+    <span className="shrink-0" style={{ color }}>
+      <Icon name="search" size={15} />
+    </span>
   );
 }
 
@@ -916,7 +916,7 @@ function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { inf
       style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}`, opacity: info.built ? 1 : 0.6 }}
     >
       <div className="flex min-w-0 items-center gap-[10px]">
-        <PageTile id={icon} color={info.id === "launcher" ? "#5E5CE6" : PAGE_COLORS[icon] ?? "#8E8E93"} size={28} />
+        <PageTile id={info.id} color={info.id === "launcher" ? "#5E5CE6" : PAGE_COLORS[icon] ?? "#8E8E93"} size={28} />
         <div className="min-w-0 flex-1 truncate font-semibold">{info.name}</div>
         {info.built ? <Toggle value={on} onChange={onToggle} label={`${info.name} module`} /> : <span className="shrink-0 text-[11px]" style={{ color: t.secondary }}>Later</span>}
       </div>

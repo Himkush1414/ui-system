@@ -177,12 +177,12 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "audio_state":
         return { available: true, level: 0.6, muted: false, device: "Speakers" };
       case "net_state":
-        return { wifiPresent: true, wifiOn: true, wifiConnected: true, ssid: "Demo Wi-Fi", signal: 4, bluetoothPresent: true, bluetoothOn: true, connectivity: "internet" };
+        return { wifiPresent: true, wifiOn: true, wifiConnected: true, ssid: "Demo Wi-Fi", signal: 92, bluetoothPresent: true, bluetoothOn: true, connectivity: "internet" };
       case "wifi_networks":
         return [
-          { ssid: "Demo Wi-Fi", signal: 4, secure: true, connected: true, saved: true },
-          { ssid: "Studio", signal: 3, secure: true, connected: false, saved: false },
-          { ssid: "Guest", signal: 2, secure: false, connected: false, saved: false },
+          { ssid: "Demo Wi-Fi", signal: 92, secure: true, connected: true, saved: true },
+          { ssid: "Studio", signal: 64, secure: true, connected: false, saved: false },
+          { ssid: "Guest", signal: 38, secure: false, connected: false, saved: false },
         ];
       case "brightness_get":
         return 70;

@@ -60,7 +60,7 @@ export function Empty({ icon, title, children, action }: { icon: IconName; title
   return (
     <div className="flex h-full flex-col items-center justify-center gap-[6px] px-[30px] text-center">
       <span className="mb-[2px] opacity-70">
-        <Icon name={icon} size={30} weight={1.5} />
+        <Icon name={icon} size={30} />
       </span>
       <span className="text-[14px] font-semibold">{title}</span>
       {children && <span className="max-w-[400px] text-[12px] leading-[1.45] opacity-75">{children}</span>}

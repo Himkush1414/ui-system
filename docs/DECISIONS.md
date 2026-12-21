@@ -241,6 +241,13 @@ bottom of each section.
   until asked for; the picture from before is saved first and put back by Off
   and before an uninstall. With Windows Spotlight on we change nothing, because
   no app can switch Spotlight on again.
+* **D-094 · One icon family: Fluent UI System Icons (MIT).** Seven sets were drawn
+  beside the reference (docs/ICONS.md). Fluent has the same shapes and weight, an
+  outline and a filled form of every icon, and is what Windows 11 looks like. It
+  replaces the 82 we had drawn; three of ours stay where it has none. The npm
+  package is pinned and only a build tool: the app contains the icons it uses and
+  Microsoft's notice. Remix Icon was refused: npm says Apache-2.0, its licence
+  file does not.
 
 ## Window animations
 
