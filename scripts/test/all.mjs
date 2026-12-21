@@ -1,5 +1,5 @@
 // `npm test` (from app/): every Node test in scripts/test (*.test.mjs) and the
-// docs-in-sync check, one line each. None of them touches Windows. The Rust
+// docs-in-sync and icon checks, one line each. None of them touches Windows. The Rust
 // side is `cargo test --workspace`; scripts\test\pure.ps1 runs both.
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -11,6 +11,7 @@ const runs = readdirSync(here)
   .sort()
   .map((f) => [f, [here + f]]);
 runs.push(["docs", [fileURLToPath(new URL("../docs/features.mjs", import.meta.url)), "--check"]]);
+runs.push(["icons", [fileURLToPath(new URL("../icons/build.mjs", import.meta.url)), "--check"]]);
 
 let failed = [];
 for (const [name, args] of runs) {

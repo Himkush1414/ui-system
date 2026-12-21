@@ -20,6 +20,17 @@ preparation, 12 the real taskbar test (ask first).
   behind a consent screen (D-083), Settings page with a preview. Live test:
   `scripts/test/notch-live.ps1` (both styles), taskbar untouched.
 
+* NOW: notch round 2 (the owner's list of 21 Dec), before item 5:
+  0 study the recording again, coverage table in NOTCH_SPEC.md; 1 sizes per style
+  and state; 2 date and time; 3 eyes; 4 at least 12 tiles, own icon set,
+  ICONS.md; 5 clipboard; 6 song line; 7 notification sequence; 8 backgrounds and
+  colours; 9 pixel-perfect shape; 10 quality. Then item 5 and the rest.
+* 5 designed, not started: `themes/dock-styles/<id>.json` (mac, minimal, glass,
+  compact), read by themes.rs; `dock.style` picks one; each style keeps its own
+  options in `overrides.dockStyles.<id>` (mac: `overrides.dock`); shared by all:
+  appScale, showTrash, showUiSystem. New options: labels, indicator dot or dash,
+  tile behind the front app, start, search, battery and time in the dock.
+
 ## Stopped 2026-12-20
 
 State at the stop: UI Off (marker "off"), no UI or test process running,

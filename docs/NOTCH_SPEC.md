@@ -133,7 +133,40 @@ is there only while something has a media session.
 * The reduced motion, contrast and transparency settings are followed.
 * It works with the Windows taskbar untouched and without administrator rights.
 
-## 4. Other sources
+## 4. Coverage: everything in the recording
+
+The recording was studied again on 2026-12-21: all 3993 frames as sheets, and
+every one of its 134 still moments one by one. Each thing it shows, and where
+ours stands. *Improved* means it is there and does more.
+
+| In the recording | Ours |
+|---|---|
+| **Shape**: hanging from the edge with hollow shoulders | partial: a seam can show at some scalings; both styles, own sizes to come |
+| **Closed**: bold time, dimmed date (`6:44 PM  Mon 7 Dec`) | partial: the time only |
+| **Opening and closing springs** | done (measured, tested) |
+| **Row of 14 tabs**, dim, the active one white with a dot | partial: 5 tabs |
+| Music: art, app badge, title, artist in the art's colour | partial: no colour from the art |
+| Music: previous, pause, next, volume | partial: no volume |
+| Music: wavy line, taper before a pill handle, flat when paused | partial: jumps once a second |
+| Music: two lyric lines | not planned: needs an online lyrics service that learns every song played |
+| Search: field, recent files, clear | to do |
+| AI: grid of web services | to do as own links in Quick launch, no brands of others |
+| Calendar: day, week number, month grid, dots, reminders in plain words | partial: month grid |
+| Notes: list, editor, saved sign, delete | to do |
+| Widgets: weather, drives, timer presets | partial: timers |
+| Wallpapers: online picture categories, daily | not planned: changes a Windows setting of yours and fetches pictures |
+| Tools: screenshot area or screen, converter | partial: screenshot |
+| File shelf: drop, drag all, copy or move | to do |
+| Task manager: graphs, app list, end task | to do, without ending tasks |
+| Screen time | to do |
+| Clipboard: cards, filters, search, pause, pin, delete | to do |
+| Notifications: list by app, clear, mute | partial: list and clear |
+| Quick controls: volume, brightness, battery, Wi-Fi, Bluetooth | done |
+| Quick controls: airplane, energy saver, captions, accessibility | opens the Windows page: no public way to switch them |
+| Notification banner sequence | partial: a message, without the icon steps |
+| Setup window: switches, accent colour, live choice | done in Settings |
+
+## 5. Other sources
 
 * Apple's Live Activities guidance: the open view is an enlarged version of the
   closed one, so nothing jumps; closed contents fit a 28 pt circle.
