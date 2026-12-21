@@ -10,7 +10,7 @@ export { search, type Hit };
 /** Page ids and their names, as the Settings sidebar shows them. */
 export const PAGE_NAMES: Record<string, string> = {
   home: "Home", general: "General", packs: "UI Packs", dock: "Dock", topbar: "Top Bar", notch: "Notch", topright: "Top Right",
-  corners: "Hot Corners", appearance: "Appearance", motion: "Animations", about: "About",
+  corners: "Hot Corners", appearance: "Appearance", wallpaper: "Live Wallpaper", motion: "Animations", about: "About",
 };
 
 let INDEX: Hit[] | undefined;

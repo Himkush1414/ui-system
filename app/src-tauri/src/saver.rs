@@ -80,9 +80,11 @@ pub fn open(app: &AppHandle, require_password: bool) {
     }
     let run = RUN.fetch_add(1, Ordering::SeqCst) + 1;
     let mut first = true;
+    let mut ours = Vec::new();
     for m in shell::wanted_monitors(app) {
         let Some(w) = window_for(app, &m) else { continue };
         if let Some(h) = shell::hwnd(&w) {
+            ours.push((m.index, h.0 as isize));
             unsafe {
                 let _ = SetWindowPos(h, Some(HWND_TOPMOST), m.x, m.y, m.width, m.height, SWP_SHOWWINDOW | if first { SET_WINDOW_POS_FLAGS(0) } else { SWP_NOACTIVATE });
                 if first {
@@ -93,6 +95,8 @@ pub fn open(app: &AppHandle, require_password: bool) {
         first = false;
         let _ = w.emit_to(tauri::EventTarget::webview_window(w.label()), "saver-open", ());
     }
+    // Its own background under the clock, if the live wallpaper is to be there.
+    crate::wallpaper::saver(ours);
     uis_restore::log::line("app", &format!("screen saver: on (require password: {require_password})"));
     let app = app.clone();
     std::thread::spawn(move || {
@@ -137,6 +141,7 @@ pub fn close(app: &AppHandle, lock: bool) {
     } else {
         uis_restore::log::line("app", "screen saver: off");
     }
+    crate::wallpaper::saver(vec![]);
     for (label, w) in app.webview_windows() {
         if label.starts_with("saver-") {
             let _ = w.emit_to(tauri::EventTarget::webview_window(&label), "saver-close", ());
@@ -158,4 +163,5 @@ pub fn saver_active() -> bool {
 /// UI System turned off while it shows: just take it away (no lock).
 pub fn forget() {
     ON.store(false, Ordering::SeqCst);
+    crate::wallpaper::saver(vec![]);
 }

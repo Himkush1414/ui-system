@@ -20,6 +20,7 @@ Windows' limits, our own safety rules, or things that need another PC. Checked
 | Wanted | Why not | Instead |
 |---|---|---|
 | Song lyrics | A service would learn every song you play | The rest of the music page |
+| Moving pictures on the lock screen | Windows shows one still there and gives apps no window | One still of the live wallpaper, if asked for; the picture from before comes back |
 | Online wallpaper gallery | Network, licences of pictures, changes your setting | Our own moving backgrounds, your own videos |
 | Ending other apps from the notch | Can lose unsaved work | Task Manager in one click |
 | Copying the look of another product's icons | Not ours to use | Our own set, drawn on one grid |

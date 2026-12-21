@@ -9,10 +9,10 @@ import type { HotCorner, StatusItem } from "./settings";
 
 export type ModuleId =
   | "dock" | "topBar" | "clock" | "controlCentre" | "hotCorners" | "desktopStrip" | "windowOverview"
-  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch";
+  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
 
 /** New modules start Off (a module saved before it existed stays off too). */
-export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "quickNotes", "systemMonitor", "notch"];
+export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "quickNotes", "systemMonitor", "notch", "wallpaper"];
 
 export type Category = "Dock" | "Time and Clock" | "Top Bar" | "Panels" | "Hot Corners and Gestures" | "Windows and Desktops" | "Look and Glass" | "Extras";
 
@@ -52,6 +52,7 @@ export const MODULES: ModuleInfo[] = [
   { id: "launcher", name: "Search launcher", category: "Extras", summary: "A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey.", taskbar: "never", built: true, page: "launcher", options: ["Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while this module is on), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space", "Finds apps from Start, this app's own settings, Windows Settings pages, and works out sums", "Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer"] },
   { id: "quickNotes", name: "Quick notes", category: "Panels", summary: "A plain-text note in the right-edge panel, saved as you type, kept only on this PC.", taskbar: "never", built: true, needs: ["rightPanel"], page: "topbar", options: ["Saved to this app's own folder as you type; never sent anywhere; the uninstaller keeps it"] },
   { id: "systemMonitor", name: "System monitor", category: "Top Bar", summary: "Processor and memory use in the top bar; click for Task Manager.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Show processor and memory, or one of them", "Read every 2 s, only while it is on"] },
+  { id: "wallpaper", name: "Live wallpaper", category: "Look and Glass", summary: "A moving background behind your desktop icons: five of our own, or your own video.", taskbar: "never", built: true, page: "wallpaper", options: ["Five moving backgrounds of our own, in your colours", "Your own videos: a copy is kept, the original is only read", "On the desktop, in the screen saver, or a still picture on the lock screen", "Rests while windows cover it, on battery and while the screen is off", "Smoothness, detail and speed; all displays or the main one"] },
   { id: "customIcons", name: "Custom icons", category: "Look and Glass", summary: "Your own picture for any app in the dock (never changes the app). Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
   { id: "customCursor", name: "Custom cursor", category: "Look and Glass", summary: "An optional cursor that Off restores. Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
 ];

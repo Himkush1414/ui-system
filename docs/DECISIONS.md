@@ -223,6 +223,24 @@ bottom of each section.
 * **D-089 · Every edge on a whole physical pixel, and 2 px above the screen.**
   Sizes are snapped at every scaling, the centre too, so nothing shimmers; the
   attached outline begins above the screen's edge, so no seam can show.
+* **D-090 · The live wallpaper is a window, not a setting.** Ours is a child of
+  the desktop's own window, right below the icons (Windows 11 24H2 and later
+  build the desktop in layers, so it fits between them). Windows removes it with
+  our process, however that ends, and the person's wallpaper is there again: it
+  was never changed. On an older arrangement we say so instead of trying tricks.
+* **D-091 · The desktop never waits for us.** A child shares its parent's input
+  queue, so our window's thread only answers messages. Drawing has a thread of
+  its own, which sleeps while nothing moves; videos are played by Windows' media
+  engine straight into the picture, on the graphics chip.
+* **D-092 · Scenes are drawn at about half the pixels, 30 times a second.** They
+  are soft and slow: more cannot be seen, and it costs a quarter. Both can be
+  raised. Our own shaders, compiled ahead of time; nothing is downloaded and no
+  video of anyone else's is shipped.
+* **D-093 · Videos are copies, and the lock screen is a loan.** A video is copied
+  into our folder, the original only read. The still on the lock screen is off
+  until asked for; the picture from before is saved first and put back by Off
+  and before an uninstall. With Windows Spotlight on we change nothing, because
+  no app can switch Spotlight on again.
 
 ## Window animations
 

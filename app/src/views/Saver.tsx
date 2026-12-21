@@ -8,6 +8,8 @@ import { useLive } from "../lib/settings";
 
 export default function Saver() {
   const live = useLive();
+  // The live wallpaper plays in a window right below this one.
+  const moving = !!live?.settings.active.wallpaper && live.settings.wallpaper.saver;
   const [on, setOn] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [wall, setWall] = useState<{ image: string | null; color: string | null } | null>(null);
@@ -44,8 +46,8 @@ export default function Saver() {
   const speed = live?.settings.animations.reduceMotion ? 4 : live?.settings.animations.speed ?? 1;
 
   return (
-    <div className="fixed inset-0 select-none overflow-hidden" style={{ cursor: "none", background: wall?.color ?? "#000", opacity: on ? 1 : 0, transition: `opacity ${Math.round(450 / speed)}ms ease` }}>
-      {wall?.image && <img src={wall.image} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
+    <div className="fixed inset-0 select-none overflow-hidden" style={{ cursor: "none", background: moving ? "transparent" : wall?.color ?? "#000", opacity: on ? 1 : 0, transition: `opacity ${Math.round(450 / speed)}ms ease` }}>
+      {!moving && wall?.image && <img src={wall.image} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
       {/* A soft shade at the top so white text reads on any picture. */}
       <div className="absolute inset-x-0 top-0 h-[55%]" style={{ background: "linear-gradient(rgba(0,0,0,.32), rgba(0,0,0,0))" }} />
       <div className="absolute inset-x-0 flex flex-col items-center text-white" style={{ top: "9vh", textShadow: "0 1px 12px rgba(0,0,0,.25)" }}>

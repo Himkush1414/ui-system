@@ -27,6 +27,7 @@ exactly as it was.
 | Search launcher | Extras | Off by default | Never |
 | Quick notes | Panels | Built | Never |
 | System monitor | Top Bar | Built | Never |
+| Live wallpaper | Look and Glass | Off by default | Never |
 | Custom icons | Look and Glass | Coming later | Never |
 | Custom cursor | Look and Glass | Coming later | Never |
 
@@ -222,6 +223,20 @@ Rest at the top centre: your desktops with their wallpapers drop down.
   * Wait at the top centre before it drops down
 
 ## Look and Glass
+
+### Live wallpaper
+
+A moving background behind your desktop icons: five of our own, or your own video.
+
+* **Status:** Off by default.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Background):** Aurora, Silk, Dunes, Drift, Mist.
+* **Options:**
+  * Five moving backgrounds of our own, in your colours
+  * Your own videos: a copy is kept, the original is only read
+  * On the desktop, in the screen saver, or a still picture on the lock screen
+  * Rests while windows cover it, on battery and while the screen is off
+  * Smoothness, detail and speed; all displays or the main one
 
 ### Custom icons
 

@@ -166,6 +166,9 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
             later_on_main(a, crate::modules::apply);
         });
     }
+    if patch["overrides"].get("wallpaper").is_some() || patch["overrides"].get("appearance").is_some() {
+        crate::wallpaper::refresh();
+    }
     // Recording switched off: what it recorded goes too (PRIVACY.md).
     if patch["overrides"]["notch"]["clipboard"]["on"] == false {
         crate::clip::forget();

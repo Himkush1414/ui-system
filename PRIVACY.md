@@ -28,6 +28,7 @@ location is never read. Links you add yourself open in your own browser.
 | Screen time | Yes | Names of apps and minutes, for seven days. No window titles, no web addresses |
 | Files on the shelf | – | Only where the file is. The file itself is never copied or moved |
 | Logs | – | What the app did and any error, without your name, files or texts. Small, and replaced by newer ones |
+| Live wallpaper | Yes | A copy of each video you add (the original is only read), until you press Remove or uninstall. If you ask for a still on the lock screen, also a copy of the picture that was there, so it can come back |
 
 What password managers mark as private is never recorded by the clipboard
 history. Copies stay out of the logs.

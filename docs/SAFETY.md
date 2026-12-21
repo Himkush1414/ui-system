@@ -31,6 +31,11 @@ combinations x the taskbar option, against a mock of Windows),
 `scripts/test/notch-live.ps1` checks the notch alone: clicks beside its shape and
 on its shadow reach the window below, it never takes the focus, and Off leaves
 no window, shadow or watched edge.
+`scripts/test/wallpaper-live.ps1` checks the live wallpaper behind the open
+windows: below the icons, clicks pass, Windows' wallpaper setting the same byte
+for byte, nothing left after Off or a sudden end. It only ever takes pictures of
+our own window.
+
 `scripts/test/clipboard.ps1` runs the clipboard history on a clipboard of the
 test's own (a separate window station), never the person's.
 `scripts/test/notch-drop.ps1` drags out of the notch: nothing is pressed or let

@@ -27,7 +27,13 @@ preparation, 12 the real taskbar test (ask first).
   4. Tests: `notch.test.mjs`, `notch-pages.test.mjs`, `clipboard.ps1` (its own
   clipboard), `notch-drop.ps1`, `notch-live.ps1`. Pictures without touching the
   screen: `scripts/readme/web-shots.mjs`.
-* NEXT: the commercial direction of 21 Dec, in its order: 1 completion audit
+* Commercial direction, DONE: 1 audit (#164); 2 Store flavour and package (#165,
+  #166; left: screenshots, a build on a clean PC); 3 live wallpaper: five own
+  scenes, own videos, screen saver, lock screen still, resting (D-090 to D-093),
+  tests `wallpaper.ps1`, `wallpaper-live.ps1`. Owed for the owner's PC: several
+  screens, sleep, Explorer restart, and the lock screen still (this PC has
+  Windows Spotlight on, so the app rightly refuses). NEXT: 4 icons and vectors.
+* The commercial direction of 21 Dec, in its order: 1 completion audit
   (COMPLETION.md, IMPOSSIBLES.md), 2 Microsoft Store readiness, 3 live wallpaper,
   4 icons and vectors, 5 notch against the recording once more, 6 polish, 7
   licence audit, 8 the one question about the real taskbar test. The audit takes

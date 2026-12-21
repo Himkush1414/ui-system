@@ -23,7 +23,7 @@ a hidden taskbar: those tests wait for the owner (they are marked *real test*).
 | Desktop strip, grab, overview | 32 | 11 | 7 | 10 | 8 | **68 %** | *Real test* on a PC in use |
 | Screen saver | 28 | 12 | 9 | 10 | 8 | **67 %** | Video and moving backgrounds |
 | System monitor | 32 | 14 | 8 | 10 | 8 | **72 %** | *Real test* |
-| Live wallpaper | 0 | 0 | 0 | 0 | 0 | **0 %** | All of it |
+| Live wallpaper | 36 | 14 | 14 | 13 | 9 | **86 %** | On the owner's PC: several screens, sleep, a real Explorer restart, the lock screen still, the screen saver with it |
 | Keyboard shortcuts page | 0 | 0 | 0 | 0 | 1 | **1 %** | All of it |
 | Voice control | 0 | 0 | 0 | 0 | 2 | **2 %** | All of it |
 | Custom icons, custom cursor | 0 | 0 | 0 | 0 | 2 | **2 %** | All of it, last by the owner's wish |

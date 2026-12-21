@@ -21,6 +21,7 @@ pub mod kept;
 pub mod picture;
 pub mod screentime;
 pub mod seal;
+pub mod wallpaper;
 pub mod weather;
 pub mod timers;
 pub mod grab;
@@ -103,6 +104,10 @@ pub fn run() {
     }
     // Start menu and desktop shortcuts for this program (only where no file of
     // that name exists); prints what it did. Nothing else starts.
+    // Before an uninstall: the lock screen picture from before comes back.
+    if std::env::args().any(|a| a == "--restore-lock-screen") {
+        std::process::exit(if wallpaper::lock::restore().is_ok() { 0 } else { 1 });
+    }
     if std::env::args().any(|a| a == "--add-shortcuts") {
         for p in [shortcuts::Place::StartMenu, shortcuts::Place::Desktop] {
             println!("{p:?}: {:?}", shortcuts::create(p));
@@ -295,6 +300,11 @@ pub fn run() {
                 clip::dev_items(args.get(i + 1).map(String::as_str).unwrap_or_default());
                 return;
             }
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-wall-video") {
+                wallpaper::dev_video(args.get(i + 1).map(String::as_str).unwrap_or_default());
+                return;
+            }
             // Debug builds only: log what the modules have made exist (windows,
             // hooks, watchers, the taskbar change) as one JSON line in app.log.
             #[cfg(debug_assertions)]
@@ -312,6 +322,7 @@ pub fn run() {
                     "notices": format!("{:?}", notices::count()),
                     "timers": timers::timers_state().len(),
                     "launcherKey": launcher::launcher_state(),
+                    "wallpaper": wallpaper::dev_state(),
                     "plan": format!("{:?}", tauri::Manager::state::<config::Config>(app).plan()),
                 });
                 uis_restore::log::line("app", &format!("dev modules state {st}"));
@@ -447,6 +458,11 @@ pub fn run() {
             uiprofile::profile_export,
             launcher::launcher_apps,
             notes::notes_read,
+            wallpaper::wallpaper_state,
+            wallpaper::wallpaper_preview,
+            wallpaper::wallpaper_add,
+            wallpaper::wallpaper_cancel,
+            wallpaper::wallpaper_remove,
             updates::update_check,
             updates::update_state,
             updates::update_open_release,
@@ -556,6 +572,13 @@ pub fn run() {
             // Shortcuts of ours under an earlier name get the current one.
             if uis_restore::paths::package_family().is_none() {
                 std::thread::spawn(shortcuts::rename_legacy);
+            } else {
+                // The Store's copy keeps its files in its package's folder:
+                // pictures may be shown from there, and from no other package.
+                let scope = tauri::Manager::asset_protocol_scope(app.handle());
+                for d in [uis_restore::paths::local_dir(), uis_restore::paths::config_dir()] {
+                    let _ = scope.allow_directory(d, true);
+                }
             }
             // A picture that was dragged out before the app ended unexpectedly.
             std::thread::spawn(drag::tidy);

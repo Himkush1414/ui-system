@@ -15,7 +15,7 @@ const MAX_BYTES: usize = 1 << 20;
 /// Settings that stay on this PC (never exported, kept on import): paths, apps
 /// and places, and every choice to record or to ask the network. Someone
 /// else's profile can never switch those on.
-const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale"), ("notch", "clipboard"), ("notch", "weather"), ("notch", "screentime")];
+const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale"), ("notch", "clipboard"), ("notch", "weather"), ("notch", "screentime"), ("wallpaper", "source")];
 
 /// The profile for a config.
 pub fn to_profile(cfg: &Value) -> Value {
@@ -84,7 +84,7 @@ pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
 // ------------------------------------------------------------ Windows dialogs
 
 #[cfg(windows)]
-fn pick(owner: isize, save: bool) -> Result<Option<std::path::PathBuf>, String> {
+fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>) -> Result<Option<std::path::PathBuf>, String> {
     use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
@@ -99,11 +99,14 @@ fn pick(owner: isize, save: bool) -> Result<Option<std::path::PathBuf>, String> 
         } else {
             CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).and_then(|d| d.cast()).map_err(|e| e.to_string())?
         };
-        let kind: Vec<u16> = format!("{APP_NAME} profile (*.json)\0").encode_utf16().collect();
-        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(kind.as_ptr()), pszSpec: w!("*.json") }];
+        let kind: Vec<u16> = only.map_or(format!("{APP_NAME} profile (*.json)\0"), |(_, k, _)| format!("{k}\0")).encode_utf16().collect();
+        let spec: Vec<u16> = only.map_or("*.json\0".into(), |(_, _, s)| format!("{s}\0")).encode_utf16().collect();
+        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(kind.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }];
         let _ = d.SetFileTypes(&filters);
-        let _ = d.SetDefaultExtension(w!("json"));
-        if save {
+        if let Some((title, _, _)) = only {
+            let _ = d.SetTitle(&HSTRING::from(title));
+        } else if save {
+            let _ = d.SetDefaultExtension(w!("json"));
             let _ = d.SetTitle(&HSTRING::from(format!("Export {APP_NAME} profile")));
             let _ = d.SetFileName(&HSTRING::from(format!("{APP_NAME} profile.json")));
         } else {
@@ -127,10 +130,20 @@ fn pick(owner: isize, save: bool) -> Result<Option<std::path::PathBuf>, String> 
 /// Run the dialog on a thread of its own (COM, its own message loop), owned
 /// by the Settings window.
 async fn ask(app: &AppHandle, save: bool) -> Result<Option<std::path::PathBuf>, String> {
+    dialog(app, move |owner| pick(owner, save, None)).await
+}
+
+/// Windows' Open dialog for other parts of the app.
+pub async fn pick_file(app: &AppHandle, title: &str, kind: &str, spec: &str) -> Result<Option<std::path::PathBuf>, String> {
+    let (title, kind, spec) = (title.to_string(), kind.to_string(), spec.to_string());
+    dialog(app, move |owner| pick(owner, false, Some((&title, &kind, &spec)))).await
+}
+
+async fn dialog(app: &AppHandle, pick: impl FnOnce(isize) -> Result<Option<std::path::PathBuf>, String> + Send + 'static) -> Result<Option<std::path::PathBuf>, String> {
     let owner = app.get_webview_window("settings").and_then(|w| crate::shell::hwnd(&w)).map(|h| h.0 as isize).unwrap_or(0);
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = tx.send(pick(owner, save));
+        let _ = tx.send(pick(owner));
     });
     tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|_| Err("the file dialog closed unexpectedly".into())))
         .await
@@ -237,7 +250,7 @@ mod tests {
         let p = to_profile(&cfg());
         let text = p.to_string();
         assert_eq!(p["kind"], json!(KIND));
-        assert!(!text.contains("someone") && !text.contains("editor.exe") && !text.contains("wallpaper") && !text.contains("Smalltown") && !text.contains("clipboard"), "{text}");
+        assert!(!text.contains("someone") && !text.contains("editor.exe") && !text.contains("a.jpg") && !text.contains("Smalltown") && !text.contains("clipboard"), "{text}");
         assert!(p.get("pinned").is_none() && p.get("general").is_none());
         assert_eq!(p["overrides"]["dock"]["position"], json!("left"));
     }

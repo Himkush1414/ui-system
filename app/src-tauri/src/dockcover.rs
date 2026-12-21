@@ -147,13 +147,18 @@ fn intersects(a: &RECT, b: &RECT) -> bool {
 
 fn compute() {
     let mut changes: Vec<(String, bool)> = Vec::new();
+    let wallpaper = crate::wallpaper::is_on();
+    let none = AREAS.lock().unwrap().as_ref().is_none_or(|m| m.is_empty());
+    if none && !wallpaper {
+        return;
+    }
+    let wins = covering_windows();
+    if wallpaper {
+        crate::wallpaper::windows_changed(&wins);
+    }
     {
         let mut a = AREAS.lock().unwrap();
         let Some(map) = a.as_mut() else { return };
-        if map.is_empty() {
-            return;
-        }
-        let wins = covering_windows();
         for (label, (area, last, again)) in map.iter_mut() {
             let covered = !IGNORE.load(Ordering::SeqCst) && wins.iter().any(|w| intersects(w, area));
             if *last != Some(covered) || *again {

@@ -7,11 +7,12 @@
 // or resetting never loses the pack itself.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { probe } from "../lib/frameProbe";
 import { STORE } from "../lib/flavour";
-import { ipc, on, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState } from "../lib/ipc";
+import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PageTile } from "./parts/settingsIcons";
@@ -26,7 +27,7 @@ import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
 import { APP_NAME, logoFor } from "../lib/brand";
 
-type Page = "home" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "motion" | "about";
+type Page = "home" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "wallpaper" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: "#0A84FF" },
@@ -38,6 +39,7 @@ const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "topright", label: "Top Right", color: "#5E5CE6" },
   { id: "corners", label: "Hot Corners", color: "#FF6B3D" },
   { id: "appearance", label: "Appearance", color: "#FF9F0A" },
+  { id: "wallpaper", label: "Live Wallpaper", color: "#32ADE6" },
   { id: "motion", label: "Animations", color: "#FF375F" },
   { id: "about", label: "About", color: "#64D2FF" },
 ];
@@ -58,6 +60,7 @@ const KEYWORDS: Record<Page, string> = {
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
   corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
+  wallpaper: "live wallpaper video background moving animated aurora silk dunes drift mist lock screen screensaver desktop picture battery pause",
   motion: "animations speed motion reduce",
   about: "version uninstall about logo",
 };
@@ -416,6 +419,7 @@ export default function Settings() {
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
             {page === "corners" && <CornersPage s={live.settings} t={t} />}
+            {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
           </div>
@@ -2000,6 +2004,278 @@ function MotionPage({ s, t }: { s: S; t: Theme }) {
         </Row>
         <Row label="Reduce motion" hint="Fades instead of movement; no magnification or bounce." t={t}>
           <Toggle value={m.reduceMotion} onChange={(v) => set("reduceMotion", v)} />
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+const SCENES: [string, string][] = [["aurora", "Aurora"], ["silk", "Silk"], ["waves", "Dunes"], ["drift", "Drift"], ["mist", "Mist"]];
+
+const length = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+/** One background to choose: its still, its name, a ring while it is the one. */
+function WallTile({ name, hint, still, on, onPick, onRemove, t }: { name: string; hint?: string; still: string | null; on: boolean; onPick: () => void; onRemove?: () => void; t: Theme }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const timer = window.setTimeout(() => setSure(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [sure]);
+  return (
+    <div className="min-w-0">
+      <button type="button" aria-pressed={on} onClick={onPick} aria-label={name} className="block w-full rounded-[11px] p-[3px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ boxShadow: on ? "0 0 0 2px var(--uis-accent)" : undefined }}>
+        <span className="block aspect-video overflow-hidden rounded-[9px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+          {still && <img src={still} alt="" draggable={false} className="block size-full object-cover" />}
+        </span>
+      </button>
+      <div className="flex min-h-[24px] items-center gap-[6px] px-[5px] pt-[3px]">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12px] font-medium">{name}</span>
+          {hint && (
+            <span className="block truncate text-[11px]" style={{ color: t.secondary }}>
+              {hint}
+            </span>
+          )}
+        </span>
+        {onRemove && (
+          <button type="button" onClick={() => (sure ? onRemove() : setSure(true))} className="h-[22px] shrink-0 rounded-[6px] px-[8px] text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.button }}>
+            {sure ? "Remove?" : "Remove"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
+  const w = live.settings.wallpaper;
+  const on = isOn(live.config.modules, "wallpaper");
+  const set = (patch: Partial<S["wallpaper"]>) => void ipc.setConfig({ overrides: { wallpaper: patch } });
+  const [st, setSt] = useState<WallpaperState | null>(null);
+  const [stills, setStills] = useState<Record<string, string>>({});
+  const [adding, setAdding] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const video = w.source.startsWith("video:");
+  // A video just added: ask what it is for before anything shows it.
+  const [fresh, setFresh] = useState<{ v: WallVideo; desktop: boolean; saver: boolean; lock: boolean } | null>(null);
+  const saverReady = isActive(live.config.modules, "screensaver");
+
+  const load = () => void ipc.wallpaperState().then(setSt).catch(() => {});
+  useEffect(() => {
+    load();
+    const offs = [onEvent("wallpaper-changed", load), onEvent<number>("wallpaper-progress", (p) => setAdding((a) => (a === null ? a : p)))];
+    return () => offs.forEach((o) => void o.then((f) => f()));
+  }, []);
+  // Drawn by the same code as the real thing, in the colours chosen.
+  const colours = w.colors.join();
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      for (const [id] of SCENES) {
+        const url = await ipc.wallpaperPreview(id, id === w.source ? w.colors : [], !dark).catch(() => "");
+        if (!alive) return;
+        setStills((s) => ({ ...s, [id]: url }));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [w.source, colours, dark]);
+
+  const add = async (path: string | null) => {
+    if (adding !== null) return;
+    setError(null);
+    setAdding(0);
+    try {
+      const v = await ipc.wallpaperAdd(path, w.maxHeight, w.maxFps);
+      if (v) setFresh({ v, desktop: true, saver: false, lock: false });
+    } catch (e) {
+      if (e !== "Stopped.") setError(String(e));
+    } finally {
+      setAdding(null);
+      load();
+    }
+  };
+  const adder = useRef(add);
+  adder.current = add;
+  useEffect(() => {
+    if (DEMO) return;
+    const off = getCurrentWebview().onDragDropEvent((e) => {
+      const k = e.payload.type;
+      setOver(k === "enter" || k === "over");
+      if (k === "drop" && e.payload.paths[0]) void adder.current(e.payload.paths[0]);
+    });
+    return () => void off.then((f) => f()).catch(() => {});
+  }, []);
+
+  return (
+    <>
+      <Header title="Live Wallpaper" t={t}>
+        A moving background behind your desktop icons. The wallpaper you chose in Windows stays set and is there again the moment this is off.
+      </Header>
+      <Card t={t}>
+        <Row label="Use the live wallpaper" hint="Off by default. Your icons and clicks work as always." t={t}>
+          <Toggle value={on} onChange={(v) => void ipc.setConfig({ modules: { wallpaper: { enabled: v } } })} />
+        </Row>
+      </Card>
+      {(error || (on && st?.problem)) && (
+        <p role="alert" className="mt-[10px] rounded-[10px] px-[14px] py-[9px] text-[12px] leading-[1.45]" style={{ background: t.field }}>
+          {error ?? st?.problem}
+        </p>
+      )}
+      {fresh && (
+        <Card t={t}>
+          <Row label={`Use “${fresh.v.name}” for`} t={t}>
+            <span className="flex flex-wrap items-center justify-end gap-x-[14px] gap-y-[6px]">
+              {(
+                [
+                  ["desktop", "Desktop background", true],
+                  ["saver", "Screen saver", saverReady],
+                  ["lock", "Lock screen (a still)", true],
+                ] as const
+              ).map(([k, name, can]) => (
+                <label key={k} className="flex items-center gap-[6px] text-[12.5px]" style={{ opacity: can ? 1 : 0.5 }}>
+                  <input type="checkbox" disabled={!can} checked={fresh[k]} onChange={(e) => setFresh({ ...fresh, [k]: e.target.checked })} className="size-[14px] accent-[var(--uis-accent)]" />
+                  {name}
+                </label>
+              ))}
+              <LinkButton t={t} onClick={() => setFresh(null)}>
+                Not now
+              </LinkButton>
+              <Button
+                t={t}
+                disabled={!fresh.desktop && !fresh.saver && !fresh.lock}
+                onClick={() => {
+                  void ipc.setConfig({ modules: { wallpaper: { enabled: true } }, overrides: { wallpaper: { source: `video:${fresh.v.id}`, desktop: fresh.desktop, saver: fresh.saver, lock: fresh.lock } } });
+                  setFresh(null);
+                }}
+              >
+                Use it
+              </Button>
+            </span>
+          </Row>
+        </Card>
+      )}
+      <SectionTitle t={t}>Backgrounds</SectionTitle>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[8px]">
+        {SCENES.map(([id, name]) => (
+          <WallTile key={id} name={name} still={stills[id] || null} on={w.source === id} onPick={() => set({ source: id, colors: [] })} t={t} />
+        ))}
+      </div>
+      <SectionTitle t={t}>Your videos</SectionTitle>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[8px]">
+        {st?.videos.map((v) => (
+          <WallTile
+            key={v.id}
+            name={v.name}
+            hint={`${v.width} × ${v.height} · ${length(v.seconds)}${v.lighter ? " · lighter copy" : ""}`}
+            still={v.still ? fileUrl(v.still) : null}
+            on={w.source === `video:${v.id}`}
+            onPick={() => set({ source: `video:${v.id}` })}
+            onRemove={w.source === `video:${v.id}` ? undefined : () => void ipc.wallpaperRemove(v.id).catch((e) => setError(String(e))).then(load)}
+            t={t}
+          />
+        ))}
+        <div className="p-[3px]">
+          <button
+            type="button"
+            disabled={adding !== null}
+            onClick={() => void add(null)}
+            className="flex aspect-video w-full flex-col items-center justify-center gap-[4px] rounded-[9px] border-[1.5px] border-dashed px-[8px] text-center text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            style={{ borderColor: over ? "var(--uis-accent)" : t.divider, background: over ? t.button : "transparent", color: t.secondary }}
+          >
+            {adding === null ? (
+              <>
+                <span className="text-[13px]" style={{ color: t.text }}>
+                  Add a video
+                </span>
+                or drop one here
+              </>
+            ) : (
+              <>
+                <span role="status">{adding >= 1 ? "Almost there…" : `Preparing… ${Math.round(adding * 100)} %`}</span>
+                <span className="mt-[2px] block h-[4px] w-[80%] overflow-hidden rounded-full" style={{ background: t.field }}>
+                  <span className="block h-full rounded-full bg-[var(--uis-accent)]" style={{ width: `${adding * 100}%` }} />
+                </span>
+              </>
+            )}
+          </button>
+          {adding !== null && (
+            <div className="pt-[4px] text-center">
+              <LinkButton t={t} onClick={() => void ipc.wallpaperCancel()}>
+                Stop
+              </LinkButton>
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="mt-[6px] px-[4px] text-[11.5px] leading-[1.45]" style={{ color: t.secondary }}>
+        We keep a copy of our own. Your file is only read: never moved, changed or deleted.
+      </p>
+      <SectionTitle t={t}>Where it shows</SectionTitle>
+      <Card t={t}>
+        <Row label="Desktop background" t={t}>
+          <Toggle value={w.desktop} onChange={(v) => set({ desktop: v })} />
+        </Row>
+        <Row label="Screen saver" hint={saverReady ? "Behind the large clock, started from a hot corner." : "Needs the Screen saver and Hot Corners modules."} t={t} disabled={!saverReady}>
+          <Toggle value={w.saver} onChange={(v) => set({ saver: v })} />
+        </Row>
+        <Row label="Still picture on the lock screen" hint="Windows shows nothing that moves there, so it is one still. Your picture from before is saved first and comes back when this is off." t={t}>
+          <Toggle value={w.lock} onChange={(v) => set({ lock: v })} />
+        </Row>
+        <Row label="Displays" t={t}>
+          <Segmented t={t} value={w.show} options={[["all", "All"], ["primary", "Main"]]} onChange={(v) => set({ show: v })} />
+        </Row>
+      </Card>
+      {!video && (
+        <>
+          <SectionTitle t={t}>Colours and movement</SectionTitle>
+          <Card t={t}>
+            <Row label="Colours" hint={w.colors.length ? undefined : "The background's own."} t={t}>
+              <span className="flex items-center gap-[8px]">
+                {[0, 1, 2].map((i) => (
+                  <Colour key={i} label={`Colour ${i + 1}`} value={w.colors[i] ?? ""} own={st?.colours[w.source]?.[i]} onChange={(v) => set({ colors: [0, 1, 2].map((k) => (k === i ? v : w.colors[k] ?? "")) })} t={t} />
+                ))}
+                {w.colors.length > 0 && (
+                  <LinkButton t={t} onClick={() => set({ colors: [] })}>
+                    Its own
+                  </LinkButton>
+                )}
+              </span>
+            </Row>
+            <Row label="Movement" t={t}>
+              <Slider t={t} value={w.speed} min={0.2} max={2.5} step={0.1} ends={["Calm", "Lively"]} onChange={(v) => set({ speed: v })} />
+            </Row>
+            <Row label="Smoothness" hint="30 pictures a second look the same for these slow scenes and use half the power." t={t}>
+              <Segmented t={t} value={String(w.fps)} options={[["15", "15"], ["30", "30"], ["60", "60"]]} onChange={(v) => set({ fps: Number(v) })} />
+            </Row>
+            <Row label="Detail" t={t}>
+              <Segmented t={t} value={w.detail} options={[["light", "Light"], ["auto", "Automatic"], ["full", "Full"]]} onChange={(v) => set({ detail: v })} />
+            </Row>
+          </Card>
+        </>
+      )}
+      <SectionTitle t={t}>Video quality</SectionTitle>
+      <Card t={t}>
+        <Row label="Largest size" hint="Larger videos get a lighter copy when they are added." t={t}>
+          <Segmented t={t} value={String(w.maxHeight)} options={[["1080", "1080p"], ["1440", "1440p"], ["2160", "4K"], ["0", "As it is"]]} onChange={(v) => set({ maxHeight: Number(v) })} />
+        </Row>
+        <Row label="Pictures a second" t={t}>
+          <Segmented t={t} value={String(w.maxFps)} options={[["30", "30"], ["60", "60"], ["0", "As it is"]]} onChange={(v) => set({ maxFps: Number(v) })} />
+        </Row>
+        <Row label="Sound" hint="Silent unless you want to hear the video." t={t} disabled={!video}>
+          <Toggle value={w.sound} onChange={(v) => set({ sound: v })} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>When it rests</SectionTitle>
+      <Card t={t}>
+        <Row label="While windows cover it" hint="Also always while the screen is off or locked and with the energy saver. Resting costs nothing." t={t}>
+          <Toggle value={w.pauseCovered} onChange={(v) => set({ pauseCovered: v })} />
+        </Row>
+        <Row label="On battery" t={t}>
+          <Toggle value={w.pauseBattery} onChange={(v) => set({ pauseBattery: v })} />
         </Row>
       </Card>
     </>

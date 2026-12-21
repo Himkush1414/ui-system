@@ -107,6 +107,14 @@ export const GLYPHS: Record<string, ReactNode> = {
     </>
   ),
   // The search launcher: a lens with a spark.
+  // A picture with a play sign: hills under a sun, moving.
+  wallpaper: (
+    <>
+      <rect x="2.4" y="3.6" width="15.2" height="12.8" rx="2.8" opacity=".42" />
+      <circle cx="13.6" cy="7.3" r="1.7" />
+      <path d="M2.4 13.2c2.2-2.6 4-3.2 5.8-1.6 1.6 1.4 2.9 1.5 4.6.2 1.7-1.3 3.2-1.2 4.8.3v1.5a2.8 2.8 0 0 1-2.8 2.8H5.2a2.8 2.8 0 0 1-2.8-2.8Z" />
+    </>
+  ),
   launcher: (
     <>
       <path fillRule="evenodd" d="M8.6 2.8a5.8 5.8 0 1 1 0 11.6a5.8 5.8 0 0 1 0-11.6zm0 2.3a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z" />

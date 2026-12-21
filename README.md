@@ -89,6 +89,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 | **Search launcher** | A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey. | Never |
 | **Quick notes** | A plain-text note in the right-edge panel, saved as you type, kept only on this PC. | Never |
 | **System monitor** | Processor and memory use in the top bar; click for Task Manager. | Never |
+| **Live wallpaper** | A moving background behind your desktop icons: five of our own, or your own video. | Never |
 | **Custom icons** | Your own picture for any app in the dock (never changes the app). *(coming later)* | Never |
 | **Custom cursor** | An optional cursor that Off restores. *(coming later)* | Never |
 

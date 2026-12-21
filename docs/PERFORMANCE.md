@@ -45,6 +45,21 @@ it switches page every 0.4 s and scrolls smoothly:
 A "long frame" is a gap over 1.5 times the usual one, that is, a frame the
 display showed without a new picture. None were seen at 60 Hz.
 
+## Live wallpaper (21 Dec 2026)
+
+`scripts\test\wallpaper-live.ps1 -Measure 15`, debug build, one 1920 x 1080
+screen at 60 Hz, 28 threads. Processor use of the whole app, web views included:
+
+| | Of the whole processor | Of one core | Memory (private) |
+|---|---|---|---|
+| Aurora, 30 pictures a second | 0.07 % | 2.1 % | 109 MB |
+| Own video, 1080p at 60 | 0.26 % | 7.3 % | 242 MB |
+| Resting (windows cover the screen) | 0.004 % | 0.1 % | 111 MB |
+
+About 90 MB of the memory is Settings' and the web view's, there without the
+wallpaper too. The desktop's own window answered within the limit of 100 ms in
+40 of 40 tries while it played. Not measured: what the graphics chip uses.
+
 ## Not measured yet
 
 These are measured during the real taskbar test, which needs approval:

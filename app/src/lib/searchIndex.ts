@@ -16,6 +16,7 @@ const PAGE_FNS: Record<string, string> = {
   TopRightPage: "topright",
   CornersPage: "corners",
   AppearancePage: "appearance",
+  WallpaperPage: "wallpaper",
   MotionPage: "motion",
   AboutPage: "about",
   // Parts drawn inside a page.

@@ -131,6 +131,12 @@ export const ipc = {
   settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),
   /** Quick notes (one plain-text note) and the system monitor. */
   /** Update check: reads only GitHub releases; nothing is downloaded. */
+  wallpaperState: () => invoke<WallpaperState>("wallpaper_state"),
+  wallpaperPreview: (scene: string, colors: string[], light: boolean) => invoke<string>("wallpaper_preview", { scene, colors, light }),
+  /** Without a path, Windows' own dialog asks for a file. */
+  wallpaperAdd: (path: string | null, height: number, fps: number) => invoke<WallVideo | null>("wallpaper_add", { path, height, fps }),
+  wallpaperCancel: () => invoke("wallpaper_cancel"),
+  wallpaperRemove: (id: string) => invoke("wallpaper_remove", { id }),
   updateCheck: () => invoke<UpdateState>("update_check"),
   updateState: () => invoke<UpdateState>("update_state"),
   updateOpenRelease: () => invoke("update_open_release"),
@@ -241,4 +247,6 @@ export const fileUrl = (path: string) => (DEMO ? path : convertFileSrc(path));
 window.addEventListener("error", (e) => void ipc.log(`error: ${e.message} @ ${e.filename}:${e.lineno}`));
 window.addEventListener("unhandledrejection", (e) => void ipc.log(`rejection: ${String(e.reason)}`));
 
+export type WallVideo = { id: string; name: string; width: number; height: number; seconds: number; fps: number; bytes: number; lighter: boolean; still?: string | null };
+export type WallpaperState = { on: boolean; videos: WallVideo[]; problem: string | null; resting: boolean; lock: boolean; colours: Record<string, string[]>; kinds: string[] };
 export type UpdateState = { current: string; latest: string | null; newer: boolean; url: string | null; error: string | null; checkedAt: number };

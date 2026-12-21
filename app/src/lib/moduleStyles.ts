@@ -29,6 +29,17 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     ],
     current: (s) => s.notch.style,
   },
+  wallpaper: {
+    label: "Background",
+    options: [
+      { id: "aurora", name: "Aurora", patch: { wallpaper: { source: "aurora", colors: [] } } },
+      { id: "silk", name: "Silk", patch: { wallpaper: { source: "silk", colors: [] } } },
+      { id: "waves", name: "Dunes", patch: { wallpaper: { source: "waves", colors: [] } } },
+      { id: "drift", name: "Drift", patch: { wallpaper: { source: "drift", colors: [] } } },
+      { id: "mist", name: "Mist", patch: { wallpaper: { source: "mist", colors: [] } } },
+    ],
+    current: (s) => s.wallpaper.source,
+  },
   launcher: {
     label: "Hotkey",
     options: [

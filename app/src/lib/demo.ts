@@ -230,6 +230,12 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return { cpu: 6 + 5 * Math.random(), memory: 41, memory_used_gb: 6.5, memory_total_gb: 16 };
       case "notes_read":
         return "Ideas\n- Try the new dock\n- Plan the weekend";
+      case "wallpaper_state":
+        return { on: true, videos: [], problem: null, resting: false, lock: false, colours: { aurora: ["#29eba8", "#5470fa", "#c74de6"] }, kinds: ["mp4"] };
+      case "wallpaper_preview": {
+        const c = { aurora: ["#0d2b3a", "#38d6a0", "#7a4bd8"], silk: ["#2a1a6a", "#b03a72", "#a8683a"], waves: ["#1a1c4a", "#5a4a9a", "#d8786a"], drift: ["#1c3a5a", "#4a3a7a", "#6a4038"], mist: ["#5a45c8", "#2f86b0", "#b8508c"] }[String(args.scene)] ?? ["#333", "#555", "#777"];
+        return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" preserveAspectRatio="none"><linearGradient id="g" x2=".6" y2="1"><stop stop-color="${c[0]}"/><stop offset=".6" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient><path fill="url(#g)" d="M0 0h16v9H0z"/></svg>`)}`;
+      }
       case "launcher_apps":
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
       case "kept_read":

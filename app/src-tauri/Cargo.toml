@@ -30,6 +30,7 @@ uis-restore = { path = "../../crates/uis-restore" }
 png = "0.18.1"
 base64 = "0.23.1"
 windows-core = "0.101.0"
+windows-future = "0.101.0"
 
 [dependencies.windows]
 version = "0.101.0"
@@ -52,6 +53,11 @@ features = [
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_Graphics_Direct2D",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Direct3D_Fxc",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Direct2D_Common",
   "Win32_System_WinRT_Graphics_Direct2D",
   "Graphics",
@@ -83,11 +89,20 @@ features = [
   "Win32_UI_WindowsAndMessaging",
   "Foundation_Numerics",
   "Media_Control",
+  "Media_Core",
+  "Media_Editing",
+  "Media_MediaProperties",
+  "Media_Playback",
+  "Media_Transcoding",
+  "Storage",
+  "Storage_Search",
+  "Graphics_Imaging",
   "Storage_Streams",
   "ApplicationModel",
   "UI_Notifications",
   "UI_Notifications_Management",
   "System",
+  "System_UserProfile",
   "UI",
   "UI_Composition",
   "UI_Composition_Desktop",

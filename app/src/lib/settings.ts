@@ -153,6 +153,26 @@ export const DEFAULTS = {
     /** Screen time counts the app in front, on this PC only, when switched on. */
     screentime: { on: false },
   },
+  /** Live wallpaper (wallpaper/mod.rs reads the same keys and defaults). */
+  wallpaper: {
+    /** One of our scenes, or "video:<id>". */
+    source: "aurora",
+    /** Three colours; empty: the scene's own. */
+    colors: [] as string[],
+    speed: 1,
+    fps: 30,
+    detail: "auto" as "light" | "auto" | "full",
+    show: "all" as "all" | "primary",
+    desktop: true,
+    saver: false,
+    lock: false,
+    sound: false,
+    pauseCovered: true,
+    pauseBattery: true,
+    /** New videos larger or faster than this get a lighter copy (0: never). */
+    maxHeight: 1440,
+    maxFps: 60,
+  },
   animations: { style: "spring" as "spring" | "smooth" | "snappy", speed: 1, reduceMotion: false },
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },
   folders: { enabled: true, side: "right" as "right" | "left" },
@@ -196,7 +216,7 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   let s = merge(DEFAULTS, pick(DEFAULTS, pack?.theme ?? {}));
   // Recording, and asking the network, are the person's choice alone.
   const { clipboard, weather, screentime } = DEFAULTS.notch;
-  s = { ...s, notch: { ...s.notch, clipboard, weather, screentime } };
+  s = { ...s, notch: { ...s.notch, clipboard, weather, screentime }, wallpaper: DEFAULTS.wallpaper };
   s = merge(s, pick(DEFAULTS, config.overrides ?? {}));
   // A module that is off has its settings switched off here: every view follows.
   s = applyModules(s, config.modules);

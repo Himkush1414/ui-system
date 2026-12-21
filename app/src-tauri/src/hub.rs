@@ -107,8 +107,8 @@ unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
         // Battery percentage, power source and energy saver arrive as
         // PBT_POWERSETTINGCHANGE, so the battery item never polls.
         use windows::Win32::System::Power::RegisterPowerSettingNotification;
-        use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_POWER_SAVING_STATUS};
-        for g in [GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ACDC_POWER_SOURCE, GUID_POWER_SAVING_STATUS] {
+        use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_CONSOLE_DISPLAY_STATE, GUID_POWER_SAVING_STATUS};
+        for g in [GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ACDC_POWER_SOURCE, GUID_POWER_SAVING_STATUS, GUID_CONSOLE_DISPLAY_STATE] {
             let _ = RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(h.0), &g, DEVICE_NOTIFY_WINDOW_HANDLE);
         }
         crate::system::recycle::watch(h, WM_HUB_RECYCLE);
@@ -178,6 +178,15 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
             // Explorer restarted: the taskbar is new, so hide it again and
             // re-register our appbars with the new shell.
             log::line("app", "Explorer restarted (TaskbarCreated)");
+            // Our window went with the old desktop; the new one is still being built.
+            if crate::wallpaper::is_on() {
+                std::thread::spawn(|| {
+                    for _ in 0..3 {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        crate::wallpaper::refresh();
+                    }
+                });
+            }
             if KEEP_HIDDEN.load(Ordering::SeqCst) {
                 taskbar::hide_all();
                 taskbar::release_work_areas();
@@ -278,6 +287,14 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 if let Some((what, r, on)) = session_event(m, w.0) {
                     react(what, r, on);
                 }
+                if w.0 as u32 == PBT_POWERSETTINGCHANGE && l.0 != 0 {
+                    use windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE;
+                    let s = &*(l.0 as *const windows::Win32::System::Power::POWERBROADCAST_SETTING);
+                    if s.PowerSetting == GUID_CONSOLE_DISPLAY_STATE {
+                        SCREEN_OFF.store(s.Data[0] == 0, Ordering::SeqCst);
+                    }
+                }
+                crate::wallpaper::rest();
                 if let Some(app) = APP.get() {
                     let _ = app.emit("power-changed", crate::system::power::power_state());
                 }
@@ -341,6 +358,13 @@ pub fn session_event(m: u32, w: usize) -> Option<(&'static str, Reason, bool)> {
     }
 }
 
+static SCREEN_OFF: AtomicBool = AtomicBool::new(false);
+
+/// Windows switched the screen off (nobody sees anything).
+pub fn screen_off() -> bool {
+    SCREEN_OFF.load(Ordering::SeqCst)
+}
+
 /// Is the person away (locked, switched user, disconnected or asleep)? The
 /// hot corners do nothing then.
 pub fn away() -> bool {
@@ -358,6 +382,7 @@ fn react(what: &str, r: Reason, on: bool) {
     }
     let now_away = a.any();
     drop(a);
+    crate::wallpaper::rest();
     log::line("app", &format!("session: {what}{}", if now_away { " (away)" } else { " (back)" }));
     if on {
         crate::grab::cancel();
@@ -434,6 +459,7 @@ fn heartbeat() {
 }
 
 fn on_displays_changed() {
+    crate::wallpaper::refresh();
     log::line("app", "display configuration changed");
     post(WM_HUB_APPBARS, 0, 0);
     if let Some(app) = APP.get() {

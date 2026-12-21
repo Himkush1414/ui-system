@@ -17,15 +17,15 @@
 use serde_json::{json, Value};
 
 /// Every module, in the order Settings lists them.
-pub const ALL: [&str; 15] = [
+pub const ALL: [&str; 16] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "customIcons", "customCursor", "notch",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "customIcons", "customCursor", "notch", "wallpaper",
 ];
 
 /// Modules that are built (the others are listed as "coming later" and stay off).
-pub const BUILT: [&str; 13] = [
+pub const BUILT: [&str; 14] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "notch",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "notch", "wallpaper",
 ];
 
 /// The per-monitor host window (label `topbar-N`) carries the top bar and the
@@ -51,6 +51,8 @@ pub struct Plan {
     pub notch: bool,
     /// Other apps' notifications in the notch (only with the user's consent).
     pub notices: bool,
+    /// The live wallpaper, behind the desktop icons.
+    pub wallpaper: bool,
 }
 
 pub fn on(modules: &Value, id: &str) -> bool {
@@ -75,6 +77,7 @@ pub fn plan(cfg: &Value) -> Plan {
         launcher: on(m, "launcher"),
         notch: on(m, "notch"),
         notices: on(m, "notch") && cfg["general"]["readNotifications"].as_bool().unwrap_or(false),
+        wallpaper: on(m, "wallpaper"),
     }
 }
 
@@ -83,7 +86,7 @@ pub fn plan(cfg: &Value) -> Plan {
 pub fn defaults() -> Value {
     let mut m = serde_json::Map::new();
     for id in ALL {
-        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "notch");
+        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "notch" | "wallpaper");
         m.insert(id.to_string(), json!({ "enabled": enabled }));
     }
     m.insert("dock".into(), json!({ "enabled": true, "replaceTaskbar": false }));
@@ -148,6 +151,7 @@ pub trait Effects {
     fn launcher(&mut self, on: bool);
     fn notch(&mut self, on: bool);
     fn notices(&mut self, on: bool);
+    fn wallpaper(&mut self, on: bool);
 }
 
 /// Move from `old` to `new`. Safe order: whatever gives Windows back goes
@@ -182,6 +186,9 @@ pub fn reconcile(old: &Plan, new: &Plan, fx: &mut impl Effects) {
     }
     if !old.notices && new.notices {
         fx.notices(true);
+    }
+    if old.wallpaper != new.wallpaper {
+        fx.wallpaper(new.wallpaper);
     }
     if old.dock != new.dock {
         fx.dock_windows(new.dock);
@@ -270,6 +277,9 @@ impl Effects for Live<'_> {
     fn notices(&mut self, on: bool) {
         crate::notices::watch(on);
     }
+    fn wallpaper(&mut self, on: bool) {
+        if on { crate::wallpaper::set(true) } else { crate::wallpaper::stop() }
+    }
 }
 
 /// Bring UI System in line with the modules in config.json (start, a module
@@ -317,6 +327,7 @@ mod tests {
         launcher: bool,
         notch: bool,
         notices: bool,
+        wallpaper: bool,
         calls: Vec<String>,
     }
     impl Mock {
@@ -380,6 +391,10 @@ mod tests {
             self.notices = on;
             self.calls.push(format!("notices({on})"));
         }
+        fn wallpaper(&mut self, on: bool) {
+            self.wallpaper = on;
+            self.calls.push(format!("wallpaper({on})"));
+        }
     }
     impl Mock {
         /// What the views do once their windows exist (they install the
@@ -394,7 +409,7 @@ mod tests {
             self.saver = p.saver && self.saver;
         }
         fn nothing_left(&self) -> bool {
-            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.notch || self.notices)
+            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.notch || self.notices || self.wallpaper)
         }
     }
 
