@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 use windows::core::{w, HSTRING};
-use windows::Win32::Foundation::{HANDLE, HGLOBAL, HLOCAL, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB};
+use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, WPARAM};
+use crate::seal::protect;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
@@ -262,23 +262,6 @@ fn tell(s: &mut State) {
 
 fn file(name: &str) -> std::path::PathBuf {
     uis_restore::paths::config_dir().join("notch").join(name)
-}
-
-/// Seal (`on`) or open bytes for this Windows account.
-pub fn protect(bytes: &[u8], on: bool) -> Option<Vec<u8>> {
-    let input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 };
-    let mut out = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        if on {
-            CryptProtectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
-        } else {
-            CryptUnprotectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
-        }
-        .ok()?;
-        let v = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-        let _ = windows::Win32::Foundation::LocalFree(Some(HLOCAL(out.pbData as *mut _)));
-        Some(v)
-    }
 }
 
 fn read_sealed(name: &str) -> Vec<Item> {
@@ -607,6 +590,15 @@ pub fn stop() {
     let o = Options { on: false, ..lock().options.clone() };
     set(o);
     crate::drag::tidy();
+}
+
+/// The history was switched off in Settings: what it kept goes, the person's
+/// own snippets stay.
+pub fn forget() {
+    let mut s = lock();
+    s.history.items.retain(|i| i.own);
+    let _ = std::fs::remove_file(file("clipboard.bin"));
+    tell(&mut s);
 }
 
 /// Windows was locked: "Clear when I lock the PC".

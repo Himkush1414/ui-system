@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { probe } from "../lib/frameProbe";
+import { STORE } from "../lib/flavour";
 import { ipc, on, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
@@ -93,7 +94,7 @@ const STATUS_ITEMS: { id: StatusItem; label: string }[] = [
   { id: "clock", label: "Clock" },
 ];
 
-export const UNINSTALL_COMMAND = "irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex";
+export const UNINSTALL_COMMAND = STORE ? "" : "irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex";
 
 function useSafety(): SafetyState | null {
   const [s, setS] = useState<SafetyState | null>(null);
@@ -1113,8 +1114,23 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         </Row>
       </Card>
       <Profiles t={t} />
-      <Updates enabled={g.checkUpdates === true} onToggle={(v) => setGeneral("checkUpdates", v)} t={t} />
-      <Shortcuts t={t} />
+      {STORE ? (
+        <>
+          <SectionTitle t={t}>Updates</SectionTitle>
+          <Card t={t}>
+            <Row label="Kept up to date by the Microsoft Store" hint={`${APP_NAME} never downloads or installs anything itself.`} t={t}>
+              <LinkButton t={t} onClick={() => void ipc.updateOpenRelease()}>
+                Open the Store
+              </LinkButton>
+            </Row>
+          </Card>
+        </>
+      ) : (
+        <>
+          <Updates enabled={g.checkUpdates === true} onToggle={(v) => setGeneral("checkUpdates", v)} t={t} />
+          <Shortcuts t={t} />
+        </>
+      )}
       <Card t={t}>
         <Row label="Emergency restore" hint={`Works from anywhere, even if ${APP_NAME} stops responding.`} t={t}>
           <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
@@ -1473,7 +1489,7 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
       </Card>
       <SectionTitle t={t}>Clipboard history</SectionTitle>
       <Card t={t}>
-        <Row label="Keep a clipboard history" hint="Text, pictures and files you copy. In memory only, never logged or sent. What password managers mark as private is never recorded." t={t}>
+        <Row label="Keep a clipboard history" hint="Text, pictures and files you copy. In memory only, never logged or sent. What password managers mark as private is never recorded. Switching this off forgets all but your snippets." t={t}>
           <Toggle label="Keep a clipboard history" value={n.clipboard.on} onChange={(v) => set(["clipboard", "on"], v)} />
         </Row>
         <Row label="Copies to keep" hint={`The last ${n.clipboard.keep}, besides pinned ones and your snippets.`} t={t} disabled={!n.clipboard.on}>
@@ -1500,7 +1516,7 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
         <Row label="Temperature" t={t} disabled={!n.weather.on}>
           <Segmented t={t} value={n.weather.units} options={[["auto", "By region"], ["c", "°C"], ["f", "°F"]]} onChange={(v) => set(["weather", "units"], v)} />
         </Row>
-        <Row label="Count screen time" hint="Names of apps and minutes only, for seven days, on this PC." t={t}>
+        <Row label="Count screen time" hint="Names of apps and minutes only, for seven days, on this PC. Switching it off deletes them." t={t}>
           <Toggle label="Count screen time" value={n.screentime.on} onChange={(v) => set(["screentime", "on"], v)} />
         </Row>
       </Card>
@@ -2005,8 +2021,15 @@ function AboutPage({ t }: { t: Theme }) {
       </div>
       <Card t={t}>
         <Row label="Your files are safe" hint={`Turning ${APP_NAME} off or uninstalling it never moves or deletes your own files or apps.`} t={t} />
-        <Row label="Uninstall" hint={`Removes ${APP_NAME} completely and puts Windows back as it was. Run it in PowerShell:`} t={t} />
-        <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
+        {STORE && (
+          <Row label="Uninstall" hint={`In Windows, under Apps > Installed apps. Turn ${APP_NAME} off first and Windows is back as it was before it is removed.`} t={t}>
+            <LinkButton t={t} onClick={() => void ipc.openSettingsPage("ms-settings:appsfeatures")}>
+              Open Installed apps
+            </LinkButton>
+          </Row>
+        )}
+        {!STORE && <Row label="Uninstall" hint={`Removes ${APP_NAME} completely and puts Windows back as it was. Run it in PowerShell:`} t={t} />}
+        {!STORE && <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
           <code className="min-w-0 flex-1 select-text break-all rounded-[8px] px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
             {UNINSTALL_COMMAND}
           </code>
@@ -2020,7 +2043,7 @@ function AboutPage({ t }: { t: Theme }) {
           >
             {copied ? "Copied" : "Copy"}
           </Button>
-        </div>
+        </div>}
       </Card>
     </>
   );

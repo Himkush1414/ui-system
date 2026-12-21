@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/uis-restore", "watchdog", "app/src-tauri"]
-default-members = ["crates/uis-restore", "watchdog", "app/src-tauri"]
+members = ["crates/uis-restore", "watchdog", "app/src-tauri", "tools/uis-pack"]
+default-members = ["crates/uis-restore", "watchdog", "app/src-tauri", "tools/uis-pack"]
 
 [workspace.package]
 version = "0.1.0"

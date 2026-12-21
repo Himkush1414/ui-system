@@ -10,7 +10,7 @@ fn path() -> std::path::PathBuf {
 
 #[tauri::command]
 pub fn notes_read() -> String {
-    std::fs::read_to_string(path()).unwrap_or_default()
+    std::fs::read(path()).ok().and_then(crate::seal::unwrap).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default()
 }
 
 #[tauri::command]
@@ -18,5 +18,6 @@ pub fn notes_write(text: String) -> Result<(), String> {
     if text.len() > MAX {
         return Err("Notes are limited to 64 KB.".into());
     }
-    uis_restore::paths::write_atomic(&path(), text.as_bytes()).map_err(|e| e.to_string())
+    let bytes = crate::seal::wrap(text.as_bytes()).ok_or("Windows could not protect the file.")?;
+    uis_restore::paths::write_atomic(&path(), &bytes).map_err(|e| e.to_string())
 }

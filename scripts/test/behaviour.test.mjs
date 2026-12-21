@@ -24,6 +24,7 @@ await build({
   input: fileURLToPath(new URL("scripts/test/behaviour.entry.ts", root)),
   external: [/^react/, /^@tauri-apps\//],
   logLevel: "silent",
+  transform: { define: { "import.meta.env.VITE_FLAVOUR": '"direct"' } },
   plugins: [
     {
       name: "assets",

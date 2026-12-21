@@ -13,6 +13,11 @@ crate-type = ["rlib"]
 name = "ui-system"
 path = "src/main.rs"
 
+[features]
+# The Microsoft Store flavour: no update check, no installer texts, start with
+# Windows through the package. Built by scripts/store/build.mjs.
+store = []
+
 [build-dependencies]
 tauri-build = { version = "2.8.1", features = [] }
 
@@ -30,6 +35,8 @@ windows-core = "0.101.0"
 version = "0.101.0"
 features = [
   "Foundation",
+  "ApplicationModel",
+  "ApplicationModel_Activation",
     "Win32_Foundation",
     "Win32_NetworkManagement_Ndis",
     "Foundation_Collections",

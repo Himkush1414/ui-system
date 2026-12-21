@@ -4,13 +4,19 @@
 //! nothing is downloaded or installed: Settings shows the news and a link.
 //! Runs only when "Check for updates" is on (at most once a day, a minute
 //! after start) or when "Check now" is pressed. Uses Windows' own WinHTTP.
+//!
+//! The Microsoft Store flavour (feature `store`) has none of this: the Store
+//! alone updates it, and the code that asks GitHub is not even built.
 
 use serde::Serialize;
 use std::sync::Mutex;
 
+#[cfg(not(feature = "store"))]
 const HOST: &str = "api.github.com";
+#[cfg(not(feature = "store"))]
 const PATH: &str = "/repos/Himkush1414/ui-system/releases/latest";
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+#[cfg(not(feature = "store"))]
 const MAX_BYTES: usize = 1 << 20;
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -50,6 +56,12 @@ pub fn read_release(json: &str) -> Result<(String, Option<String>), String> {
     Ok((tag.trim_start_matches(['v', 'V']).to_string(), url))
 }
 
+#[cfg(feature = "store")]
+fn get() -> Result<(u32, String), String> {
+    Err("The Microsoft Store keeps this app up to date.".into())
+}
+
+#[cfg(not(feature = "store"))]
 fn get() -> Result<(u32, String), String> {
     crate::http::get(HOST, PATH, "Accept: application/vnd.github+json\r\n", MAX_BYTES).ok_or_else(|| "Could not reach GitHub. Check the internet connection and try again.".to_string())
 }
@@ -94,6 +106,9 @@ pub fn update_state() -> UpdateState {
 /// check (github.com only), never from the caller.
 #[tauri::command]
 pub fn update_open_release() -> Result<(), String> {
+    if cfg!(feature = "store") {
+        return crate::system::actions::open("ms-windows-store://downloadsandupdates");
+    }
     let url = STATE.lock().unwrap().as_ref().and_then(|s| s.url.clone()).ok_or("No release page to open.")?;
     crate::system::actions::open(&url)
 }
@@ -108,6 +123,9 @@ pub fn due(last: u64, now: u64) -> bool {
 /// within the hour).
 pub fn start(app: &tauri::AppHandle) {
     use tauri::Manager;
+    if cfg!(feature = "store") {
+        return;
+    }
     let app = app.clone();
     std::thread::Builder::new()
         .name("uis-update-check".into())

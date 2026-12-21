@@ -49,7 +49,7 @@ fn path() -> std::path::PathBuf {
 }
 
 fn save(d: &Days) {
-    if let Ok(b) = serde_json::to_vec(d) {
+    if let Some(b) = serde_json::to_vec(d).ok().and_then(|b| crate::seal::wrap(&b)) {
         let _ = uis_restore::paths::write_atomic(&path(), &b);
     }
 }
@@ -109,7 +109,7 @@ pub fn watch(on: bool) {
     let s = g.get_or_insert_with(State::default);
     if on && !s.loaded {
         s.loaded = true;
-        s.days = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        s.days = std::fs::read(path()).ok().and_then(crate::seal::unwrap).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     }
     s.on = on;
     if on && !s.running {
@@ -127,6 +127,16 @@ pub fn screentime_set(on: bool) {
 #[tauri::command]
 pub fn screentime_state() -> Days {
     lock().as_ref().map(|s| s.days.clone()).unwrap_or_default()
+}
+
+/// Switched off in Settings: the counts and their file go.
+pub fn forget() {
+    let mut g = lock();
+    if let Some(s) = g.as_mut() {
+        s.on = false;
+        s.days = Days::default();
+    }
+    let _ = std::fs::remove_file(path());
 }
 
 /// Forget everything counted (a button on the page).

@@ -166,6 +166,13 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
             later_on_main(a, crate::modules::apply);
         });
     }
+    // Recording switched off: what it recorded goes too (PRIVACY.md).
+    if patch["overrides"]["notch"]["clipboard"]["on"] == false {
+        crate::clip::forget();
+    }
+    if patch["overrides"]["notch"]["screentime"]["on"] == false {
+        crate::screentime::forget();
+    }
     if let Some(on) = patch["general"]["startWithWindows"].as_bool() {
         crate::autostart::set(on)?;
     }

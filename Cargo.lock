@@ -3544,6 +3544,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "uis-pack"
+version = "0.1.0"
+dependencies = [
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "uis-restore"
 version = "0.1.0"
 dependencies = [

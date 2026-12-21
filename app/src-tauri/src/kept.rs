@@ -20,9 +20,9 @@ fn file(name: &str) -> Result<PathBuf, String> {
 pub fn kept_read(name: String) -> Result<Value, String> {
     let path = file(&name)?;
     let Ok(text) = std::fs::read(&path) else { return Ok(Value::Null) };
-    match serde_json::from_slice(&text) {
-        Ok(v) => Ok(v),
-        Err(_) => {
+    match crate::seal::unwrap(text).and_then(|t| serde_json::from_slice(&t).ok()) {
+        Some(v) => Ok(v),
+        None => {
             // Never overwritten: put aside for a look, and a new one begins.
             let _ = std::fs::rename(&path, path.with_extension("bad.json"));
             Ok(Value::Null)
@@ -37,6 +37,7 @@ pub fn kept_write(app: tauri::AppHandle, name: String, value: Value) -> Result<(
     if bytes.len() > MOST {
         return Err("That is more than fits (1 MB).".into());
     }
+    let bytes = crate::seal::wrap(&bytes).ok_or("Windows could not protect the file.")?;
     uis_restore::paths::write_atomic(&path, &bytes).map_err(|e| e.to_string())?;
     // The other monitors' notches show the same.
     let _ = tauri::Emitter::emit(&app, "kept-changed", &name);

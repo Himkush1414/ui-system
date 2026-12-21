@@ -20,6 +20,7 @@ pub mod http;
 pub mod kept;
 pub mod picture;
 pub mod screentime;
+pub mod seal;
 pub mod weather;
 pub mod timers;
 pub mod grab;
@@ -118,7 +119,7 @@ pub fn run() {
     if std::env::args().any(|a| a == "--after-crash") {
         uis_restore::log::line("app", "started again after a crash");
     }
-    let autostart = std::env::args().any(|a| a == "--autostart");
+    let autostart = std::env::args().any(|a| a == "--autostart") || autostart::by_task();
     if autostart && safety::is_suspended() {
         // Switched Off: stay off after a restart. Nothing starts, nothing changes.
         uis_restore::log::line("app", "autostart: UI System is switched off; not starting");
@@ -553,7 +554,9 @@ pub fn run() {
         ])
         .setup(move |app| {
             // Shortcuts of ours under an earlier name get the current one.
-            std::thread::spawn(shortcuts::rename_legacy);
+            if uis_restore::paths::package_family().is_none() {
+                std::thread::spawn(shortcuts::rename_legacy);
+            }
             // A picture that was dragged out before the app ended unexpectedly.
             std::thread::spawn(drag::tidy);
             hub::start(app.handle().clone());

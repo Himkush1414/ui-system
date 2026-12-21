@@ -215,6 +215,14 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 // Sign-out, shutdown or restart: give Windows back now; the
                 // process may be ended without any further notice.
                 crate::safety::end_session();
+                // The Store is about to update or remove the app: it waits for
+                // us to leave, and ends us (and the watchdog) if we do not.
+                if l.0 as u32 & ENDSESSION_CLOSEAPP != 0 {
+                    log::line("app", "Windows asks the app to close (update or removal)");
+                    if let Some(app) = APP.get() {
+                        app.exit(0);
+                    }
+                }
                 LRESULT(0)
             }
             WM_HUB_APPBARS => {

@@ -37,7 +37,14 @@ pub fn is_ours(data: &str) -> bool {
 }
 
 /// Arm the logon safety net (call right after marking changes applied).
+///
+/// In a Store package the registry we would write to is private, so Windows
+/// would never read it. Nothing is lost: hiding the taskbar does not outlive a
+/// sign-out, and the next start checks as well.
 pub fn arm(watchdog: &Path) -> Result<(), String> {
+    if crate::paths::package_family().is_some() {
+        return Ok(());
+    }
     let cmd = command_for(watchdog);
     unsafe {
         let mut key = HKEY::default();
