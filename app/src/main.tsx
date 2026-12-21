@@ -57,6 +57,15 @@ window.addEventListener("contextmenu", (e) => {
   );
 }
 
+// What goes wrong in a page is written to the app's own log: the message
+// only, no contents.
+for (const kind of ["error", "unhandledrejection"] as const)
+  window.addEventListener(kind, (e) => {
+    const x: unknown = "reason" in e ? e.reason : (e as ErrorEvent).error;
+    const what = x instanceof Error ? `${x.name}: ${x.message}` : typeof x;
+    void import("./lib/ipc").then(({ ipc }) => ipc.log(`page error in ${view}: ${what}`.slice(0, 300)));
+  });
+
 const View = views[view];
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

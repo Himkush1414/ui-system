@@ -34,11 +34,35 @@ export type GlassTrack = {
 };
 
 export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; blur: number; edge: number; reflection: number; shadow?: number };
+export type KeptName = "notes" | "reminders" | "links" | "shelf";
+export type ClipCard = { id: number; kind: "text" | "link" | "files" | "image"; text: string; count: number; files: string[]; thumb: string | null; width: number; height: number; at: number; pinned: boolean; own: boolean };
+export type ClipView = { on: boolean; paused: boolean; items: ClipCard[] };
+export type FileInfo = { path: string; name: string; size: number; folder: boolean };
+export type SysDetail = {
+  gpu: number | null;
+  disk: number | null;
+  down: number;
+  up: number;
+  drives: { letter: string; name: string; free: number; total: number }[];
+  apps: { exe: string; name: string; cpu: number; memory: number }[];
+};
+export type Weather = {
+  place: string;
+  current: { temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; weather_code: number; wind_speed_10m: number; is_day: number; time: string };
+  current_units: { wind_speed_10m: string };
+  hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; is_day: number[] };
+  daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] };
+};
 export type MediaState = {
   title: string | null; artist: string | null; playing: boolean; app: string | null;
   /** Data URL. Position (ms) was right at `at` (Unix ms); duration 0 = unknown. */
   art: string | null; position: number; duration: number; at: number;
   canNext: boolean; canPrevious: boolean; canSeek: boolean;
+  rate: number;
+  shuffle: boolean | null;
+  canShuffle: boolean;
+  repeat: "none" | "track" | "list" | null;
+  canRepeat: boolean;
 };
 export type UiTimer = { id: number; label: string; total: number; ends: number; left: number };
 export type Notice = { id: number; app: string; aumid: string; title: string; body: string; at: number; quiet: boolean };
@@ -145,9 +169,33 @@ export const ipc = {
   mediaKey: (key: "play-pause" | "next" | "previous") => invoke<MediaState>("media_key", { key }),
   /** The notch: its glass, its clickable shape, its media buttons (on the very session shown). */
   notchShape: (shape: NotchShape, w: number, z: number, animate: boolean) => invoke("notch_shape", { shape, w, z, animate }),
-  notchLook: (look: GlassLook) => invoke("notch_look", { look }),
+  notchLook: (look: GlassLook, ms = 0) => invoke("notch_look", { look, ms }),
+  /** A text field in the notch takes the keyboard, or gives it back. */
+  notchKeyboard: (on: boolean) => invoke("notch_keyboard", { on }).catch(() => {}),
   notchHit: (shapes: NotchShape[]) => invoke("notch_hit", { shapes }),
-  mediaDo: (action: "play-pause" | "next" | "previous" | "seek", ms?: number) => invoke("media_do", { action, ms: ms ?? null }).catch(() => {}),
+  mediaDo: (action: "play-pause" | "next" | "previous" | "seek" | "shuffle" | "repeat", ms?: number) => invoke("media_do", { action, ms: ms ?? null }).catch(() => {}),
+  /** Clipboard history (clip.rs): off until switched on; answers only the notch. */
+  clipSet: (options: { on: boolean; keep: number; remember: boolean; clearOnLock: boolean; maxMb: number }) => invoke("clip_set", { options }),
+  clip: () => invoke<ClipView>("clip_state"),
+  clipDo: (action: "copy" | "pin" | "delete" | "pause" | "clear", id?: number) => invoke("clip_do", { action, id: id ?? null }),
+  clipAdd: (text: string) => invoke("clip_add", { text }),
+  /** Drag a clipboard item or files out into any app; answers when dropped. */
+  dragOut: (what: { clip?: number; paths?: string[]; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, moves: !!what.moves }),
+  /** What the notch's pages keep (kept.rs). */
+  kept: <T,>(name: KeptName) => invoke<T | null>("kept_read", { name }),
+  keep: (name: KeptName, value: unknown) => invoke("kept_write", { name, value }),
+  recentFiles: () => invoke<{ name: string; path: string; at: number }[]>("recent_files"),
+  filesInfo: (paths: string[]) => invoke<FileInfo[]>("files_info", { paths }),
+  screentimeSet: (on: boolean) => invoke("screentime_set", { on }),
+  screentime: () => invoke<Record<string, Record<string, number>>>("screentime_state"),
+  screentimeClear: () => invoke("screentime_clear"),
+  /** Asks open-meteo.com; only with the weather page switched on. */
+  weather: (place: string, fahrenheit: boolean) => invoke<Weather>("weather_get", { place, fahrenheit }),
+  audioPeak: () => invoke<number>("audio_peak"),
+  mic: () => invoke<boolean | null>("mic_state"),
+  micMute: (on: boolean) => invoke<boolean>("mic_mute", { on }),
+  sysDetail: () => invoke<SysDetail>("sys_detail"),
+  sysDetailStop: () => invoke("sys_detail_stop").catch(() => {}),
   timers: () => invoke<UiTimer[]>("timers_state"),
   timerAdd: (ms: number, label: string) => invoke<UiTimer[]>("timer_add", { ms, label }),
   timerDo: (id: number, action: "pause" | "resume" | "cancel") => invoke<UiTimer[]>("timer_do", { id, action }),

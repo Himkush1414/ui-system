@@ -1,0 +1,193 @@
+// The closed notch: the time, the date and the little face; an app's small
+// icon before and after a message; and the message itself.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Settings } from "../../lib/settings";
+import { ipc } from "../../lib/ipc";
+import { clock, dateText, type NotchTile } from "../../lib/notch";
+import { useClock } from "../../lib/shellHooks";
+import { Icon, type IconName } from "../parts/Icon";
+import { AppIcon } from "./ui";
+
+export type Message = {
+  id: number;
+  at: number;
+  kind: "song" | "timer" | "battery" | "notice" | "reminder";
+  title: string;
+  text: string;
+  tab: NotchTile;
+  /** An app, for its icon. */
+  icon?: string;
+  /** The notification it is about. */
+  notice?: number;
+};
+
+export type Mood = "calm" | "sleepy" | "surprised" | "happy";
+
+/** Our own little fellow: two eyes and their brows, plain shapes. He blinks,
+ *  glances around, and shows how things are. Every pose is a transform, so
+ *  Windows' compositor eases it and nothing is laid out again. */
+export function Face({ height, mood, look, brows, color, lively }: { height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean }) {
+  const [blink, setBlink] = useState(false);
+  const [glance, setGlance] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    if (!lively) return;
+    let a = 0;
+    let b = 0;
+    const blinking = () => {
+      a = window.setTimeout(
+        () => {
+          setBlink(true);
+          a = window.setTimeout(() => {
+            setBlink(false);
+            blinking();
+          }, 120);
+        },
+        2400 + Math.random() * 4600,
+      );
+    };
+    const glancing = () => {
+      b = window.setTimeout(
+        () => {
+          setGlance([[-1, 0], [1, 0], [0, 1], [-0.7, 0.7], [0.7, 0.7]][Math.floor(Math.random() * 5)] as [number, number]);
+          b = window.setTimeout(() => {
+            setGlance(null);
+            glancing();
+          }, 700 + Math.random() * 900);
+        },
+        5000 + Math.random() * 9000,
+      );
+    };
+    blinking();
+    glancing();
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [lively]);
+
+  const [lx, ly] = mood === "surprised" ? [0, 0] : look[0] || look[1] ? look : (glance ?? [0, 0]);
+  const happy = mood === "happy" && !blink;
+  const lid = blink ? 0.1 : mood === "sleepy" ? 0.42 : mood === "surprised" ? 1.14 : 1;
+  const ease = (ms: number) => ({ transition: `transform ${ms}ms cubic-bezier(.3,1.25,.45,1), opacity 140ms ease`, transformBox: "fill-box" as const, transformOrigin: "center" });
+  // The eye it looks towards comes a little closer: the head seems to turn.
+  const eye = (side: -1 | 1) => {
+    const x = 17 + side * 5.6;
+    const near = 1 - 0.13 * Math.max(0, -lx * side);
+    const tilt = mood === "sleepy" ? side * 9 : mood === "surprised" ? side * -4 : mood === "happy" ? side * -3 : lx * 4;
+    const lift = mood === "surprised" ? -2.2 : mood === "sleepy" ? 2.4 : mood === "happy" ? -0.8 : blink ? 0.5 : 0;
+    return (
+      <g key={side} style={{ ...ease(230), transform: `translate(${lx * 3.2}px, ${ly * 2.6}px)` }}>
+        <rect x={x - 3} y={8.2} width={6} height={11} rx={3} fill="currentColor" style={{ ...ease(blink ? 70 : 170), transform: `scale(${(mood === "surprised" ? 1.12 : 1) * near}, ${lid})`, opacity: happy ? 0 : 1 }} />
+        <path d={`M${x - 3.4} 15.4c1-3.6 5.8-3.6 6.8 0`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" style={{ ...ease(200), opacity: happy ? 1 : 0, transform: `scale(${happy ? 1 : 0.6})` }} />
+        {brows && <path d={`M${x - 3.2} ${side < 0 ? 4.7 : 4.1}q3.2 -1.9 6.4 ${side < 0 ? -0.6 : 0.6}`} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" style={{ ...ease(260), transform: `translateY(${lift + ly * 0.8}px) rotate(${tilt}deg)` }} />}
+      </g>
+    );
+  };
+  return (
+    <svg aria-hidden viewBox="6 0 22 22" height={height} width={height} className="block shrink-0 overflow-visible" style={{ color: color || undefined }} data-mood={mood}>
+      {eye(-1)}
+      {eye(1)}
+    </svg>
+  );
+}
+
+/** Where the cursor is from the notch's middle, -1 to 1 each way, asked a few
+ *  times a second while the face follows it. */
+function useCursorLook(on: boolean, cx: number): [number, number] {
+  const [look, setLook] = useState<[number, number]>([0, 0]);
+  useEffect(() => {
+    if (!on) return setLook([0, 0]);
+    const t = window.setInterval(async () => {
+      const c = await ipc.cursor();
+      if (!c) return;
+      const step = (v: number) => Math.round(v * 5) / 5; // Tiny moves are no reason to draw.
+      const next: [number, number] = [step(Math.max(-1, Math.min(1, (c[0] - cx) / 420))), step(Math.max(0, Math.min(1, (c[1] - 60) / 480)))];
+      setLook((l) => (l[0] === next[0] && l[1] === next[1] ? l : next));
+    }, 140);
+    return () => clearInterval(t);
+  }, [on, cx]);
+  return look;
+}
+
+export function ClosedNotch({ k, n, cx, mood, awake, playing, still, reduce, badge, height, onNeed, onOpen }: {
+  k: number;
+  n: Settings["notch"];
+  cx: number;
+  mood: Mood;
+  awake: boolean;
+  playing: boolean;
+  /** Not seen, or saving power: nothing moves by itself. */
+  still: boolean;
+  reduce: boolean;
+  badge: Message | null;
+  height: number;
+  onNeed: (px: number) => void;
+  onOpen: () => void;
+}) {
+  const now = useClock(n.clock.seconds);
+  const inner = useRef<HTMLSpanElement>(null);
+  const look = useCursorLook(n.face.on && n.face.follow && !still && !reduce, cx);
+  const time = clock(now, n.clock);
+  const date = dateText(now, n.clock.date);
+  // The shape is never narrower than what it holds.
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const tell = () => onNeed(Math.ceil(el.offsetWidth + 26 * k));
+    tell();
+    const o = new ResizeObserver(tell);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [k, onNeed]);
+  return (
+    <button type="button" aria-label={`${time}${date ? `, ${date}` : ""}. Open the notch`} onClick={onOpen} className="flex size-full cursor-default items-center justify-center outline-none">
+      <span className="flex shrink-0 items-center justify-start overflow-hidden" style={{ width: badge ? height : 0, height, transition: reduce ? undefined : "width 260ms cubic-bezier(.3,1.2,.4,1)" }}>
+        {badge && (
+          <span style={{ marginLeft: 2 * k, animation: reduce ? undefined : "uis-notch-pop 260ms cubic-bezier(.3,1.5,.5,1) both" }}>
+            <Sign m={badge} size={19 * k} />
+          </span>
+        )}
+      </span>
+      <span ref={inner} className="flex shrink-0 items-center whitespace-nowrap" style={{ gap: 8 * k, fontSize: 13.5 * k }}>
+        {n.face.on && <Face height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
+        <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
+        {date && <span className="font-medium opacity-70">{date}</span>}
+        {playing && <Bars k={k} moving={!still && !reduce} />}
+      </span>
+    </button>
+  );
+}
+
+/** Three bars of sound: they move for a while after the song starts and while
+ *  the cursor is near, then rest, so an idle notch costs nothing. */
+function Bars({ k, moving }: { k: number; moving: boolean }) {
+  const [awhile, setAwhile] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setAwhile(false), 12_000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <span aria-hidden className="flex items-end" style={{ gap: 2 * k, height: 12 * k }}>
+      {[0.55, 1, 0.7].map((h, i) => (
+        <span key={i} className="block origin-bottom rounded-full bg-[var(--n-accent)]" style={{ width: 2.5 * k, height: `${h * 100}%`, animation: moving && awhile ? `uis-notch-bar ${620 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` : undefined }} />
+      ))}
+    </span>
+  );
+}
+
+const SIGNS: Record<Message["kind"], IconName> = { song: "music", timer: "timer", battery: "bolt", notice: "alerts", reminder: "alerts" };
+export function Sign({ m, size }: { m: Message; size: number }) {
+  return m.icon ? <AppIcon source={m.icon} size={size} /> : <Icon name={SIGNS[m.kind]} size={size} fill />;
+}
+
+export function MessageLine({ m, k, onClick }: { m: Message; k: number; onClick: (m: Message) => void }) {
+  return (
+    <button type="button" onClick={() => onClick(m)} className="flex size-full cursor-default items-center text-left outline-none" style={{ gap: 12 * k, padding: `0 ${18 * k}px`, fontSize: 13 * k }}>
+      <Sign m={m} size={28 * k} />
+      <span className="min-w-0 flex-1 leading-[1.35]">
+        <span className="block truncate font-semibold">{m.title}</span>
+        {m.text && <span className="block truncate opacity-75">{m.text}</span>}
+      </span>
+    </button>
+  );
+}

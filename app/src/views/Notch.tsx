@@ -4,14 +4,21 @@
 // and decides when it is hidden, closed, saying something, or open. The rules
 // and the geometry are in lib/notch.ts. Nothing runs per frame.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
-import { a11yGlass, useLive, type Settings } from "../lib/settings";
-import { useMonitor, usePower } from "../lib/shellHooks";
 import {
-  CLOSING, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, SIZE, clipFrames, moveLength, pathOf, shapeFor, startMove, stateFor, under, watchesEdge, windowSize,
+  BADGE_MS, CLOSING, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, clipFrames, moveLength, pathOf, shapeFor, startMove, stateFor, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
-import { ClosedNotch, MessageLine, NotchPages, type Message } from "./parts/NotchPages";
+import type { Reminder } from "../lib/remind";
+import { a11yGlass, useLive, type Settings } from "../lib/settings";
+import { useMonitor, usePower } from "../lib/shellHooks";
+import { Backdrop, gradientOf } from "./notch/Backdrop";
+import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
+import { isReminders } from "./notch/Days";
+import { useArtAccent } from "./notch/Music";
+import { Pages, useShelfDrop } from "./notch/Pages";
+import { Host, useKept } from "./notch/ui";
 
 export default function Notch() {
   const live = useLive();
@@ -53,6 +60,16 @@ function useNotices(): Notices {
 
 const demo = new URLSearchParams(DEMO ? location.search : "");
 
+/** The colour under the text: what someone picked, or the look's own. */
+export function ground(n: Settings["notch"], dark: boolean, open: boolean): Rgb {
+  const g = gradientOf(n.paint, open);
+  const base = g ? mix(rgb(g.from) ?? [14, 14, 18], rgb(g.to) ?? [14, 14, 18], 0.5) : (rgb(open ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249]));
+  if (n.motion.kind === "none" || (!open && !n.motion.closed)) return base;
+  // A moving background shades it by about this much.
+  const [a, b, c] = n.motion.colors.map((x) => rgb(x) ?? base);
+  return mix(base, mix(mix(a, b, 0.5), c, 1 / 3), n.motion.strength * 0.45);
+}
+
 function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const n = s.notch;
   const media = useMedia();
@@ -69,20 +86,26 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const [called, setCalled] = useState(false);
   const [open, setOpen] = useState(demo.get("notch") === "open");
   const [peek, setPeek] = useState(false);
-  const [tab, setTab] = useState<NotchTile>((demo.get("tab") as NotchTile | null) ?? "now");
-  const [message, setMessage] = useState<Message | null>(null);
+  const [tab, setTab] = useState<NotchTile>((demo.get("tab") as NotchTile | null) ?? "music");
+  const [queue, setQueue] = useState<Message[]>([]);
+  const [phase, setPhase] = useState<"badge" | "message" | "after">("badge");
   const [history, setHistory] = useState<Message[]>([]);
+  const [focus, setFocus] = useState(false);
+  const [over, setOver] = useState(false);
+  const [need, setNeed] = useState(0);
+  const message = queue[0] ?? null;
 
-  const extras = (n.eyes ? 1 : 0) + (n.songSign && media?.playing ? 1 : 0);
-  const layout: NotchLayout = useMemo(() => ({ style: n.style, size: n.size, curves: n.curves, extras }), [n.style, n.size, n.curves, extras]);
-  const win = windowSize(layout, mon.width);
-  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: !!message, peek };
+  const size = n.sizes[n.style];
+  const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, mon.scale]);
+  const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
+  const win = windowSize(layout, room);
+  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: message ? (phase === "message" ? "message" : "badge") : false, peek };
   const state = stateFor(facts);
-  const shape = shapeFor(state, layout, mon.width);
-  const closed = shapeFor("closed", layout, mon.width);
+  const shape = shapeFor(state, layout, room);
+  const closed = shapeFor("closed", layout, room);
 
   // -------------------------------------------------------------- its window
-  const left = Math.round((mon.width - win.w) / 2);
+  const left = Math.round(((mon.width - win.w) / 2) * mon.scale) / mon.scale;
   useEffect(() => {
     void ipc.place(left, 0, win.w, win.h);
     // Registered without taking any space, only to hear about full-screen apps.
@@ -92,11 +115,21 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [left, win.w, win.h, closed.cx, closed.w, closed.s, closed.y, closed.h]);
   useEffect(() => () => void ipc.reserve("top", 0), []);
 
+  // ----------------------------------------------------------------- colours
+  const wide = state === "open" || state === "message";
+  const under0 = ground(n, dark, wide);
+  const light = !wantsWhite(under0);
+  const tintAt = n.paint.solid ? 1 : light ? Math.max(0.55, n.tint) : n.tint;
+  const looked = useRef(false);
+  const [r0, g0, b0] = (rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
   useEffect(() => {
-    const tint: [number, number, number, number] = dark ? [14, 14, 18, n.tint] : [246, 246, 249, Math.max(0.55, n.tint)];
-    const g = a11yGlass(s, tint, dark ? [255, 255, 255, n.edge] : [255, 255, 255, Math.min(1, n.edge * 2)]);
-    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.blur, edge: 0, reflection: 0, shadow: n.shadow });
-  }, [s, dark, n.tint, n.edge, n.blur, n.shadow]);
+    const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, n.edge]);
+    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? 180 : 0);
+    looked.current = true;
+  }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, reduce]);
+  const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
+  const fromArt = useArtAccent(media?.art, under0, n.paint.art);
+  const accentNow = ((!open || tab === "music") && fromArt) || hex(readable(accent, under0));
 
   // ------------------------------------------------------------------ motion
   const contents = useRef<HTMLDivElement>(null);
@@ -109,7 +142,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     if (!el) return;
     const first = !move.current;
     const animate = !first && !reduce;
-    const { w, z } = state === "open" || state === "message" ? OPENING : CLOSING;
+    const { w, z } = wide ? OPENING : CLOSING;
     const m = startMove(animate ? move.current : null, shape, w * speed, z, performance.now());
     move.current = m;
     const ms = animate ? moveLength(m) : 0;
@@ -119,9 +152,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     if (animate) el.animate({ clipPath: clipFrames(m) }, { duration: ms, easing: "linear" });
     // Clicks: the new shape at once when it grows; when it shrinks the old one
     // stays until the glass has arrived (the region also cuts what is drawn).
-    const size = state === "hidden" ? 0 : shape.w * shape.h;
-    const grows = size >= area.current;
-    area.current = size;
+    const space = state === "hidden" ? 0 : shape.w * shape.h;
+    const grows = space >= area.current;
+    area.current = space;
     const hit = () => void ipc.notchHit(state === "hidden" ? [] : [shape]);
     window.clearTimeout(regionTimer.current);
     if (!animate) hit();
@@ -134,6 +167,15 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [key, state, speed, reduce]);
 
   // ------------------------------------------------------- hearing about things
+  /** Kept as it is for a screenshot, wherever the cursor is. */
+  const held = useRef(DEMO);
+  const say = useCallback((m: Omit<Message, "id" | "at">, keep = true) => {
+    const full = { ...m, id: Date.now() + Math.random(), at: Date.now() };
+    if (keep) setHistory((h) => [full, ...h].slice(0, 20));
+    // One after the other; what is too much is in the list anyway.
+    setQueue((q) => (q.length < 5 ? [...q, full] : q));
+    setPeek(true);
+  }, []);
   useEffect(() => {
     let heard = false;
     void ipc.dockCovered().then((c) => heard || setCovered(c));
@@ -147,16 +189,18 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
         if (f) {
           setOpen(false);
           setCalled(false);
+          setQueue([]);
         }
       }),
       onOwn<string>("edge-hit", (id) => id === "notch" && setCalled(true)),
-      // `--dev-notch <state>[:<page>]` (debug builds), for screenshots.
+      // `--dev-notch <state>[:<page>]` (debug builds), for tests and pictures.
       on<string>("dev-notch", (arg) => {
         const [what, page] = arg.split(":");
         held.current = what === "open" || what === "closed";
         if (page) setTab(page as NotchTile);
         setCalled(what === "closed");
         setOpen(what === "open");
+        if (what === "say") say({ kind: "notice", title: "Test message", text: "Made by our own test", tab: "alerts" }, false);
       }),
       // The shortcut (docs/FEATURES.md, Keyboard shortcuts).
       on<number>("notch-toggle", (monitor) => {
@@ -166,41 +210,73 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     return () => {
       for (const u of uns) void u.then((f) => f());
     };
-  }, [mon.index]);
-  /** Kept as it is for a screenshot, wherever the cursor is. */
-  const held = useRef(DEMO);
+  }, [mon.index, say]);
 
-  const say = useCallback((m: Omit<Message, "id" | "at">, keep = true) => {
-    const full = { ...m, id: Date.now() + Math.random(), at: Date.now() };
-    if (keep) setHistory((h) => [full, ...h].slice(0, 20));
-    setMessage(full);
-    setPeek(true);
-  }, []);
+  // Like a phone: the app's small icon, its words, the icon again, then as
+  // before. The words wait while the cursor is on them.
+  const resting = useRef(false);
+  const last = message?.id;
+  useEffect(() => setPhase("badge"), [last]);
   useEffect(() => {
-    if (!message) return;
-    const t = window.setTimeout(() => setMessage(null), MESSAGE_MS);
+    if (last === undefined || demo.get("say")) return;
+    let t = 0;
+    const next = () => {
+      if (phase === "badge") setPhase("message");
+      else if (phase === "message") {
+        if (resting.current) t = window.setTimeout(next, 600);
+        else setPhase("after");
+      } else setQueue((q) => q.slice(1));
+    };
+    t = window.setTimeout(next, phase === "message" ? MESSAGE_MS : BADGE_MS);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [last, phase]);
   // While it is open the pages say it all.
   useEffect(() => {
-    if (open) setMessage(null);
-  }, [open, message]);
+    if (open) setQueue([]);
+  }, [open, last]);
+  useEffect(() => {
+    if (demo.get("say")) {
+      setQueue([{ id: 1, at: Date.now(), kind: "notice", title: "Mia", text: "Lunch at one? I found a new place.", tab: "alerts", icon: "demo:mail" }]);
+      window.setTimeout(() => setPhase(demo.get("say") === "badge" ? "badge" : "message"), 50);
+    }
+  }, []);
 
   // A new song (not the one playing when the notch started).
   const song = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const now = media?.playing ? `${media.title} ${media.artist}` : null;
-    if (song.current !== undefined && now && now !== song.current && n.messages.song && media?.title)
-      say({ kind: "song", title: media.title, text: media.artist ?? "", tab: "now", icon: media.app ?? undefined }, false);
+    if (song.current !== undefined && now && now !== song.current && n.messages.song && !focus && media?.title)
+      say({ kind: "song", title: media.title, text: media.artist ?? "", tab: "music", icon: media.app ?? undefined }, false);
     if (now || song.current === undefined) song.current = now;
-  }, [media, n.messages.song, say]);
+  }, [media, n.messages.song, focus, say]);
 
   useEffect(() => {
     const un = on<UiTimer>("timer-done", (t) => {
-      if (n.messages.timer) say({ kind: "timer", title: t.label || "Timer", text: "Time is up", tab: "timers" });
+      if (t.label === "Focus") setFocus(false);
+      if (n.messages.timer) say({ kind: "timer", title: t.label || "Timer", text: t.label === "Focus" ? "Well done. Time for a break" : "Time is up", tab: "timers" });
     });
     return () => void un.then((f) => f());
   }, [n.messages.timer, say]);
+
+  const [reminders, saveReminders] = useKept<Reminder[]>("reminders", [], isReminders);
+  useEffect(() => {
+    const waiting = reminders.filter((r) => !r.done && !r.said);
+    if (!waiting.length) return;
+    // At most an hour at a time: the clock may be set, or the PC sleep.
+    const first = Math.min(...waiting.map((r) => r.at)) - Date.now();
+    let t = 0;
+    const look = () => {
+      const due = waiting.filter((r) => r.at <= Date.now() + 500);
+      if (!due.length) {
+        t = window.setTimeout(look, Math.min(3_600_000, Math.max(200, first)));
+        return;
+      }
+      for (const r of due) say({ kind: "reminder", title: r.text, text: "Reminder", tab: "calendar" });
+      saveReminders(reminders.map((r) => (due.includes(r) ? { ...r, said: true } : r)));
+    };
+    t = window.setTimeout(look, Math.min(3_600_000, Math.max(0, first)));
+    return () => clearTimeout(t);
+  }, [reminders, saveReminders, say]);
 
   const charge = useRef<{ percent: number; charging: boolean } | null>(null);
   useEffect(() => {
@@ -208,19 +284,26 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     const was = charge.current;
     charge.current = { percent: power.percent, charging: power.charging };
     if (!was || !n.messages.battery) return;
-    if (power.charging && !was.charging) say({ kind: "battery", title: "Charging", text: `${power.percent} %`, tab: "controls" }, false);
+    if (power.charging && !was.charging && !focus) say({ kind: "battery", title: "Charging", text: `${power.percent} %`, tab: "controls" }, false);
     else if (!power.charging) for (const at of [20, 10]) if (was.percent > at && power.percent <= at) say({ kind: "battery", title: "Battery low", text: `${power.percent} % left`, tab: "controls" });
-  }, [power, n.messages.battery, say]);
+  }, [power, n.messages.battery, focus, say]);
 
   // Notifications of other apps: only new ones, only those Windows would show.
   const seen = useRef<{ access: Notices["access"]; ids: Set<number> }>({ access: "off", ids: new Set() });
   useEffect(() => {
     const was = seen.current;
     seen.current = { access: notices.access, ids: new Set(notices.items.map((i) => i.id)) };
-    if (was.access !== "allowed" || !n.messages.notices) return;
-    const fresh = notices.items.find((i) => !was.ids.has(i.id) && !i.quiet);
-    if (fresh) say({ kind: "notice", title: fresh.title || fresh.app, text: fresh.body.split("\n")[0] || fresh.app, tab: "alerts", icon: fresh.aumid, notice: fresh.id }, false);
-  }, [notices, n.messages.notices, say]);
+    if (was.access !== "allowed" || !n.messages.notices || focus) return;
+    for (const i of notices.items.filter((i) => !was.ids.has(i.id) && !i.quiet).slice(0, 3))
+      say(n.messages.nameOnly ? { kind: "notice", title: i.app, text: "", tab: "alerts", icon: i.aumid, notice: i.id } : { kind: "notice", title: i.title || i.app, text: i.body.split("\n")[0] || i.app, tab: "alerts", icon: i.aumid, notice: i.id }, false);
+  }, [notices, n.messages.notices, n.messages.nameOnly, focus, say]);
+
+  // The services behind two pages: on only with their own switch and page.
+  const { on: clipOn, keep, remember, clearOnLock, maxMb } = n.clipboard;
+  const clips = clipOn && n.tiles.includes("clipboard");
+  useEffect(() => void ipc.clipSet({ on: clips, keep, remember, clearOnLock, maxMb }).catch(() => {}), [clips, keep, remember, clearOnLock, maxMb]);
+  const counts = n.screentime.on && n.tiles.includes("screentime");
+  useEffect(() => void ipc.screentimeSet(counts).catch(() => {}), [counts]);
 
   // "Now and then": also at every quarter of an hour.
   useEffect(() => {
@@ -256,6 +339,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // under the cursor, so where the cursor is is asked, not taken from
   // pointer events. Only while the cursor has called it.
   const pressed = useRef(false);
+  /** Someone types in it, or drags something out of or over it. */
+  const holding = useRef(false);
   const shapeRef = useRef(shape);
   shapeRef.current = shape;
   const out = called || open;
@@ -268,7 +353,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       if (held.current) return;
       const c = await ipc.cursor();
       const on = !!c && under(shapeRef.current, c[0], c[1], open ? 10 : 4);
-      if (on || pressed.current) {
+      resting.current = on;
+      if (on || pressed.current || holding.current) {
         away = 0;
         there += every;
         if (!open && there >= n.hoverMs) setOpen(true);
@@ -281,8 +367,19 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
         setCalled(false);
       }
     }, every);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      resting.current = false;
+    };
   }, [out, open, n.hoverMs]);
+
+  const close = useCallback(() => {
+    holding.current = false;
+    pressed.current = false;
+    setOpen(false);
+    setCalled(false);
+  }, []);
+  const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on) }), [light, reduce, close]);
 
   // The open pages stay on the page until they have faded.
   const [pages, setPages] = useState(open);
@@ -292,7 +389,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     return () => clearTimeout(t);
   }, [open]);
 
-  const tiles = n.tiles.length ? n.tiles : (["now"] as NotchTile[]);
+  const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
   const page = tiles.includes(tab) ? tab : tiles[0];
   const lastMessage = useRef<Message | null>(null);
   if (message) lastMessage.current = message;
@@ -302,48 +399,80 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     pointerEvents: on ? ("auto" as const) : ("none" as const),
   });
   const box = (st: NotchState) => {
-    const b = shapeFor(st, layout, mon.width);
+    const b = shapeFor(st, layout, room);
     return { position: "absolute" as const, left: b.cx - b.w / 2, top: b.y, width: b.w, height: b.h };
   };
-  const from = state === "hidden" ? "closed" : state;
+  const small = state === "closed" || state === "badge" || state === "hidden";
+  const still = state === "hidden" || !!power?.saver;
+  const hour = new Date().getHours();
+  const mood: Mood = message && message.kind !== "song" ? "surprised" : focus || power?.saver || hour >= 23 || hour < 6 ? "sleepy" : media?.playing ? "happy" : "calm";
 
   return (
-    <div
-      className="fixed inset-0 overflow-hidden"
-      style={{ color: dark ? "#fff" : "rgba(0,0,0,.88)" }}
-      onPointerMove={() => !called && state !== "hidden" && setCalled(true)}
-      onPointerDown={() => (pressed.current = true)}
-      onPointerUp={() => (pressed.current = false)}
-      onPointerCancel={() => (pressed.current = false)}
-    >
-      <div ref={contents} className="absolute inset-0">
-        <div style={{ ...box("closed"), top: state === "hidden" ? shape.y : closed.y, ...fade(from === "closed", 70) }}>
-          <ClosedNotch k={win.k} eyes={n.eyes} awake={called} playing={n.songSign && !!media?.playing} reduce={reduce} onOpen={() => setOpen(true)} />
-        </div>
-        <div style={{ ...box("message"), ...fade(state === "message", 90) }}>
-          {lastMessage.current && (
-            <MessageLine
-              m={lastMessage.current}
-              k={win.k}
-              onClick={(m) => {
-                if (m.notice) void ipc.noticeOpen(m.notice).catch(() => {});
-                else {
-                  setTab(m.tab);
-                  setOpen(true);
-                }
-                setMessage(null);
-              }}
+    <Host.Provider value={host}>
+      <div
+        className="fixed inset-0 select-none overflow-hidden"
+        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow }}
+        onPointerMove={() => !called && state !== "hidden" && setCalled(true)}
+        onPointerDown={() => (pressed.current = true)}
+        onPointerUp={() => (pressed.current = false)}
+        onPointerCancel={() => (pressed.current = false)}
+        onKeyDown={(e) => e.key === "Escape" && close()}
+      >
+        <div ref={contents} className="absolute inset-0">
+          <Drops on={tiles.includes("shelf")} onOver={setOver} onOpen={() => { setTab("shelf"); setCalled(true); setOpen(true); }} />
+          <div style={{ position: "absolute", left: shape.cx - shape.w / 2 - shape.s, top: Math.max(0, shape.y), width: shape.w + 2 * shape.s, height: shape.h }}>
+            <Backdrop n={n} open={wide} playing={!!media?.playing} moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))} />
+          </div>
+          <div style={{ ...box(state === "badge" ? "badge" : "closed"), top: state === "hidden" ? shape.y : closed.y, ...fade(small, 70) }}>
+            <ClosedNotch
+              k={win.kc}
+              n={n}
+              cx={closed.cx}
+              mood={mood}
+              awake={called}
+              playing={n.songSign && !!media?.playing}
+              still={still || !small}
+              reduce={reduce}
+              badge={state === "badge" ? message : null}
+              height={closed.h}
+              onNeed={setNeed}
+              onOpen={() => setOpen(true)}
             />
-          )}
-        </div>
-        <div style={{ ...box("open"), ...fade(state === "open", 120) }}>
-          {pages && (
-            <div style={{ width: SIZE.open.w, height: SIZE.open.h, zoom: win.k }}>
-              <NotchPages dark={dark} tiles={tiles} tab={page} onTab={setTab} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} reduce={reduce} />
-            </div>
-          )}
+          </div>
+          <div style={{ ...box("message"), ...fade(state === "message", 90) }}>
+            {lastMessage.current && (
+              <MessageLine
+                m={lastMessage.current}
+                k={win.k}
+                onClick={(m) => {
+                  if (m.notice) void ipc.noticeOpen(m.notice).catch(() => {});
+                  else {
+                    setTab(m.tab);
+                    setOpen(true);
+                  }
+                  setQueue([]);
+                }}
+              />
+            )}
+          </div>
+          <div style={{ ...box("open"), ...fade(state === "open", 120) }}>
+            {pages && (
+              <div style={{ width: win.openW / win.k, height: win.openH / win.k, zoom: win.k }}>
+                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} />
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </Host.Provider>
   );
+}
+
+/** Files dragged over the notch, closed or open, open the shelf. */
+function Drops({ on, onOver, onOpen }: { on: boolean; onOver: (over: boolean) => void; onOpen: () => void }) {
+  useShelfDrop(on, (over) => {
+    onOver(over);
+    if (over) onOpen();
+  });
+  return null;
 }

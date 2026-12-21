@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
-import type { NotchIdle, NotchTile } from "./notch";
+import type { ClockLook, NotchIdle, NotchSize, NotchTile } from "./notch";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -99,7 +99,13 @@ export const DEFAULTS = {
     /** When it is there: smart (hides from windows), always, sometimes (now
      *  and then), hover (only when called). */
     idle: "smart" as NotchIdle,
-    size: 1,
+    /** Each style has its own size: closed w x h, open w x h (CSS px). */
+    sizes: {
+      attached: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      floating: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+    },
+    /** Text and icons grow and shrink with it. */
+    fit: true,
     /** 0 square, 1 as designed, 1.4 very round. */
     curves: 1,
     /** Dark like a display notch, or following Light and Dark. */
@@ -117,13 +123,35 @@ export const DEFAULTS = {
      *  that zone is (physical px). */
     revealMs: 400,
     zonePx: 8,
-    /** Two small blinking eyes beside the time. */
-    eyes: false,
+    /** The closed notch's time and date. */
+    clock: { hours: "auto", seconds: false, date: "short" } as ClockLook,
+    /** The little face beside the time. */
+    face: { on: false, size: 1, brows: true, follow: false, moods: true, color: "" },
     /** A small sign beside the time while something plays. */
     songSign: false,
-    tiles: ["now", "controls", "desktops", "timers", "alerts"] as NotchTile[],
-    /** What may bring out a message. */
-    messages: { song: true, timer: true, battery: true, notices: true },
+    tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
+    /** What may bring out a message, and "Notifications: the app's name only". */
+    messages: { song: true, timer: true, battery: true, notices: true, nameOnly: false },
+    /** Colours: "" keeps the look's own. Solid leaves no glass. */
+    paint: {
+      solid: false,
+      closed: "",
+      open: "",
+      gradient: "none",
+      from: "#5b3df5",
+      to: "#1f9fd8",
+      gradientClosed: false,
+      /** Accent of the music page: from the song's picture, or the accent. */
+      art: true,
+    },
+    /** Moving background. */
+    motion: { kind: "none" as "none" | "waves" | "flow" | "glow" | "beat", speed: 1, strength: 0.6, colors: ["#7d5cf5", "#2fb5e8", "#ef6bb1"], closed: false },
+    /** Clipboard history: only when switched on, in memory unless `remember`. */
+    clipboard: { on: false, keep: 15, remember: false, clearOnLock: false, maxMb: 5 },
+    /** Weather asks the network (Open-Meteo) only when switched on. */
+    weather: { on: false, place: "", units: "auto" as "auto" | "c" | "f" },
+    /** Screen time counts the app in front, on this PC only, when switched on. */
+    screentime: { on: false },
   },
   animations: { style: "spring" as "spring" | "smooth" | "snappy", speed: 1, reduceMotion: false },
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },
@@ -166,6 +194,9 @@ function pick(defaults: unknown, value: unknown): unknown {
 export function resolve(config: Config, packs: PackInfo[]): { settings: Settings; pack: PackInfo | undefined } {
   const pack = packs.find((p) => p.id === config.theme) ?? packs.find((p) => p.id === "mac-classic");
   let s = merge(DEFAULTS, pick(DEFAULTS, pack?.theme ?? {}));
+  // Recording, and asking the network, are the person's choice alone.
+  const { clipboard, weather, screentime } = DEFAULTS.notch;
+  s = { ...s, notch: { ...s.notch, clipboard, weather, screentime } };
   s = merge(s, pick(DEFAULTS, config.overrides ?? {}));
   // A module that is off has its settings switched off here: every view follows.
   s = applyModules(s, config.modules);
@@ -173,6 +204,13 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
 }
 
 export type Live = { config: Config; packs: PackInfo[]; settings: Settings; pack: PackInfo | undefined };
+
+/** Write one setting of the active pack (kept as an override). */
+export function setOverride(path: string[], value: unknown) {
+  let patch: unknown = value;
+  for (const k of [...path].reverse()) patch = { [k]: patch };
+  return ipc.setConfig({ overrides: patch });
+}
 
 /** Settings that follow every change made in Settings, live. */
 export function useLive(): Live | null {

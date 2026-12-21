@@ -4,14 +4,14 @@
 //
 //   node scripts/test/notch.test.mjs
 import assert from "node:assert/strict";
-import { CLOSING, OPENING, SIZE, TILES, age, clipFrames, moveAt, moveLength, onShape, outline, shapeFor, span, spring, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
+import { CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, moveAt, moveLength, onShape, outline, shapeFor, span, spring, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
 
 // ---- when it shows: every combination of facts
 const idles = ["smart", "always", "sometimes", "hover"];
 let n = 0;
 for (const idle of idles)
   for (let bits = 0; bits < 64; bits++) {
-    const f = { idle, covered: !!(bits & 1), fullscreen: !!(bits & 2), called: !!(bits & 4), open: !!(bits & 8), message: !!(bits & 16), peek: !!(bits & 32) };
+    const f = { idle, covered: !!(bits & 1), fullscreen: !!(bits & 2), called: !!(bits & 4), open: !!(bits & 8), message: bits & 16 ? "message" : false, peek: !!(bits & 32) };
     const s = stateFor(f);
     if (f.fullscreen) assert.equal(s, "hidden", "never over a full-screen app");
     else if (f.open) assert.equal(s, "open");
@@ -23,28 +23,47 @@ for (const idle of idles)
     n++;
   }
 
-// ---- shapes fit every screen (CSS px widths: 1280 x 720 at 250 % up to 3840)
-for (const width of [432, 512, 640, 768, 960, 1080, 1280, 1366, 1440, 1536, 1707, 1920, 2560, 3440, 3840])
-  for (const style of ["attached", "floating"])
-    for (const size of [0.85, 1, 1.3])
-      for (const curves of [0.3, 1, 1.4])
-        for (const extras of [0, 1, 2]) {
-          const l = { style, size, curves, extras };
-          const w = windowSize(l, width);
-          assert.ok(w.w <= width, `window ${w.w} wider than ${width}`);
-          for (const st of ["closed", "message", "open", "hidden"]) {
-            const sh = shapeFor(st, l, width);
-            const pts = outline(sh);
-            const xs = pts.map((p) => p[0]);
-            const ys = pts.map((p) => p[1]);
-            assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= w.w, `${st} inside its window at ${width}`);
-            assert.ok(Math.max(...ys) <= w.h, `${st} not cut below`);
-            assert.ok(pts.every((p) => p.every(Number.isFinite)));
-            assert.equal(pts.length, 60);
-            if (st === "hidden") assert.ok(Math.max(...ys) < 0, "hidden is above the screen");
-            else assert.equal(Math.min(...ys), style === "attached" ? 0 : SIZE.gap);
-          }
-        }
+// A message comes as the badge, the words, and the badge again.
+const base = { idle: "smart", covered: true, fullscreen: false, called: false, open: false, message: "badge", peek: false };
+assert.equal(stateFor(base), "badge");
+assert.equal(stateFor({ ...base, message: "message" }), "message");
+assert.equal(stateFor({ ...base, message: "message", open: true }), "open");
+
+// ---- shapes fit every screen, and their edges lie on whole physical pixels
+const near = (v) => Math.abs(v - Math.round(v)) < 1e-6;
+let shapes = 0;
+for (const [pw, ph] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3840, 2160], [2560, 1080], [3440, 1440], [1080, 1920]])
+  for (const scale of [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5])
+    for (const style of ["attached", "floating"])
+      for (const size of [...PRESETS.map((p) => p.size), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[0]])), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[1]]))])
+        for (const curves of [0.3, 1, 1.4])
+          for (const need of [0, 230.4])
+            for (const fit of [true, false]) {
+              const mon = { width: pw / scale, height: ph / scale };
+              const l = { style, size, curves, need, fit, scale };
+              const w = windowSize(l, mon);
+              const where = `${pw}x${ph} at ${scale}, ${style}`;
+              assert.ok(w.w <= mon.width, `window ${w.w} wider than ${where}`);
+              assert.ok(w.openH <= mon.height * 0.81, `open notch taller than ${where}`);
+              for (const st of ["closed", "badge", "message", "open", "hidden"]) {
+                const sh = shapeFor(st, l, mon);
+                const pts = outline(sh);
+                const xs = pts.map((p) => p[0]);
+                const ys = pts.map((p) => p[1]);
+                assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= w.w, `${st} inside its window at ${where}`);
+                assert.ok(Math.max(...ys) <= w.h, `${st} not cut below at ${where}`);
+                assert.ok(pts.every((p) => p.every(Number.isFinite)));
+                assert.equal(pts.length, 62);
+                if (st === "hidden") assert.ok(Math.max(...ys) < 0, "hidden is above the screen");
+                else {
+                  // Attached: over the screen's edge, so nothing shows between.
+                  if (style === "attached") assert.equal(Math.min(...ys), -SIZE.over);
+                  assert.ok(near(sh.y * scale) && near(sh.h * scale) && near((sh.w / 2) * scale) && near(sh.s * scale) && near(sh.cx * scale), `${st} on whole pixels at ${where}: ${JSON.stringify(sh)}`);
+                }
+                shapes++;
+              }
+              assert.ok(shapeFor("closed", l, mon).w >= Math.min(need, w.w - 2 * SIZE.shoulder - 20) - 1, "never narrower than what it shows");
+            }
 
 // ---- springs: the numbers measured in the recording
 const x = (t) => spring(0, 0, 1, t, OPENING.w, OPENING.z)[0];
@@ -54,8 +73,9 @@ assert.ok(peak[0] > 0.23 && peak[0] < 0.25 && peak[1] > 1.005 && peak[1] < 1.02,
 assert.ok(x(0.2) > 0.95, "most of the way after 200 ms");
 for (let t = 0; t < 0.6; t += 0.005) assert.ok(spring(0, 0, 1, t, CLOSING.w, CLOSING.z)[0] <= 1, "closing never goes past");
 
-const l = { style: "attached", size: 1, curves: 1, extras: 0 };
-const [closed, open] = [shapeFor("closed", l, 1920), shapeFor("open", l, 1920)];
+const l = { style: "attached", size: PRESETS[1].size, curves: 1, need: 0, fit: true, scale: 1 };
+const hd = { width: 1920, height: 1080 };
+const [closed, open] = [shapeFor("closed", l, hd), shapeFor("open", l, hd)];
 assert.deepEqual([closed.w, closed.h, closed.s, open.w, open.h], [148, 30, 12, 560, 260]);
 const first = startMove(null, closed, CLOSING.w, 1, 0);
 const m = startMove(first, open, OPENING.w, OPENING.z, 1000);
@@ -72,12 +92,17 @@ assert.equal(new Set(frames.map((f) => f.split("L").length)).size, 1, "every key
 // ---- the cursor
 assert.ok(onShape(closed, closed.cx, 10) && onShape(closed, closed.cx + 74, 29) && !onShape(closed, closed.cx + 90, 10) && !onShape(closed, closed.cx, 40));
 
-const pill = shapeFor("closed", { ...l, style: "floating" }, 1920);
+const pill = shapeFor("closed", { ...l, style: "floating" }, hd);
 for (const y of [0, 3, 7]) assert.ok(under(pill, pill.cx, y) && !under(pill, pill.cx + pill.w, y), "the gap above the floating pill counts as on it, only over the pill");
 assert.ok(!under(pill, pill.cx, pill.y + pill.h + 6));
 
 // ---- wording
 assert.deepEqual([span(65_000), span(3_700_000), span(-5), span(999)], ["1:05", "1:01:40", "0:00", "0:01"]);
 assert.deepEqual([age(0, 30_000), age(0, 5 * 60_000), age(0, 3 * 3_600_000), age(0, 50 * 3_600_000)], ["now", "5 min", "3 h", "2 d"]);
-assert.equal(new Set(TILES.map((t) => t.id)).size, 5);
-console.log(`notch: ${n} states, shapes on 15 screen widths, springs PASS`);
+const noon = new Date(2026, 11, 7, 15, 5, 9);
+assert.equal(clock(noon, { hours: "24" }, "en-GB"), "15:05");
+assert.equal(clock(noon, { hours: "24", seconds: true }, "en-US"), "15:05:09");
+assert.match(clock(noon, { hours: "12" }, "en-US"), /^3:05\sPM$/);
+assert.deepEqual(["none", "short", "weekday", "long"].map((d) => dateText(noon, d, "en-GB")), ["", "Mon 7 Dec", "Monday", "Monday 7 December"]);
+assert.equal(new Set(TILES.map((t) => t.id)).size, 15);
+console.log(`notch: ${n} states, ${shapes} shapes on 8 screens at 7 scalings, springs PASS`);

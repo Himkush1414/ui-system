@@ -75,7 +75,9 @@ for (const f of [...files(new URL("app/src/", root)), new URL("app/index.html", 
   for (const m of s.matchAll(/https?:\/\/[^\s"'`)]+/g)) {
     const u = m[0];
     const ok = /^https?:\/\/(ipc|asset)\.localhost/.test(u) || u.startsWith("http://www.w3.org/") || u.startsWith("https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/");
-    assert.ok(ok, `${name}: unexpected URL ${u}`);
+    // Shown or opened, never fetched by a page: the CSP allows no connection.
+    const shown = (name === "src/lib/demo.ts" && u.startsWith("https://example.org/")) || (name === "src/views/notch/Info.tsx" && u === "https://open-meteo.com/");
+    assert.ok(ok || shown, `${name}: unexpected URL ${u}`);
   }
 }
 console.log(`security: CSP, ${caps.length} capability files, ${n} page files PASS`);

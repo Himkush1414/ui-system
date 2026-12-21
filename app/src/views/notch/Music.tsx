@@ -1,0 +1,243 @@
+// The song: its picture and player, buttons, volume, and the wavy line that
+// runs with the player's own clock.
+import { useEffect, useRef, useState } from "react";
+import { ipc, type MediaState } from "../../lib/ipc";
+import { hex, lively, readable, type Rgb } from "../../lib/colour";
+import { clock, dateText, span } from "../../lib/notch";
+import { WAVE, songAt, steady, wavePath } from "../../lib/song";
+import { useAudio, useClock, volumeWaves } from "../../lib/shellHooks";
+import { Icon } from "../parts/Icon";
+import { AppIcon, LineSlider, RoundButton, Tile, ring, useHost } from "./ui";
+import { Face } from "./Closed";
+
+/** The liveliest colour of the song's picture, made readable on `on`. */
+export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: boolean): string | null {
+  const [c, setC] = useState<Rgb | null>(null);
+  useEffect(() => {
+    setC(null);
+    if (!art || !wanted) return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 28;
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      if (!g || !alive) return;
+      g.drawImage(img, 0, 0, 28, 28);
+      setC(lively(g.getImageData(0, 0, 28, 28).data));
+    };
+    img.src = art;
+    return () => {
+      alive = false;
+    };
+  }, [art, wanted]);
+  return c ? hex(readable(c, on)) : null;
+}
+
+export function MusicPage({ media }: { media: MediaState | null }) {
+  const { reduce } = useHost();
+  if (!media) return <Quiet />;
+  return (
+    <div className="flex h-full flex-col justify-between gap-[6px]">
+      <div className="flex min-h-0 flex-1 items-center gap-[18px]">
+        <Art media={media} />
+        <div className="flex min-w-0 flex-1 flex-col gap-[9px]">
+          <div>
+            <div className="truncate text-[16.5px] font-semibold leading-[1.25] tracking-[-.01em]">{media.title}</div>
+            <div className="mt-[2px] truncate text-[13px] font-medium text-[var(--n-accent)]">{media.artist || " "}</div>
+          </div>
+          <div className="flex items-center gap-[4px]">
+            {media.canShuffle && <RoundButton icon="shuffle" label={media.shuffle ? "Shuffle is on" : "Shuffle"} size={32} iconSize={17} on={!!media.shuffle} onClick={() => void ipc.mediaDo("shuffle")} />}
+            <RoundButton icon="previous" label="Previous" size={38} iconSize={23} disabled={!media.canPrevious} onClick={() => void ipc.mediaDo("previous")} />
+            <RoundButton icon={media.playing ? "pause" : "play"} label={media.playing ? "Pause" : "Play"} size={44} iconSize={28} onClick={() => void ipc.mediaDo("play-pause")} />
+            <RoundButton icon="next" label="Next" size={38} iconSize={23} disabled={!media.canNext} onClick={() => void ipc.mediaDo("next")} />
+            {media.canRepeat && <RoundButton icon={media.repeat === "track" ? "repeat-one" : "repeat"} label={{ none: "Repeat", list: "Repeating all", track: "Repeating this song" }[media.repeat ?? "none"]} size={32} iconSize={17} on={!!media.repeat && media.repeat !== "none"} onClick={() => void ipc.mediaDo("repeat")} />}
+            <Volume />
+          </div>
+        </div>
+      </div>
+      <Progress media={media} reduce={reduce} />
+    </div>
+  );
+}
+
+function Volume() {
+  const audio = useAudio();
+  const [level, setLevel] = useState<number | null>(null);
+  useEffect(() => setLevel(null), [audio]);
+  if (!audio?.available) return null;
+  const waves = volumeWaves(audio);
+  return (
+    <span className="ml-[10px] flex min-w-0 flex-1 items-center gap-[4px]">
+      <RoundButton icon={audio.muted ? "mute" : waves === 0 ? "volume0" : waves === 1 ? "volume1" : "volume"} label={audio.muted ? "Unmute" : "Mute"} size={30} iconSize={18} onClick={() => void ipc.audioSet(undefined, !audio.muted)} />
+      <LineSlider
+        label="Volume"
+        value={level ?? audio.level}
+        onChange={(v) => {
+          setLevel(v);
+          void ipc.audioSet(v, v > 0 && audio.muted ? false : undefined);
+        }}
+      />
+    </span>
+  );
+}
+
+/** Nothing plays: the time, large, with our fellow keeping company. */
+function Quiet() {
+  const now = useClock(false);
+  const { reduce } = useHost();
+  return (
+    <div className="flex h-full items-center justify-center gap-[34px]">
+      <Face height={64} mood="calm" look={[0, 0]} brows lively={!reduce} />
+      <div>
+        <div className="text-[44px] font-semibold leading-none tabular-nums tracking-[-.03em]">{clock(now)}</div>
+        <div className="mt-[8px] text-[13px] opacity-80">{dateText(now, "long")}</div>
+        <div className="mt-[12px] text-[12px] opacity-70">Play something in any app and it shows here.</div>
+      </div>
+    </div>
+  );
+}
+
+/** The song's picture with the player's small icon in its corner. */
+function Art({ media }: { media: MediaState }) {
+  return (
+    <span className="relative block aspect-square h-full max-h-[132px] min-h-[72px] shrink-0">
+      {media.art ? (
+        <img src={media.art} alt="" draggable={false} className="block size-full rounded-[16px] object-cover shadow-[0_6px_18px_rgba(0,0,0,.35)]" />
+      ) : (
+        <Tile className="flex size-full items-center justify-center text-[var(--n-accent)]">
+          <Icon name="music" size={36} fill />
+        </Tile>
+      )}
+      {media.app && (
+        <span className="absolute -bottom-[5px] -right-[5px]">
+          <AppIcon source={media.app} size={26} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Drawn once a frame from the player's position and rate, only while it is
+ *  seen and moves. Nothing of React runs then. */
+function Progress({ media, reduce }: { media: MediaState; reduce: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const wave = useRef<SVGPathElement>(null);
+  const rest = useRef<SVGPathElement>(null);
+  const knob = useRef<SVGRectElement>(null);
+  const gone = useRef<HTMLSpanElement>(null);
+  const left = useRef<HTMLSpanElement>(null);
+  const state = useRef({ shown: null as number | null, swing: 0, phase: 0, width: 0, drag: null as number | null, song: "" });
+  const live = media.duration <= 0;
+
+  useEffect(() => {
+    const st = state.current;
+    const song = `${media.title}|${media.artist}|${media.duration}`;
+    if (song !== st.song) [st.song, st.shown] = [song, null];
+    const el = box.current;
+    if (!el) return;
+    let frame = 0;
+    let last = performance.now();
+    const draw = (t: number) => {
+      const dt = Math.min(100, t - last);
+      last = t;
+      const target = st.drag ?? songAt(media, Date.now());
+      st.shown = st.drag ?? steady(st.shown, target, dt, media.playing, media.rate || 1);
+      const goal = media.playing && !reduce ? 1 : 0;
+      st.swing += (goal - st.swing) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(goal - st.swing) < 0.005) st.swing = goal;
+      st.phase = (st.phase + dt / WAVE.periodMs) % 1;
+      const w = st.width;
+      const x = live ? w : 2 + (w - 4) * Math.min(1, st.shown / media.duration);
+      wave.current?.setAttribute("d", wavePath(live ? w : Math.max(0, x - WAVE.gap - 2), st.phase, st.swing));
+      if (!live) {
+        const from = x + WAVE.gap + 2;
+        rest.current?.setAttribute("d", from < w ? `M${from.toFixed(1)} 0H${w.toFixed(1)}` : "");
+        knob.current?.setAttribute("transform", `translate(${(x - 2).toFixed(2)} 0)`);
+        const [a, b] = [span(Math.floor(st.shown / 1000) * 1000), `-${span(Math.ceil((media.duration - st.shown) / 1000) * 1000)}`];
+        if (gone.current && gone.current.textContent !== a) gone.current.textContent = a;
+        if (left.current && left.current.textContent !== b) left.current.textContent = b;
+      }
+      el.setAttribute("aria-valuenow", String(Math.round(st.shown / 1000)));
+      // Paused, and the line has come to rest: nothing more to draw.
+      if (media.playing || st.swing !== goal || st.drag !== null || Math.abs(target - st.shown) > 20) frame = requestAnimationFrame(draw);
+      else frame = 0;
+    };
+    const go = () => {
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(draw);
+      }
+    };
+    const size = new ResizeObserver(() => {
+      st.width = el.clientWidth;
+      go();
+    });
+    size.observe(el);
+    st.width = el.clientWidth;
+    el.addEventListener("pointermove", go);
+    el.addEventListener("pointerdown", go);
+    go();
+    return () => {
+      size.disconnect();
+      el.removeEventListener("pointermove", go);
+      el.removeEventListener("pointerdown", go);
+      cancelAnimationFrame(frame);
+    };
+  }, [media, reduce, live]);
+
+  const at = (x: number) => {
+    const r = box.current!.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (x - r.left - 2) / (r.width - 4))) * media.duration;
+  };
+  const seek = (ms: number) => {
+    // Shown there at once; the player's own report follows.
+    state.current.shown = ms;
+    void ipc.mediaDo("seek", Math.round(ms));
+  };
+  const can = media.canSeek && !live;
+  return (
+    <div className="shrink-0">
+      <div
+        ref={box}
+        role="slider"
+        tabIndex={can ? 0 : -1}
+        aria-label="Position in the song"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(media.duration / 1000)}
+        aria-disabled={!can}
+        className={`relative h-[22px] rounded-[6px] ${ring}`}
+        onPointerDown={(e) => {
+          if (!can) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          state.current.drag = at(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (state.current.drag !== null) state.current.drag = at(e.clientX);
+        }}
+        onPointerUp={() => {
+          const d = state.current.drag;
+          state.current.drag = null;
+          if (d !== null) seek(d);
+        }}
+        onPointerCancel={() => (state.current.drag = null)}
+        onKeyDown={(e) => {
+          const d = { ArrowRight: 5000, ArrowUp: 5000, ArrowLeft: -5000, ArrowDown: -5000 }[e.key];
+          if (d && can) seek(Math.min(media.duration, Math.max(0, songAt(media, Date.now()) + d)));
+        }}
+      >
+        <svg className="absolute inset-0 size-full overflow-visible" fill="none" strokeWidth={3} strokeLinecap="round" aria-hidden>
+          <g transform="translate(0 11)">
+            <path ref={rest} stroke="currentColor" strokeOpacity={0.22} />
+            <path ref={wave} stroke="var(--n-accent)" style={{ opacity: media.playing ? 1 : 0.75, transition: "opacity 200ms ease" }} />
+            {!live && <rect ref={knob} y={-8} width={4} height={16} rx={2} fill="currentColor" />}
+          </g>
+        </svg>
+      </div>
+      <div className="mt-[1px] flex justify-between text-[11.5px] tabular-nums opacity-75">
+        <span ref={gone}>{live ? "Live" : ""}</span>
+        <span ref={left} />
+      </div>
+    </div>
+  );
+}

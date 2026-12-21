@@ -2,25 +2,47 @@
 // and the springs. Pure, so scripts/test/notch.test.mjs runs it in Node. The
 // outline and the springs are the same as in Rust (notch.rs), which draws the
 // glass; here they cut the page's contents to the moving shape.
+import type { IconName } from "./iconShapes";
 
 export type NotchShape = { cx: number; y: number; w: number; h: number; r: number; s: number };
-export type NotchTile = "now" | "controls" | "desktops" | "timers" | "alerts";
+export type NotchTile =
+  | "music" | "search" | "calendar" | "notes" | "clipboard" | "shelf" | "timers" | "weather" | "system"
+  | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
-export type NotchState = "hidden" | "closed" | "message" | "open";
+/** badge: the closed notch with an app's small icon, before and after a message. */
+export type NotchState = "hidden" | "closed" | "badge" | "message" | "open";
 
-export const TILES: { id: NotchTile; label: string }[] = [
-  { id: "now", label: "Now (song and clock)" },
-  { id: "controls", label: "Controls (volume, brightness, switches, battery)" },
-  { id: "desktops", label: "Desktops" },
-  { id: "timers", label: "Timers" },
-  { id: "alerts", label: "Alerts" },
+/** The pages of the open notch, in the order they come with. */
+export const TILES: { id: NotchTile; label: string; icon: IconName }[] = [
+  { id: "music", label: "Music", icon: "music" },
+  { id: "search", label: "Search", icon: "search" },
+  { id: "calendar", label: "Calendar and reminders", icon: "calendar" },
+  { id: "notes", label: "Notes", icon: "notes" },
+  { id: "clipboard", label: "Clipboard", icon: "clipboard" },
+  { id: "shelf", label: "File shelf", icon: "shelf" },
+  { id: "timers", label: "Timers and focus", icon: "timer" },
+  { id: "weather", label: "Weather", icon: "weather" },
+  { id: "system", label: "System monitor", icon: "system" },
+  { id: "screentime", label: "Screen time", icon: "history" },
+  { id: "launch", label: "Quick launch", icon: "launch" },
+  { id: "tools", label: "Tools", icon: "tools" },
+  { id: "desktops", label: "Desktops", icon: "desktops" },
+  { id: "alerts", label: "Notifications", icon: "alerts" },
+  { id: "controls", label: "Controls", icon: "controls" },
 ];
 
-/** Sizes at 100 % (docs/NOTCH_SPEC.md, 1.1). */
+/** The sizes someone can set, for each style on its own (CSS px). */
+export type NotchSize = { w: number; h: number; openW: number; openH: number };
+export const LIMITS: Record<keyof NotchSize, [number, number]> = { w: [96, 360], h: [24, 56], openW: [440, 900], openH: [210, 460] };
+export const PRESETS: { id: string; label: string; size: NotchSize }[] = [
+  { id: "compact", label: "Compact", size: { w: 124, h: 26, openW: 500, openH: 232 } },
+  { id: "normal", label: "Normal", size: { w: 148, h: 30, openW: 560, openH: 260 } },
+  { id: "large", label: "Large", size: { w: 188, h: 38, openW: 700, openH: 325 } },
+];
+
+/** Sizes the contents are drawn for (docs/NOTCH_SPEC.md, 1.1). */
 export const SIZE = {
-  closed: { w: 148, h: 30, r: 17 },
-  /** Added to the closed width for each extra (song sign, eyes). */
-  extra: 30,
+  closed: { h: 30, r: 17 },
   message: { w: 380, h: 56, r: 22 },
   open: { w: 560, h: 260, r: 28 },
   /** Below the screen edge when floating. */
@@ -28,48 +50,73 @@ export const SIZE = {
   shoulder: 12,
   /** Room around the open shape for its shadow. */
   margin: 44,
+  /** An attached notch goes on this far above the screen's edge, so no line
+   *  of the desktop can show between the two. */
+  over: 2,
 };
 
 /** Springs, rad/s and damping (docs/NOTCH_SPEC.md, 1.4). */
 export const OPENING = { w: 22.9, z: 0.82 };
 export const CLOSING = { w: 30, z: 1 };
 
-/** Message time, and how often "Now and then" shows itself (ms). */
+/** A message: the app's small icon, the words, the icon again, then as before.
+ *  And how often "Now and then" shows itself (ms). */
+export const BADGE_MS = 520;
 export const MESSAGE_MS = 4000;
 export const PEEK_MS = 6000;
 export const PEEK_EVERY_MIN = 15;
 
 export type NotchLayout = {
   style: "attached" | "floating";
-  size: number;
+  size: NotchSize;
+  /** Text and icons grow and shrink with the shape. */
+  fit: boolean;
   /** 0 square .. 1 as designed .. 1.4 very round. */
   curves: number;
-  /** Extras in the closed notch. */
-  extras: number;
+  /** What the closed contents need (CSS px); it is never narrower. */
+  need: number;
+  /** The monitor's scaling: every edge lies on a whole physical pixel. */
+  scale: number;
 };
+export type Room = { width: number; height: number };
+
+const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
+/** A whole number of physical px, or an even one (so half of it is whole). */
+const whole = (v: number, scale: number) => Math.round(v * scale) / scale;
+const even = (v: number, scale: number) => (2 * Math.round((v * scale) / 2)) / scale;
+
+export type NotchWindow = { w: number; h: number; openW: number; openH: number; k: number; kc: number };
 
 /** The window: wide and deep enough for the open shape and its shadow, never
- *  wider than the monitor. */
-export function windowSize(l: NotchLayout, monitorWidth: number): { w: number; h: number; open: number; k: number } {
-  // A narrow (portrait, or strongly scaled) screen gets a smaller notch.
-  const k = Math.min(l.size, (monitorWidth - 24) / SIZE.open.w);
-  const open = Math.round(SIZE.open.w * k);
-  const w = Math.min(Math.ceil(monitorWidth), open + 2 * SIZE.margin);
-  return { w, h: Math.ceil(SIZE.open.h * k + SIZE.gap + SIZE.margin), open, k };
+ *  larger than the monitor. `k` scales the open contents, `kc` the closed. */
+export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
+  const openW = even(Math.min(clamp(l.size.openW, LIMITS.openW), mon.width - 40), l.scale);
+  const openH = whole(Math.min(clamp(l.size.openH, LIMITS.openH), mon.height * 0.8), l.scale);
+  // The pages need 480 x 220; less than that and they shrink, whatever `fit` says.
+  const k = l.fit ? Math.min(openW / SIZE.open.w, openH / SIZE.open.h) : Math.min(1, openW / 480, openH / 220);
+  const h = clamp(l.size.h, LIMITS.h);
+  const kc = l.fit ? h / SIZE.closed.h : Math.min(1, h / 26);
+  const w = even(Math.min(Math.floor(mon.width) - 1, openW + 2 * SIZE.margin), l.scale);
+  return { w, h: Math.ceil(openH + SIZE.gap + SIZE.margin), openW, openH, k, kc };
 }
 
-export function shapeFor(state: NotchState, l: NotchLayout, monitorWidth: number): NotchShape {
-  const win = windowSize(l, monitorWidth);
-  const k = win.k;
+export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchShape {
+  const win = windowSize(l, mon);
   const hangs = l.style === "attached";
-  const base = state === "open" ? SIZE.open : state === "message" ? SIZE.message : SIZE.closed;
-  const w = Math.round((base.w + (state === "closed" || state === "hidden" ? l.extras * SIZE.extra : 0)) * k);
-  const h = Math.round(base.h * k);
+  const small = clamp(l.size.h, LIMITS.h);
+  const closedW = Math.max(clamp(l.size.w, LIMITS.w), l.need);
+  const [bw, bh, br] =
+    state === "open" ? [win.openW, win.openH, SIZE.open.r * win.k]
+    : state === "message" ? [SIZE.message.w * win.k, SIZE.message.h * win.k, SIZE.message.r * win.k]
+    : [closedW + (state === "badge" ? small + 6 * win.kc : 0), small, SIZE.closed.r * (small / SIZE.closed.h)];
+  const h = whole(bh, l.scale);
+  const s = hangs ? whole(Math.min(SIZE.shoulder * (state === "open" ? win.k : win.kc) * l.curves, h * 0.45), l.scale) : 0;
+  const w = even(Math.min(bw, win.w - 2 * s - 8), l.scale);
   // Floating and closed is a pill: round ends, whatever the curves are.
-  const r = !hangs && state !== "open" ? h / 2 : base.r * k * l.curves;
-  const y = state === "hidden" ? -(h + 14) : hangs ? 0 : SIZE.gap;
-  const s = hangs ? Math.min(SIZE.shoulder * k * l.curves, h * 0.45) : 0;
-  return { cx: win.w / 2, y, w: Math.min(w, win.w - 2 * s - 8), h, r, s };
+  const r = !hangs && state !== "open" ? h / 2 : br * l.curves;
+  const gap = whole(SIZE.gap, l.scale);
+  const y = state === "hidden" ? -(h + gap + 8) : hangs ? 0 : gap;
+  return { cx: win.w / 2, y, w, h, r, s };
 }
 
 const STEPS = 14;
@@ -88,7 +135,8 @@ export function outline(sh: NotchShape): [number, number][] {
     const a = ((Math.PI / 2) * i) / STEPS;
     return [1 - Math.max(0, Math.sin(a)) ** (2 / n), 1 - Math.max(0, Math.cos(a)) ** (2 / n)];
   };
-  const left: [number, number][] = [];
+  // The first point carries an attached shape over the screen's edge.
+  const left: [number, number][] = [hangs ? [x0 - s, sh.y - SIZE.over] : [x0 + reach, sh.y]];
   for (let i = 0; i <= STEPS; i++) {
     if (hangs) {
       const a = ((Math.PI / 2) * i) / STEPS;
@@ -167,8 +215,8 @@ export type NotchFacts = {
   called: boolean;
   /** Opened by resting on it, a click or the shortcut. */
   open: boolean;
-  /** Something to say right now. */
-  message: boolean;
+  /** Something to say right now, and how far that has come. */
+  message: false | "badge" | "message";
   /** "Now and then": out for a moment. */
   peek: boolean;
 };
@@ -176,7 +224,7 @@ export type NotchFacts = {
 export function stateFor(f: NotchFacts): NotchState {
   if (f.fullscreen) return "hidden";
   if (f.open) return "open";
-  if (f.message) return "message";
+  if (f.message) return f.message;
   if (f.called) return "closed";
   if (f.idle === "always") return "closed";
   if (f.idle === "smart") return f.covered ? "hidden" : "closed";
@@ -199,8 +247,25 @@ export function onShape(sh: NotchShape, x: number, y: number, slack = 4): boolea
 
 // ----------------------------------------------------------------- wording
 
-export const clock = (d: Date, seconds = false) =>
-  d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
+export type ClockLook = { hours: "auto" | "12" | "24"; seconds: boolean; date: DateLook };
+export type DateLook = "none" | "short" | "weekday" | "long" | "numeric";
+
+export const clock = (d: Date, look: Partial<ClockLook> = {}, locale?: string) =>
+  d.toLocaleTimeString(locale ?? [], {
+    hour: look.hours === "24" ? "2-digit" : "numeric",
+    minute: "2-digit",
+    ...(look.seconds ? { second: "2-digit" } : {}),
+    ...(look.hours && look.hours !== "auto" ? { hourCycle: look.hours === "24" ? ("h23" as const) : ("h12" as const) } : {}),
+  });
+
+const DATES: Record<Exclude<DateLook, "none">, Intl.DateTimeFormatOptions> = {
+  short: { weekday: "short", day: "numeric", month: "short" },
+  weekday: { weekday: "long" },
+  long: { weekday: "long", day: "numeric", month: "long" },
+  numeric: { day: "2-digit", month: "2-digit", year: "numeric" },
+};
+/** "Mon 7 Dec": the words and their order as this PC's language has them. */
+export const dateText = (d: Date, look: DateLook, locale?: string) => (look === "none" ? "" : d.toLocaleDateString(locale ?? [], DATES[look]).replace(/,/g, ""));
 
 /** 65000 -> "1:05", 3700000 -> "1:01:40". */
 export function span(ms: number): string {

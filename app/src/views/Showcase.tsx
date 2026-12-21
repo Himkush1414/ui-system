@@ -41,7 +41,7 @@ const banners = import.meta.glob("../../../assets/brand/readme-banner*.svg", { e
 const frames: { id: string; view: string; extra?: string }[] = SCENE === "banner" ? [] : [
   { id: "topbar", view: "topbar" },
   { id: "dock", view: "dock" },
-  ...(q.get("notch") ? [{ id: "notch", view: "notch", extra: ["notch", "tab", "style", "look", "eyes", "sign", "song"].map((k) => (q.get(k) ? `&${k}=${q.get(k)}` : "")).join("") }] : []),
+  ...(q.get("notch") ? [{ id: "notch", view: "notch", extra: ["notch", "tab", "style", "look", "cfg", "say", "song", "over", "empty"].map((k) => (q.get(k) ? `&${k}=${encodeURIComponent(q.get(k)!)}` : "")).join("") }] : []),
   ...(SCENE === "control" ? [{ id: "popup", view: "popup", extra: "&popup=control-center" }] : []),
   ...(SCENE === "notifications" ? [{ id: "popup", view: "popup", extra: "&popup=notification-center" }] : []),
 ];
@@ -186,7 +186,7 @@ export default function Showcase() {
         ));
       })}
       {notch.shape && notch.look && rects.notch && (
-        <div style={{ position: "absolute", left: rects.notch.x, top: rects.notch.y, width: rects.notch.w, height: rects.notch.h }}>
+        <div style={{ position: "absolute", left: rects.notch.x, top: rects.notch.y, width: rects.notch.w, height: rects.notch.h, overflow: "hidden" }}>
           <div style={{ position: "absolute", inset: 0, clipPath: `path("${pathOf(notch.shape)}")`, background: `rgba(${notch.look.tint.join(",")})`, backdropFilter: `blur(${notch.look.blur}px) saturate(1.5)` }} />
           <svg style={{ position: "absolute", inset: 0, filter: "blur(8px)" }} width="100%" height="100%" aria-hidden>
             <path d={pathOf(notch.shape)} fill="none" stroke={`rgba(0,0,0,${0.35 * (notch.look.shadow ?? 0)})`} strokeWidth={10} />

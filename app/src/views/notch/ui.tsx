@@ -1,0 +1,245 @@
+// The small parts every page of the notch is made of.
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ipc, on, type KeptName } from "../../lib/ipc";
+import { useIcon } from "../../lib/icons";
+import { Icon, type IconName } from "../parts/Icon";
+
+export const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]";
+export const soft = "bg-[color-mix(in_srgb,currentColor_9%,transparent)]";
+export const softer = "hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]";
+
+/** What a page may ask of the notch it is in. */
+export const Host = createContext<{
+  dark: boolean;
+  /** Stay open (a drag, typing), whatever the cursor does. */
+  hold: (on: boolean) => void;
+  close: () => void;
+  reduce: boolean;
+}>({ dark: true, hold: () => {}, close: () => {}, reduce: false });
+export const useHost = () => useContext(Host);
+
+export function Tile({ children, className = "" }: { children?: ReactNode; className?: string }) {
+  return <div className={`rounded-[16px] bg-[color-mix(in_srgb,currentColor_8%,transparent)] ${className}`}>{children}</div>;
+}
+
+export function RoundButton({ icon, children, label, onClick, disabled, size = 32, iconSize, solid, on, fill }: { icon?: IconName; children?: ReactNode; label: string; onClick: () => void; disabled?: boolean; size?: number; iconSize?: number; solid?: boolean; on?: boolean; fill?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex shrink-0 items-center justify-center rounded-full transition-[background,opacity,transform] duration-150 active:scale-[.92] disabled:opacity-30 ${ring} ${solid ? "bg-[var(--uis-accent)] text-white" : softer} ${on ? "text-[var(--n-accent)]" : ""}`}
+      style={{ width: size, height: size }}
+    >
+      {icon ? <Icon name={icon} size={iconSize ?? Math.round(size * 0.56)} fill={fill ?? on} /> : children}
+    </button>
+  );
+}
+
+export function Chip({ children, on, onClick, label }: { children: ReactNode; on?: boolean; onClick: () => void; label?: string }) {
+  return (
+    <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} className={`h-[24px] shrink-0 whitespace-nowrap rounded-full px-[10px] text-[12px] font-medium transition-colors ${ring} ${on ? "bg-[color-mix(in_srgb,currentColor_20%,transparent)]" : `opacity-75 ${softer}`}`}>
+      {children}
+    </button>
+  );
+}
+
+export function Solid({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className={`shrink-0 rounded-full bg-[var(--uis-accent)] px-[14px] py-[6px] text-[12.5px] font-semibold text-white transition-transform active:scale-[.97] disabled:opacity-40 ${ring}`}>
+      {children}
+    </button>
+  );
+}
+
+/** A page with nothing to show, or one that asks first. */
+export function Empty({ icon, title, children, action }: { icon: IconName; title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-[6px] px-[30px] text-center">
+      <span className="mb-[2px] opacity-70">
+        <Icon name={icon} size={30} weight={1.5} />
+      </span>
+      <span className="text-[14px] font-semibold">{title}</span>
+      {children && <span className="max-w-[400px] text-[12px] leading-[1.45] opacity-75">{children}</span>}
+      {action && <span className="mt-[6px]">{action}</span>}
+    </div>
+  );
+}
+
+export function AppIcon({ source, size, name }: { source: string; size: number; name?: string }) {
+  const url = useIcon(source);
+  return url ? <img src={url} alt={name ?? ""} width={size} height={size} draggable={false} className="block shrink-0" /> : <span className="block shrink-0 rounded-[28%] bg-current opacity-20" style={{ width: size, height: size }} />;
+}
+
+/** One line, or several. The notch never takes the keyboard by itself: a
+ *  click into a field asks for it, leaving the field gives it back. */
+export function Field({ value, onChange, onEnter, placeholder, label, icon, area, focus }: { value: string; onChange: (v: string) => void; onEnter?: () => void; placeholder: string; label?: string; icon?: IconName; area?: boolean; focus?: boolean }) {
+  const { hold } = useHost();
+  const el = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const take = useCallback(() => {
+    hold(true);
+    void ipc.notchKeyboard(true).then(() => el.current?.focus());
+  }, [hold]);
+  const mine = useRef(false);
+  useEffect(() => {
+    if (focus) take();
+    return () => {
+      if (!mine.current) return;
+      hold(false);
+      void ipc.notchKeyboard(false);
+    };
+  }, [focus, hold, take]);
+  const props = {
+    ref: el,
+    value,
+    placeholder,
+    "aria-label": label ?? placeholder,
+    spellCheck: false,
+    onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+    onPointerDown: take,
+    onFocus: () => {
+      mine.current = true;
+      hold(true);
+    },
+    onBlur: () => {
+      mine.current = false;
+      hold(false);
+      void ipc.notchKeyboard(false);
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && onEnter && !(area && e.shiftKey)) {
+        e.preventDefault();
+        onEnter();
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        el.current?.blur();
+      }
+    },
+  };
+  const look = `min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-current placeholder:opacity-60 select-text`;
+  if (area) return <textarea {...props} className={`uis-scroll size-full resize-none leading-[1.5] ${look}`} />;
+  return (
+    <div className={`flex h-[34px] min-w-0 flex-1 items-center gap-[8px] rounded-[11px] px-[11px] focus-within:ring-2 focus-within:ring-[var(--uis-accent)] ${soft}`}>
+      {icon && (
+        <span className="opacity-70">
+          <Icon name={icon} size={16} />
+        </span>
+      )}
+      <input {...props} type="text" className={look} />
+    </div>
+  );
+}
+
+/** A thin line with a round knob; drag, wheel or arrow keys. */
+export function LineSlider({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const v = Math.min(1, Math.max(0, value));
+  const at = (x: number) => {
+    const r = track.current?.getBoundingClientRect();
+    if (r) onChange(Math.min(1, Math.max(0, (x - r.left - 7) / (r.width - 14))));
+  };
+  return (
+    <div
+      ref={track}
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(v * 100)}
+      data-wheel
+      className={`relative h-[20px] min-w-0 flex-1 rounded-full ${ring}`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        at(e.clientX);
+      }}
+      onPointerMove={(e) => e.buttons & 1 && at(e.clientX)}
+      onWheel={(e) => onChange(Math.min(1, Math.max(0, v + (e.deltaY < 0 ? 0.02 : -0.02))))}
+      onKeyDown={(e) => {
+        const d = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[e.key];
+        if (d) onChange(Math.min(1, Math.max(0, v + d)));
+      }}
+    >
+      <span className="absolute left-0 right-0 top-[8px] h-[4px] rounded-full bg-current opacity-20" />
+      <span className="absolute left-0 top-[8px] h-[4px] rounded-full bg-current" style={{ width: `calc(7px + (100% - 14px) * ${v})` }} />
+      <span className="absolute top-[3px] size-[14px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.45)]" style={{ left: `calc((100% - 14px) * ${v})` }} />
+    </div>
+  );
+}
+
+/** A list the person keeps (kept.rs): read once, shared by every monitor's
+ *  notch, saved shortly after a change. */
+export function useKept<T>(name: KeptName, empty: T, valid: (v: unknown) => v is T): [T, (v: T) => void, boolean] {
+  const [value, setValue] = useState<T>(empty);
+  const [ready, setReady] = useState(false);
+  const own = useRef(0);
+  const latest = useRef<T | null>(null);
+  const flush = useCallback(() => {
+    clearTimeout(own.current);
+    own.current = 0;
+    if (latest.current !== null) void ipc.keep(name, latest.current).catch(() => {});
+    latest.current = null;
+  }, [name]);
+  useEffect(() => {
+    const read = () =>
+      void ipc
+        .kept<T>(name)
+        .then((v) => {
+          if (!own.current && valid(v)) setValue(v);
+          setReady(true);
+        })
+        .catch(() => setReady(true));
+    read();
+    const un = on<string>("kept-changed", (n) => n === name && read());
+    return () => {
+      flush();
+      void un.then((f) => f());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, flush]);
+  const save = useCallback(
+    (v: T) => {
+      setValue(v);
+      latest.current = v;
+      clearTimeout(own.current);
+      own.current = window.setTimeout(flush, 350);
+    },
+    [flush],
+  );
+  return [value, save, ready];
+}
+
+/** Press and move: drag something out of the notch into another app. A plain
+ *  click stays a click. */
+export function useDragOut() {
+  const { hold } = useHost();
+  const from = useRef<[number, number] | null>(null);
+  const dragged = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const start = (what: () => Parameters<typeof ipc.dragOut>[0]) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      dragged.current = false;
+      if (e.button === 0) from.current = [e.clientX, e.clientY];
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const f = from.current;
+      if (!f || !(e.buttons & 1) || Math.hypot(e.clientX - f[0], e.clientY - f[1]) < 6) return;
+      from.current = null;
+      dragged.current = true;
+      hold(true);
+      ipc
+        .dragOut(what())
+        .then(() => setError(null))
+        .catch((x) => setError(String(x)))
+        .finally(() => hold(false));
+    },
+    onPointerUp: () => (from.current = null),
+    onClickCapture: (e: React.MouseEvent) => {
+      if (dragged.current) e.stopPropagation();
+    },
+  });
+  return { start, error };
+}

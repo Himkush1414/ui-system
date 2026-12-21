@@ -6,6 +6,7 @@
  *  page, which draws them (views/Showcase.tsx). */
 
 import { presetModules, type PresetId } from "./modules";
+import { DEFAULTS, merge } from "./settings";
 
 const q = new URLSearchParams(location.search);
 const W = Number(q.get("w") ?? 1600);
@@ -70,11 +71,68 @@ const running = [
   { key: "music", aumid: null, exe: "demo:music", name: "Music", windows: [win(13, "Music")] },
 ];
 
+/** `cfg` holds any other notch option: face.on:true;paint.gradient:violet. */
+function demoNotch() {
+  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, place: "Lakeside" }, screentime: { on: true } };
+  const more = (q.get("cfg") ?? "").split(";").filter(Boolean).map((line) => {
+    const [path, v] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
+    const value: unknown = v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
+    return path.split(".").reduceRight<unknown>((x, k) => ({ [k]: x }), value);
+  });
+  return more.reduce<unknown>((a, b) => merge(a, b), base) as Partial<typeof DEFAULTS.notch>;
+}
+
+/** What the notch's pages keep, invented. */
+function demoKept(name: string) {
+  if (q.get("empty")) return null;
+  const day = (d: number, h: number, m = 0) => {
+    const t = new Date();
+    return new Date(t.getFullYear(), t.getMonth(), t.getDate() + d, h, m).getTime();
+  };
+  return {
+    reminders: [
+      { id: 1, text: "Water the plants", at: day(0, 18, 30) },
+      { id: 2, text: "Call the library", at: day(1, 10) },
+      { id: 3, text: "Send the photos", at: day(3, 9) },
+      { id: 4, text: "Book the train", at: day(6, 12) },
+    ],
+    notes: [
+      { id: 1, text: "Ideas\nA quieter dock at night\nTry the round clock\n\nWeekend: lake, picnic, long walk", at: Date.now() - 4 * 60_000 },
+      { id: 2, text: "Shopping\nTea, lemons, bread", at: Date.now() - 5 * 3600_000 },
+      { id: 3, text: "Books to read", at: Date.now() - 30 * 3600_000 },
+    ],
+    links: [{ url: "https://example.org/", name: "Example" }],
+    shelf: ["demo:photos", "demo:notes", "demo:music", "demo:files"],
+  }[name];
+}
+
+const DEMO_CLIPS = [
+  { id: 1, kind: "text", text: "The lake is calm in the morning, bring the small boat.", count: 1, at: 1, own: false, pinned: false },
+  { id: 2, kind: "image", text: "", count: 1, at: 6, own: false, pinned: true },
+  { id: 3, kind: "link", text: "https://example.org/trails", count: 1, at: 14, own: false, pinned: false },
+  { id: 4, kind: "files", text: "", count: 3, at: 40, own: false, pinned: false },
+  { id: 5, kind: "text", text: "Best wishes,\nAlex Demo", count: 1, at: 90, own: true, pinned: false },
+];
+
+/** A week of invented weather. */
+function demoWeather() {
+  const now = new Date();
+  const iso = (h: number) => new Date(now.getTime() - now.getTimezoneOffset() * 60_000 + h * 3600_000).toISOString().slice(0, 13) + ":00";
+  const n = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  return {
+    place: "Lakeside",
+    current: { temperature_2m: 18.4, apparent_temperature: 17.1, relative_humidity_2m: 56, weather_code: 2, wind_speed_10m: 11, is_day: 1, time: iso(0) },
+    current_units: { wind_speed_10m: "km/h" },
+    hourly: { time: n.map(iso), temperature_2m: [18, 19, 19, 18, 17, 15, 14, 13, 13], weather_code: [2, 2, 0, 0, 3, 61, 61, 3, 3], is_day: [1, 1, 1, 1, 1, 0, 0, 0, 0] },
+    daily: { time: [0, 1, 2, 3, 4].map((d) => iso(24 * d).slice(0, 10)), weather_code: [2, 61, 3, 0, 0], temperature_2m_max: [19, 16, 17, 21, 23], temperature_2m_min: [11, 10, 8, 9, 12], precipitation_probability_max: [10, 80, 30, 0, 0] },
+  };
+}
+
 function config() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
-    overrides: { appearance: { mode: MODE }, notch: { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", eyes: q.get("eyes") === "1", songSign: q.get("sign") === "1" } },
+    overrides: { appearance: { mode: MODE }, notch: demoNotch() },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
     modules: { ...presetModules(PRESET), ...(q.get("notch") ? { notch: { enabled: true } } : {}) },
@@ -130,8 +188,8 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return 70;
       case "media_state":
         return q.get("song") === "0"
-          ? { title: null, artist: null, playing: false, app: null, art: null, position: 0, duration: 0, at: 0, canNext: false, canPrevious: false, canSeek: false }
-          : { title: "Morning Light", artist: "Demo Artist", playing: true, app: "demo:music", art: DEMO_ART, position: 82_000, duration: 214_000, at: Date.now(), canNext: true, canPrevious: true, canSeek: true };
+          ? { title: null, artist: null, playing: false, app: null, art: null, position: 0, duration: 0, at: 0, canNext: false, canPrevious: false, canSeek: false, rate: 1 }
+          : { title: "Morning Light", artist: "Demo Artist", playing: true, app: "demo:music", art: DEMO_ART, position: 82_000, duration: 214_000, at: Date.now(), canNext: true, canPrevious: true, canSeek: true, rate: 1, shuffle: false, canShuffle: true, repeat: "list", canRepeat: true };
       case "timers_state":
         return [
           { id: 1, label: "Tea", total: 300_000, ends: Date.now() + 192_000, left: 0 },
@@ -169,11 +227,40 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "safety_state":
         return { watchdog: true, applied: false, suspended: false, taskbarVisible: true, backup: null, offReason: null };
       case "sys_usage":
-        return { cpu: 7, memory: 41, memory_used_gb: 6.5, memory_total_gb: 16 };
+        return { cpu: 6 + 5 * Math.random(), memory: 41, memory_used_gb: 6.5, memory_total_gb: 16 };
       case "notes_read":
         return "Ideas\n- Try the new dock\n- Plan the weekend";
       case "launcher_apps":
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
+      case "kept_read":
+        return demoKept(String(args.name)) ?? null;
+      case "clip_state":
+        return { on: demoNotch().clipboard?.on !== false, paused: false, items: q.get("empty") ? [] : DEMO_CLIPS.map((c) => ({ ...c, at: Date.now() - c.at * 60_000, files: c.kind === "files" ? ["demo:photos", "demo:notes", "demo:mail"] : [], thumb: c.kind === "image" ? DEMO_ART : null, width: 64, height: 64 })) };
+      case "files_info":
+        return (args.paths as string[]).map((path, i) => ({ path, name: ["Lake at dawn.jpg", "Packing list.txt", "Evening song.mp3", "Holiday"][i] ?? "File", size: 1_400_000, folder: i === 3 }));
+      case "recent_files":
+        return ["Packing list.txt", "Lake at dawn.jpg", "Budget.xlsx", "Route.pdf", "Evening song.mp3", "Garden plan.docx", "Letter.txt", "Trail map.png"].map((name, i) => ({ name, path: ["demo:notes", "demo:photos", "demo:calculator", "demo:files"][i % 4], at: Date.now() - (i * i * 47 + 3) * 60_000 }));
+      case "weather_get":
+        return demoWeather();
+      case "screentime_state": {
+        const t = new Date();
+        return Object.fromEntries(
+          [3.1, 5.4, 4.2, 6.0, 2.2, 1.1, 3.6].map((h, i) => {
+            const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 6 + i);
+            return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, { Browser: h * 1500, Notes: h * 900, Mail: h * 620, Music: h * 400, Files: h * 180 }];
+          }),
+        );
+      }
+      case "sys_detail":
+        return {
+          gpu: 12 + 8 * Math.random(), disk: 3 + 4 * Math.random(), down: 240_000 + 160_000 * Math.random(), up: 30_000,
+          drives: [{ letter: "C:", name: "Windows", free: 148e9, total: 476e9 }, { letter: "D:", name: "Data", free: 610e9, total: 953e9 }],
+          apps: [["Browser", 4.1, 812], ["Mail", 1.2, 316], ["Music", 0.9, 208], ["Photos", 0.6, 344], ["Notes", 0.2, 96], ["Files", 0.1, 118], ["Terminal", 0.1, 74], ["Calendar", 0, 132]].map(([name, cpu, mb]) => ({ exe: `demo:${name}`, name, cpu, memory: Number(mb) * 1048576 })),
+        };
+      case "mic_state":
+        return false;
+      case "audio_peak":
+        return 0.3 + 0.5 * Math.random();
       case "launcher_state":
         return { on: true, hotkey: "alt+space", registered: true };
       case "popup_take": {

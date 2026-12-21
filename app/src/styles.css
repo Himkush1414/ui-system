@@ -59,6 +59,19 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   animation-timeline: scroll(self block);
 }
 
+/* The same, sideways. */
+.uis-scroll-x {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--uis-ft), #000 calc(100% - var(--uis-fb)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--uis-ft), #000 calc(100% - var(--uis-fb)), transparent 100%);
+  animation: uis-scroll-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+
+/* A round swatch that opens Windows' own colour picker page. */
+.uis-colour { appearance: none; border: 0; padding: 0; background: none; overflow: hidden; }
+.uis-colour::-webkit-color-swatch-wrapper { padding: 0; }
+.uis-colour::-webkit-color-swatch { border: 0; border-radius: 999px; }
+
 /* Steps and screens arrive with a short fade and lift.
    --uis-speed is 0 with Reduce motion (no movement at all). */
 @keyframes uis-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -85,5 +98,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* The notch: a new page fades in where the old one was; the song's line moves
    by exactly one wave. Both only while it is open. */
-@keyframes uis-notch-page { from { opacity: 0; } to { opacity: 1; } }
-@keyframes uis-notch-wave { from { transform: translateX(-22px); } to { transform: translateX(0); } }
+@keyframes uis-notch-page { from { opacity: 0; transform: translateX(calc(var(--way, 0) * 26px)); } to { opacity: 1; transform: none; } }
+@keyframes uis-notch-pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes uis-notch-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@keyframes uis-notch-roll { from { transform: translateX(0); } to { transform: translateX(-25%); } }
+@keyframes uis-notch-breathe { from { transform: scale(.82); opacity: .55; } to { transform: scale(1.08); opacity: 1; } }
+@keyframes uis-notch-drift-a { from { transform: translate(-6%, -4%) scale(1); } to { transform: translate(34%, 16%) scale(1.25); } }
+@keyframes uis-notch-drift-b { from { transform: translate(6%, 10%) scale(1.15); } to { transform: translate(-38%, -14%) scale(.9); } }
+@keyframes uis-notch-drift-c { from { transform: translate(-22%, 4%) scale(.95); } to { transform: translate(26%, -18%) scale(1.3); } }
