@@ -26,4 +26,11 @@ copyright notice and the MIT text are in `scripts/audit/ported/` and so in
 being opt-in, Off by default and listed under Privacy in the README; no
 telemetry (PixelPerch has none).
 
-Ported so far: nothing.
+Ported so far:
+
+| Our file | From | What |
+|---|---|---|
+| `app/src-tauri/src/notch.rs` | `src/render/shoulder.rs` | Handing a Direct2D outline to Windows' compositor as a path (`GeometrySource`) |
+| `app/src-tauri/src/notices.rs` | `src/notifications/listener.rs` | Reading the notification list by polling, through the generic toast binding |
+
+The rest of the notch (outline, springs, shadow, pages, settings) is our own.

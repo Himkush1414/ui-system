@@ -14,6 +14,7 @@ exactly as it was.
 |---|---|---|---|
 | Dock | Dock | Built | Only with its option |
 | Browser profile menu | Dock | Built | Never |
+| Notch | Top Bar | Off by default | Never |
 | Clock and Time | Time and Clock | Built | Never |
 | Screen saver | Time and Clock | Built | Never |
 | Top Bar | Top Bar | Built | Never |
@@ -94,6 +95,21 @@ A large clock over your wallpaper, from a hot corner; ends with Windows' own loc
   * Started from a hot corner of your choice
 
 ## Top Bar
+
+### Notch
+
+A small clock at the top centre that opens into your song, controls, desktops, timers and alerts.
+
+* **Status:** Off by default.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Shape):** Attached, Floating.
+* **Options:**
+  * Attached to the screen edge or a floating pill
+  * Hides from windows, always there, now and then, or only when called
+  * Size, curves, glass, blur, edge light, shadow and speed
+  * Which pages it has; messages for songs, timers and battery
+  * Two blinking eyes
+  * Notifications of your apps (off until you allow it; never stored)
 
 ### Top Bar
 

@@ -21,6 +21,14 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     ],
     current: (s) => s.monitor.show,
   },
+  notch: {
+    label: "Shape",
+    options: [
+      { id: "attached", name: "Attached", patch: { notch: { style: "attached" } } },
+      { id: "floating", name: "Floating", patch: { notch: { style: "floating" } } },
+    ],
+    current: (s) => s.notch.style,
+  },
   launcher: {
     label: "Hotkey",
     options: [

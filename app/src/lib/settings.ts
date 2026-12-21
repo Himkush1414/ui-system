@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
+import type { NotchIdle, NotchTile } from "./notch";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -92,7 +93,38 @@ export const DEFAULTS = {
    *  for hot corners) for the delay, so a quick pass near a window's bottom or
    *  top does nothing. */
   reveal: { zonePx: 8, dockDelayMs: 150, topbarDelayMs: 150, desktopsDelayMs: 600, hideDelayMs: 350, rightEdge: true, rightEdgeMs: 400 },
-  island: { width: 200, height: 32, expandedWidth: 440, expandedHeight: 156 },
+  /** The notch (docs/NOTCH_SPEC.md). */
+  notch: {
+    style: "attached" as "attached" | "floating",
+    /** When it is there: smart (hides from windows), always, sometimes (now
+     *  and then), hover (only when called). */
+    idle: "smart" as NotchIdle,
+    size: 1,
+    /** 0 square, 1 as designed, 1.4 very round. */
+    curves: 1,
+    /** Dark like a display notch, or following Light and Dark. */
+    look: "dark" as "dark" | "auto",
+    /** 0 clear glass .. 1 solid. */
+    tint: 0.78,
+    blur: 24,
+    /** Light along the lower edge, and the soft shadow, 0-1. */
+    edge: 0.35,
+    shadow: 0.8,
+    /** Opening and closing speed. */
+    speed: 1,
+    hoverMs: 250,
+    /** Rest at the top centre before a hidden notch comes out, and how deep
+     *  that zone is (physical px). */
+    revealMs: 400,
+    zonePx: 8,
+    /** Two small blinking eyes beside the time. */
+    eyes: false,
+    /** A small sign beside the time while something plays. */
+    songSign: false,
+    tiles: ["now", "controls", "desktops", "timers", "alerts"] as NotchTile[],
+    /** What may bring out a message. */
+    messages: { song: true, timer: true, battery: true, notices: true },
+  },
   animations: { style: "spring" as "spring" | "smooth" | "snappy", speed: 1, reduceMotion: false },
   surfaces: { radius: 14, opacity: 0.78, blur: 40 },
   folders: { enabled: true, side: "right" as "right" | "left" },

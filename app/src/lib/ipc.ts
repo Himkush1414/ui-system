@@ -2,6 +2,7 @@
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import type { NotchShape } from "./notch";
 
 /** Demo mode (README pictures only, `?demo=1`): calls are answered with
  *  invented data by lib/demo.ts and never reach Rust (see that file). */
@@ -33,7 +34,15 @@ export type GlassTrack = {
 };
 
 export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; blur: number; edge: number; reflection: number; shadow?: number };
-export type MediaState = { title: string | null; artist: string | null; playing: boolean; app: string | null };
+export type MediaState = {
+  title: string | null; artist: string | null; playing: boolean; app: string | null;
+  /** Data URL. Position (ms) was right at `at` (Unix ms); duration 0 = unknown. */
+  art: string | null; position: number; duration: number; at: number;
+  canNext: boolean; canPrevious: boolean; canSeek: boolean;
+};
+export type UiTimer = { id: number; label: string; total: number; ends: number; left: number };
+export type Notice = { id: number; app: string; aumid: string; title: string; body: string; at: number; quiet: boolean };
+export type Notices = { access: "off" | "allowed" | "denied" | "missing"; items: Notice[] };
 export type PrivacyState = { microphone: string[]; camera: string[]; location: string[] };
 
 export type ShortcutState = { startMenu: boolean; desktop: boolean; startMenuForeign: boolean; desktopForeign: boolean };
@@ -134,6 +143,18 @@ export const ipc = {
   windowProfiles: (hwnds: number[]) => invoke<(BrowserProfile | null)[]>("window_profiles", { hwnds }),
   media: () => invoke<MediaState>("media_state"),
   mediaKey: (key: "play-pause" | "next" | "previous") => invoke<MediaState>("media_key", { key }),
+  /** The notch: its glass, its clickable shape, its media buttons (on the very session shown). */
+  notchShape: (shape: NotchShape, w: number, z: number, animate: boolean) => invoke("notch_shape", { shape, w, z, animate }),
+  notchLook: (look: GlassLook) => invoke("notch_look", { look }),
+  notchHit: (shapes: NotchShape[]) => invoke("notch_hit", { shapes }),
+  mediaDo: (action: "play-pause" | "next" | "previous" | "seek", ms?: number) => invoke("media_do", { action, ms: ms ?? null }).catch(() => {}),
+  timers: () => invoke<UiTimer[]>("timers_state"),
+  timerAdd: (ms: number, label: string) => invoke<UiTimer[]>("timer_add", { ms, label }),
+  timerDo: (id: number, action: "pause" | "resume" | "cancel") => invoke<UiTimer[]>("timer_do", { id, action }),
+  notices: () => invoke<Notices>("notices_state"),
+  noticesAccess: () => invoke<Notices["access"]>("notices_access"),
+  noticeOpen: (id: number) => invoke("notice_open", { id }),
+  noticeHide: (ids: number[]) => invoke("notice_hide", { ids }),
   privacy: () => invoke<PrivacyState>("privacy_state"),
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
   dockCovered: () => invoke<boolean>("dock_covered"),

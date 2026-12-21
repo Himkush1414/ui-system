@@ -12,6 +12,9 @@ pub mod dockcover;
 pub mod edges;
 pub mod profiles;
 pub mod glass;
+pub mod notch;
+pub mod notices;
+pub mod timers;
 pub mod grab;
 pub mod hub;
 pub mod icons;
@@ -270,6 +273,13 @@ pub fn run() {
                 }
                 return;
             }
+            // Debug builds only: `--dev-notch open:controls|closed|off`: hold the
+            // notch in a state, for screenshots and tests.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-notch") {
+                let _ = tauri::Emitter::emit(app, "dev-notch", args.get(i + 1).cloned().unwrap_or_default());
+                return;
+            }
             // Debug builds only: log what the modules have made exist (windows,
             // hooks, watchers, the taskbar change) as one JSON line in app.log.
             #[cfg(debug_assertions)]
@@ -284,6 +294,8 @@ pub fn run() {
                     "applied": safety::state().applied,
                     "launcher": launcher::is_on(),
                     "launcherWindow": tauri::Manager::get_webview_window(app, "launcher").map(|w| w.is_visible().unwrap_or(false)),
+                    "notices": format!("{:?}", notices::count()),
+                    "timers": timers::timers_state().len(),
                     "launcherKey": launcher::launcher_state(),
                     "plan": format!("{:?}", tauri::Manager::state::<config::Config>(app).plan()),
                 });
@@ -456,6 +468,16 @@ pub fn run() {
             shortcuts::shortcuts_set,
             tracker::tracker_state,
             dockcover::dock_area,
+            notch::notch_shape,
+            notch::notch_look,
+            notch::notch_hit,
+            notices::notices_state,
+            notices::notices_access,
+            notices::notice_open,
+            notices::notice_hide,
+            timers::timers_state,
+            timers::timer_add,
+            timers::timer_do,
             glass::glass_place,
             glass::glass_style,
             glass::glass_items,
@@ -473,6 +495,7 @@ pub fn run() {
             system::brightness::brightness_set,
             system::media::media_state,
             system::media::media_key,
+            system::media::media_do,
             system::privacy::privacy_state,
             system::desktops::desktops_state,
             system::desktops::desktops_of,

@@ -74,12 +74,19 @@ function config() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
-    overrides: { appearance: { mode: MODE } },
+    overrides: { appearance: { mode: MODE }, notch: { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", eyes: q.get("eyes") === "1", songSign: q.get("sign") === "1" } },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
-    modules: presetModules(PRESET),
+    modules: { ...presetModules(PRESET), ...(q.get("notch") ? { notch: { enabled: true } } : {}) },
   };
 }
+
+/** An invented record cover (vector). */
+const DEMO_ART =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB36B"/><stop offset=".55" stop-color="#E8577E"/><stop offset="1" stop-color="#5B3FA8"/></linearGradient></defs><rect width="64" height="64" fill="url(#a)"/><circle cx="32" cy="38" r="13" fill="#FFE3B0"/><path d="M0 46q16-9 32 0t32 0v18H0z" fill="#3A2A72" opacity=".85"/><path d="M0 53q16-7 32 0t32 0v11H0z" fill="#241A4E"/></svg>`,
+  );
 
 /** Answers for every command the views use; anything else resolves to null. */
 export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -122,7 +129,25 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "brightness_get":
         return 70;
       case "media_state":
-        return { title: "Morning Light", artist: "Demo Artist", playing: true, app: "Music" };
+        return q.get("song") === "0"
+          ? { title: null, artist: null, playing: false, app: null, art: null, position: 0, duration: 0, at: 0, canNext: false, canPrevious: false, canSeek: false }
+          : { title: "Morning Light", artist: "Demo Artist", playing: true, app: "demo:music", art: DEMO_ART, position: 82_000, duration: 214_000, at: Date.now(), canNext: true, canPrevious: true, canSeek: true };
+      case "timers_state":
+        return [
+          { id: 1, label: "Tea", total: 300_000, ends: Date.now() + 192_000, left: 0 },
+          { id: 2, label: "Focus", total: 1_500_000, ends: 0, left: 1_110_000 },
+        ];
+      case "notices_state":
+        return {
+          access: "allowed",
+          items: [
+            { id: 1, app: "Mail", aumid: "demo:mail", title: "Alex Demo", body: "The plan for Saturday looks good", at: Date.now() - 2 * 60_000, quiet: false },
+            { id: 2, app: "Calendar", aumid: "demo:calendar", title: "Team lunch", body: "Tomorrow at 12:30", at: Date.now() - 26 * 60_000, quiet: false },
+            { id: 3, app: "Notes", aumid: "demo:notes", title: "Weekend ideas", body: "Two new comments", at: Date.now() - 3 * 3600_000, quiet: true },
+          ],
+        };
+      case "notices_access":
+        return "allowed";
       case "privacy_state":
         return { microphone: [], camera: [], location: [] };
       case "window_profiles":
@@ -166,6 +191,8 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "glass_track":
       case "glass_slide":
       case "glass_items":
+      case "notch_shape":
+      case "notch_look":
         post(cmd, args);
         return null;
       case "ui_log":

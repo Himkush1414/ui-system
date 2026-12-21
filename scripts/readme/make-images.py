@@ -1,7 +1,10 @@
 """README images from the showcase and Settings shots (scripts/readme/shots.ps1
 and scripts/test/settings-shots.ps1 at 980x700) into assets/readme/*.webp.
 
-    python3 scripts/readme/make-images.py <shots folder>
+    python3 scripts/readme/make-images.py <shots folder> [--notch]
+
+The notch picture is the scene 'notch~desktop~&notch=open&tab=now' with
+-Extra '&preset=mac-top-bar'; --notch makes only that one.
 
 Budget (a public repo keeps every file forever): each image under 500 KB,
 all of them under 8 MB. Settings shots are cut to the window's own rounded
@@ -36,6 +39,10 @@ def shot(name):
 
 sizes = {}
 for mode in ("dark", "light"):
+    n = shot(f"notch-{mode}.png").crop((400, 0, 1200, 300))
+    sizes[f"notch-{mode}"] = save(n, f"notch-{mode}.webp")
+    if "--notch" in sys.argv:
+        continue
     d = shot(f"desktop-{mode}.png")
     sizes[f"hero-{mode}"] = save(d.resize((1280, 800), Image.LANCZOS), f"hero-{mode}.webp", 80)
     sizes[f"topbar-{mode}"] = save(d.crop((0, 0, 1600, 36)), f"topbar-{mode}.webp", 88)

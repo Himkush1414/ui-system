@@ -11,7 +11,7 @@ import { STYLES } from "../../app/src/lib/moduleStyles.ts";
 const root = new URL("../../", import.meta.url);
 const name = (id) => MODULES.find((m) => m.id === id)?.name ?? id;
 const taskbar = (m) => (m.taskbar === "option" ? "Only with its own option, **Replace the Windows taskbar** (off for new installs)" : "Never");
-const status = (m) => (!m.built ? (m.id === "launcher" ? "Coming next" : "Coming later") : m.id === "launcher" ? "Off by default" : "Built");
+const status = (m) => (!m.built ? (m.id === "launcher" ? "Coming next" : "Coming later") : ["launcher", "notch"].includes(m.id) ? "Off by default" : "Built");
 
 function features() {
   const out = [];

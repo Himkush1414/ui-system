@@ -3,6 +3,7 @@
  *  one in demo mode (lib/demo.ts), so nothing of the real PC can appear. The
  *  native glass those views ask for is drawn here with CSS. */
 import { useEffect, useRef, useState } from "react";
+import { pathOf, type NotchShape } from "../lib/notch";
 
 type Rect = { x: number; y: number; w: number; h: number; visible?: boolean };
 type Look = { tint: number[]; stroke: number[]; blur: number; slide: [number, number] };
@@ -40,6 +41,7 @@ const banners = import.meta.glob("../../../assets/brand/readme-banner*.svg", { e
 const frames: { id: string; view: string; extra?: string }[] = SCENE === "banner" ? [] : [
   { id: "topbar", view: "topbar" },
   { id: "dock", view: "dock" },
+  ...(q.get("notch") ? [{ id: "notch", view: "notch", extra: ["notch", "tab", "style", "look", "eyes", "sign", "song"].map((k) => (q.get(k) ? `&${k}=${q.get(k)}` : "")).join("") }] : []),
   ...(SCENE === "control" ? [{ id: "popup", view: "popup", extra: "&popup=control-center" }] : []),
   ...(SCENE === "notifications" ? [{ id: "popup", view: "popup", extra: "&popup=notification-center" }] : []),
 ];
@@ -49,6 +51,7 @@ export default function Showcase() {
   const [glass, setGlass] = useState<Record<string, Glass>>({});
   // Pieces of glass drawn per item (popups and their tiles: glass.rs glass_items).
   const [pieces, setPieces] = useState<Record<string, { items: { x: number; y: number; w: number; h: number; r: number }[]; look: Look }>>({});
+  const [notch, setNotch] = useState<{ shape?: NotchShape; look?: { tint: number[]; stroke: number[]; blur: number; shadow?: number } }>({});
   const looks = useRef<Record<string, Look>>({});
   const refs = useRef<Record<string, HTMLIFrameElement | null>>({});
   const rectsRef = useRef<Record<string, Rect>>({});
@@ -67,7 +70,9 @@ export default function Showcase() {
       const { uisDemo: kind, frame, data } = e.data as { uisDemo: string; frame: string; data: any };
       const key = `${frame}/${data?.panel ?? "main"}`;
       const look = (looks.current[key] ??= { tint: [128, 128, 128, 0.3], stroke: [255, 255, 255, 0.2], blur: 30, slide: [0, 0] });
-      if (kind === "place") setRects((r) => ({ ...r, [frame]: { x: data.x, y: data.y, w: data.w, h: data.h, visible: data.visible !== false } }));
+      if (kind === "notch_shape") setNotch((n) => ({ ...n, shape: data.shape }));
+      else if (kind === "notch_look") setNotch((n) => ({ ...n, look: data.look }));
+      else if (kind === "place") setRects((r) => ({ ...r, [frame]: { x: data.x, y: data.y, w: data.w, h: data.h, visible: data.visible !== false } }));
       else if (kind === "glass_style") {
         Object.assign(look, { tint: data.tint, stroke: data.stroke, blur: data.blur });
         setGlass((g) => (g[key] ? { ...g, [key]: { ...g[key], look: { ...look } } } : g));
@@ -180,6 +185,23 @@ export default function Showcase() {
           />
         ));
       })}
+      {notch.shape && notch.look && rects.notch && (
+        <div style={{ position: "absolute", left: rects.notch.x, top: rects.notch.y, width: rects.notch.w, height: rects.notch.h }}>
+          <div style={{ position: "absolute", inset: 0, clipPath: `path("${pathOf(notch.shape)}")`, background: `rgba(${notch.look.tint.join(",")})`, backdropFilter: `blur(${notch.look.blur}px) saturate(1.5)` }} />
+          <svg style={{ position: "absolute", inset: 0, filter: "blur(8px)" }} width="100%" height="100%" aria-hidden>
+            <path d={pathOf(notch.shape)} fill="none" stroke={`rgba(0,0,0,${0.35 * (notch.look.shadow ?? 0)})`} strokeWidth={10} />
+          </svg>
+          <svg style={{ position: "absolute", inset: 0 }} width="100%" height="100%" aria-hidden>
+            <defs>
+              <linearGradient id="notch-edge" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#fff" stopOpacity="0" />
+                <stop offset="1" stopColor="#fff" stopOpacity={notch.look.stroke[3]} />
+              </linearGradient>
+            </defs>
+            <path d={pathOf(notch.shape)} fill="none" stroke="url(#notch-edge)" />
+          </svg>
+        </div>
+      )}
       {frames.map((f) => {
         const r = rects[f.id] ?? { x: 0, y: 0, w: W, h: H };
         return (

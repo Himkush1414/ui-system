@@ -13,7 +13,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const KINDS: [&str; 2] = ["topbar", "dock"];
+pub const KINDS: [&str; 3] = ["topbar", "dock", "notch"];
 
 pub fn hwnd(w: &WebviewWindow) -> Option<HWND> {
     w.hwnd().ok().map(|h| HWND(h.0 as *mut _))
@@ -58,6 +58,7 @@ pub fn close_all(app: &AppHandle) {
             crate::overview::forget(&label);
             crate::saver::forget();
             crate::dockcover::forget(&label);
+            crate::notch::forget(&w);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());
             let _ = w.destroy();
@@ -74,7 +75,7 @@ pub fn ensure(app: &AppHandle) {
     }
     let mons = wanted_monitors(app);
     let plan = app.state::<crate::config::Config>().plan();
-    let kinds: Vec<&str> = KINDS.iter().copied().filter(|k| match *k { "dock" => plan.dock, _ => plan.host }).collect();
+    let kinds: Vec<&str> = KINDS.iter().copied().filter(|k| match *k { "dock" => plan.dock, "notch" => plan.notch, _ => plan.host }).collect();
     let wanted: Vec<String> = mons
         .iter()
         .flat_map(|m| kinds.iter().map(move |k| format!("{k}-{}", m.index)))
@@ -85,6 +86,7 @@ pub fn ensure(app: &AppHandle) {
             && mons.iter().any(|m| label == format!("popup-{}", m.index) || label == format!("float-{}", m.index));
         if is_shell && !wanted.contains(&label) && !wanted_popup {
             crate::dockcover::forget(&label);
+            crate::notch::forget(&w);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());
             let _ = crate::corners::corners_set(w.clone(), None);
@@ -188,6 +190,9 @@ pub fn shell_place(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, visibl
     unsafe {
         if !visible || crate::appbar::is_fullscreen(&m.id) {
             let _ = ShowWindow(hw, SW_HIDE);
+            if window.label().starts_with("notch-") {
+                crate::notch::show_shadow(hw.0 as isize, false);
+            }
             return Ok(());
         }
         SetWindowPos(
@@ -201,6 +206,9 @@ pub fn shell_place(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, visibl
         )
         .map_err(|e| e.to_string())?;
         let _ = ShowWindow(hw, SW_SHOWNOACTIVATE);
+    }
+    if window.label().starts_with("notch-") {
+        crate::notch::show_shadow(hw.0 as isize, true);
     }
     Ok(())
 }

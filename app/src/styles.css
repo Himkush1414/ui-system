@@ -82,3 +82,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     text-shadow: none !important;
   }
 }
+
+/* The notch: a new page fades in where the old one was; the song's line moves
+   by exactly one wave. Both only while it is open. */
+@keyframes uis-notch-page { from { opacity: 0; } to { opacity: 1; } }
+@keyframes uis-notch-wave { from { transform: translateX(-22px); } to { transform: translateX(0); } }

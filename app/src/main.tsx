@@ -10,6 +10,7 @@ const view = params.get("view") ?? "settings";
 const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | null>> = {
   dock: lazy(() => import("./views/Dock")),
   topbar: lazy(() => import("./views/TopBar")),
+  notch: lazy(() => import("./views/Notch")),
   popup: lazy(() => import("./views/Popup")),
   settings: lazy(() => import("./views/Settings")),
   overview: lazy(() => import("./views/Overview")),

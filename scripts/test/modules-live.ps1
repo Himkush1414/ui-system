@@ -38,7 +38,7 @@ function State {
   throw "no state line"
 }
 function M([string[]]$on, [bool]$replace) {
-  $all = 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher'
+  $all = 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','notch'
   $parts = $all | ForEach-Object { if ($_ -eq 'dock') { '"dock":{"enabled":' + ($on -contains 'dock').ToString().ToLower() + ',"replaceTaskbar":' + $replace.ToString().ToLower() + '}' } else { '"' + $_ + '":{"enabled":' + ($on -contains $_).ToString().ToLower() + '}' } }
   '{"modules":{' + ($parts -join ',') + '}}'
 }
@@ -51,6 +51,8 @@ $steps = @(
   @{ name = 'Mac top bar only'; on = @('topBar','clock','controlCentre','desktopStrip'); replace = $false; win = 'topbar-0'; corners = $false; grab = $false; right = $false; applied = $false },
   @{ name = 'Windows plus extras (no top bar)'; on = @('hotCorners','windowOverview','screensaver','rightPanel','grabDesktops'); replace = $false; win = 'topbar-0'; corners = $true; grab = $true; right = $true; applied = $false },
   @{ name = 'Hot corners only'; on = @('hotCorners'); replace = $false; win = 'topbar-0'; corners = $true; grab = $false; right = $false; applied = $false },
+  @{ name = 'Notch only'; on = @('notch'); replace = $false; win = 'notch-0'; corners = $false; grab = $false; right = $false; applied = $false },
+  @{ name = 'Notch with the top bar and strip'; on = @('notch','topBar','clock','controlCentre','desktopStrip','hotCorners'); replace = $false; win = 'notch-0,topbar-0'; corners = $true; grab = $false; right = $false; applied = $false },
   @{ name = 'Nothing'; on = @(); replace = $true; win = ''; corners = $false; grab = $false; right = $false; applied = $false },
   @{ name = 'Full Mac again'; on = @('dock','browserProfiles','topBar','clock','controlCentre','rightPanel','hotCorners','grabDesktops','windowOverview','desktopStrip','screensaver'); replace = $true; win = 'dock-0,topbar-0'; corners = $true; grab = $true; right = $true; applied = $true }
 )
@@ -69,7 +71,7 @@ try {
     Start-Process $app -ArgumentList '--dev-confirm', 'keep' -Wait
     Start-Sleep -Milliseconds 1300
     $st = State
-    $wins = (@($st.windows) | Where-Object { $_ -like 'dock-*' -or $_ -like 'topbar-*' }) -join ','
+    $wins = (@($st.windows) | Where-Object { $_ -like 'dock-*' -or $_ -like 'topbar-*' -or $_ -like 'notch-*' } | Sort-Object) -join ','
     Check "windows: $($s.win)" ($wins -eq $s.win) "got '$wins'"
     Check "hot corners $($s.corners)" ($st.corners -eq $s.corners) "got $($st.corners)"
     Check "grab hook $($s.grab)" ($st.grab -eq $s.grab) "got $($st.grab)"

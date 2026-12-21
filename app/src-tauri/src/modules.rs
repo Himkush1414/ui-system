@@ -17,15 +17,15 @@
 use serde_json::{json, Value};
 
 /// Every module, in the order Settings lists them.
-pub const ALL: [&str; 14] = [
+pub const ALL: [&str; 15] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "customIcons", "customCursor",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "customIcons", "customCursor", "notch",
 ];
 
 /// Modules that are built (the others are listed as "coming later" and stay off).
-pub const BUILT: [&str; 12] = [
+pub const BUILT: [&str; 13] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "notch",
 ];
 
 /// The per-monitor host window (label `topbar-N`) carries the top bar and the
@@ -47,6 +47,10 @@ pub struct Plan {
     pub overview: bool,
     pub saver: bool,
     pub launcher: bool,
+    /// One notch window per monitor, with the media and timer services.
+    pub notch: bool,
+    /// Other apps' notifications in the notch (only with the user's consent).
+    pub notices: bool,
 }
 
 pub fn on(modules: &Value, id: &str) -> bool {
@@ -69,6 +73,8 @@ pub fn plan(cfg: &Value) -> Plan {
         overview: on(m, "windowOverview"),
         saver: on(m, "screensaver"),
         launcher: on(m, "launcher"),
+        notch: on(m, "notch"),
+        notices: on(m, "notch") && cfg["general"]["readNotifications"].as_bool().unwrap_or(false),
     }
 }
 
@@ -77,7 +83,7 @@ pub fn plan(cfg: &Value) -> Plan {
 pub fn defaults() -> Value {
     let mut m = serde_json::Map::new();
     for id in ALL {
-        let enabled = BUILT.contains(&id) && !matches!(id, "launcher");
+        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "notch");
         m.insert(id.to_string(), json!({ "enabled": enabled }));
     }
     m.insert("dock".into(), json!({ "enabled": true, "replaceTaskbar": false }));
@@ -140,6 +146,8 @@ pub trait Effects {
     fn overview_off(&mut self);
     fn saver_off(&mut self);
     fn launcher(&mut self, on: bool);
+    fn notch(&mut self, on: bool);
+    fn notices(&mut self, on: bool);
 }
 
 /// Move from `old` to `new`. Safe order: whatever gives Windows back goes
@@ -165,6 +173,15 @@ pub fn reconcile(old: &Plan, new: &Plan, fx: &mut impl Effects) {
     }
     if old.launcher && !new.launcher {
         fx.launcher(false);
+    }
+    if old.notices && !new.notices {
+        fx.notices(false);
+    }
+    if old.notch != new.notch {
+        fx.notch(new.notch);
+    }
+    if !old.notices && new.notices {
+        fx.notices(true);
     }
     if old.dock != new.dock {
         fx.dock_windows(new.dock);
@@ -239,6 +256,16 @@ impl Effects for Live<'_> {
     fn launcher(&mut self, on: bool) {
         if on { crate::launcher::start(self.app) } else { crate::launcher::stop(self.app) }
     }
+    fn notch(&mut self, on: bool) {
+        crate::system::media::watch(on);
+        if !on {
+            crate::timers::clear();
+        }
+        crate::shell::ensure(self.app);
+    }
+    fn notices(&mut self, on: bool) {
+        crate::notices::watch(on);
+    }
 }
 
 /// Bring UI System in line with the modules in config.json (start, a module
@@ -284,6 +311,8 @@ mod tests {
         overview: bool,
         saver: bool,
         launcher: bool,
+        notch: bool,
+        notices: bool,
         calls: Vec<String>,
     }
     impl Mock {
@@ -338,6 +367,15 @@ mod tests {
             self.launcher = on;
             self.calls.push(format!("launcher({on})"));
         }
+        fn notch(&mut self, on: bool) {
+            self.notch = on;
+            self.calls.push(format!("notch({on})"));
+        }
+        fn notices(&mut self, on: bool) {
+            assert!(!on || self.notch, "reading notifications without the notch");
+            self.notices = on;
+            self.calls.push(format!("notices({on})"));
+        }
     }
     impl Mock {
         /// What the views do once their windows exist (they install the
@@ -352,7 +390,7 @@ mod tests {
             self.saver = p.saver && self.saver;
         }
         fn nothing_left(&self) -> bool {
-            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher)
+            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.notch || self.notices)
         }
     }
 
@@ -362,10 +400,12 @@ mod tests {
             m.insert(id.to_string(), json!({ "enabled": bits & (1 << i) != 0 }));
         }
         m.get_mut("dock").unwrap()["replaceTaskbar"] = json!(replace);
-        json!({ "modules": m })
+        // The consent to read notifications goes along with the taskbar option,
+        // so both values are tried with every combination.
+        json!({ "modules": m, "general": { "readNotifications": replace } })
     }
 
-    /// The test matrix: every combination of every module (2^14, both values
+    /// The test matrix: every combination of every module (2^15, both values
     /// of the taskbar option), on from nothing and back off.
     #[test]
     fn every_combination_on_and_off_leaves_nothing() {
@@ -390,6 +430,7 @@ mod tests {
                 assert_eq!(fx.taskbar_hidden, p.hide_taskbar);
                 assert_eq!(fx.dock, p.dock);
                 assert_eq!(fx.host, p.host);
+                assert_eq!((fx.notch, fx.notices), (on(m, "notch"), on(m, "notch") && replace));
                 reconcile(&p, &off(), &mut fx);
                 assert!(fx.nothing_left(), "leftovers after off: {:?}", fx.calls);
                 n += 1;
@@ -402,7 +443,7 @@ mod tests {
     /// rule and ends exactly in the new plan.
     #[test]
     fn switching_between_combinations() {
-        let picks: Vec<u32> = (0..(1u32 << ALL.len())).step_by(97).collect();
+        let picks: Vec<u32> = (0..(1u32 << ALL.len())).step_by(197).collect();
         for &a in &picks {
             for &b in &picks {
                 for (ra, rb) in [(false, true), (true, false), (true, true)] {
@@ -477,6 +518,6 @@ mod tests {
     #[test]
     fn new_install_defaults_do_not_touch_the_taskbar() {
         let p = plan(&json!({ "modules": defaults() }));
-        assert!(p.dock && !p.hide_taskbar && p.host && !p.launcher);
+        assert!(p.dock && !p.hide_taskbar && p.host && !p.launcher && !p.notch);
     }
 }

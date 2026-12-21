@@ -55,6 +55,15 @@ export const GLYPHS: Record<string, ReactNode> = {
       <rect x="4.4" y="5.05" width="4.4" height="1.5" rx=".75" fill="#000" opacity=".3" />
     </>
   ),
+  // The notch: a shape flowing out of the screen edge, with two eyes.
+  notch: (
+    <>
+      <rect x="2.6" y="3.6" width="14.8" height="12.8" rx="2.6" opacity=".42" />
+      <path d="M4.2 3.6h11.6c-1.1 0-1.5.7-1.5 1.7v1.5c0 1.8-1 2.8-2.7 2.8H8.4c-1.7 0-2.7-1-2.7-2.8V5.3c0-1-.4-1.7-1.5-1.7Z" />
+      <rect x="8.1" y="5.4" width="1.2" height="2.2" rx=".6" fill="#000" opacity=".4" />
+      <rect x="10.7" y="5.4" width="1.2" height="2.2" rx=".6" fill="#000" opacity=".4" />
+    </>
+  ),
   // The bar, and a panel dropping from its right end.
   topright: (
     <>

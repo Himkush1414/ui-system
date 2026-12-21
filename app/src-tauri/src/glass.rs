@@ -153,7 +153,7 @@ fn start() -> &'static Q {
     })
 }
 
-fn run(job: impl FnOnce(&mut State) + Send + 'static) {
+pub(crate) fn run(job: impl FnOnce(&mut State) + Send + 'static) {
     let q = start();
     let first = {
         let mut j = q.jobs.lock().unwrap();
@@ -167,7 +167,7 @@ fn run(job: impl FnOnce(&mut State) + Send + 'static) {
     }
 }
 
-fn rgba(c: [f32; 4]) -> Color {
+pub(crate) fn rgba(c: [f32; 4]) -> Color {
     let b = |v: f32| (v.clamp(0.0, 255.0)) as u8;
     Color { R: b(c[0]), G: b(c[1]), B: b(c[2]), A: (c[3].clamp(0.0, 1.0) * 255.0).round() as u8 }
 }
@@ -177,7 +177,9 @@ impl State {
         self.panel(hwnd, "main")
     }
 
-    fn panel(&mut self, hwnd: isize, id: &str) -> windows::core::Result<&mut Glass> {
+    /// This window's composition target (made once) and the container every
+    /// piece of native glass in it goes into.
+    pub(crate) fn host(&mut self, hwnd: isize) -> windows::core::Result<(Compositor, ContainerVisual)> {
         if !self.wins.contains_key(&hwnd) {
             let c = &self.compositor;
             unsafe {
@@ -193,6 +195,11 @@ impl State {
             target.SetRoot(&top)?;
             self.wins.insert(hwnd, Win { _target: target, top, panels: HashMap::new(), haze: None });
         }
+        Ok((self.compositor.clone(), self.wins[&hwnd].top.clone()))
+    }
+
+    fn panel(&mut self, hwnd: isize, id: &str) -> windows::core::Result<&mut Glass> {
+        self.host(hwnd)?;
         let win = self.wins.get_mut(&hwnd).unwrap();
         if !win.panels.contains_key(id) {
             let c = &self.compositor;
@@ -286,7 +293,7 @@ impl Glass {
     }
 }
 
-fn scale_of(window: &tauri::WebviewWindow) -> f64 {
+pub(crate) fn scale_of(window: &tauri::WebviewWindow) -> f64 {
     // Shell windows: their monitor's scale. Others (Settings): the window's own.
     crate::shell::monitor_index(window.label())
         .and_then(crate::monitors::by_index)
@@ -295,7 +302,7 @@ fn scale_of(window: &tauri::WebviewWindow) -> f64 {
         .unwrap_or(1.0)
 }
 
-fn hwnd_of(window: &tauri::WebviewWindow) -> Result<isize, String> {
+pub(crate) fn hwnd_of(window: &tauri::WebviewWindow) -> Result<isize, String> {
     crate::shell::hwnd(window).map(|h| h.0 as isize).ok_or_else(|| "no window".into())
 }
 

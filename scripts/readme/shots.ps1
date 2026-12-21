@@ -48,9 +48,11 @@ $t0 = [DateTime]::Now
 try {
   Start-Sleep -Seconds 4
   foreach ($mode in $Modes) {
-    foreach ($scene in $Scenes) {
+    foreach ($item in $Scenes) {
+      # "name~scene~&more=query" gives one picture its own name and options.
+      $part = $item.Split('~'); $name = $part[0]; $scene = $part[[Math]::Min(1, $part.Count - 1)]; $more = if ($part.Count -gt 2) { $part[2] } else { '' }
       if (([DateTime]::Now - $t0).TotalSeconds -gt 100) { "  time budget reached: stopping"; break }
-      $q = "scene=$scene&mode=$mode&w=$($wh[0])&h=$($wh[1])$Extra"
+      $q = "scene=$scene&mode=$mode&w=$($wh[0])&h=$($wh[1])$Extra$more"
       Start-Process $app -ArgumentList '--dev-showcase', ('"' + $q + '"') -Wait
       Start-Sleep -Milliseconds 4500
       $h = [UisS]::Find([uint32]$p.Id, "Showcase")
@@ -61,7 +63,7 @@ try {
       $g = [System.Drawing.Graphics]::FromImage($bmp); $hdc = $g.GetHdc()
       $ok = [UisS]::PrintWindow($h, $hdc, 2)   # PW_RENDERFULLCONTENT: this window only
       $g.ReleaseHdc($hdc); $g.Dispose()
-      $file = Join-Path $Out "$scene-$mode.png"
+      $file = Join-Path $Out "$name-$mode.png"
       if ($ok) { $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png); "  shot $file ($($s[0])x$($s[1]))" } else { "  FAIL PrintWindow $scene $mode" }
       $bmp.Dispose()
     }

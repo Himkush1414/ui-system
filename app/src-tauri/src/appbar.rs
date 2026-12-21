@@ -74,42 +74,46 @@ pub fn shell_reserve(window: WebviewWindow, edge: String, thickness: f64) -> Res
     // windows and slide away when one touches them, so showing or hiding never
     // resizes or moves a window. The top bar stays registered with zero
     // thickness, only to hear about full-screen apps (ABN_FULLSCREENAPP).
-    let edge = if kind == "topbar" { edge } else { return Ok(()) };
-    let present = thickness > 0.0;
-    let mut wants = WANTS.lock().unwrap();
-    // Remove this view's previous reservation on other edges (e.g. dock moved).
-    let own_edges: &[Edge] = if kind == "dock" { &[Edge::Bottom, Edge::Left, Edge::Right] } else { &[Edge::Top] };
-    for e in own_edges {
-        if *e != edge {
-            wants.remove(&(m.id.clone(), *e));
-        }
-    }
-    if present {
-        wants.insert((m.id.clone(), edge), 0);
-    } else {
-        wants.remove(&(m.id.clone(), edge));
-    }
-    drop(wants);
-    hub::post(hub::WM_HUB_APPBARS, 0, 0);
+    let edge = if kind == "topbar" || kind == "notch" { edge } else { return Ok(()) };
+    want(window.label(), &m.id, edge, thickness > 0.0);
     Ok(())
 }
 
-/// A shell window went away (its module was turned off): drop its monitor's
-/// registration for that kind of window.
-pub fn forget(label: &str) {
-    let Some(m) = shell::monitor_index(label).and_then(monitors::by_index) else { return };
-    let edges: &[Edge] = if label.starts_with("topbar-") { &[Edge::Top] } else { &[] };
+/// The windows that want to hear about full-screen apps, by label. The top bar
+/// and the notch share one registration per monitor: it lasts while either
+/// wants it.
+static LISTENERS: Mutex<Vec<(String, String, Edge)>> = Mutex::new(Vec::new());
+
+fn want(label: &str, monitor: &str, edge: Edge, on: bool) {
+    let mut all = LISTENERS.lock().unwrap();
+    all.retain(|(l, _, _)| l != label);
+    if on {
+        all.push((label.into(), monitor.into(), edge));
+    }
+    let shared = all.iter().any(|(_, m, e)| m == monitor && *e == edge);
+    drop(all);
     let mut wants = WANTS.lock().unwrap();
-    for e in edges {
-        wants.remove(&(m.id.clone(), *e));
+    if shared {
+        wants.insert((monitor.into(), edge), 0);
+    } else {
+        wants.remove(&(monitor.into(), edge));
     }
     drop(wants);
     hub::post(hub::WM_HUB_APPBARS, 0, 0);
+}
+
+/// A shell window went away (its module was turned off): it no longer listens.
+pub fn forget(label: &str) {
+    let known = LISTENERS.lock().unwrap().iter().find(|(l, _, _)| l == label).cloned();
+    if let Some((_, monitor, edge)) = known {
+        want(label, &monitor, edge, false);
+    }
 }
 
 /// Forget every reservation (Restore Windows / exit). Runs synchronously when
 /// called on the hub thread, otherwise via the hub.
 pub fn clear_all() {
+    LISTENERS.lock().unwrap().clear();
     WANTS.lock().unwrap().clear();
     hub::post(hub::WM_HUB_APPBARS, 0, 0);
 }
@@ -297,11 +301,14 @@ fn set_fullscreen(monitor: &str, on: bool) {
 fn apply_fullscreen(monitor: &str, on: bool) {
     let Some(app) = hub::app() else { return };
     let Some(m) = monitors::list().into_iter().find(|m| m.id == monitor) else { return };
-    for kind in ["topbar", "dock", "island"] {
+    for kind in ["topbar", "dock", "notch"] {
         if let Some(w) = app.get_webview_window(&format!("{kind}-{}", m.index)) {
             let _ = w.emit("fullscreen", on);
             // Direct ShowWindow: tao's show/hide may re-apply its own styles.
             if let Some(h) = shell::hwnd(&w) {
+                if kind == "notch" {
+                    crate::notch::show_shadow(h.0 as isize, !on);
+                }
                 unsafe {
                     let _ = ShowWindow(h, if on { SW_HIDE } else { SW_SHOWNOACTIVATE });
                 }
@@ -388,7 +395,19 @@ pub fn is_fullscreen(monitor: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::covers;
+    use super::*;
+
+    #[test]
+    fn the_registration_lasts_while_the_bar_or_the_notch_wants_it() {
+        let key = ("test-monitor".to_string(), Edge::Top);
+        let there = || WANTS.lock().unwrap().contains_key(&key);
+        want("topbar-9", &key.0, Edge::Top, true);
+        want("notch-9", &key.0, Edge::Top, true);
+        forget("topbar-9");
+        assert!(there(), "the notch still listens");
+        forget("notch-9");
+        assert!(!there(), "nobody listens any more");
+    }
 
     #[test]
     fn a_full_screen_window_covers_its_monitor() {

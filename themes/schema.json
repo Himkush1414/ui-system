@@ -114,14 +114,23 @@
       }
     },
 
-    "island": {
+    "notch": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "width": { "type": "number", "minimum": 120, "maximum": 400 },
-        "height": { "type": "number", "minimum": 24, "maximum": 48 },
-        "expandedWidth": { "type": "number", "minimum": 300, "maximum": 720 },
-        "expandedHeight": { "type": "number", "minimum": 120, "maximum": 320 }
+        "style": { "enum": ["attached", "floating"] },
+        "idle": { "enum": ["smart", "always", "sometimes", "hover"] },
+        "size": { "type": "number", "minimum": 0.85, "maximum": 1.3 },
+        "curves": { "type": "number", "minimum": 0, "maximum": 1.4 },
+        "look": { "enum": ["dark", "auto"] },
+        "tint": { "type": "number", "minimum": 0, "maximum": 1 },
+        "blur": { "type": "number", "minimum": 0, "maximum": 24 },
+        "edge": { "type": "number", "minimum": 0, "maximum": 1 },
+        "shadow": { "type": "number", "minimum": 0, "maximum": 1 },
+        "speed": { "type": "number", "minimum": 0.6, "maximum": 1.6 },
+        "eyes": { "type": "boolean" },
+        "songSign": { "type": "boolean" },
+        "tiles": { "type": "array", "items": { "enum": ["now", "controls", "desktops", "timers", "alerts"] } }
       }
     },
 

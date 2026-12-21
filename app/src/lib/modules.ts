@@ -9,10 +9,10 @@ import type { HotCorner, StatusItem } from "./settings";
 
 export type ModuleId =
   | "dock" | "topBar" | "clock" | "controlCentre" | "hotCorners" | "desktopStrip" | "windowOverview"
-  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor";
+  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch";
 
 /** New modules start Off (a module saved before it existed stays off too). */
-export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "quickNotes", "systemMonitor"];
+export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "quickNotes", "systemMonitor", "notch"];
 
 export type Category = "Dock" | "Time and Clock" | "Top Bar" | "Panels" | "Hot Corners and Gestures" | "Windows and Desktops" | "Look and Glass" | "Extras";
 
@@ -39,6 +39,7 @@ export type ModuleInfo = {
 export const MODULES: ModuleInfo[] = [
   { id: "dock", name: "Dock", category: "Dock", summary: "Your apps in a glass dock with magnification, running dots and the Recycle Bin.", taskbar: "option", built: true, page: "dock", options: ["Position: bottom, left or right", "Icon size, magnification on or off, its strength and reach", "Auto-hide, and how soon it comes back", "Running dots, separator, Recycle Bin and the app's own icon", "Glass: blur, frost, edge light, reflection, shadow, corner curve and spacing", "Bounce on open, per-app icon sizes, drag to reorder or remove", "Replace the Windows taskbar: off for new installs, and only while the Dock is on"] },
   { id: "browserProfiles", name: "Browser profile menu", category: "Dock", summary: "Click a browser in the dock to pick a profile's window.", taskbar: "never", built: true, needs: ["dock"], page: "dock", options: ["On or off: with it off, clicking a browser just opens or switches to it"] },
+  { id: "notch", name: "Notch", category: "Top Bar", summary: "A small clock at the top centre that opens into your song, controls, desktops, timers and alerts.", taskbar: "never", built: true, page: "notch", options: ["Attached to the screen edge or a floating pill", "Hides from windows, always there, now and then, or only when called", "Size, curves, glass, blur, edge light, shadow and speed", "Which pages it has; messages for songs, timers and battery", "Two blinking eyes", "Notifications of your apps (off until you allow it; never stored)"] },
   { id: "clock", name: "Clock and Time", category: "Time and Clock", summary: "Day, date and time in the top bar; world clocks in the Notification Centre.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Day of the week, date and seconds"] },
   { id: "screensaver", name: "Screen saver", category: "Time and Clock", summary: "A large clock over your wallpaper, from a hot corner; ends with Windows' own lock.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Ends with Windows' own lock, or just the clock", "Started from a hot corner of your choice"] },
   { id: "topBar", name: "Top Bar", category: "Top Bar", summary: "The active app, status icons and menus across the top.", taskbar: "never", built: true, page: "topbar", options: ["Shape: full width, left or right", "Height, text size, app name, text shadow, background", "Status icons, their order, and the app's own icon", "Reveal and hide delays"] },

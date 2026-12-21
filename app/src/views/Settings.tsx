@@ -18,9 +18,10 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
+import { TILES, pathOf, shapeFor, windowSize, type NotchLayout } from "../lib/notch";
 import { APP_NAME, logoFor } from "../lib/brand";
 
-type Page = "home" | "general" | "packs" | "dock" | "topbar" | "topright" | "corners" | "appearance" | "motion" | "about";
+type Page = "home" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: "#0A84FF" },
@@ -28,6 +29,7 @@ const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "packs", label: "UI Packs", color: "#BF5AF2" },
   { id: "dock", label: "Dock", color: "#0A84FF" },
   { id: "topbar", label: "Top Bar", color: "#30D158" },
+  { id: "notch", label: "Notch", color: "#7D5CF5" },
   { id: "topright", label: "Top Right", color: "#5E5CE6" },
   { id: "corners", label: "Hot Corners", color: "#FF6B3D" },
   { id: "appearance", label: "Appearance", color: "#FF9F0A" },
@@ -47,6 +49,7 @@ const KEYWORDS: Record<Page, string> = {
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
+  notch: "notch island pill clock song music now playing volume brightness timers alerts notifications desktops eyes mascot floating attached hover always",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
   corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
@@ -411,6 +414,7 @@ export default function Settings() {
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} modules={live.config.modules} />}
             {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
+            {page === "notch" && <NotchPage live={live} t={t} dark={dark} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
             {page === "corners" && <CornersPage s={live.settings} t={t} />}
@@ -1160,6 +1164,190 @@ function Shortcuts({ t }: { t: Theme }) {
     </>
   );
 }
+
+/** The notch's shapes as they are set, on a small screen. */
+function NotchPreview({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
+  const n = s.notch;
+  const layout: NotchLayout = { style: n.style, size: n.size, curves: n.curves, extras: n.eyes ? 1 : 0 };
+  const W = 720;
+  const win = windowSize(layout, W);
+  const at = (st: "closed" | "open") => {
+    const b = shapeFor(st, layout, W);
+    return { ...b, cx: W / 2 };
+  };
+  const [closed, open] = [at("closed"), at("open")];
+  const tint = n.look === "dark" || dark ? `rgba(14,14,18,${n.tint})` : `rgba(246,246,249,${Math.max(0.55, n.tint)})`;
+  const ink = n.look === "dark" || dark ? "#fff" : "#1a1a1e";
+  // The open page as a faint sketch behind the closed notch.
+  const [ox, oy, k] = [open.cx - open.w / 2, open.y, win.k];
+  const box = (x: number, y: number, w: number, h: number, r: number, o: number) => <rect x={ox + x * k} y={oy + y * k} width={w * k} height={h * k} rx={r * k} fill={ink} opacity={o} />;
+  const sky = dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)";
+  return (
+    <svg viewBox={`0 0 ${W} ${win.h - 12}`} preserveAspectRatio="xMidYMin meet" className="block max-h-[250px] w-full rounded-[14px]" role="img" aria-label="Preview of the notch, closed and open" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+      <g opacity={0.62}>
+        <path d={pathOf(open)} fill={tint} stroke={ink} strokeOpacity={0.1 + n.edge * 0.2} />
+        {box(16, 48, 330, 196, 16, 0.08)}
+        {box(356, 48, 188, 196, 16, 0.08)}
+        {box(30, 62, 64, 64, 10, 0.22)}
+        {box(108, 74, 120, 10, 5, 0.45)}
+        {box(108, 94, 78, 8, 4, 0.25)}
+        {box(30, 154, 302, 4, 2, 0.22)}
+        {box(30, 154, 130, 4, 2, 0.6)}
+        {box(170, 186, 42, 42, 21, 0.4)}
+        {box(372, 66, 110, 22, 6, 0.45)}
+        {box(372, 100, 82, 8, 4, 0.25)}
+      </g>
+      <path d={pathOf(closed)} fill={tint} stroke={ink} strokeOpacity={0.12 + n.edge * 0.3} />
+      {n.eyes && <path d={`M${W / 2 - 46 * k} ${closed.y + closed.h / 2 - 4}v8m${8 * k} -8v8`} stroke={ink} strokeWidth={5 * k} strokeLinecap="round" />}
+      <text x={W / 2 + (n.eyes ? 14 * k : 0)} y={closed.y + closed.h / 2 + 5 * k} textAnchor="middle" fill={ink} fontSize={14 * k} fontWeight={600}>
+        10:09
+      </text>
+    </svg>
+  );
+}
+
+function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
+  const s = live.settings;
+  const n = s.notch;
+  const set = (k: string[], v: unknown) => setOverride(["notch", ...k], v);
+  const reading = live.config.general.readNotifications === true;
+  const [asking, setAsking] = useState(false);
+  const on = isOn(live.config.modules, "notch");
+  return (
+    <>
+      <Header title="Notch" t={t}>
+        A small clock at the top centre. Rest the cursor on it and it opens into your song, controls, desktops, timers and alerts.
+      </Header>
+      <Card t={t}>
+        <Row label="Use the notch" hint="Off by default. Your taskbar is never touched by it." t={t}>
+          <Toggle label="Use the notch" value={on} onChange={(v) => void ipc.setConfig({ modules: { notch: { enabled: v } } })} />
+        </Row>
+      </Card>
+      <div className="mt-[14px]">
+        <NotchPreview s={s} t={t} dark={dark} />
+      </div>
+      <SectionTitle t={t}>Shape and place</SectionTitle>
+      <Card t={t}>
+        <Row label="Shape" hint={n.style === "attached" ? "Hangs from the screen edge and flows into it." : "A pill just below the screen edge."} t={t}>
+          <Segmented t={t} value={n.style} options={[["attached", "Attached"], ["floating", "Floating"]]} onChange={(v) => set(["style"], v)} />
+        </Row>
+        <Row label="Size" t={t}>
+          <Slider t={t} min={0.85} max={1.3} step={0.05} value={n.size} onChange={(v) => set(["size"], v)} ends={["Small", "Large"]} />
+        </Row>
+        <Row label="Curves" hint="How round its corners are." t={t}>
+          <Slider t={t} min={0.3} max={1.4} step={0.05} value={n.curves} onChange={(v) => set(["curves"], v)} ends={["Tight", "Round"]} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>When it shows</SectionTitle>
+      <Card t={t}>
+        <Row label="At rest" hint={NOTCH_IDLE[n.idle]} t={t}>
+          <Segmented t={t} value={n.idle} options={[["smart", "Smart"], ["always", "Always"], ["sometimes", "Now and then"], ["hover", "On call"]]} onChange={(v) => set(["idle"], v)} />
+        </Row>
+        {n.idle === "always" && (
+          <p role="note" className="mx-[16px] mb-[10px] rounded-[9px] px-[12px] py-[8px] text-[12px] leading-[1.4]" style={{ background: t.field }}>
+            It then covers the middle of title bars and browser tabs of maximized windows. Clicks beside it still reach them; clicks on it do not.
+          </p>
+        )}
+        <Row label="Wait before it opens" hint={`${(n.hoverMs / 1000).toFixed(2)} s with the cursor on it. A click opens it at once.`} t={t}>
+          <Slider t={t} min={80} max={1000} step={20} value={n.hoverMs} onChange={(v) => set(["hoverMs"], v)} ends={["Soon", "1 s"]} />
+        </Row>
+        <Row label="Wait before a hidden notch comes out" hint={`${(n.revealMs / 1000).toFixed(2)} s with the cursor at the top centre and no button held.`} t={t}>
+          <Slider t={t} min={150} max={1500} step={50} value={n.revealMs} onChange={(v) => set(["revealMs"], v)} ends={["Soon", "1.5 s"]} />
+        </Row>
+        <Row label="Depth of that zone" hint={`${n.zonePx} px from the top, at any scaling.`} t={t}>
+          <Slider t={t} min={5} max={10} step={1} value={n.zonePx} onChange={(v) => set(["zonePx"], v)} ends={["5 px", "10 px"]} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Glass and motion</SectionTitle>
+      <Card t={t}>
+        <Row label="Colour" hint={n.look === "dark" ? "Dark in Light mode too." : "Follows Light and Dark."} t={t}>
+          <Segmented t={t} value={n.look} options={[["dark", "Dark"], ["auto", "Automatic"]]} onChange={(v) => set(["look"], v)} />
+        </Row>
+        <Row label="Tint" t={t}>
+          <Slider t={t} min={0.4} max={1} step={0.02} value={n.tint} onChange={(v) => set(["tint"], v)} ends={["Clear", "Solid"]} />
+        </Row>
+        <Row label="Blur" t={t}>
+          <Slider t={t} min={0} max={24} step={1} value={n.blur} onChange={(v) => set(["blur"], v)} ends={["Clear", "Frosted"]} />
+        </Row>
+        <Row label="Edge light" t={t}>
+          <Slider t={t} min={0} max={1} step={0.05} value={n.edge} onChange={(v) => set(["edge"], v)} ends={["None", "Bright"]} />
+        </Row>
+        <Row label="Shadow" t={t}>
+          <Slider t={t} min={0} max={1} step={0.05} value={n.shadow} onChange={(v) => set(["shadow"], v)} ends={["None", "Deep"]} />
+        </Row>
+        <Row label="Opening speed" t={t}>
+          <Slider t={t} min={0.6} max={1.6} step={0.05} value={n.speed} onChange={(v) => set(["speed"], v)} ends={["Calm", "Quick"]} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>What it shows</SectionTitle>
+      <Card t={t}>
+        <Row label="Two blinking eyes" hint="A little fellow beside the time." t={t}>
+          <Toggle value={n.eyes} onChange={(v) => set(["eyes"], v)} />
+        </Row>
+        <Row label="A sign beside the time while something plays" t={t}>
+          <Toggle value={n.songSign} onChange={(v) => set(["songSign"], v)} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Pages in the open notch</SectionTitle>
+      <Card t={t}>
+        <OrderList t={t} ids={n.tiles} all={TILES} onChange={(v) => v.length && set(["tiles"], v)} />
+      </Card>
+      <SectionTitle t={t}>Messages</SectionTitle>
+      <Card t={t}>
+        <Row label="A new song" t={t}>
+          <Toggle value={n.messages.song} onChange={(v) => set(["messages", "song"], v)} />
+        </Row>
+        <Row label="A timer that is over" t={t}>
+          <Toggle value={n.messages.timer} onChange={(v) => set(["messages", "timer"], v)} />
+        </Row>
+        <Row label="Battery low, or charging" t={t}>
+          <Toggle value={n.messages.battery} onChange={(v) => set(["messages", "battery"], v)} />
+        </Row>
+        <Row label="Notifications of your apps" hint={reading ? "Shown in the notch as they arrive. Turning this off forgets them at once." : "Off. Nothing is read until you allow it."} t={t}>
+          <Toggle
+            value={reading}
+            onChange={(v) => {
+              if (v) setAsking(true);
+              else void ipc.setConfig({ general: { readNotifications: false } });
+            }}
+          />
+        </Row>
+        {asking && (
+          <div role="alertdialog" aria-label="Let the notch show your notifications?" className="mx-[16px] mb-[12px] rounded-[12px] p-[14px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+            <div className="font-semibold">Let the notch show your notifications?</div>
+            <ul className="mt-[8px] list-disc space-y-[5px] pl-[18px] text-[12.5px] leading-[1.45]">
+              <li>{APP_NAME} will read the notifications Windows holds: the app, the title and the text. That can include private messages, and anyone who sees your screen can see them.</li>
+              <li>They stay in memory. They are never saved, logged or sent anywhere, and are forgotten when you turn this off.</li>
+              <li>Apps you muted in Windows stay muted, and Do Not Disturb is respected.</li>
+              <li>Windows' own notifications go on as before. You can also refuse this in Windows' privacy settings.</li>
+            </ul>
+            <div className="mt-[12px] flex justify-end gap-[8px]">
+              <Button t={t} onClick={() => setAsking(false)}>
+                Not now
+              </Button>
+              <Button
+                t={t}
+                onClick={() => {
+                  setAsking(false);
+                  void ipc.setConfig({ general: { readNotifications: true } });
+                }}
+              >
+                Allow
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
+
+const NOTCH_IDLE: Record<S["notch"]["idle"], string> = {
+  smart: "On the empty desktop. It steps aside when a window reaches it.",
+  always: "Over windows too.",
+  sometimes: "Hidden, but comes out for a moment with news and every quarter of an hour.",
+  hover: "Hidden until the cursor rests at the top centre.",
+};
 
 function PacksPage({ live, t }: { live: Live; t: Theme }) {
   const hasOverrides = Object.keys(live.config.overrides ?? {}).length > 0;

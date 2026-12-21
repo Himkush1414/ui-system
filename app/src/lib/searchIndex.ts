@@ -12,6 +12,7 @@ const PAGE_FNS: Record<string, string> = {
   PacksPage: "packs",
   DockPage: "dock",
   TopBarPage: "topbar",
+  NotchPage: "notch",
   TopRightPage: "topright",
   CornersPage: "corners",
   AppearancePage: "appearance",

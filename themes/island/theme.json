@@ -4,7 +4,7 @@
   "name": "Island",
   "version": "1.0.0",
   "author": "UI System",
-  "description": "A centre notch that blooms into a floating panel with clock, media, battery and quick toggles. Darker glass, livelier dock.",
+  "description": "Darker glass and a livelier dock, made for the Notch module: a floating pill with two blinking eyes. The top bar keeps to the right.",
   "preview": "wallpaper.svg",
   "appearance": { "mode": "dark", "accent": "#64D2FF", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
   "dock": {
@@ -27,7 +27,7 @@
     "bounce": true
   },
   "topbar": {
-    "mode": "island",
+    "mode": "right",
     "heightVh": 2.4,
     "fontSize": 13.5,
     "showAppName": false,
@@ -35,7 +35,7 @@
     "items": ["wifi", "battery", "clock"],
     "clock": { "showWeekday": true, "showDate": true, "showSeconds": false }
   },
-  "island": { "width": 200, "height": 32, "expandedWidth": 440, "expandedHeight": 156 },
+  "notch": { "style": "floating", "eyes": true },
   "animations": { "style": "spring", "speed": 1.0, "reduceMotion": false },
   "surfaces": { "radius": 22, "opacity": 0.86, "blur": 40 },
   "folders": { "enabled": true, "side": "right" }

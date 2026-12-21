@@ -25,6 +25,8 @@ pub fn defaults() -> Value {
             "desktopFolders": false,
             "performanceMode": false,
             "checkUpdates": false,
+            // Other apps' notifications in the notch: only after the consent screen.
+            "readNotifications": false,
             // The welcome and setup are shown until this is true.
             "firstRunDone": false
         }
@@ -172,7 +174,7 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
     // single-instance callback) holds the event loop deadlocks on Windows.
     // Called from the main thread, run_on_main_thread runs its closure at once
     // (tauri-runtime-wry), so it is queued from a helper thread instead.
-    if patch.get("modules").is_some() {
+    if patch.get("modules").is_some() || patch["general"].get("readNotifications").is_some() {
         // A module on or off: create or remove what it needs, in a safe order.
         later_on_main(&app, crate::modules::apply);
     } else if patch.get("general").is_some() {

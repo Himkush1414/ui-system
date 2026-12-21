@@ -127,7 +127,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const deskCount = desktops?.desktops.length ?? 1;
 
   // The Desktop strip module on or off: watch the top centre or stop.
-  useEffect(() => F.current.watchEdges(), [s.active.desktopStrip]);
+  useEffect(() => F.current.watchEdges(), [s.active.desktopStrip, s.active.notch]);
+  const notchHere = useRef(s.active.notch);
+  notchHere.current = s.active.notch;
   // The strip also drops from a hot corner (Watchers sends the event).
   useEffect(() => {
     const open = () => F.current.openStrip();
@@ -195,7 +197,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const [a, b] = centre();
     ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
     ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs, false, "top", r.zonePx);
-    if (s.active.desktopStrip) ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
+    // With the notch on, the top centre is the notch's (D-080).
+    if (s.active.desktopStrip && !s.active.notch) ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
     else ipc.edgeWatch("centre", null);
   };
   const apply = () => {
@@ -406,7 +409,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       clearTimeout(S.hideTimer);
       if (S.covered) S.holds.add("hover");
       const [a, b] = F.current.centre();
-      const atTop = e.clientY <= 1.5 && e.clientX >= a && e.clientX <= b;
+      const atTop = !notchHere.current && e.clientY <= 1.5 && e.clientX >= a && e.clientX <= b;
       if (atTop && !S.centreTimer && !S.stripOpen) S.centreTimer = window.setTimeout(() => ((S.centreTimer = 0), F.current.openStrip()), F.current.r.desktopsDelayMs);
       else if (!atTop && S.centreTimer) {
         clearTimeout(S.centreTimer);
