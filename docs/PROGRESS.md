@@ -2,6 +2,56 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Stopped 2026-12-20 (user: "Stop now") -- resume here
+
+State at the stop: UI Off (marker "off"), no UI or test process running,
+everything pushed. Merged today up to PR #149. Details of each item further down.
+
+Done:
+* Items 1-6 of the session plan (incl. item 6: update check + Settings
+  controls #122-#125, crash recovery #126-#128, PERFORMANCE.md #129-#131).
+* A. Visual README (#132-#139).
+* B1 behaviour tests (#141, #142), B2 shell edge cases (#143-#146).
+* B3 security, part: least-privilege window permissions + stricter CSP, which
+  also fixed the screen saver being refused events (#147); installer fails
+  safe (#149); npm audit 0 vulnerabilities; ship.sh survives GitHub API 503s (#148).
+
+Half-done (own branch, PR open, not merged):
+* PR #150, branch change/audit-osv-wip-20261220113357: scripts/audit/osv.mjs
+  (OSV check of all 424 crates + 121 npm packages: 0 vulnerabilities; 3
+  "unmaintained" notices for D-Bus crates zvariant, zvariant_derive,
+  zbus_names). To finish: confirm with `cargo tree -i zvariant --target
+  x86_64-pc-windows-msvc` that they are not built for Windows (they look
+  Linux-only), write scripts/audit/accepted.json with the reason, merge.
+
+Queue for next session, in this order (as the user gave it):
+1. Item 6 (update check controls, crash recovery, performance): DONE today
+   (see above). Left: measure the Dock/top bar/hosted modules and the release
+   build, which needs the real taskbar test (PERFORMANCE.md "Not measured yet").
+2. README: DONE today (#132-#139).
+3. Foundation review: B1 and B2 done. B3 left: finish PR #150, then complete
+   third-party licence notices (Rust crates and npm packages in the shipped
+   app). B4: no release build until the user approves the real taskbar test.
+4. Notch module (extend Island mode; styles A attached / B floating pill).
+5. Keyboard shortcuts page (RegisterHotKey only; conflicts; cheat sheet).
+6. Updates with signing: Tauri updater, signing key made OUTSIDE the repo
+   (path + password in .env, never committed/printed/logged; tell the user to
+   back it up), public key in the app, mock update server + tampered package
+   test, pre-release publishing step.
+7. Voice control "Sarah", phases a-e (orb UI, command engine dry-run, offline
+   recognition, typing mode, settings/docs).
+8. The real taskbar test (user present): steps in the final report of
+   2026-12-20; includes `scripts\perf\measure.ps1 -AppPid <pid> -Seconds 60
+   -Label "full set"`.
+9. The Gmail history decision: the public history has 83 author/committer
+   fields with a gmail.com address (2 different addresses; 225 use the noreply
+   address). Nothing rewritten. User decides: leave as is, or rewrite history
+   (force-push, breaks existing clones/PR refs).
+10. Anything else asked earlier and not done: Settings controls are tested by
+   wiring checks, not by clicking each rendered control (no DOM in tests);
+   real monitor hot-plug / remote session / real high-contrast setting not
+   testable here; Custom icons and Custom cursor modules (marked "later").
+
 ## Session 2026-12-20 (plan: items 1-6 from the user, many small PRs)
 
 Start: safety check `Windows state: normal`; UI System Off (`suspended` marker);
@@ -121,7 +171,7 @@ B. Foundation review:
       high contrast paints glass solid. shell-events.ps1 10 PASS. Table in
       SAFETY.md. Not possible here: a real monitor hot-plug, a real remote
       session, the real high-contrast setting (never changed on this PC).
-   3. Security: next.
+   3. Security: in progress (#147-#149 merged, PR #150 open). See the top.
 
 Queued (user, 2026-12-20): A. visual README (<=120 lines, <picture>
 light/dark, image budget <500 KB PNG/WebP, <4 MB GIF, 8 MB total, demo content
