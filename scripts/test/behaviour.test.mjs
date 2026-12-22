@@ -6,6 +6,7 @@
 // Checks: every Control Centre tile, every popup and dock menu row, every hot
 // corner choice; restart, shut down and sign out only after a confirmation;
 // nothing ever empties the Recycle Bin; every command the UI can send exists.
+import { settingsIndexPlugin } from "../../app/settings-index.ts";
 import assert from "node:assert/strict";
 import { readFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -26,15 +27,14 @@ await build({
   logLevel: "silent",
   transform: { define: { "import.meta.env.VITE_FLAVOUR": '"direct"' } },
   plugins: [
+    settingsIndexPlugin(false),
     {
       name: "assets",
-      // Vite's ?url, ?raw and CSS imports: a name, the file's text, nothing.
-      resolveId(id, importer) {
-        if (id.endsWith("?raw") && importer) return "\0raw:" + fileURLToPath(new URL(id.slice(0, -4), pathToFileURL(importer)));
+      // Vite's ?url and CSS imports: a name, nothing.
+      resolveId(id) {
         if (id.endsWith("?url") || id.endsWith(".css")) return "\0asset:" + id;
       },
       load(id) {
-        if (id.startsWith("\0raw:")) return `export default ${JSON.stringify(readFileSync(id.slice(5), "utf8"))};`;
         if (id.startsWith("\0asset:")) return id.endsWith(".css") ? "export {};" : `export default ${JSON.stringify(id.slice(7))};`;
       },
     },

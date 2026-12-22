@@ -51,9 +51,9 @@ if any text of the other flavour, or any unexpected program file, is inside.
 | Volume, brightness, radios, media | Documented interfaces | You press the control | Nothing to undo |
 | Everything else | Only our own windows | – | Disappears with us |
 
-**If Microsoft objects to hiding the taskbar:** the Store flavour can leave the
-option out. The dock then sits above the taskbar, which already works and is the
-default for new installs. Decide only if it happens.
+**The first and third row are not in the Store flavour** (a compile switch, since
+22 December 2026): there the dock always sits above the taskbar. With them went
+the only thing that could outlive the process.
 
 ## Feature by feature: will it pass?
 
@@ -65,8 +65,8 @@ modify the user's Windows experience in any way"*. Reviewers judge it case by ca
 
 | Feature | How it works | Verdict |
 |---|---|---|
-| **Dock replaces the taskbar** | Hides Explorer's own window, frees its space, hides it again when Explorer shows it | **Probably cannot ship in the Store flavour.** Consent is there, but no supported method exists to hide the taskbar. Plan: leave it out there; the dock sits above the taskbar |
-| **Grab the desktop to switch desktops** | A low-level mouse hook for the whole session, UI Automation to see whether the desktop is under the hand, sent mouse and key input | **High risk.** 10.2.8 names accessibility APIs used in unsupported ways, and scanners distrust such hooks. Plan: leave it out of the Store flavour |
+| **Dock replaces the taskbar** | Hides Explorer's own window, frees its space, hides it again when Explorer shows it | **Left out of the Store flavour**: no supported method exists to hide the taskbar. The dock sits above it |
+| **Grab the desktop to switch desktops** | A low-level mouse hook for the whole session, UI Automation to see whether the desktop is under the hand, sent mouse and key input | **Left out of the Store flavour**: 10.2.8 names accessibility APIs used in ways they are not meant for. Its code and its mouse hook are not in that build |
 | **Live wallpaper** | Our window made a child of Explorer's desktop window | **At risk.** Others of this kind are in the Store, but the method is not documented. Off by default. Justify it; be ready to leave it out |
 | Desktop strip, switching desktops | Reads Explorer's list from the registry, sends Windows' own shortcut | Unsure. Read only and harmless, but the registry key is not documented |
 | Hot corners | Watch the pointer's place; no hook | Likely fine: off by default, a choice per corner |
@@ -83,8 +83,10 @@ modify the user's Windows experience in any way"*. Reviewers judge it case by ca
 | Our own updater | Left out of the Store build (compile switch, checked by the build) | Fine |
 | The watchdog, a second program | Ours, in the package, started by the app, ends with it | Likely fine: explained in the certification notes |
 
-Until the first two rows are built as a compile switch, the Store flavour is **not
-ready to submit**. Tracked in PROGRESS.md.
+The first two rows are a compile switch (Cargo feature `store`, `VITE_FLAVOUR`):
+`plan()` refuses them whatever a settings file says, `grab_none.rs` stands in for
+`grab.rs`, and the pages do not have the switches. `scripts/store/build.mjs` fails
+if the program holds a hook or the pages hold those words.
 
 ## The process can disappear at any time
 
@@ -92,13 +94,11 @@ An update or removal through the Store ends *every* process of the package,
 the watchdog too, and nothing of ours runs afterwards.
 
 1. Windows first asks the app to close. We restore Windows at once and leave.
-2. If it does not ask, only one thing can be left over: a hidden taskbar. It is a
-   runtime state that Explorer forgets; signing out always ends it.
+2. If it does not ask, nothing can be left over: this flavour never hides the
+   taskbar. (In the direct flavour a hidden taskbar could be left over. It is a
+   runtime state that Explorer forgets; signing out always ends it.)
 3. The next start checks for leftovers, even while the app is off.
 4. Nothing is written to Windows' settings, so there is nothing to repair.
-
-**Owed for the owner's own PC:** remove the package while the Dock replaces the
-taskbar, and see that the taskbar comes back.
 
 ## Capabilities, and why
 
@@ -148,7 +148,7 @@ pass in COMPLETION.md is done.
 ## Owed: needs a PC where a test package may be installed
 
 - [ ] Install, start, turn on and off, update, remove; Windows normal each time.
-- [ ] Remove while the Dock replaces the taskbar.
+- [ ] Remove while the dock and the notch are open.
 - [ ] Start with Windows on and off, also switched off in Windows' Startup page.
 - [ ] Notifications: allow, withdraw, allow again.
 - [ ] Dragging a picture out of the clipboard page into another app.

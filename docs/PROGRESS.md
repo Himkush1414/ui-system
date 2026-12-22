@@ -18,8 +18,8 @@ owner at the PC.
 * Standing rules of 22 Dec: `docs/STANDING-RULES.md` (read it first in every
   session), `POLISH.md`, `scripts/dev/check.sh` (run by ship.sh). The plan for
   selling moved out of the public repository. Store verdict: leave "Replace the
-  taskbar" and "Grab the desktop" out of the Store flavour (TO DO: a compile
-  switch), see STORE-READINESS.md.
+  taskbar" and "Grab the desktop" out of the Store flavour (DONE: a compile
+  switch, checked by the package build), see STORE-READINESS.md.
 * 1 DONE: the freeze, reproduced and fixed (D-095, D-096). Our dock icon made a
   window inside the web view's callback: a deadlock. Live tests: `self-click.ps1`
   (3 clicks, 40 at once, a second start) and `-Stuck` (the freeze on purpose:

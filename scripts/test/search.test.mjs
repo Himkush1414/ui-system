@@ -4,7 +4,7 @@
 //   node scripts/test/search.test.mjs      (Node 22.18+ runs .ts directly)
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildIndex, search } from "../../app/src/lib/searchIndex.ts";
+import { buildIndex, forFlavour, search } from "../../app/src/lib/searchIndex.ts";
 
 const src = readFileSync(new URL("../../app/src/views/Settings.tsx", import.meta.url), "utf8");
 const index = buildIndex(src);
@@ -40,6 +40,17 @@ assert.ok(search(index, "zzzz-nothing").length === 0, "nonsense finds something"
 const gen = rows.find((h) => h.label === "Replace the Windows taskbar with the Dock");
 assert.ok(gen && gen.hint.startsWith("Only the Dock"), `hint is "${gen?.hint.slice(0, 30)}"`);
 assert.equal(first("increase contrast").label, "Increase contrast", "exact label is not first");
+
+// Each flavour finds only what it has; between them nothing is lost.
+const has = (store, q) => search(buildIndex(forFlavour(src, store)), q).map((h) => h.label);
+for (const q of ["Replace the Windows taskbar with the Dock", "Check for updates", "Grab the desktop"]) {
+  assert.ok(has(false, q).length, `direct: "${q}" is gone`);
+  assert.equal(has(true, q).filter((l) => l.startsWith(q)).length, 0, `Store: "${q}" is offered`);
+}
+const labels = (store) => buildIndex(forFlavour(src, store)).filter((h) => h.kind === "row").map((h) => `${h.page}/${h.label}`);
+const both = new Set([...labels(true), ...labels(false)]);
+assert.deepEqual([...new Set(rows.map((h) => `${h.page}/${h.label}`))].filter((l) => !both.has(l)), [], "a row neither flavour has");
+assert.ok(labels(true).length > 60 && !/STORE (&&|\?) *[(<]/.test(forFlavour(src, true)), "the Store's pages were cut too short");
 
 // The notch's own settings (views/notch/Setup.tsx) are found as well, each in
 // its section, and every row in the file is in the index.

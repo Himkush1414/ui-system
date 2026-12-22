@@ -1,10 +1,10 @@
 // UI's settings as search results (Settings' search and the launcher): every
-// row and section of every page, read from the Settings source itself, plus
-// every module card.
+// row and section of every page, read from the Settings source itself while the
+// pages are built (settings-index.ts), plus every module card.
 import { MODULES, isActive } from "./modules";
-import { buildIndex, search, type Hit } from "./searchIndex";
-import settingsSource from "../views/Settings.tsx?raw";
-import notchSource from "../views/notch/Setup.tsx?raw";
+import { search, type Hit } from "./searchIndex";
+import settingsHits from "../views/Settings.tsx?index";
+import notchHits from "../views/notch/Setup.tsx?index";
 import { ipc } from "./ipc";
 
 export { search, type Hit };
@@ -19,8 +19,8 @@ let INDEX: Hit[] | undefined;
 export function settingsIndex(): Hit[] {
   INDEX ??= [
     ...MODULES.filter((m) => m.built).map((m): Hit => ({ page: "home", label: m.name, hint: m.summary, kind: "module" })),
-    ...buildIndex(settingsSource),
-    ...buildIndex(notchSource),
+    ...settingsHits,
+    ...notchHits,
   ];
   return INDEX;
 }

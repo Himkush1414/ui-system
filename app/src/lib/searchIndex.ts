@@ -1,5 +1,6 @@
 // Search across every setting: an index of each page's rows (label and hint)
-// and section titles, read from the Settings source itself, so it can never
+// and section titles, read from the Settings source itself when the pages are
+// built (settings-index.ts), so it can never
 // fall out of step with the app; plus every module's card. Pure: Node runs it
 // in scripts/test/search.test.mjs.
 
@@ -30,6 +31,41 @@ const NOTCH_FNS: Record<string, string> = {
   ClockSection: "notch:clock", PagesSection: "notch:pages", ClipSection: "notch:clip", WeatherSection: "notch:weather", MessagesSection: "notch:messages", ResetSection: "notch:reset",
 };
 Object.assign(PAGE_FNS, NOTCH_FNS);
+
+/** Parts of a page that one flavour may leave out as a whole. */
+const PARTS = ["Shortcuts", "Updates", "Profiles"];
+
+/** Where the bracket at `i` closes. */
+function closing(s: string, i: number): number {
+  const [open, close] = [s[i], s[i] === "{" ? "}" : ")"];
+  let depth = 0;
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === open) depth++;
+    else if (s[j] === close && --depth === 0) return j;
+  }
+  throw new Error(`no end for: ${s.slice(i, i + 60)}`);
+}
+
+/** The source as one flavour shows it: `{STORE && …}`, `{!STORE && …}` and
+ *  `{STORE ? (…) : (…)}` kept or left out, and parts nobody draws dropped. */
+export function forFlavour(source: string, store: boolean): string {
+  let s = source;
+  for (let m = /\{(!?)STORE (?:&& |\? \()/.exec(s); m; m = /\{(!?)STORE (?:&& |\? \()/.exec(s)) {
+    const end = closing(s, m.index);
+    const yes = (m[1] === "") === store;
+    let keep = "";
+    if (m[0].endsWith("&& ")) keep = yes ? s.slice(m.index + m[0].length, end) : "";
+    else {
+      const a = m.index + m[0].length - 1;
+      const aEnd = closing(s, a);
+      const b = s.indexOf("(", aEnd + 1);
+      keep = yes ? s.slice(a + 1, aEnd) : s.slice(b + 1, closing(s, b));
+    }
+    s = s.slice(0, m.index) + keep + s.slice(end + 1);
+  }
+  for (const p of PARTS) if (!s.includes(`<${p} `)) s = s.replace(new RegExp(`^function ${p}\\(`, "m"), `function ${p}LeftOut(`);
+  return s;
+}
 
 /** Every quoted string in `s` (", ' or the fixed start of a `template`). */
 function strings(s: string): string[] {

@@ -53,6 +53,14 @@ const exe = readFileSync(join(layout, "ui-system.exe"));
 for (const s of ["raw.githubusercontent.com", "/releases/latest", "uninstall.ps1", "windhawk"]) {
   for (const enc of ["latin1", "utf16le"]) if (exe.includes(Buffer.from(s, enc))) fail(`the Store build still holds "${s}"`);
 }
+// Left out on purpose (docs/STORE-READINESS.md): no mouse hook of ours, no option
+// to hide the taskbar anywhere in the pages.
+if (exe.includes("SetWindowsHookExW")) fail("the Store build still has a mouse or keyboard hook");
+// The pages are packed inside the program: read them where they were built.
+const pages = join(root, "app/dist/assets");
+const js = readdirSync(pages).filter((f) => f.endsWith(".js")).map((f) => readFileSync(join(pages, f), "utf8")).join("\n");
+if (js.length < 100_000) fail("the built pages were not found");
+for (const s of ["Replace the Windows taskbar with the Dock", "Grab the desktop to switch", "raw.githubusercontent.com", "uninstall.ps1"]) if (js.includes(s)) fail(`the Store pages still hold "${s}"`);
 const names = [];
 const walk = (d, p = "") => readdirSync(d).forEach((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f), `${p}${f}/`) : names.push(p + f)));
 walk(layout);

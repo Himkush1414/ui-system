@@ -5,7 +5,7 @@
 //
 //   node scripts/test/modules.test.mjs      (Node 22.18+ runs .ts directly)
 import assert from "node:assert/strict";
-import { MODULES, OFF_BY_DEFAULT, PRESETS, activeMap, applyModules, hidesTaskbar, isActive, isOn, matchPreset, presetModules } from "../../app/src/lib/modules.ts";
+import { forStore, presetsForStore, MODULES, OFF_BY_DEFAULT, PRESETS, activeMap, applyModules, hidesTaskbar, isActive, isOn, matchPreset, presetModules } from "../../app/src/lib/modules.ts";
 
 const base = () => ({
   dock: { enabled: true },
@@ -74,4 +74,12 @@ for (const p of PRESETS) {
 assert.equal(matchPreset({ ...presetModules("minimal"), hotCorners: { enabled: true } }), "custom");
 assert.equal(hidesTaskbar(presetModules("mac-top-bar")), false);
 assert.equal(hidesTaskbar(presetModules("windows-extras")), false);
+// The Store flavour: no grab gesture, nothing that touches the taskbar.
+{
+  const list = forStore(MODULES);
+  assert.equal(list.length, MODULES.length - 1);
+  assert.ok(list.every((m) => m.id !== "grabDesktops" && m.taskbar === "never" && !m.options.some((o) => /taskbar/i.test(o))));
+  const sets = presetsForStore(PRESETS);
+  assert.ok(sets.length === PRESETS.length && sets.every((p) => !p.replaceTaskbar && !p.on.includes("grabDesktops") && !/in place of/.test(p.summary)));
+}
 console.log(`modules: ${n} combinations and ${PRESETS.length} presets PASS`);

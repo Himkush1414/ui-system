@@ -32,6 +32,11 @@ pub const BUILT: [&str; 14] = [
 /// watchers of these modules; it exists while any of them is on.
 pub const HOSTED: [&str; 5] = ["topBar", "hotCorners", "rightPanel", "grabDesktops", "desktopStrip"];
 
+/// Not in the Microsoft Store flavour, whatever a settings file says: hiding
+/// Windows' taskbar and the grab gesture with its mouse hook (policy 10.2.8,
+/// docs/STORE-READINESS.md). The gesture's code is not even in that build.
+const STORE: bool = cfg!(feature = "store");
+
 /// What should exist, worked out from the modules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Plan {
@@ -61,15 +66,19 @@ pub fn on(modules: &Value, id: &str) -> bool {
 
 /// `cfg` is the whole config (with `modules`).
 pub fn plan(cfg: &Value) -> Plan {
+    plan_for(cfg, STORE)
+}
+
+fn plan_for(cfg: &Value, store: bool) -> Plan {
     let m = &cfg["modules"];
     let dock = on(m, "dock");
     let corners = on(m, "hotCorners");
     Plan {
         dock,
-        hide_taskbar: dock && m["dock"]["replaceTaskbar"].as_bool().unwrap_or(false),
-        host: HOSTED.iter().any(|id| on(m, id)),
+        hide_taskbar: !store && dock && m["dock"]["replaceTaskbar"].as_bool().unwrap_or(false),
+        host: HOSTED.iter().any(|id| on(m, id) && !(store && *id == "grabDesktops")),
         corners,
-        grab: on(m, "grabDesktops"),
+        grab: !store && on(m, "grabDesktops"),
         right_edge: on(m, "rightPanel"),
         // Both open from a hot corner (and the launcher, later); off, they are closed.
         overview: on(m, "windowOverview"),
@@ -422,6 +431,18 @@ mod tests {
         // The consent to read notifications goes along with the taskbar option,
         // so both values are tried with every combination.
         json!({ "modules": m, "general": { "readNotifications": replace } })
+    }
+
+    #[test]
+    fn the_store_flavour_never_touches_the_taskbar_or_hooks_the_mouse() {
+        for bits in 0..(1u32 << ALL.len()) {
+            let cfg = cfg_from_bits(bits, true);
+            let (direct, store) = (plan_for(&cfg, false), plan_for(&cfg, true));
+            assert!(!store.hide_taskbar && !store.grab, "{bits:b}");
+            // Nothing else differs, but the host window that only the gesture asked for.
+            assert_eq!(Plan { hide_taskbar: direct.hide_taskbar, grab: direct.grab, host: direct.host, ..store }, direct, "{bits:b}");
+            assert!(!store.host || direct.host);
+        }
     }
 
     /// The test matrix: every combination of every module (2^15, both values

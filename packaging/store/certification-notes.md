@@ -11,14 +11,11 @@ purchases. Needs Windows 11 24H2 or later.
 **What it changes, and how to turn it off**
 
 * It draws its own windows. It does not change files, other apps or saved Windows
-  settings.
-* Only the option "Replace the Windows taskbar with the Dock" (Settings > General)
-  hides the taskbar, while the app runs. It is off after installing and asks "Keep
-  it?" for 15 seconds.
+  settings. The Windows taskbar is never hidden or changed: the dock sits above it.
+* It installs no mouse or keyboard hook.
 * Turn everything off: Settings, big switch at the top. Or the tray icon > Turn
   off. Or Ctrl+Alt+Shift+R at any time.
-* Before uninstalling nothing needs to be done. If the taskbar should ever stay
-  hidden, signing out brings it back.
+* Before uninstalling nothing needs to be done.
 
 **How to test, five minutes**
 

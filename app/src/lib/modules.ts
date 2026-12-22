@@ -7,6 +7,9 @@
 // Type-only imports: scripts/test/modules.test.mjs runs this file in Node.
 import type { HotCorner, StatusItem } from "./settings";
 
+/** The Microsoft Store flavour (flavour.ts; not imported, Node reads this file). */
+const STORE = import.meta.env?.VITE_FLAVOUR === "store";
+
 export type ModuleId =
   | "dock" | "topBar" | "clock" | "controlCentre" | "hotCorners" | "desktopStrip" | "windowOverview"
   | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
@@ -36,7 +39,7 @@ export type ModuleInfo = {
   options: string[];
 };
 
-export const MODULES: ModuleInfo[] = [
+const EVERY: ModuleInfo[] = [
   { id: "dock", name: "Dock", category: "Dock", summary: "Your apps in a glass dock with magnification, running dots and the Recycle Bin.", taskbar: "option", built: true, page: "dock", options: ["Style: glass, shelf, attached to the edge, or icons only", "Position: bottom, left or right", "Icon size, magnification on or off, its strength and reach", "Auto-hide, and how soon it comes back", "A dot or a line under open apps, separator, Recycle Bin and the app's own icon", "Glass: blur, frost, edge light, reflection, shadow, corner curve and spacing", "Bounce on open, per-app icon sizes, drag to reorder or remove", "Replace the Windows taskbar: off for new installs, and only while the Dock is on"] },
   { id: "browserProfiles", name: "Browser profile menu", category: "Dock", summary: "Click a browser in the dock to pick a profile's window.", taskbar: "never", built: true, needs: ["dock"], page: "dock", options: ["On or off: with it off, clicking a browser just opens or switches to it"] },
   { id: "notch", name: "Notch", category: "Top Bar", summary: "A small clock at the top centre that opens into 15 pages: music, search, calendar, clipboard, notes, timers and more.", taskbar: "never", built: true, page: "notch", options: ["Attached to the screen edge or a floating pill", "Hides from windows, always there, now and then, or only when called", "Width and height of each shape, closed and open, with presets and a live preview", "Time and date: 12 or 24 h, date format, seconds", "Eyes in six designs that blink, glance around, wave, follow the cursor, and nod in headphones while music plays", "Colours for closed and open, gradients, glass or solid, and moving backgrounds", "Which of its 15 pages it has, and their order", "Clipboard history with drag and drop: off until switched on, in memory only unless you choose otherwise", "Weather and screen time: off until switched on", "Messages for songs, timers, reminders and battery; notifications of your apps (off until you allow it; never stored), or the app's name only"] },
@@ -56,6 +59,14 @@ export const MODULES: ModuleInfo[] = [
   { id: "customIcons", name: "Custom icons", category: "Look and Glass", summary: "Your own picture for any app in the dock (never changes the app). Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
   { id: "customCursor", name: "Custom cursor", category: "Look and Glass", summary: "An optional cursor that Off restores. Coming later.", taskbar: "never", built: false, options: ["Coming later"] },
 ];
+
+/** Two things the Store build does not have at all (docs/STORE-READINESS.md):
+ *  the dock in place of the taskbar, and the grab gesture with its mouse hook. */
+export function forStore(modules: ModuleInfo[]): ModuleInfo[] {
+  return modules.filter((m) => m.id !== "grabDesktops").map((m) => (m.taskbar === "option" ? { ...m, taskbar: "never", options: m.options.filter((o) => !o.includes("taskbar")) } : m));
+}
+
+export const MODULES: ModuleInfo[] = STORE ? forStore(EVERY) : EVERY;
 
 export type ModuleState = { enabled: boolean; replaceTaskbar?: boolean };
 export type Modules = Partial<Record<ModuleId, ModuleState>>;
@@ -127,7 +138,9 @@ export function applyModules<T extends Gateable>(s: T, m: Modules | undefined): 
 
 export type PresetId = "full-mac" | "mac-top-bar" | "mac-dock" | "windows-extras" | "minimal";
 
-export const PRESETS: { id: PresetId; name: string; summary: string; on: ModuleId[]; replaceTaskbar: boolean }[] = [
+export type Preset = { id: PresetId; name: string; summary: string; on: ModuleId[]; replaceTaskbar: boolean };
+
+const SETS: Preset[] = [
   {
     id: "full-mac",
     name: "Full Mac",
@@ -165,6 +178,12 @@ export const PRESETS: { id: PresetId; name: string; summary: string; on: ModuleI
   },
 ];
 
+export function presetsForStore(sets: Preset[]): Preset[] {
+  return sets.map((p) => ({ ...p, replaceTaskbar: false, on: p.on.filter((id) => id !== "grabDesktops"), summary: p.summary.replace(/ in place of the taskbar/, " above the taskbar") }));
+}
+
+export const PRESETS: Preset[] = STORE ? presetsForStore(SETS) : SETS;
+
 /** The `modules` patch for a preset: every module set, so it is exact. */
 export function presetModules(id: PresetId): Modules {
   const p = PRESETS.find((x) => x.id === id)!;
@@ -186,5 +205,5 @@ export function matchPreset(m: Modules | undefined): PresetId | "custom" {
 
 /** Does this set of modules hide the Windows taskbar? (Only the Dock can.) */
 export function hidesTaskbar(m: Modules | undefined): boolean {
-  return isOn(m, "dock") && !!m?.dock?.replaceTaskbar;
+  return !STORE && isOn(m, "dock") && !!m?.dock?.replaceTaskbar;
 }

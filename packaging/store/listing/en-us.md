@@ -31,8 +31,8 @@ Hot corners, a search launcher, an overview of your windows, notes at the screen
 edge and a screen saver with a large clock.
 
 MADE TO BE SAFE
-Everything is off until you choose it. Your Windows taskbar stays unless you ask
-the dock to replace it. One switch, or Ctrl+Alt+Shift+R, brings plain Windows back
+Everything is off until you choose it. Your Windows taskbar always stays; the dock
+sits above it. One switch, or Ctrl+Alt+Shift+R, brings plain Windows back
 at once. Your files are never moved or deleted.
 
 PRIVATE

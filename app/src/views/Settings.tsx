@@ -613,7 +613,7 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
   return (
     <>
       <Header title="Home" t={t}>
-        Every feature is its own module: turn each on or off, in any combination. Only the Dock, with its own option, ever hides the Windows taskbar.
+        Every feature is its own module: turn each on or off, in any combination. {STORE ? "The Windows taskbar is never touched." : "Only the Dock, with its own option, ever hides the Windows taskbar."}
       </Header>
       <SectionTitle t={t}>Presets</SectionTitle>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" role="radiogroup" aria-label="Presets" onKeyDown={(e) => arrowNav(e, '[role="radio"]', "both")}>
@@ -860,9 +860,11 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
                   <Toggle value={isOn(chosen, x.id)} onChange={(v) => toggle(x.id, v)} label={x.name} />
                 </Row>
               ))}
+              {!STORE && (
               <Row label="Replace the Windows taskbar with the Dock" hint="Only with the Dock on. Off: the dock sits above your taskbar." t={t} disabled={!isOn(chosen, "dock")}>
                 <Toggle value={hidesTaskbar(chosen)} onChange={(v) => setChosen((m) => ({ ...m, dock: { enabled: isOn(m, "dock"), replaceTaskbar: v } }))} label="Replace the Windows taskbar" />
               </Row>
+              )}
             </Card>
             <div className="mt-[16px] flex flex-wrap gap-[10px]">
               <button type="button" className={btn} style={{ background: t.button }} onClick={() => setStep("choose")}>
@@ -995,7 +997,7 @@ function Profiles({ t }: { t: Theme }) {
             Export…
           </LinkButton>
         </Row>
-        <Row label="Import a profile" hint="Your wallpaper and pinned apps stay. If it makes the Dock replace the taskbar, you are asked to keep the change for 15 s." t={t}>
+        <Row label="Import a profile" hint={`Your wallpaper and pinned apps stay.${STORE ? "" : " If it makes the Dock replace the taskbar, you are asked to keep the change for 15 s."}`} t={t}>
           <LinkButton
             t={t}
             onClick={() =>
@@ -1114,6 +1116,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
             onChange={(v) => setGeneral("monitors", v)}
           />
         </Row>
+        {!STORE && (
         <Row
           label="Replace the Windows taskbar with the Dock"
           hint={isOn(live.config.modules, "dock") ? `Only the Dock may hide the taskbar. It comes back whenever the Dock or ${APP_NAME} is off, or ${APP_NAME} closes.` : "The Dock is off, so the Windows taskbar is never touched."}
@@ -1122,6 +1125,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         >
           <Toggle value={hidesTaskbar(live.config.modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
+        )}
       </Card>
       {STORE ? (
         <>
@@ -1424,9 +1428,11 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         <Row label="Dock module" hint="Off: no dock, and the Windows taskbar is not touched." t={t}>
           <Toggle value={isOn(modules, "dock")} onChange={(v) => ipc.setConfig({ modules: { dock: { enabled: v } } })} />
         </Row>
+        {!STORE && (
         <Row label="Replace the Windows taskbar" hint="Hides the taskbar while the Dock is on and gives its space to your windows. Off: the dock sits above the taskbar." t={t} disabled={!isOn(modules, "dock")}>
           <Toggle value={hidesTaskbar(modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
+        )}
         <Row label="Position on screen" t={t}>
           <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
         </Row>
@@ -1584,12 +1590,16 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
       </Card>
       <SectionTitle t={t}>Desktops</SectionTitle>
       <Card t={t}>
+        {!STORE && (
+          <>
         <Row label="Grab the desktop to switch desktops" hint="On the empty desktop, hold the left or right button still, then drag left or right. Quick clicks and the right-click menu work as always." t={t}>
           <Toggle value={s.gestures.grabDesktop} onChange={(v) => setOverride(["gestures", "grabDesktop"], v)} />
         </Row>
         <Row label="Hold before the hand appears" hint={`${(s.gestures.holdMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.gestures.grabDesktop}>
           <Slider t={t} min={200} max={1000} step={50} value={s.gestures.holdMs} onChange={(v) => setOverride(["gestures", "holdMs"], v)} ends={["Short", "1 s"]} />
         </Row>
+          </>
+        )}
       </Card>
       <SectionTitle t={t}>Clock and icon</SectionTitle>
       <Card t={t}>

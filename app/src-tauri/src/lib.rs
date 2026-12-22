@@ -26,6 +26,10 @@ pub mod seal;
 pub mod wallpaper;
 pub mod weather;
 pub mod timers;
+#[cfg(not(feature = "store"))]
+pub mod grab;
+#[cfg(feature = "store")]
+#[path = "grab_none.rs"]
 pub mod grab;
 pub mod hub;
 pub mod icons;
