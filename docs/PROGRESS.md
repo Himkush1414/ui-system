@@ -48,6 +48,12 @@ owner at the PC.
   with the mouse, glides a little, takes the wheel and Shift + wheel. An item is
   dragged out after a short hold, or by pulling it up or down (`lib/strip.ts`,
   `strip.test.mjs`; tried with made pointer events in the real page).
+* 7 DONE: files dragged near the notch open it on the shelf's drop zone, also
+  when it is hidden (D-099, with what Windows does and does not allow). The
+  shelf also takes Choose files, Paste and Add text. Filters Photos, Videos,
+  Docs, Text (Links, Other when there are any) on the shelf and the clipboard,
+  one classifier for both (`lib/kinds.ts`, `kinds.test.mjs`). Owed: a live drag
+  from an Explorer window.
 
 ## Session 2026-12-21 (work order of 12 items)
 

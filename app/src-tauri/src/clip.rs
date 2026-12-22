@@ -413,6 +413,11 @@ fn read(owner: HWND, most: usize) -> Option<What> {
     None
 }
 
+/// The clipboard as it is now, for a "Paste" someone pressed.
+pub fn read_now(most: usize) -> Option<What> {
+    read(HWND::default(), most)
+}
+
 /// A CF_HDROP payload: a DROPFILES header, the paths, an empty one at the end.
 pub fn dropfiles(paths: &[String]) -> Vec<u8> {
     let mut b = Vec::new();

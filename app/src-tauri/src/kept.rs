@@ -39,6 +39,9 @@ pub fn kept_write(app: tauri::AppHandle, name: String, value: Value) -> Result<(
     }
     let bytes = crate::seal::wrap(&bytes).ok_or("Windows could not protect the file.")?;
     uis_restore::paths::write_atomic(&path, &bytes).map_err(|e| e.to_string())?;
+    if name == "shelf" {
+        tidy_pasted(&value);
+    }
     // The other monitors' notches show the same.
     let _ = tauri::Emitter::emit(&app, "kept-changed", &name);
     Ok(())
@@ -88,6 +91,8 @@ pub struct FileInfo {
     pub name: String,
     pub size: u64,
     pub folder: bool,
+    /// What Windows calls files with this ending ("image/jxl"), if it knows.
+    pub kind: Option<String>,
 }
 
 #[tauri::command]
@@ -100,12 +105,75 @@ pub async fn files_info(paths: Vec<String>) -> Vec<FileInfo> {
                 let path = PathBuf::from(&p);
                 let m = std::fs::metadata(&path).ok()?;
                 let name = path.file_name()?.to_string_lossy().into_owned();
-                Some(FileInfo { name, size: if m.is_dir() { 0 } else { m.len() }, folder: m.is_dir(), path: p })
+                Some(FileInfo { name, size: if m.is_dir() { 0 } else { m.len() }, folder: m.is_dir(), kind: content_type(&path), path: p })
             })
             .collect()
     })
     .await
     .unwrap_or_default()
+}
+
+/// The type Windows has for a file's ending. Only a look into its list.
+fn content_type(path: &std::path::Path) -> Option<String> {
+    use windows::core::{HSTRING, PCWSTR, PWSTR};
+    use windows::Win32::UI::Shell::{AssocQueryStringW, ASSOCF_NOTRUNCATE, ASSOCSTR_CONTENTTYPE};
+    let end = HSTRING::from(format!(".{}", path.extension()?.to_str()?));
+    let mut buf = [0u16; 128];
+    let mut len = buf.len() as u32;
+    unsafe { AssocQueryStringW(ASSOCF_NOTRUNCATE, ASSOCSTR_CONTENTTYPE, &end, PCWSTR::null(), Some(PWSTR(buf.as_mut_ptr())), &mut len) }.ok().ok()?;
+    String::from_utf16(&buf[..(len as usize).saturating_sub(1).min(buf.len())]).ok().filter(|s| !s.is_empty())
+}
+
+/// Pictures that were pasted onto the shelf: they have no file of their own,
+/// so they get one here, for as long as they are on the shelf.
+fn pasted() -> PathBuf {
+    uis_restore::paths::local_dir().join("shelf")
+}
+
+fn tidy_pasted(shelf: &Value) {
+    let on: Vec<&str> = shelf.as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    for f in std::fs::read_dir(pasted()).into_iter().flatten().flatten() {
+        if !on.iter().any(|p| std::path::Path::new(p) == f.path()) {
+            let _ = std::fs::remove_file(f.path());
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Pasted {
+    Text(String),
+    Files(Vec<String>),
+}
+
+/// "Paste" on the shelf: what is on the clipboard at this click, never else.
+/// What its app marked as private stays out, as in the history.
+#[tauri::command]
+pub async fn shelf_paste(window: tauri::WebviewWindow) -> Result<Pasted, String> {
+    use crate::clip::What;
+    if !window.label().starts_with("notch-") {
+        return Err("not the notch".into());
+    }
+    let what = tauri::async_runtime::spawn_blocking(|| crate::clip::read_now(20 * 1024 * 1024)).await.map_err(|e| e.to_string())?;
+    match what.ok_or("There is nothing to paste, or its app keeps it private.")? {
+        What::Text(t) if t.trim().is_empty() => Err("There is nothing to paste.".into()),
+        What::Text(t) if t.len() > 100_000 => Err("That text is too long (100,000 characters).".into()),
+        What::Text(t) => Ok(Pasted::Text(t)),
+        What::Files(f) => Ok(Pasted::Files(f)),
+        What::Image(png) => {
+            let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+            let path = pasted().join(format!("Pasted {ms}.png"));
+            std::fs::create_dir_all(pasted()).and_then(|_| std::fs::write(&path, png)).map_err(|e| e.to_string())?;
+            Ok(Pasted::Files(vec![path.to_string_lossy().into_owned()]))
+        }
+    }
+}
+
+/// "Choose files" on the shelf. Only their places come back.
+#[tauri::command]
+pub async fn shelf_choose(window: tauri::WebviewWindow) -> Result<Vec<String>, String> {
+    let owner = crate::shell::hwnd(&window).map(|h| h.0 as isize).unwrap_or(0);
+    Ok(crate::uiprofile::pick_files(owner, "Put on the shelf").await?.into_iter().map(|p| p.to_string_lossy().into_owned()).collect())
 }
 
 #[cfg(test)]

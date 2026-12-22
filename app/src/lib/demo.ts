@@ -107,7 +107,7 @@ function demoKept(name: string) {
       { id: 3, text: "Books to read", at: Date.now() - 30 * 3600_000 },
     ],
     links: [{ url: "https://example.org/", name: "Example" }],
-    shelf: ["demo:photos", "demo:notes", "demo:music", "demo:files"],
+    shelf: ["demo:photos", "demo:notes", { text: "Gate 14, seat 22A. Bring the blue bag.", at: 2 }, "demo:music", "demo:files"],
   }[name];
 }
 
@@ -243,7 +243,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "clip_state":
         return { on: demoNotch().clipboard?.on !== false, paused: false, items: q.get("empty") ? [] : DEMO_CLIPS.map((c) => ({ ...c, at: Date.now() - c.at * 60_000, files: c.kind === "files" ? ["demo:photos", "demo:notes", "demo:mail"] : [], thumb: c.kind === "image" ? DEMO_ART : null, width: 64, height: 64 })) };
       case "files_info":
-        return (args.paths as string[]).map((path, i) => ({ path, name: ["Lake at dawn.jpg", "Packing list.txt", "Evening song.mp3", "Holiday"][i] ?? "File", size: 1_400_000, folder: i === 3 }));
+        return (args.paths as string[]).map((path, i) => ({ path, name: ["Lake at dawn.jpg", "Packing list.txt", "Evening song.mp3", "Holiday"][i] ?? "File", size: 1_400_000, folder: i === 3, kind: null }));
       case "recent_files":
         return ["Packing list.txt", "Lake at dawn.jpg", "Budget.xlsx", "Route.pdf", "Evening song.mp3", "Garden plan.docx", "Letter.txt", "Trail map.png"].map((name, i) => ({ name, path: ["demo:notes", "demo:photos", "demo:calculator", "demo:files"][i % 4], at: Date.now() - (i * i * 47 + 3) * 60_000 }));
       case "weather_get":

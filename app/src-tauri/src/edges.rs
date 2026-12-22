@@ -24,6 +24,8 @@ struct Strip {
     delay: Duration,
     /// Only a rest with no mouse button held counts (not while dragging).
     free_hands: bool,
+    /// Only while files (or anything with Windows' drag picture) are dragged.
+    drags: bool,
     since: Option<Instant>,
     fired: bool,
 }
@@ -76,8 +78,9 @@ fn strip_rect([x, y, w, h]: [f64; 4], s: f64, mon: [i32; 4], edge: Option<&str>,
 /// (top, bottom, left, right) and `px`, the strip is `px` physical pixels deep
 /// from that screen edge at any display scaling, and stays out of the corners.
 #[tauri::command]
-pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4]>, delay_ms: f64, free_hands: Option<bool>, edge: Option<String>, px: Option<i32>) -> Result<(), String> {
+pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4]>, delay_ms: f64, free_hands: Option<bool>, edge: Option<String>, px: Option<i32>, drags: Option<bool>) -> Result<(), String> {
     let free_hands = free_hands.unwrap_or(false);
+    let drags = drags.unwrap_or(false);
     let label = window.label().to_string();
     let mut g = STRIPS.lock().unwrap();
     let map = g.get_or_insert_with(HashMap::new);
@@ -93,9 +96,10 @@ pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4
         Some(st) if st.rect == r => {
             st.delay = delay;
             st.free_hands = free_hands;
+            st.drags = drags;
         }
         _ => {
-            map.insert(key, Strip { label, id, rect: r, delay, free_hands, since: None, fired: false });
+            map.insert(key, Strip { label, id, rect: r, delay, free_hands, drags, since: None, fired: false });
         }
     }
     drop(g);
@@ -106,8 +110,11 @@ pub fn edge_watch(window: tauri::WebviewWindow, id: String, rect: Option<[f64; 4
 }
 
 fn run() {
+    // Zones that only wait for a drag are looked at eight times a second, and
+    // more often once a button is held.
+    let mut rest = 16;
     loop {
-        std::thread::sleep(Duration::from_millis(16));
+        std::thread::sleep(Duration::from_millis(rest));
         let mut p = POINT::default();
         let ok = unsafe { GetCursorPos(&mut p).is_ok() };
         let held = buttons_held();
@@ -119,10 +126,11 @@ fn run() {
                 RUNNING.store(false, Ordering::SeqCst);
                 return;
             }
+            rest = if map.values().any(|s| !s.drags) { 16 } else if held { 40 } else { 125 };
             let now = Instant::now();
             for st in map.values_mut() {
                 let [l, t, r, b] = st.rect;
-                let inside = ok && p.x >= l && p.x < r && p.y >= t && p.y < b && !(st.free_hands && held);
+                let inside = ok && p.x >= l && p.x < r && p.y >= t && p.y < b && !(st.free_hands && held) && (!st.drags || (held && dragging()));
                 if inside {
                     let since = *st.since.get_or_insert(now);
                     if !st.fired && now - since >= st.delay {
@@ -146,6 +154,23 @@ fn run() {
         }
     }
     RUNNING.store(false, Ordering::SeqCst);
+}
+
+/// Is something being dragged with Windows' own drag and drop? Its picture
+/// under the cursor is a window of this class while it goes on. Files dragged
+/// from Explorer and most apps have one; it is only looked for while a button
+/// is held inside a zone. No hook, and what is dragged is not known here.
+fn dragging() -> bool {
+    use windows::core::w;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
+    let mut at = None;
+    while let Ok(h) = unsafe { FindWindowExW(None, at, w!("SysDragImage"), None) } {
+        if unsafe { IsWindowVisible(h) }.as_bool() {
+            return true;
+        }
+        at = Some(h);
+    }
+    false
 }
 
 /// Is any mouse button down (a drag or a press in progress)?

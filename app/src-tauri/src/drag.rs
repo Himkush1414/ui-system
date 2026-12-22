@@ -121,11 +121,12 @@ fn drag(what: &What, moves: bool) -> windows::core::Result<&'static str> {
 /// when it is over. Files are copied unless `moves`; it is the app they are
 /// dropped on that does it, never we.
 #[tauri::command]
-pub async fn drag_out(app: tauri::AppHandle, window: tauri::WebviewWindow, clip: Option<u32>, paths: Option<Vec<String>>, moves: bool) -> Result<String, String> {
+pub async fn drag_out(app: tauri::AppHandle, window: tauri::WebviewWindow, clip: Option<u32>, paths: Option<Vec<String>>, text: Option<String>, moves: bool) -> Result<String, String> {
     if !window.label().starts_with("notch-") {
         return Err("not the notch".into());
     }
     let what = match (clip, paths) {
+        _ if text.is_some() => What::Text(text.unwrap_or_default()),
         (Some(id), _) => clip::content(id).ok_or("That is gone.")?,
         (None, Some(p)) if !p.is_empty() => What::Files(p.into_iter().filter(|p| std::path::Path::new(p).exists()).collect()),
         _ => return Err("nothing to drag".into()),

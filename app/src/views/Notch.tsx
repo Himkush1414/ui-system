@@ -95,7 +95,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const [phase, setPhase] = useState<"badge" | "message" | "after">("badge");
   const [history, setHistory] = useState<Message[]>([]);
   const [focus, setFocus] = useState(false);
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState(demo.get("over") === "1");
   const [need, setNeed] = useState(0);
   const message = queue[0] ?? null;
 
@@ -103,6 +103,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, mon.scale]);
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
+  const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
   const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: message ? (phase === "message" ? "message" : "badge") : false, peek };
   // What it should be now, and what is on the screen: the second follows as
   // soon as the window has room for it (lib/notch.ts, stage).
@@ -237,7 +238,16 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           setQueue([]);
         }
       }),
-      onOwn<string>("edge-hit", (id) => id === "notch" && setCalled(true)),
+      onOwn<string>("edge-hit", (id) => {
+        if (id === "notch") setCalled(true);
+        if (id !== "notch-drag") return;
+        // It waits a moment for the files to come over it.
+        visit.current = Date.now() - VISIT_MS + 3000;
+        usedAt.current = Date.now();
+        setTab("shelf");
+        setCalled(true);
+        setOpen(true);
+      }),
       // `--dev-notch <state>[:<page>]` (debug builds), for tests and pictures.
       on<string>("dev-notch", (arg) => {
         const [what, page] = arg.split(":");
@@ -384,6 +394,17 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     return () => void ipc.edgeWatch("notch", null);
   }, [watching, left, closed.cx, closed.w, closed.s, n.revealMs, n.zonePx]);
 
+  // Files dragged up to it, or just near it: it opens on the drop zone, also
+  // when it is hidden. Without a hook: edges.rs only looks for the picture
+  // Windows shows under the cursor while something is dragged.
+  const takes = tiles.includes("shelf") && !fullscreen;
+  useEffect(() => {
+    if (!takes) return;
+    const half = closed.w / 2 + closed.s + 70;
+    void ipc.edgeWatch("notch-drag", [left + closed.cx - half, 0, 2 * half, Math.max(closed.y, 0) + closed.h + 26], 40, false, undefined, undefined, true);
+    return () => void ipc.edgeWatch("notch-drag", null);
+  }, [takes, left, closed.cx, closed.w, closed.s, closed.y, closed.h]);
+
   // Resting on it opens it; leaving it lets go. The window's region changes
   // under the cursor, so where the cursor is is asked, not taken from
   // pointer events. Only while the cursor has called it.
@@ -454,7 +475,6 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     return () => clearTimeout(t);
   }, [open]);
 
-  const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
   const page: NotchTab = tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
   const lastMessage = useRef<Message | null>(null);
   if (message) lastMessage.current = message;

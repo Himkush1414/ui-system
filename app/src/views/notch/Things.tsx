@@ -2,6 +2,7 @@
 // put back and drag into other apps.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ipc, onOwn, type ClipCard, type ClipView, type FileInfo } from "../../lib/ipc";
+import { filtersFor, kindOfFile, kindOfText, kindsOfCard, passes, type Filter, type Kind } from "../../lib/kinds";
 import { age } from "../../lib/notch";
 import { setOverride, useLive } from "../../lib/settings";
 import { useClock } from "../../lib/shellHooks";
@@ -18,16 +19,13 @@ export function useClip(): ClipView | null {
   return v;
 }
 
-const KINDS: { id: "all" | ClipCard["kind"]; label: string }[] = [
-  { id: "all", label: "All" }, { id: "text", label: "Text" }, { id: "link", label: "Links" }, { id: "image", label: "Pictures" }, { id: "files", label: "Files" },
-];
 const SIGN: Record<ClipCard["kind"], IconName> = { text: "text", link: "link", image: "image", files: "file" };
 const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 export function ClipboardPage() {
   const view = useClip();
   const now = useClock(false).getTime();
-  const [kind, setKind] = useState<(typeof KINDS)[number]["id"]>("all");
+  const [kind, setKind] = useState<Filter>("all");
   const [find, setFind] = useState("");
   const [mode, setMode] = useState<"" | "find" | "write" | "clear">("");
   const [text, setText] = useState("");
@@ -47,7 +45,7 @@ export function ClipboardPage() {
       </Empty>
     );
   const q = find.trim().toLowerCase();
-  const items = view.items.filter((c) => (kind === "all" || c.kind === kind) && (!q || c.text.toLowerCase().includes(q) || c.files.some((f) => base(f).toLowerCase().includes(q))));
+  const items = view.items.filter((c) => passes(kind, kindsOfCard(c)) && (!q || c.text.toLowerCase().includes(q) || c.files.some((f) => base(f).toLowerCase().includes(q))));
   const run = (p: Promise<unknown>) => void p.then(() => setError(null)).catch((e) => setError(String(e)));
   const add = () => {
     if (!text.trim()) return;
@@ -81,12 +79,8 @@ export function ClipboardPage() {
           </span>
         ) : (
           <>
-            {KINDS.map((k) => (
-              <Chip key={k.id} on={kind === k.id} onClick={() => setKind(k.id)}>
-                {k.label}
-              </Chip>
-            ))}
-            <span className="min-w-0 flex-1 truncate pl-[6px] text-[11.5px] text-[var(--n-accent)]">{error ?? strip.error ?? (view.paused ? "Paused" : "")}</span>
+            <Filters kinds={view.items.map(kindsOfCard)} value={kind} onChange={setKind} />
+            <span className="min-w-0 max-w-[40%] truncate pl-[6px] text-[11.5px] text-[var(--n-accent)]">{error ?? strip.error ?? (view.paused ? "Paused" : "")}</span>
           </>
         )}
         {mode === "find" || mode === "write" ? (
@@ -159,56 +153,151 @@ function Preview({ c }: { c: ClipCard }) {
 
 // --------------------------------------------------------------- the shelf
 
-const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.every((p) => typeof p === "string");
+/** A file's place, or a text put there. */
+type Held = string | { text: string; at: number };
+const isHeld = (v: unknown): v is Held[] => Array.isArray(v) && v.every((p) => typeof p === "string" || (p && typeof p.text === "string" && typeof p.at === "number"));
+const same = (a: Held, b: Held) => (typeof a === "string" || typeof b === "string" ? a === b : a.text === b.text);
+const putOn = (now: Held[], more: Held[]) => [...more, ...now.filter((n) => !more.some((m) => same(n, m)))].slice(0, 100);
 const size = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1)} MB` : `${(b / 1073741824).toFixed(1)} GB`);
 
-/** Files to hold for a moment: only their places are kept. They are never
- *  copied, moved or deleted by us. */
+/** All, Photos, Videos, Docs, Text, and what else there is. */
+function Filters({ kinds, value, onChange }: { kinds: Kind[][]; value: Filter; onChange: (f: Filter) => void }) {
+  const strip = useStrip();
+  const all = filtersFor(kinds);
+  // The last link is gone, and its filter with it: back to everything.
+  useEffect(() => {
+    if (!all.some(([f]) => f === value)) onChange("all");
+  });
+  return (
+    <span {...strip.list} role="group" aria-label="Show" className="uis-scroll-x flex min-w-0 flex-1 items-center overflow-x-auto">
+      {all.map(([f, name]) => (
+        <Chip key={f} on={value === f} onClick={() => onChange(f)}>
+          {name}
+        </Chip>
+      ))}
+    </span>
+  );
+}
+
+/** Files and texts to hold for a moment. Of files only their places are kept:
+ *  they are never copied, moved or deleted by us. */
 export function ShelfPage({ over }: { over: boolean }) {
-  const [paths, save] = useKept<string[]>("shelf", [], isPaths);
-  const [files, setFiles] = useState<FileInfo[]>([]);
+  const [held, save] = useKept<Held[]>("shelf", [], isHeld);
+  const [files, setFiles] = useState<FileInfo[] | null>(null);
   const [moves, setMoves] = useState(false);
+  const [show, setShow] = useState<Filter>("all");
+  const [writing, setWriting] = useState(false);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { hold } = useHost();
   const drag = useDragOut();
-  const refresh = () => void ipc.filesInfo(paths).then(setFiles).catch(() => setFiles([]));
-  useEffect(refresh, [paths]);
-  // Files that were moved away leave the shelf with the next look.
-  const gone = paths.length - files.length;
-  if (over || !paths.length)
+  const paths = useMemo(() => held.filter((h) => typeof h === "string"), [held]);
+  useEffect(() => void ipc.filesInfo(paths).then(setFiles).catch(() => setFiles([])), [paths]);
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(null), 4000);
+    return () => clearTimeout(t);
+  }, [error]);
+  const add = (more: Held[]) => more.length && save(putOn(held, more));
+  const choose = () => {
+    hold(true);
+    void ipc.shelfChoose().then(add).catch((e) => setError(String(e))).finally(() => hold(false));
+  };
+  const paste = () =>
+    void ipc
+      .shelfPaste()
+      .then((p) => add(p.files ?? (p.text ? [{ text: p.text, at: Date.now() }] : [])))
+      .catch((e) => setError(String(e)));
+  const write = () => {
+    if (text.trim()) add([{ text: text.trim(), at: Date.now() }]);
+    setText("");
+    setWriting(false);
+  };
+  const field = (
+    <span className="flex w-full min-w-0 items-center gap-[6px]">
+      <Field value={text} onChange={setText} onEnter={write} icon="text" placeholder="A text to hold, then Enter" focus />
+      <RoundButton icon="close" label="Close" size={28} onClick={() => setWriting(false)} />
+    </span>
+  );
+  if (over || !held.length)
     return (
-      <div className={`flex h-full items-center justify-center rounded-[18px] border-2 border-dashed transition-colors duration-150 ${over ? "border-[var(--n-accent)] bg-[color-mix(in_srgb,var(--n-accent)_14%,transparent)]" : "border-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
-        <Empty icon="shelf" title={over ? "Drop them on the shelf" : "The shelf is empty"}>
-          {over ? undefined : "Drag files onto the notch to hold them here, then drag them out where you need them. They stay where they are."}
-        </Empty>
+      <div className={`flex h-full flex-col items-center justify-center gap-[12px] rounded-[20px] border-2 border-dashed px-[24px] transition-colors duration-150 ${over ? "border-[var(--n-accent)] bg-[color-mix(in_srgb,var(--n-accent)_16%,transparent)]" : "border-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
+        <span className={`transition-transform duration-200 ${over ? "scale-[1.15] text-[var(--n-accent)]" : "opacity-75"}`}>
+          <Icon name="shelf" size={36} fill={over} />
+        </span>
+        <span className="text-center">
+          <span className="block text-[17px] font-semibold">Drop here</span>
+          <span className="mt-[3px] block text-[12px] opacity-75">{error ?? "Held here until you drag them where you need them. Files stay where they are."}</span>
+        </span>
+        {writing ? (
+          <span className="flex w-full max-w-[380px]">{field}</span>
+        ) : (
+          <span className="flex items-center gap-[8px]">
+            <Way icon="folder" label="Choose files" onClick={choose} />
+            <Way icon="clipboard" label="Paste" onClick={paste} />
+            <Way icon="text" label="Add text" onClick={() => setWriting(true)} />
+          </span>
+        )}
       </div>
     );
+  const info = new Map((files ?? []).map((f) => [f.path, f]));
+  // Files that were moved away leave the shelf with the next look.
+  const cards = held.flatMap((h): { h: Held; key: string; kinds: Kind[]; f: FileInfo | null }[] => {
+    if (typeof h !== "string") return [{ h, key: `t${h.at}`, kinds: [kindOfText(h.text)], f: null }];
+    const f = info.get(h);
+    return f ? [{ h, key: h, kinds: [kindOfFile(f.path, f.kind, f.folder)], f }] : [];
+  });
+  const gone = files ? paths.length - files.length : 0;
+  const shown = cards.filter((c) => passes(show, c.kinds));
+  const there = shown.flatMap((c) => (c.f ? [c.f.path] : []));
+  const note = error ?? drag.error ?? (gone > 0 ? `${gone} not found` : "");
   return (
     <div className="flex h-full flex-col gap-[8px]">
-      <div className="flex h-[28px] shrink-0 items-center gap-[6px]">
-        <span className="flex-1 truncate pl-[2px] text-[13px] font-semibold">
-          {files.length} on the shelf
-          <span className="pl-[8px] text-[11.5px] font-normal text-[var(--n-accent)]">{drag.error ?? (gone > 0 && files.length ? `${gone} not found` : "")}</span>
-        </span>
-        <span className={`flex rounded-full p-[2px] ${soft}`} role="radiogroup" aria-label="Dragging out">
-          {[false, true].map((m) => (
-            <button key={String(m)} type="button" role="radio" aria-checked={moves === m} onClick={() => setMoves(m)} className={`h-[22px] rounded-full px-[11px] text-[12px] font-medium ${ring} ${moves === m ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : "opacity-70"}`}>
-              {m ? "Move" : "Copy"}
-            </button>
-          ))}
-        </span>
-        <span {...drag.start(() => ({ paths: files.map((f) => f.path), moves }))} className={`flex h-[26px] cursor-grab items-center gap-[5px] rounded-full px-[11px] text-[12px] font-medium ${soft} ${softer}`}>
-          <Icon name="grip" size={13} /> Drag all
-        </span>
-        <Chip onClick={() => save([])}>Clear</Chip>
+      <div className="flex h-[32px] shrink-0 items-center gap-[4px]">
+        {writing ? (
+          field
+        ) : (
+          <>
+            <Filters kinds={cards.map((c) => c.kinds)} value={show} onChange={setShow} />
+            {note && <span className="max-w-[30%] shrink-0 truncate text-[11.5px] text-[var(--n-accent)]">{note}</span>}
+            <RoundButton icon="folder" label="Choose files" size={28} onClick={choose} />
+            <RoundButton icon="clipboard" label="Paste" size={28} onClick={paste} />
+            <RoundButton icon="text" label="Add text" size={28} onClick={() => setWriting(true)} />
+            <span className={`ml-[2px] flex shrink-0 rounded-full p-[2px] ${soft}`} role="radiogroup" aria-label="Dragging files out">
+              {[false, true].map((m) => (
+                <button key={String(m)} type="button" role="radio" aria-checked={moves === m} title={m ? "Dragging out moves the file" : "Dragging out copies the file"} onClick={() => setMoves(m)} className={`h-[22px] rounded-full px-[9px] text-[11.5px] font-medium ${ring} ${moves === m ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : "opacity-70"}`}>
+                  {m ? "Move" : "Copy"}
+                </button>
+              ))}
+            </span>
+            {there.length > 1 && (
+              <span {...drag.start(() => ({ paths: there, moves }))} title="Drag all these files" aria-label="Drag all these files" className={`flex size-[28px] shrink-0 cursor-grab items-center justify-center rounded-full ${softer}`}>
+                <Icon name="grip" size={15} />
+              </span>
+            )}
+            <RoundButton icon="trash" label="Clear the shelf (the files stay where they are)" size={28} onClick={() => save([])} />
+          </>
+        )}
       </div>
+      {!shown.length && files && <Empty icon="shelf" title="Nothing like that on the shelf" />}
       <div className="uis-scroll grid min-h-0 flex-1 auto-rows-[78px] grid-cols-[repeat(auto-fill,minmax(94px,1fr))] gap-[7px] overflow-y-auto">
-        {files.map((f) => (
-          <div key={f.path} className={`group relative flex flex-col items-center justify-center rounded-[13px] px-[6px] ${soft} ${softer}`} {...drag.start(() => ({ paths: [f.path], moves }))} title={`${f.name}${f.folder ? "" : `, ${size(f.size)}`}`}>
-            <button type="button" aria-label={`Open ${f.name}`} onDoubleClick={() => void ipc.launch(f.path).catch(() => {})} className={`flex w-full cursor-default flex-col items-center gap-[5px] rounded-[10px] ${ring}`}>
-              <AppIcon source={f.path} size={34} />
-              <span className="w-full truncate text-center text-[11.5px]">{f.name}</span>
-            </button>
+        {shown.map(({ h, key, f }) => (
+          <div
+            key={key}
+            className={`group relative flex flex-col items-center justify-center overflow-hidden rounded-[13px] px-[6px] ${soft} ${softer} ${f ? "" : "col-span-2"}`}
+            {...drag.start(() => (typeof h === "string" ? { paths: [h], moves } : { text: h.text }))}
+            title={f ? `${f.name}${f.folder ? "" : `, ${size(f.size)}`}` : undefined}
+          >
+            {f ? (
+              <button type="button" aria-label={`Open ${f.name}`} onDoubleClick={() => void ipc.launch(f.path).catch(() => {})} className={`flex w-full cursor-default flex-col items-center gap-[5px] rounded-[10px] ${ring}`}>
+                <AppIcon source={f.path} size={34} />
+                <span className="w-full truncate text-center text-[11.5px]">{f.name}</span>
+              </button>
+            ) : (
+              <span className="line-clamp-4 w-full whitespace-pre-wrap break-words px-[4px] text-[11.5px] leading-[1.4]">{typeof h === "string" ? h : h.text}</span>
+            )}
             <span className="absolute right-[1px] top-[1px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-              <RoundButton icon="close" label={`Take ${f.name} off the shelf`} size={22} iconSize={12} onClick={() => save(paths.filter((p) => p !== f.path))} />
+              <RoundButton icon="close" label={f ? `Take ${f.name} off the shelf` : "Take this text off the shelf"} size={22} iconSize={12} onClick={() => save(held.filter((x) => x !== h))} />
             </span>
           </div>
         ))}
@@ -217,10 +306,18 @@ export function ShelfPage({ over }: { over: boolean }) {
   );
 }
 
+function Way({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={`flex h-[32px] items-center gap-[7px] whitespace-nowrap rounded-full px-[14px] text-[12.5px] font-medium transition-transform active:scale-[.96] ${soft} ${softer} ${ring}`}>
+      <Icon name={icon} size={16} /> {label}
+    </button>
+  );
+}
+
 /** Add files to the shelf, from any page of the notch. */
 export function useShelfDrop(enabled: boolean, onOver: (over: boolean) => void) {
   const { hold } = useHost();
-  const paths = useKept<string[]>("shelf", [], isPaths);
+  const paths = useKept<Held[]>("shelf", [], isHeld);
   const latest = useRef(paths);
   latest.current = paths;
   const back = useRef({ hold, onOver });
@@ -238,7 +335,7 @@ export function useShelfDrop(enabled: boolean, onOver: (over: boolean) => void) 
       onOwn<{ paths: string[] }>("tauri://drag-drop", (e) => {
         over(false);
         const [now, save] = latest.current;
-        if (e.paths?.length) save([...new Set([...e.paths, ...now])].slice(0, 100));
+        if (e.paths?.length) save(putOn(now, e.paths));
       }),
     ];
     return () => uns.forEach((u) => void u.then((f) => f()));

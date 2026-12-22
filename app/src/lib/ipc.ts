@@ -38,7 +38,7 @@ export type GlassLook = { tint: [number, number, number, number]; stroke: [numbe
 export type KeptName = "notes" | "reminders" | "links" | "shelf";
 export type ClipCard = { id: number; kind: "text" | "link" | "files" | "image"; text: string; count: number; files: string[]; thumb: string | null; width: number; height: number; at: number; pinned: boolean; own: boolean };
 export type ClipView = { on: boolean; paused: boolean; items: ClipCard[] };
-export type FileInfo = { path: string; name: string; size: number; folder: boolean };
+export type FileInfo = { path: string; name: string; size: number; folder: boolean; kind: string | null };
 export type SysDetail = {
   gpu: number | null;
   disk: number | null;
@@ -156,8 +156,8 @@ export const ipc = {
   glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
   /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */
   /** `edge` + `px`: the strip is `px` physical pixels deep from that screen edge (any scaling) and stays out of the corners. */
-  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0, freeHands = false, edge?: "top" | "bottom" | "left" | "right", px?: number) =>
-    invoke("edge_watch", { id, rect, delayMs, freeHands, edge: edge ?? null, px: px ?? null }),
+  edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0, freeHands = false, edge?: "top" | "bottom" | "left" | "right", px?: number, drags = false) =>
+    invoke("edge_watch", { id, rect, delayMs, freeHands, edge: edge ?? null, px: px ?? null, drags }),
   desktops: () => invoke<DesktopsState>("desktops_state"),
   desktopsOf: (hwnds: number[]) => invoke<string[]>("desktops_of", { hwnds }),
   /** Each desktop's wallpaper, shrunk to `width` px in memory (nothing saved). */
@@ -189,11 +189,14 @@ export const ipc = {
   clipDo: (action: "copy" | "pin" | "delete" | "pause" | "clear", id?: number) => invoke("clip_do", { action, id: id ?? null }),
   clipAdd: (text: string) => invoke("clip_add", { text }),
   /** Drag a clipboard item or files out into any app; answers when dropped. */
-  dragOut: (what: { clip?: number; paths?: string[]; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, moves: !!what.moves }),
+  dragOut: (what: { clip?: number; paths?: string[]; text?: string; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, text: what.text ?? null, moves: !!what.moves }),
   /** What the notch's pages keep (kept.rs). */
   kept: <T,>(name: KeptName) => invoke<T | null>("kept_read", { name }),
   keep: (name: KeptName, value: unknown) => invoke("kept_write", { name, value }),
   recentFiles: () => invoke<{ name: string; path: string; at: number }[]>("recent_files"),
+  /** What is on the clipboard now: only ever for a "Paste" someone pressed. */
+  shelfPaste: () => invoke<{ text?: string; files?: string[] }>("shelf_paste"),
+  shelfChoose: () => invoke<string[]>("shelf_choose"),
   filesInfo: (paths: string[]) => invoke<FileInfo[]>("files_info", { paths }),
   screentimeSet: (on: boolean) => invoke("screentime_set", { on }),
   screentime: () => invoke<Record<string, Record<string, number>>>("screentime_state"),

@@ -270,6 +270,17 @@ bottom of each section.
   is free only for non-commercial use. MET's licence (NLOD 2.0, CC BY 4.0) allows
   selling. Looking a city up sends nothing any more; only the picked city's
   position (2 decimals) goes out. The list adds 1.4 MB to the app.
+* **D-099 · A file dragged to the notch opens it, without a hook.** Windows tells
+  a window about a drag only when the cursor is over it (OLE drop target: the
+  notch's window is one, through the web view). Nothing tells an app that a drag
+  began elsewhere. So `edges.rs` looks, only while a button is held inside a zone
+  around the notch, whether the picture Windows draws under a drag is on the
+  screen (window class `SysDragImage`), and opens the notch, which then gets the
+  real drop. Limits: apps that drag without that picture open it only when they
+  are over the visible notch; an app run as administrator cannot drop on us
+  (Windows forbids it); only files are taken by a drop, text goes in with Paste
+  or Add text; Windows 11's own tray at the top edge while dragging may cover the
+  notch and can only be switched off by the person, in Windows' settings.
 
 ## Window animations
 

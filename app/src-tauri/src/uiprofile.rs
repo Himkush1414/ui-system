@@ -84,12 +84,12 @@ pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
 // ------------------------------------------------------------ Windows dialogs
 
 #[cfg(windows)]
-fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>) -> Result<Option<std::path::PathBuf>, String> {
+fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>, many: bool) -> Result<Vec<std::path::PathBuf>, String> {
     use windows::core::{w, HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, SIGDN_FILESYSPATH};
+    use windows::Win32::UI::Shell::{FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, SIGDN_FILESYSPATH};
     use windows::core::Interface;
     const CANCELLED: i32 = 0x800704C7u32 as i32; // HRESULT_FROM_WIN32(ERROR_CANCELLED)
     unsafe {
@@ -114,36 +114,56 @@ fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>) -> Result<Op
         }
         let opts = d.GetOptions().map_err(|e| e.to_string())?;
         let extra = if save { FOS_OVERWRITEPROMPT } else { FOS_FILEMUSTEXIST };
+        let extra = if many { extra | FOS_ALLOWMULTISELECT } else { extra };
         let _ = d.SetOptions(opts | FOS_FORCEFILESYSTEM | extra);
         let owner = (owner != 0).then_some(HWND(owner as *mut _));
         if let Err(e) = d.Show(owner) {
-            return if e.code().0 == CANCELLED { Ok(None) } else { Err(e.message().to_string()) };
+            return if e.code().0 == CANCELLED { Ok(vec![]) } else { Err(e.message().to_string()) };
         }
-        let item = d.GetResult().map_err(|e| e.to_string())?;
-        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(|e| e.to_string())?;
-        let path = raw.to_string().ok();
-        CoTaskMemFree(Some(raw.0 as *const _));
-        Ok(path.map(std::path::PathBuf::from))
+        let items = if many {
+            let all = d.cast::<IFileOpenDialog>().and_then(|d| d.GetResults()).map_err(|e| e.to_string())?;
+            (0..all.GetCount().unwrap_or(0).min(100)).filter_map(|i| all.GetItemAt(i).ok()).collect()
+        } else {
+            vec![d.GetResult().map_err(|e| e.to_string())?]
+        };
+        let mut paths = Vec::new();
+        for item in items {
+            let raw = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(|e| e.to_string())?;
+            paths.extend(raw.to_string().ok().map(std::path::PathBuf::from));
+            CoTaskMemFree(Some(raw.0 as *const _));
+        }
+        Ok(paths)
     }
 }
 
 /// Run the dialog on a thread of its own (COM, its own message loop), owned
 /// by the Settings window.
 async fn ask(app: &AppHandle, save: bool) -> Result<Option<std::path::PathBuf>, String> {
-    dialog(app, move |owner| pick(owner, save, None)).await
+    let owner = settings_window(app);
+    dialog(move || pick(owner, save, None, false)).await.map(|p| p.into_iter().next())
 }
 
 /// Windows' Open dialog for other parts of the app.
 pub async fn pick_file(app: &AppHandle, title: &str, kind: &str, spec: &str) -> Result<Option<std::path::PathBuf>, String> {
     let (title, kind, spec) = (title.to_string(), kind.to_string(), spec.to_string());
-    dialog(app, move |owner| pick(owner, false, Some((&title, &kind, &spec)))).await
+    let owner = settings_window(app);
+    dialog(move || pick(owner, false, Some((&title, &kind, &spec)), false)).await.map(|p| p.into_iter().next())
 }
 
-async fn dialog(app: &AppHandle, pick: impl FnOnce(isize) -> Result<Option<std::path::PathBuf>, String> + Send + 'static) -> Result<Option<std::path::PathBuf>, String> {
-    let owner = app.get_webview_window("settings").and_then(|w| crate::shell::hwnd(&w)).map(|h| h.0 as isize).unwrap_or(0);
+/// The same for several files of any kind, in front of the window that asks.
+pub async fn pick_files(owner: isize, title: &str) -> Result<Vec<std::path::PathBuf>, String> {
+    let title = title.to_string();
+    dialog(move || pick(owner, false, Some((&title, "All files", "*.*")), true)).await
+}
+
+fn settings_window(app: &AppHandle) -> isize {
+    app.get_webview_window("settings").and_then(|w| crate::shell::hwnd(&w)).map(|h| h.0 as isize).unwrap_or(0)
+}
+
+async fn dialog(pick: impl FnOnce() -> Result<Vec<std::path::PathBuf>, String> + Send + 'static) -> Result<Vec<std::path::PathBuf>, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = tx.send(pick(owner));
+        let _ = tx.send(pick());
     });
     tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|_| Err("the file dialog closed unexpectedly".into())))
         .await

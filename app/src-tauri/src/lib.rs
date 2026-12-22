@@ -535,6 +535,8 @@ pub fn run() {
             kept::kept_write,
             kept::recent_files,
             kept::files_info,
+            kept::shelf_paste,
+            kept::shelf_choose,
             screentime::screentime_set,
             screentime::screentime_state,
             screentime::screentime_clear,
