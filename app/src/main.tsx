@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import "./styles.css";
+import { Guard } from "./views/parts/Guard";
 
 // Every window loads this bundle; `?view=` picks what it renders. Views are
 // split so a dock window never loads Settings code.
@@ -66,9 +67,23 @@ for (const kind of ["error", "unhandledrejection"] as const)
     void import("./lib/ipc").then(({ ipc }) => ipc.log(`page error in ${view}: ${what}`.slice(0, 300)));
   });
 
+/** Settings, when it failed again and again. */
+function Broken() {
+  return (
+    <div className="flex h-screen flex-col items-center justify-center gap-[12px] text-[14px] text-white">
+      Settings stopped working.
+      <button type="button" className="h-[30px] rounded-[8px] bg-white/15 px-[14px] hover:bg-white/25" onClick={() => location.reload()}>
+        Open again
+      </button>
+    </div>
+  );
+}
+
 const View = views[view];
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Suspense fallback={null}>{View ? <View /> : <Fallback />}</Suspense>
+    <Guard name={view} again fallback={view === "settings" ? <Broken /> : null}>
+      <Suspense fallback={null}>{View ? <View /> : <Fallback />}</Suspense>
+    </Guard>
   </React.StrictMode>,
 );

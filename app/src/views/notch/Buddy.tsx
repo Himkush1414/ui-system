@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { DEMO, ipc, onOwn } from "../../lib/ipc";
 import type { EyesKind } from "../../lib/notch";
+import { Guard } from "../parts/Guard";
 import { Face, type Mood } from "./Closed";
 
 export type BuddyProps = { kind: EyesKind; height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; music: boolean };
@@ -94,7 +95,16 @@ const ease = (ms: number, extra?: CSSProperties): CSSProperties => ({ transition
 /** Pupils are the colour of what is behind the eyes (Notch.tsx: dark, or white on a light notch). */
 const PUPIL = "var(--n-pupil, #141419)";
 
-export function Buddy({ kind, height, mood, look, brows, color, lively, music }: BuddyProps) {
+/** A design that cannot be drawn (or is not known here) is Normal instead. */
+export function Buddy(p: BuddyProps) {
+  return (
+    <Guard name={`eyes "${p.kind}"`} reset={p.kind} fallback={<Face height={p.height} mood={p.mood} look={p.look} brows={p.brows} color={p.color} lively={p.lively} />}>
+      <Drawn {...p} />
+    </Guard>
+  );
+}
+
+function Drawn({ kind, height, mood, look, brows, color, lively, music }: BuddyProps) {
   const head = useRef<SVGSVGElement>(null);
   const { blink, glance, act } = useIdle(lively && kind !== "normal");
   useNod(head, music && lively && !DEMO);

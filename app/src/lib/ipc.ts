@@ -11,7 +11,6 @@ export const DEMO = typeof location !== "undefined" && new URLSearchParams(locat
 function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   return DEMO ? import("./demo").then((d) => d.demoInvoke<T>(cmd, args)) : tauriInvoke<T>(cmd, args);
 }
-const none: UnlistenFn = () => {};
 
 export type Win = { hwnd: number; title: string; minimized: boolean; onCurrentDesktop: boolean };
 export type RunningApp = { key: string; aumid: string | null; exe: string | null; name: string; windows: Win[] };
@@ -244,13 +243,13 @@ export const ipc = {
 };
 
 export function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
-  if (DEMO) return Promise.resolve(none);
+  if (DEMO) return import("./demo").then((d) => d.demoOn(event, cb as (p: unknown) => void));
   return listen<T>(event, (e) => cb(e.payload));
 }
 
 /** An event sent to this window only (Rust `emit_to`); `on` hears every window's. */
 export function onOwn<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
-  if (DEMO) return Promise.resolve(none);
+  if (DEMO) return on(event, cb);
   const me = getCurrentWebviewWindow();
   return me.listen<T>(event, (e) => cb(e.payload));
 }

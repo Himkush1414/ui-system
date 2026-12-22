@@ -128,7 +128,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const deskCount = desktops?.desktops.length ?? 1;
 
   // The Desktop strip module on or off: watch the top centre or stop.
-  useEffect(() => F.current.watchEdges(), [s.active.desktopStrip, s.active.notch]);
+  useEffect(() => void F.current.watchEdges(), [s.active.desktopStrip, s.active.notch]);
   const notchHere = useRef(s.active.notch);
   notchHere.current = s.active.notch;
   // The strip also drops from a hot corner (Watchers sends the event).
@@ -357,7 +357,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   }, [desktops, apps]);
   useEffect(() => () => void ipc.desktopsThumbs([]), []);
   // "Show top bar background" switched: the bar's glass follows at once.
-  useEffect(() => F.current.barGlass(), [t.background]);
+  useEffect(() => void F.current.barGlass(), [t.background]);
   useEffect(() => {
     const set = (c: boolean) => {
       S.covered = c;

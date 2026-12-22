@@ -2,6 +2,18 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Session 2026-12-22, afternoon (after the pause)
+
+Order (kept locally, `reference/work-orders/6-after-the-pause.md`): P0-A blank
+notch, P0-B file drop, P1 power buttons, P2 weather, P3 eyes, P4 clocks and idle
+scenes, P4-B Hide / Show, P4-C song line, P5 backgrounds, P6 brightness, P7 dock
+icons, P8 notifications (only if clean), P9 polish, P10 pixel pass. What the
+owner likes stays as it is; new looks are added beside it.
+
+* P0-A DONE: the blank notch (BUGS.md, first line), with a guard around every
+  view. The demo pages are a test bench now: settings really change in them and
+  a test can send any event (`window.uisDemo`).
+
 
 ## PAUSED by the owner, 22 December 2026, about 13:10
 

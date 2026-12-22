@@ -57,7 +57,10 @@ export function SetupPage({ n, focus, onFocus, target }: { n: N; focus: boolean;
     }, 140);
     return () => clearTimeout(t);
   }, [target]);
-  useEffect(() => rows.current?.scrollTo({ top: 0 }), [at]);
+  useEffect(() => {
+    // Braces: scrollTo answers with a promise, and React would call that as the clean-up.
+    rows.current?.scrollTo({ top: 0 });
+  }, [at]);
   if (!live) return null;
   const s = SECTIONS.find((x) => x.id === at) ?? SECTIONS[0];
   return (
