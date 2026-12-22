@@ -25,7 +25,7 @@ const LIGHT: Partial<Record<NotchStyle, string>> = {
 };
 
 /** The background someone chose; on the closed notch only when asked for. */
-function Back({ n, open, moving, art, page }: { n: Settings["notch"]; open: boolean; moving: boolean; art: string | null; page?: string }) {
+function Back({ n, moving, art, page }: { n: Settings["notch"]; moving: boolean; art: string | null; page?: string }) {
   const { back } = n.paint;
   const c = backColors(back, art);
   // The song has ended: its colours fade instead of going out.
@@ -33,14 +33,13 @@ function Back({ n, open, moving, art, page }: { n: Settings["notch"]; open: bool
   if (c) last.current = c;
   const colors = back === "album" ? last.current : c;
   if (back === "none" || !colors) return null;
-  const on = !!c && (open || n.paint.gradientClosed);
   const seconds = (s: number) => `${(s / n.motion.speed).toFixed(1)}s`;
   const veil = (i: number, style: React.CSSProperties, name: string, s: number) => (
-    <span className="absolute block rounded-full" style={{ background: `radial-gradient(closest-side, ${hex(colors[i])}, transparent)`, animation: `${name} ${seconds(s)} ease-in-out infinite alternate`, animationPlayState: moving && on ? "running" : "paused", ...style }} />
+    <span className="absolute block rounded-full" style={{ background: `radial-gradient(closest-side, ${hex(colors[i])}, transparent)`, animation: `${name} ${seconds(s)} ease-in-out infinite alternate`, animationPlayState: moving && c ? "running" : "paused", ...style }} />
   );
-  const light = open && n.paint.pages && page ? PAGE_LIGHT[page] : undefined;
+  const light = n.paint.pages && page ? PAGE_LIGHT[page] : undefined;
   return (
-    <div data-back={back} className="absolute inset-0" style={{ opacity: on ? 1 : 0, transition: "opacity 320ms ease" }}>
+    <div data-back={back} className="absolute inset-0" style={{ opacity: c ? 1 : 0, transition: "opacity 320ms ease" }}>
       <div className="absolute inset-0" style={{ background: backPaint(back, colors) }} />
       {back === "aurora" && (
         <>
@@ -65,16 +64,61 @@ function Stars() {
   );
 }
 
-export function Backdrop({ n, open, moving, playing, art = null, page }: { n: Settings["notch"]; open: boolean; moving: boolean; playing: boolean; /** The song's colour, while one plays. */ art?: string | null; page?: string }) {
-  const { kind, strength, speed, colors, closed } = n.motion;
-  const layer = (on: boolean) => {
-    const g = gradientOf(n.paint, on);
-    return g ? <div key={String(on)} className="absolute inset-0" style={{ background: `linear-gradient(115deg, ${g.from}, ${g.to})`, opacity: on === open ? (n.paint.solid ? 1 : 0.86) : 0, transition: "opacity 200ms ease" }} /> : null;
+type Box = { left: number; top: number; width: number; height: number };
+type BackdropProps = {
+  n: Settings["notch"];
+  open: boolean;
+  /** It may open any moment (the cursor is on it): the open background is there already. */
+  soon?: boolean;
+  /** Where the open and the closed notch lie. They never change while it moves:
+   *  only the outline does. A background that is laid out anew with every state is
+   *  too small or too late while the glass is on its way, and Windows' black shows
+   *  (measured 22 Dec 2026: up to 100 % of it; scripts/test/pages/motion.js). */
+  boxes?: { open: Box; closed: Box };
+  rate?: number;
+  moving: boolean;
+  playing: boolean;
+  /** The song's colour, while one plays. */
+  art?: string | null;
+  page?: string;
+};
+export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, playing, art = null, page }: BackdropProps) {
+  const wide = open || soon;
+  const lastPage = useRef(page);
+  if (page) lastPage.current = page;
+  const { gradientClosed } = n.paint;
+  const part = (big: boolean) => {
+    const on = big === wide;
+    const g = gradientOf(n.paint, big);
+    const light = LIGHT[n.style];
+    const drawn = big || gradientClosed;
+    // Opening: the large one is there with the first frames, the small one goes
+    // under it. Closing: the large one stays until the glass is small.
+    const ms = (v: number) => `${Math.round(v / rate)}ms`;
+    const transition = big ? (on ? `opacity ${ms(open ? 40 : 170)} linear` : `opacity ${ms(130)} ease ${ms(170)}`) : on ? "none" : `opacity 0ms linear ${ms(180)}`;
+    return (
+      <div key={big ? "open" : "closed"} data-part={big ? "open" : "closed"} className={`absolute overflow-hidden ${boxes ? "" : "inset-0"}`} style={{ ...(big ? boxes?.open : boxes?.closed), opacity: on ? 1 : 0, transition }}>
+        {drawn && <Back n={n} moving={moving && on} art={art} page={big ? lastPage.current : undefined} />}
+        {g && <div className="absolute inset-0" style={{ background: `linear-gradient(115deg, ${g.from}, ${g.to})`, opacity: n.paint.solid ? 1 : 0.86 }} />}
+        {light && <div className="absolute inset-0" style={{ background: light, opacity: big ? 1 : 0.55 }} />}
+        {(big || n.motion.closed) && <Motion n={n} moving={moving && on} playing={playing} />}
+      </div>
+    );
   };
-  const shown = kind !== "none" && (open || closed);
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {part(false)}
+      {part(true)}
+    </div>
+  );
+}
+
+/** The moving backgrounds. */
+function Motion({ n, moving, playing }: { n: Settings["notch"]; moving: boolean; playing: boolean }) {
+  const { kind, strength, speed, colors } = n.motion;
   const beat = useRef<HTMLDivElement>(null);
   // Sound-reactive: only the loudness, 20 times a second, only while a song plays.
-  const listens = shown && kind === "beat" && moving && playing;
+  const listens = kind === "beat" && moving && playing;
   useEffect(() => {
     const el = beat.current;
     if (!listens || !el) return;
@@ -95,13 +139,8 @@ export function Backdrop({ n, open, moving, playing, art = null, page }: { n: Se
   }, [listens]);
   const run = (name: string, seconds: number, more = "") => ({ animation: `${name} ${(seconds / speed).toFixed(2)}s ${more || "ease-in-out infinite alternate"}`, animationPlayState: moving ? "running" : "paused" });
   const blob = (c: string, style: React.CSSProperties) => <span className="absolute block rounded-full" style={{ background: `radial-gradient(closest-side, ${c}, transparent)`, willChange: moving ? "transform" : undefined, ...style }} />;
+  if (kind === "none") return null;
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <Back n={n} open={open} moving={moving} art={art} page={page} />
-      {layer(false)}
-      {layer(true)}
-      {LIGHT[n.style] && <div className="absolute inset-0" style={{ background: LIGHT[n.style], opacity: open ? 1 : 0.55, transition: "opacity 220ms ease" }} />}
-      {shown && (
         <div ref={beat} className="absolute inset-0" style={{ opacity: strength * 0.75, transition: "opacity 200ms ease" }}>
           {kind === "flow" && (
             <>
@@ -125,7 +164,5 @@ export function Backdrop({ n, open, moving, playing, art = null, page }: { n: Se
             </>
           )}
         </div>
-      )}
-    </div>
   );
 }

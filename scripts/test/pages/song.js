@@ -65,7 +65,8 @@ await set({ songLine: { on: false } });
 check("off is off", !line());
 // The backgrounds: only when open, unless asked for; "Album" only with a song.
 const back = () => doc.querySelector("[data-back]");
-const seen = () => !!back() && back().style.opacity === "1";
+/** Seen now: in the part (open or closed) that is shown. */
+const seen = () => [...doc.querySelectorAll("[data-part]")].some((p) => p.style.opacity === "1" && p.querySelector("[data-back]")?.style.opacity === "1");
 await set({ paint: { back: "none" } });
 check("black has nothing on it", !back());
 for (const id of ["glass", "graphite", "aurora", "stars", "lagoon", "ember", "plum", "moss"]) {

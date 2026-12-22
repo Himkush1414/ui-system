@@ -252,6 +252,12 @@ export function clipFrames(m: Move, frames = 30): string[] {
   return Array.from({ length: frames + 1 }, (_, i) => `path("${pathOf(shapeOf(i === frames ? m.to : moveAt(m, m.since + (length * i) / frames).at))}")`);
 }
 
+/** The same movement up and down, for what lies on the glass; `rest`: its place. */
+export function rideFrames(m: Move, rest: number, frames = 30): string[] {
+  const length = moveLength(m);
+  return Array.from({ length: frames + 1 }, (_, i) => `translateY(${((i === frames ? m.to : moveAt(m, m.since + (length * i) / frames).at)[1] - rest).toFixed(2)}px)`);
+}
+
 // ------------------------------------------------------------------- when
 
 export type NotchFacts = {

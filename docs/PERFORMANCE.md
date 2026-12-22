@@ -47,6 +47,26 @@ it switches page every 0.4 s and scrolls smoothly:
 A "long frame" is a gap over 1.5 times the usual one, that is, a frame the
 display showed without a new picture. None were seen at 60 Hz.
 
+### The notch opening and closing (22 Dec 2026)
+
+`scripts/test/pages/motion.js` in the test browser, 1920 x 1080, 12 openings of 8
+pages each way, background Aurora. "Bare": how much of the moving glass has no
+background over it, so that Windows' black shows.
+
+| | Before | After |
+|---|---|---|
+| Bare while opening, after 50 / 100 ms | 80 % / 46 % | 0 % / 0 % |
+| Bare while closing | 84 to 100 % | 0 % |
+| Opening: average / 95 % / 99 % of the frames | 16.8 / 17.4 / 28 ms | 16.7 / 16.8 / 16.9 ms |
+| Opening: worst frame, dropped frames | 141 ms, 11 of 280 | 17 to 50 ms, 0 to 2 of 275 |
+| Closing: 99 %, dropped | 18.3 ms, 0 | 16.8 ms, 0 |
+
+The cause: the background's box took the size of the new state at once (closing)
+and faded in for 320 ms (opening), while the glass was on its way on its own
+clock. Now it lies still at both sizes and only the outline moves over it; the page
+is built and painted before anything moves. The one slow frame left is the first
+picture of a song's cover. Not yet measured: the glass itself, on a real screen.
+
 ## Live wallpaper (21 Dec 2026)
 
 `scripts\test\wallpaper-live.ps1 -Measure 15`, debug build, one 1920 x 1080

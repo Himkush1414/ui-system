@@ -78,6 +78,13 @@ owner likes stays as it is; new looks are added beside it.
   our own set. Left: the window overview, seen live.
 * Punch list: the keyboard shortcuts are in Settings > General. Next: signed updates
   for the direct flavour, then what's new, diagnostics, translation.
+* ORDER 8 (22 Dec, evening): Q0 smooth movement, Q1 Settings app, Q2 eyes, Q3 song
+  progress, Q4 notch, Q5 dock (reference/work-orders/8). Q0: the black flash of the
+  notch is found, fixed and tested (`pages.mjs motion`, docs/PERFORMANCE.md); next
+  the dock, top bar, popups, Control Centre, overview, shared motion values, then
+  the real screen.
+* Drive C: was found full (22 Dec). 555 MB were our own test profiles, removed;
+  temporary files of our tools go to target\tmp now.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

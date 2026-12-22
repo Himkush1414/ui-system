@@ -29,6 +29,8 @@ const RUNS = {
   home: { size: "1000x420", script: "home", scenes: ["home~&notch=open&tab=home&cfg=home.scene:mix"], bad: (r) => r.bad },
   song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
+  // The background is there in every frame of opening and closing.
+  motion: { size: "1000x420", script: "motion", scenes: ["attached", "floating", "side", "deck", "bead"].map((s) => `${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`), bad: (r) => r.bad },
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
   // Home's rows at every scaling of Windows.

@@ -7,8 +7,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
 import { pageFor,
-  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
-  type Move, type NotchFacts, type NotchLayout, type NotchState, type NotchTile,
+  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
+  type Move, type NotchFacts, type NotchShape, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
@@ -121,7 +121,12 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
-  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on };
+  const page: NotchTab = tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
+  // Which page has been built and painted, out of sight. The notch opens onto a
+  // finished page: building one takes up to some 140 ms, and nothing moves then.
+  const [built, setBuilt] = useState<NotchTab | null>(open ? page : null);
+  const shownOpen = useRef(open);
+  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open: open && (built === page || shownOpen.current), message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on };
   // What it should be now, and what is on the screen: the second follows as
   // soon as the window has room for it (lib/notch.ts, stage).
   const wanted = stateFor(facts);
@@ -134,6 +139,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, wantedKey, again]);
   const { state, shape } = scene.shown;
+  shownOpen.current = state === "open";
   const closed = shapeFor("closed", layout, room);
   const opened = shapeFor("open", layout, room);
 
@@ -158,10 +164,13 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const glassy = n.paint.back === "glass" && !n.paint.solid && (wide || n.paint.gradientClosed);
   const tintAt = n.paint.solid ? 1 : glassy ? Math.min(n.tint, light ? 0.6 : 0.66) : light ? Math.max(0.55, n.tint) : n.tint;
   const looked = useRef(false);
-  const [r0, g0, b0] = (rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
+  // Under a chosen background the glass has its ground colour, never black.
+  const ahead = wide || called;
+  const own = n.paint.back !== "glass" && !gradientOf(n.paint, ahead) && (ahead || n.paint.gradientClosed) ? backColors(n.paint.back, songColour)?.[0] : null;
+  const [r0, g0, b0] = (own ?? rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
   useEffect(() => {
     const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, n.edge]);
-    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : glassy ? Math.max(20, n.blur) : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? 180 : 0);
+    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : glassy ? Math.max(20, n.blur) : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? (own ? 60 : 180) : 0);
     looked.current = true;
   }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, glassy, reduce]);
   const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
@@ -172,6 +181,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
 
   // ------------------------------------------------------------------ motion
   const contents = useRef<HTMLDivElement>(null);
+  const ride = useRef<HTMLDivElement>(null);
   const move = useRef<Move | null>(null);
   const sceneNow = useRef(scene);
   sceneNow.current = scene;
@@ -190,6 +200,13 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     for (const a of el.getAnimations()) a.cancel();
     el.style.clipPath = `path("${pathOf(shape)}")`;
     if (animate) el.animate({ clipPath: clipFrames(m) }, { duration: ms, easing: "linear" });
+    // Coming out and going away, what is on the glass travels with it.
+    const rides = ride.current;
+    if (rides) {
+      for (const a of rides.getAnimations()) a.cancel();
+      rides.style.transform = shape.y === closed.y ? "none" : `translateY(${shape.y - closed.y}px)`;
+      if (animate && m.from[1] !== m.to[1]) rides.animate({ transform: rideFrames(m, closed.y) }, { duration: ms, easing: "linear" });
+    }
     // The region is cut down when the glass has arrived, unless more room has
     // been asked for since.
     window.clearTimeout(regionTimer.current);
@@ -515,15 +532,26 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   );
   const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on) }), [light, reduce, close]);
 
-  // The open pages stay on the page until they have faded.
+  // The page is built as soon as the cursor is on the notch, and stays until it
+  // is closed and has faded.
   const [pages, setPages] = useState(open);
   useEffect(() => {
-    if (open) return setPages(true);
-    const t = window.setTimeout(() => setPages(false), 220);
+    if (out) return setPages(true);
+    const t = window.setTimeout(() => (setPages(false), setBuilt(null)), 420);
     return () => clearTimeout(t);
-  }, [open]);
+  }, [out]);
+  // The one it would open on: Home after a while (openUp).
+  useEffect(() => {
+    if (called && !openNow.current) setTab((t) => pageFor(t, { on: homeOn, after: homeAfter }, usedAt.current, Date.now()));
+  }, [called, homeOn, homeAfter]);
+  useEffect(() => {
+    if (!pages) return;
+    let a = requestAnimationFrame(() => (a = requestAnimationFrame(() => setBuilt(page))));
+    // A page nobody can see yet may get no frames.
+    const t = window.setTimeout(() => setBuilt(page), 90);
+    return () => (cancelAnimationFrame(a), clearTimeout(t));
+  }, [pages, page]);
 
-  const page: NotchTab = tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
   const lastMessage = useRef<Message | null>(null);
   if (message) lastMessage.current = message;
   const fade = (on: boolean, wait: number) => ({
@@ -554,10 +582,19 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       >
         <div ref={contents} className="absolute inset-0">
           <Drops on={tiles.includes("shelf")} onOver={setOver} onOpen={() => { setTab("shelf"); setCalled(true); setOpen(true); }} />
-          <div style={{ position: "absolute", left: shape.cx - shape.w / 2 - shape.s, top: Math.max(0, shape.y), width: shape.w + 2 * shape.s, height: shape.h }}>
-            <Backdrop n={n} open={wide} art={songColour} page={state === "open" ? page : undefined} playing={!!media?.playing} moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))} />
-          </div>
-          <div style={{ ...box(state === "badge" ? "badge" : "closed"), top: state === "hidden" ? shape.y : closed.y, ...fade(small, 70) }}>
+          <div ref={ride} className="absolute inset-0">
+          <Backdrop
+            n={n}
+            open={wide}
+            soon={called}
+            boxes={{ open: around(opened, 10), closed: around(closed) }}
+            rate={speed}
+            art={songColour}
+            page={state === "open" ? page : undefined}
+            playing={!!media?.playing}
+            moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))}
+          />
+          <div style={{ ...box(state === "badge" ? "badge" : "closed"), ...fade(small, 70) }}>
             <ClosedNotch
               k={win.kc}
               n={n}
@@ -591,7 +628,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               />
             )}
           </div>
-          <div style={{ ...box("open"), ...fade(state === "open", 120) }}>
+          {/* Not quite 0 while it waits: at 0 the browser paints nothing, and its first picture would come late. */}
+          <div style={{ ...box("open"), ...fade(state === "open", 120), ...(pages && state !== "open" && { opacity: 0.001 }) }}>
             {pages && (
               <div style={{ width: win.openW / win.k, height: opened.h / win.k, zoom: win.k }}>
                 <Guard name="notch pages" again>
@@ -600,11 +638,15 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               </div>
             )}
           </div>
+          </div>
         </div>
       </div>
     </Host.Provider>
   );
 }
+
+/** The box around a shape, its shoulders too; `more`: the spring goes a little past its end. */
+const around = (s: NotchShape, more = 0) => ({ left: s.cx - s.w / 2 - s.s - more, top: Math.max(0, s.y), width: s.w + 2 * (s.s + more), height: s.h + more });
 
 /** Files dragged over the notch, closed or open, open the shelf. */
 function Drops({ on, onOver, onOpen }: { on: boolean; onOver: (over: boolean) => void; onOpen: () => void }) {
