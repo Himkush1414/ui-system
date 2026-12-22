@@ -2,6 +2,22 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Session 2026-12-22 (feedback from real use, 10 parts)
+
+Order: 1 freeze (P0), 2 simpler Settings, 3 eyes, 4 notch home screen, 5 music
+tile, 6 drag to scroll, 7 dragging a file to the notch, 8 more notch types,
+9 dock, 10 the queue below. Rules as always; no real taskbar test without the
+owner at the PC.
+
+* 0 DONE: nothing of ours running, `Windows state: normal`, D: 11 GB free.
+  Yesterday ended in the middle of the brightness module; the draft is parked:
+  PR #170, branch `change/brightness-draft-wip-20261222045628` (written, never
+  built). Older branches: `change/fullscreen-stale-…` and
+  `change/least-privilege-…` hold nothing that is not in main;
+  `change/appearance-20261217110855` is an old draft, left alone.
+* 1 IN PROGRESS: the freeze. Both restores by hotkey yesterday say "app did not
+  quit within 3 s": the main thread was stuck.
+
 ## Session 2026-12-21 (work order of 12 items)
 
 Order: 1 leftovers, 2 branding, 4 notch, 5 dock styles, 6 keyboard shortcuts,
