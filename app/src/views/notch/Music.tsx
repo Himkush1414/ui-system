@@ -5,7 +5,7 @@ import { ipc, type MediaState } from "../../lib/ipc";
 import { hex, lively, readable, type Rgb } from "../../lib/colour";
 import { clock, dateText, span, type EyesKind } from "../../lib/notch";
 import { WAVE, songAt, steady, wavePath } from "../../lib/song";
-import { useAudio, useClock, volumeWaves } from "../../lib/shellHooks";
+import { useAudio, useClock, useHeld, volumeWaves } from "../../lib/shellHooks";
 import { Icon } from "../parts/Icon";
 import { AppIcon, LineSlider, RoundButton, Tile, ring, useHost } from "./ui";
 import { Buddy } from "./Buddy";
@@ -165,8 +165,7 @@ function usePlayers(media: MediaState | null) {
 
 function Volume() {
   const audio = useAudio();
-  const [level, setLevel] = useState<number | null>(null);
-  useEffect(() => setLevel(null), [audio]);
+  const [level, setLevel] = useHeld(audio?.level ?? 0, (v) => void ipc.audioSet(v));
   if (!audio?.available) return null;
   const waves = volumeWaves(audio);
   return (
@@ -175,11 +174,8 @@ function Volume() {
       <LineSlider
         label="Volume"
         accent
-        value={level ?? audio.level}
-        onChange={(v) => {
-          setLevel(v);
-          void ipc.audioSet(v, v > 0 && audio.muted ? false : undefined);
-        }}
+        value={level}
+        onChange={setLevel}
       />
     </span>
   );

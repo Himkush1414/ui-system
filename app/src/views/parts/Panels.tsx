@@ -5,8 +5,8 @@
 
 import { Icon } from "./Icon";
 import { useEffect, useState, type ReactNode } from "react";
-import { ipc, type WifiNetwork } from "../../lib/ipc";
-import { useAudio, useNet, usePower, volumeWaves, wifiBars } from "../../lib/shellHooks";
+import { ipc, on, type WifiNetwork } from "../../lib/ipc";
+import { useAudio, useHeld, useNet, usePower, volumeWaves, wifiBars } from "../../lib/shellHooks";
 import { GlassSlider } from "./GlassSlider";
 import { Menu, type Action } from "./menu";
 import { Bell, Bluetooth, Ethernet, Gear, Mirror, Moon, Saver, Switches, Volume, Wifi } from "./StatusIcons";
@@ -78,7 +78,11 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
 
   useEffect(() => {
     if (!net?.wifiPresent || !wifiOn) return;
-    ipc.wifiNetworks().then(setNets);
+    const list = (scan: boolean) => void ipc.wifiNetworks(scan).then(setNets).catch(() => setNets([]));
+    list(true);
+    // What the adapter found since: the first list is what it remembered.
+    const un = on("wifi-scanned", () => list(false));
+    return () => void un.then((f) => f());
   }, [net?.wifiPresent, wifiOn, net?.ssid]);
 
   return (
@@ -125,7 +129,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
                 <Wifi size={13} level={wifiBars(n.signal)} />
               </Circle>
               <span className="flex-1 truncate">{n.ssid}</span>
-              {n.secure && <span className={`text-[11px] ${sub(dark)}`}>🔒︎</span>}
+              {n.secure && <span aria-label="Secured" className={`flex ${sub(dark)}`}><Icon name="lock" size={12} /></span>}
               {n.connected && <span className={`text-[11px] ${sub(dark)}`}>Disconnect</span>}
             </button>
           ))}
@@ -188,6 +192,7 @@ export function SoundPanel({ dark, onRun }: PanelProps) {
 
 function VolumeSlider({ dark, height }: { dark: boolean; height?: number }) {
   const a = useAudio();
+  const [level, setLevel] = useHeld(!a || a.muted ? 0 : a.level, (v) => void ipc.audioSet(v));
   if (!a) return null;
   const muted = a.muted || a.level <= 0.001;
   return (
@@ -195,8 +200,8 @@ function VolumeSlider({ dark, height }: { dark: boolean; height?: number }) {
       dark={dark}
       label="Output volume"
       height={height}
-      value={a.muted ? 0 : a.level}
-      onChange={(v) => ipc.audioSet(v)}
+      value={level}
+      onChange={setLevel}
       icon={
         <button type="button" aria-label={muted ? "Unmute" : "Mute"} className="pointer-events-auto flex" onPointerDown={(e) => e.stopPropagation()} onClick={() => ipc.audioSet(undefined, !a.muted)}>
           <Volume size={15} level={volumeWaves(a)} muted={muted} />

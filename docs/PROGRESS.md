@@ -65,6 +65,16 @@ owner at the PC.
   `dock.test.mjs`, 2160 docks). A thin rim keeps them visible on any wallpaper.
   Dot or line (longer under the app in front). Three more dock styles: Shelf,
   Attached and Icons only; Glass is as it was, 2 to 4 px higher for the marks.
+* 10, part 1 DONE: brightness (the draft of PR #170, finished and merged as
+  #184; the old PR can be closed): tested with a made-up display, and once on the
+  real one, 85 to 83 and back to 85 %. Not tested on a laptop panel. Controls
+  audited: volume, mute, Wi-Fi, Bluetooth, microphone, power; what was found is
+  in BUGS.md.
+* Disk, 22 Dec: `target\debug` had grown to 19.6 GB and left 4.9 GB free.
+  Cleared once with the owner's word (24 GB free after). Cause: each program had
+  its own list of Windows features, and Cargo keeps a copy of that library for
+  every list it meets; now there is one list (`Cargo.toml`, `cargo.test.mjs`).
+  `scripts/check-disk.ps1` warns; the rule is in STANDING-RULES.md, 5.
 
 ## Session 2026-12-21 (work order of 12 items)
 

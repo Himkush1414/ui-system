@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ipc, type Notices, type PowerState, type UiTimer } from "../../lib/ipc";
 import { age, span } from "../../lib/notch";
-import { useAudio, useBrightness, useClock, useNet, volumeWaves, wifiBars } from "../../lib/shellHooks";
+import { useAudio, useBrightness, useClock, useHeld, useNet, volumeWaves, wifiBars } from "../../lib/shellHooks";
 import { useDesktops } from "../parts/DesktopStrip";
 import { Icon, type IconName } from "../parts/Icon";
 import { BatteryPill, Wifi } from "../parts/StatusIcons";
@@ -261,13 +261,11 @@ function remaining(seconds: number): string {
 export function ControlsPage({ power }: { power: PowerState | null }) {
   const audio = useAudio();
   const net = useNet();
-  const [level, setLevel] = useState<number | null>(null);
   const bright = useBrightness();
   const percent = bright.state?.percent ?? null;
   const [error, setError] = useState<string | null>(null);
   const { close } = useHost();
-  useEffect(() => setLevel(null), [audio]);
-  const volume = level ?? audio?.level ?? 0;
+  const [volume, setVolume] = useHeld(audio?.level ?? 0, (v) => void ipc.audioSet(v));
   const waves = audio ? volumeWaves(audio) : 0;
   const radio = (kind: "wifi" | "bluetooth", on: boolean) => {
     setError(null);
@@ -287,10 +285,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
             <LineSlider
               label="Volume"
               value={volume}
-              onChange={(v) => {
-                setLevel(v);
-                void ipc.audioSet(v, v > 0 && audio?.muted ? false : undefined);
-              }}
+              onChange={setVolume}
             />
           </div>
         </div>

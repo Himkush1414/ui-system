@@ -102,7 +102,7 @@ pub fn run() {
         d["desktops"] = serde_json::to_value(system::desktops::desktops_state()).unwrap_or_default();
         d["recycle"] = serde_json::to_value(system::recycle::query()).unwrap_or_default();
         d["net"] = serde_json::to_value(system::net::net_state()).unwrap_or_default();
-        d["wifiNetworks"] = serde_json::to_value(system::net::wifi_networks().len()).unwrap_or_default();
+        d["wifiNetworks"] = serde_json::to_value(system::net::wifi_networks(true).len()).unwrap_or_default();
         println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
         return;
     }

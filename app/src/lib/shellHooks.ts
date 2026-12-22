@@ -156,16 +156,8 @@ export function useNet(): NetState | null {
   const [n, setN] = useState<NetState | null>(null);
   useEffect(() => {
     ipc.net().then(setN);
-    // Bursts of WLAN notifications: keep only the latest.
-    let t = 0;
-    const un = on<NetState>("net-changed", (s) => {
-      clearTimeout(t);
-      t = window.setTimeout(() => setN(s), 60);
-    });
-    return () => {
-      clearTimeout(t);
-      un.then((f) => f());
-    };
+    const un = on<NetState>("net-changed", setN);
+    return () => void un.then((f) => f());
   }, []);
   return n;
 }

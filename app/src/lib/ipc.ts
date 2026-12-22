@@ -114,7 +114,7 @@ export const ipc = {
   audioSet: (level?: number, muted?: boolean) => invoke("audio_set", { level, muted }),
   net: () => invoke<NetState>("net_state"),
   radioSet: (kind: "wifi" | "bluetooth", on: boolean) => invoke("radio_set", { kind, on }),
-  wifiNetworks: () => invoke<WifiNetwork[]>("wifi_networks"),
+  wifiNetworks: (scan = true) => invoke<WifiNetwork[]>("wifi_networks", { scan }),
   wifiConnect: (ssid: string) => invoke<string>("wifi_connect", { ssid }),
   wifiDisconnect: () => invoke("wifi_disconnect"),
   safety: () => invoke<SafetyState>("safety_state"),

@@ -14,7 +14,7 @@ use windows::Win32::Media::Audio::{
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
 
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioState {
     pub available: bool,
@@ -32,7 +32,41 @@ struct Bound {
 // COM objects created in the MTA may be used from any MTA thread.
 unsafe impl Send for Bound {}
 
+/// The output device in use. Held only to look or to put another one in:
+/// never while Windows is called, which may wait for a callback of ours.
 static BOUND: Mutex<Option<Bound>> = Mutex::new(None);
+
+/// A device we listen to, until `close`.
+trait Device {
+    /// May wait until a callback that is running has ended.
+    fn close(&self);
+}
+
+impl Device for Bound {
+    fn close(&self) {
+        unsafe {
+            let _ = self.vol.UnregisterControlChangeNotify(&self.cb);
+        }
+    }
+}
+
+/// Let go of the old device and listen to the one `open` gives. Windows tells
+/// of one change several times, on several threads: `turn` lets one at a time
+/// through, or a device would stay listened to for good.
+fn swap<D: Device>(slot: &Mutex<Option<D>>, turn: &Mutex<()>, open: impl FnOnce() -> Option<D>) {
+    let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
+    let old = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(old) = old {
+        old.close();
+    }
+    let new = open();
+    *slot.lock().unwrap_or_else(|e| e.into_inner()) = new;
+}
+
+/// The device's volume and its name, for use without the lock.
+fn current() -> Option<(IAudioEndpointVolume, String)> {
+    BOUND.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|b| (b.vol.clone(), b.device.clone()))
+}
 static ENUMERATOR: Mutex<Option<SendEnum>> = Mutex::new(None);
 struct SendEnum(IMMDeviceEnumerator, #[allow(dead_code)] IMMNotificationClient);
 unsafe impl Send for SendEnum {}
@@ -43,14 +77,17 @@ fn mta() {
     }
 }
 
+/// It knows its device itself: it must never wait for `BOUND`, which `rebind`
+/// holds while it unregisters this very callback (that would be a deadlock).
 #[implement(IAudioEndpointVolumeCallback)]
-struct VolumeCb;
+struct VolumeCb {
+    device: String,
+}
 
 impl IAudioEndpointVolumeCallback_Impl for VolumeCb_Impl {
     fn OnNotify(&self, data: *mut AUDIO_VOLUME_NOTIFICATION_DATA) -> windows::core::Result<()> {
         if let Some(d) = unsafe { data.as_ref() } {
-            let device = BOUND.lock().ok().and_then(|b| b.as_ref().map(|b| b.device.clone())).unwrap_or_default();
-            emit(AudioState { available: true, level: d.fMasterVolume, muted: d.bMuted.as_bool(), device });
+            emit(AudioState { available: true, level: d.fMasterVolume, muted: d.bMuted.as_bool(), device: self.device.clone() });
         }
         Ok(())
     }
@@ -85,7 +122,16 @@ impl IMMNotificationClient_Impl for DeviceCb_Impl {
     }
 }
 
+/// Tell the views, once per change: a slider's burst holds many equal ones.
 fn emit(s: AudioState) {
+    static LAST: Mutex<Option<AudioState>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if last.as_ref() == Some(&s) {
+            return;
+        }
+        *last = Some(s.clone());
+    }
     if let Some(app) = crate::hub::app() {
         let _ = app.emit("audio-changed", s);
     }
@@ -109,23 +155,17 @@ fn friendly_name(dev: &windows::Win32::Media::Audio::IMMDevice) -> String {
 
 /// (Re)attach to the current default output device.
 fn rebind() {
-    let mut guard = BOUND.lock().unwrap();
-    if let Some(old) = guard.take() {
-        unsafe {
-            let _ = old.vol.UnregisterControlChangeNotify(&old.cb);
-        }
-    }
-    let en = ENUMERATOR.lock().unwrap();
-    let Some(SendEnum(enumerator, _)) = en.as_ref() else { return };
-    unsafe {
-        let Ok(dev) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else { return };
-        let Ok(vol) = dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) else { return };
-        let cb: IAudioEndpointVolumeCallback = VolumeCb.into();
-        if vol.RegisterControlChangeNotify(&cb).is_err() {
-            return;
-        }
-        *guard = Some(Bound { vol, cb, device: friendly_name(&dev) });
-    }
+    static TURN: Mutex<()> = Mutex::new(());
+    let enumerator = ENUMERATOR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|e| e.0.clone());
+    let Some(enumerator) = enumerator else { return };
+    swap(&BOUND, &TURN, || unsafe {
+        let dev = enumerator.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+        let vol = dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).ok()?;
+        let device = friendly_name(&dev);
+        let cb: IAudioEndpointVolumeCallback = VolumeCb { device: device.clone() }.into();
+        vol.RegisterControlChangeNotify(&cb).ok()?;
+        Some(Bound { vol, cb, device })
+    });
 }
 
 pub fn start() {
@@ -147,37 +187,76 @@ pub fn start() {
         .expect("audio thread");
 }
 
-#[tauri::command]
+// Off the main thread: Windows' audio service may take its time.
+#[tauri::command(async)]
 pub fn audio_state() -> AudioState {
     mta();
-    let g = BOUND.lock().unwrap();
-    let Some(b) = g.as_ref() else { return AudioState::default() };
+    let Some((vol, device)) = current() else { return AudioState::default() };
     unsafe {
         AudioState {
             available: true,
-            level: b.vol.GetMasterVolumeLevelScalar().unwrap_or(0.0),
-            muted: b.vol.GetMute().map(|m| m.as_bool()).unwrap_or(false),
-            device: b.device.clone(),
+            level: vol.GetMasterVolumeLevelScalar().unwrap_or(0.0),
+            muted: vol.GetMute().map(|m| m.as_bool()).unwrap_or(false),
+            device,
         }
     }
 }
 
-/// Set the level (0..1) and/or mute. Unmutes when the level is raised from 0,
-/// like the hardware keys do.
+/// One wish: a level (0..1), a mute, or both.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Wish {
+    level: Option<f32>,
+    muted: Option<bool>,
+}
+
+impl Wish {
+    /// What it does to the mute: a level above nothing also turns the sound on.
+    fn mute(self) -> Option<bool> {
+        self.muted.or(self.level.is_some_and(|l| l > 0.0).then_some(false))
+    }
+    /// The two in one step, with the same end as one after the other.
+    fn then(self, next: Wish) -> Wish {
+        Wish { level: next.level.or(self.level), muted: next.mute().or(self.mute()) }
+    }
+}
+
+/// Set the level and/or mute. Unmutes when a level is set, like the hardware
+/// keys do. Only hands the wish over: see `set_in_order`.
 #[tauri::command]
-pub fn audio_set(level: Option<f32>, muted: Option<bool>) -> Result<(), String> {
+pub fn audio_set(level: Option<f32>, muted: Option<bool>) {
+    static TO: Mutex<Option<std::sync::mpsc::Sender<Wish>>> = Mutex::new(None);
+    let mut to = TO.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = to.get_or_insert_with(volume_thread).send(Wish { level, muted });
+}
+
+fn volume_thread() -> std::sync::mpsc::Sender<Wish> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new().name("uis-volume".into()).spawn(move || set_in_order(rx)).expect("volume thread");
+    tx
+}
+
+/// One thread sets the volume, in order: a slider sends many values, and only
+/// the newest of those waiting counts.
+fn set_in_order(rx: std::sync::mpsc::Receiver<Wish>) {
+    while let Ok(first) = rx.recv() {
+        if let Err(e) = apply(rx.try_iter().fold(first, Wish::then)) {
+            uis_restore::log::line("app", &format!("volume not set: {e}"));
+        }
+    }
+}
+
+fn apply(Wish { level, muted }: Wish) -> Result<(), String> {
     mta();
-    let g = BOUND.lock().unwrap();
-    let b = g.as_ref().ok_or("no output device")?;
+    let (vol, _) = current().ok_or("no output device")?;
     unsafe {
         if let Some(l) = level {
-            b.vol.SetMasterVolumeLevelScalar(l.clamp(0.0, 1.0), std::ptr::null()).map_err(|e| e.to_string())?;
-            if l > 0.0 && muted.is_none() && b.vol.GetMute().map(|m| m.as_bool()).unwrap_or(false) {
-                let _ = b.vol.SetMute(false, std::ptr::null());
+            vol.SetMasterVolumeLevelScalar(l.clamp(0.0, 1.0), std::ptr::null()).map_err(|e| e.to_string())?;
+            if l > 0.0 && muted.is_none() && vol.GetMute().map(|m| m.as_bool()).unwrap_or(false) {
+                let _ = vol.SetMute(false, std::ptr::null());
             }
         }
         if let Some(m) = muted {
-            b.vol.SetMute(m, std::ptr::null()).map_err(|e| e.to_string())?;
+            vol.SetMute(m, std::ptr::null()).map_err(|e| e.to_string())?;
         }
     }
     Ok(())
@@ -211,4 +290,124 @@ pub fn audio_peak() -> f32 {
         }
     }
     0.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the device ends at after a list of wishes, done one by one.
+    fn one_by_one(all: &[Wish]) -> (f32, bool) {
+        all.iter().fold((0.5, true), |(l, m), w| {
+            let l = w.level.unwrap_or(l);
+            (l, w.muted.unwrap_or(if w.level.is_some_and(|l| l > 0.0) { false } else { m }))
+        })
+    }
+
+    #[test]
+    fn many_wishes_in_one_step_end_the_same() {
+        let kinds = [
+            Wish { level: Some(0.3), muted: None },
+            Wish { level: Some(0.0), muted: None },
+            Wish { level: None, muted: Some(true) },
+            Wish { level: None, muted: Some(false) },
+            Wish { level: Some(0.7), muted: Some(false) },
+        ];
+        for a in kinds {
+            for b in kinds {
+                for c in kinds {
+                    let all = [a, b, c];
+                    let one = a.then(b).then(c);
+                    assert_eq!(one_by_one(&[one]), one_by_one(&all), "{all:?} -> {one:?}");
+                }
+            }
+        }
+    }
+
+    // ---- a made-up device that behaves as Windows does: closing it waits for
+    // a callback that is running, and that callback asks for the device's state.
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+    use std::sync::{Arc, mpsc::channel};
+    use std::time::Duration;
+
+    struct Fake {
+        name: u32,
+        running: Arc<Mutex<()>>,
+        closed: Arc<AtomicU32>,
+    }
+    impl Device for Fake {
+        fn close(&self) {
+            drop(self.running.lock().unwrap());
+            self.closed.fetch_add(1, SeqCst);
+        }
+    }
+    type Slot = Arc<Mutex<Option<Fake>>>;
+    fn fake(name: u32, closed: &Arc<AtomicU32>) -> Fake {
+        Fake { name, running: Arc::default(), closed: closed.clone() }
+    }
+
+    /// A device change in the middle of a volume callback. True: it ended.
+    fn change_during_a_callback(change: fn(&Slot, Fake)) -> bool {
+        let closed = Arc::default();
+        let slot: Slot = Arc::new(Mutex::new(Some(fake(1, &closed))));
+        let running = slot.lock().unwrap().as_ref().unwrap().running.clone();
+        let (inside, is_inside) = channel();
+        let (done, is_done) = channel();
+        let (s, d) = (slot.clone(), done.clone());
+        std::thread::spawn(move || {
+            let _running = running.lock().unwrap();
+            inside.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(60)); // The change begins now.
+            let _ = s.lock().unwrap().as_ref().map(|f| f.name);
+            let _ = d.send(());
+        });
+        is_inside.recv().unwrap();
+        std::thread::spawn(move || {
+            change(&slot, fake(2, &closed));
+            let _ = done.send(());
+        });
+        (0..2).all(|_| is_done.recv_timeout(Duration::from_millis(900)).is_ok())
+    }
+
+    #[test]
+    fn changing_the_device_during_a_volume_callback_does_not_freeze() {
+        assert!(change_during_a_callback(|slot, new| swap(slot, &Mutex::new(()), || Some(new))));
+        // The way it was: closed while the lock was held. The fake shows it.
+        assert!(!change_during_a_callback(|slot, new| {
+            let mut held = slot.lock().unwrap();
+            if let Some(old) = held.take() {
+                old.close();
+            }
+            *held = Some(new);
+        }), "the made-up device no longer shows the old freeze");
+    }
+
+    #[test]
+    fn many_changes_at_once_leave_one_device_and_close_the_others() {
+        let (slot, turn, closed, opened) = (Slot::default(), Arc::new(Mutex::new(())), Arc::<AtomicU32>::default(), Arc::<AtomicU32>::default());
+        let all: Vec<_> = (0..8)
+            .map(|_| {
+                let (slot, turn, closed, opened) = (slot.clone(), turn.clone(), closed.clone(), opened.clone());
+                std::thread::spawn(move || {
+                    for _ in 0..50 {
+                        swap(&slot, &turn, || Some(fake(opened.fetch_add(1, SeqCst) + 1, &closed)));
+                    }
+                })
+            })
+            .collect();
+        all.into_iter().for_each(|t| t.join().unwrap());
+        assert_eq!((opened.load(SeqCst), closed.load(SeqCst)), (400, 399), "every one but the last was let go");
+        assert_eq!(slot.lock().unwrap().as_ref().unwrap().name, 400, "the newest one stays");
+        // The last device is unplugged: none is left, and nothing breaks.
+        swap(&slot, &turn, || None);
+        assert!(slot.lock().unwrap().is_none() && closed.load(SeqCst) == 400);
+    }
+
+    /// The callback must not wait for the lock `rebind` holds (22 Dec 2026).
+    #[test]
+    fn the_callback_takes_no_device_lock() {
+        let code = include_str!("audio.rs").split("#[cfg(test)]").next().unwrap();
+        let cb = code.split("impl IAudioEndpointVolumeCallback_Impl").nth(1).unwrap().split("#[implement").next().unwrap();
+        assert!(!cb.contains("BOUND"));
+    }
 }

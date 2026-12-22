@@ -26,7 +26,7 @@ pub struct WifiNetwork {
     profile: String,
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct NetState {
     /// A Wi-Fi adapter exists.
@@ -50,10 +50,74 @@ struct Radios(Vec<Radio>);
 unsafe impl Send for Radios {}
 static RADIOS: Mutex<Option<Radios>> = Mutex::new(None);
 
-fn emit() {
-    if let Some(app) = crate::hub::app() {
-        let _ = app.emit("net-changed", net_state());
+/// What happened, for the one thread that reads and tells: the notices come in
+/// bursts and on several threads, where an older state could be told last.
+#[derive(Clone, Copy, PartialEq)]
+enum News {
+    Changed,
+    /// A radio (a Bluetooth stick) was plugged in or taken out.
+    Radios,
+    /// The list of Wi-Fi networks is fresh.
+    Scanned,
+}
+static NEWS: Mutex<Option<std::sync::mpsc::Sender<News>>> = Mutex::new(None);
+
+fn tell(n: News) {
+    if let Some(tx) = NEWS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        let _ = tx.send(n);
     }
+}
+
+fn listen(rx: std::sync::mpsc::Receiver<News>) {
+    let mut last = None;
+    while let Ok(first) = rx.recv() {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let all: Vec<News> = std::iter::once(first).chain(rx.try_iter()).collect();
+        if all.contains(&News::Radios) {
+            find_radios();
+        }
+        let Some(app) = crate::hub::app() else { continue };
+        if all.contains(&News::Scanned) {
+            let _ = app.emit("wifi-scanned", ());
+        }
+        let now = net_state();
+        if last.as_ref() != Some(&now) {
+            let _ = app.emit("net-changed", now.clone());
+            last = Some(now);
+        }
+    }
+}
+
+fn find_radios() {
+    let Ok(list) = Radio::GetRadiosAsync().and_then(|op| op.join()) else { return };
+    let radios: Vec<Radio> = list.into_iter().collect();
+    for r in &radios {
+        let _ = r.StateChanged(&TypedEventHandler::<Radio, windows::core::IInspectable>::new(|_, _| {
+            tell(News::Changed);
+            Ok(())
+        }));
+    }
+    *RADIOS.lock().unwrap() = Some(Radios(radios));
+}
+
+/// Told by Windows when a radio comes or goes.
+fn watch_radios() -> windows::core::Result<()> {
+    use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationUpdate, DeviceWatcher};
+    struct Kept(#[allow(dead_code)] DeviceWatcher);
+    unsafe impl Send for Kept {}
+    static WATCH: Mutex<Option<Kept>> = Mutex::new(None);
+    let w = DeviceInformation::CreateWatcherAqsFilter(&Radio::GetDeviceSelector()?)?;
+    w.Added(&TypedEventHandler::<DeviceWatcher, DeviceInformation>::new(|_, _| {
+        tell(News::Radios);
+        Ok(())
+    }))?;
+    w.Removed(&TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(|_, _| {
+        tell(News::Radios);
+        Ok(())
+    }))?;
+    w.Start()?;
+    *WATCH.lock().unwrap() = Some(Kept(w));
+    Ok(())
 }
 
 fn ssid_str(s: &DOT11_SSID) -> String {
@@ -78,16 +142,19 @@ fn interface(h: HANDLE) -> Option<GUID> {
     }
 }
 
-unsafe extern "system" fn on_wlan(_: *mut L2_NOTIFICATION_DATA, _: *mut core::ffi::c_void) {
-    // Runs on a WLAN service thread: just signal. Coalesced by the frontend.
-    std::thread::spawn(emit);
+unsafe extern "system" fn on_wlan(d: *mut L2_NOTIFICATION_DATA, _: *mut core::ffi::c_void) {
+    // Runs on a WLAN service thread: just signal.
+    let scanned = unsafe { d.as_ref() }.is_some_and(|d| d.NotificationSource == WLAN_NOTIFICATION_SOURCE_ACM && d.NotificationCode == wlan_notification_acm_scan_complete.0 as u32);
+    tell(if scanned { News::Scanned } else { News::Changed });
 }
 
 unsafe extern "system" fn on_connectivity(_: *const core::ffi::c_void, _: NL_NETWORK_CONNECTIVITY_HINT) {
-    std::thread::spawn(emit);
+    tell(News::Changed);
 }
 
 pub fn start() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    *NEWS.lock().unwrap() = Some(tx);
     std::thread::Builder::new()
         .name("uis-net".into())
         .spawn(|| unsafe {
@@ -104,17 +171,12 @@ pub fn start() {
             let _ = NotifyNetworkConnectivityHintChange(Some(on_connectivity), None, 0, &mut nh);
             // Radios.
             let _ = Radio::RequestAccessAsync().and_then(|op| op.join());
-            if let Ok(list) = Radio::GetRadiosAsync().and_then(|op| op.join()) {
-                let radios: Vec<Radio> = list.into_iter().collect();
-                for r in &radios {
-                    let _ = r.StateChanged(&TypedEventHandler::<Radio, windows::core::IInspectable>::new(|_, _| {
-                        std::thread::spawn(emit);
-                        Ok(())
-                    }));
-                }
-                *RADIOS.lock().unwrap() = Some(Radios(radios));
+            find_radios();
+            if let Err(e) = watch_radios() {
+                uis_restore::log::line("app", &format!("radios are not watched: {e}"));
             }
-            emit();
+            tell(News::Changed);
+            listen(rx);
         })
         .expect("net thread");
 }
@@ -124,7 +186,8 @@ fn radio(kind: RadioKind) -> Option<Radio> {
     g.as_ref()?.0.iter().find(|r| r.Kind().ok() == Some(kind)).cloned()
 }
 
-#[tauri::command]
+// Off the main thread: a Wi-Fi scan may hold the adapter for a while.
+#[tauri::command(async)]
 pub fn net_state() -> NetState {
     let mut s = NetState::default();
     // Radios.
@@ -192,16 +255,18 @@ pub async fn radio_set(kind: String, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Visible Wi-Fi networks, strongest first, one entry per SSID. Also asks the
-/// adapter for a fresh scan (results arrive as `net-changed`).
+/// Visible Wi-Fi networks, strongest first, one entry per SSID. With
+/// `scan` the adapter also looks again, and `wifi-scanned` says when it has.
 #[tauri::command(async)]
-pub fn wifi_networks() -> Vec<WifiNetwork> {
+pub fn wifi_networks(scan: bool) -> Vec<WifiNetwork> {
     let g = WLAN.lock().unwrap();
     let Some(Wlan(h)) = g.as_ref() else { return vec![] };
     let Some(iface) = interface(*h) else { return vec![] };
     let mut out: Vec<WifiNetwork> = Vec::new();
     unsafe {
-        let _ = WlanScan(*h, &iface, None, None, None);
+        if scan {
+            let _ = WlanScan(*h, &iface, None, None, None);
+        }
         let mut list: *mut WLAN_AVAILABLE_NETWORK_LIST = std::ptr::null_mut();
         if WlanGetAvailableNetworkList(*h, &iface, 0, None, &mut list) != 0 || list.is_null() {
             return out;
@@ -243,7 +308,7 @@ pub fn wifi_networks() -> Vec<WifiNetwork> {
 /// is needed) open the Windows Wi-Fi list instead: we never handle passwords.
 #[tauri::command(async)]
 pub fn wifi_connect(ssid: String) -> Result<String, String> {
-    let net = wifi_networks().into_iter().find(|n| n.ssid == ssid).ok_or("network not found")?;
+    let net = wifi_networks(false).into_iter().find(|n| n.ssid == ssid).ok_or("network not found")?;
     if !net.saved {
         crate::apps::shell_open("ms-availablenetworks:", None)?;
         return Ok("windows".into());

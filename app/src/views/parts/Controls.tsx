@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, type GlassLook, type MediaState, type PrivacyState } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
-import { useAudio, useBrightness, useNet, volumeWaves } from "../../lib/shellHooks";
+import { useAudio, useBrightness, useHeld, useNet, volumeWaves } from "../../lib/shellHooks";
 import { a11yGlassPage, DEFAULTS, useLive } from "../../lib/settings";
 import { GlassSlider } from "./GlassSlider";
 import { glassIcon } from "./Panels";
@@ -195,6 +195,7 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
   const net = useNet();
   const audio = useAudio();
   const bright = useBrightness();
+  const [volume, setVolume] = useHeld(!audio || audio.muted ? 0 : audio.level, (v) => void ipc.audioSet(v));
   const [editing, setEditing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const cfg = live?.settings.topbar.controls ?? DEFAULTS.topbar.controls;
@@ -239,7 +240,7 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
       case "sound":
         return audio ? (
           <div className="w-full" onClick={(e) => e.stopPropagation()}>
-            <GlassSlider dark={dark} label="Output volume" value={audio.muted ? 0 : audio.level} onChange={(v) => ipc.audioSet(v)} icon={<Volume size={15} level={volumeWaves(audio)} muted={audio.muted} />} />
+            <GlassSlider dark={dark} label="Output volume" value={volume} onChange={setVolume} icon={<Volume size={15} level={volumeWaves(audio)} muted={audio.muted} />} />
           </div>
         ) : null;
       case "brightness":
