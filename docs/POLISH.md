@@ -5,8 +5,8 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 
 | Module | States of every control | Light and dark | 100 to 200 % | Keyboard | 60 fps | Idle cost | Words |
 |---|---|---|---|---|---|---|---|
-| Settings | | 12-22 | 12-20 | | | | |
-| Notch | | 12-22 | | | | | |
+| Settings | | 12-22 | 12-22 | | | | |
+| Notch | | 12-22 | 12-22 | | | | |
 | Dock | | 12-22 | 12-22 | | | | |
 | Top bar and Control Centre | | | | | | | |
 | Window overview | | | | | | | |
@@ -23,3 +23,9 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 * 12-22, notch, clocks: a sliver of a number at the end of the dial; stacked dates
   stand to the left; the title of a song starts exactly under the time.
 * 12-22, notch, weather: room for "-13°"; a dry day no longer has a rain sign.
+* 12-22, notch, Home: the song took the place of the buttons; both are there now,
+  the buttons above, in all five types (picture tests at 100, 125, 150, 200 %).
+* 12-22, notch and Settings, every page: 5864 texts and controls measured at 100,
+  125, 150 and 200 % (`pages.mjs pixels-*`): nothing cut, nothing over anything,
+  no icon off the middle of its button. Icons laid out at half a pixel are drawn on
+  whole ones: compared pixel by pixel at 100 %.

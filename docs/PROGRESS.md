@@ -73,6 +73,8 @@ owner likes stays as it is; new looks are added beside it.
   Music page). N3: cause was #192's (an effect's promise called as its clean-up on
   leaving a settings page); now tested by 516 changes of page, and each page has a
   guard of its own with "Reload this tab".
+* P10 going on: every page of the notch and of Settings is measured at four
+  scalings (`pages.mjs pixels-*`, clean); the other windows come next.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

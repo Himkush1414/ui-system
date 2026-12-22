@@ -33,6 +33,9 @@ const RUNS = {
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
   // Home's rows at every scaling of Windows.
   ...Object.fromEntries([1, 1.25, 1.5, 2].map((scale) => [`fit-${scale * 100}`, { size: "1000x560", scale, script: "fit", scenes: ["fit~&notch=open&tab=home"], bad: (r) => r.bad }])),
+  // Cut, over one another or off the middle: every page, at every scaling.
+  ...Object.fromEntries([[1, "style:floating"], [1.25, "look:auto"], [1.5, "style:side"], [2, "style:deck"], [1.25, "sizes.attached.openW:440;sizes.attached.openH:210", "-small"]].map(([scale, cfg, more = ""]) => [`pixels-${scale * 100}${more}`, { size: "1000x420", scale, script: "pixels", scenes: [`pixels~&notch=open&tab=music&cfg=${cfg}`], bad: (r) => r.bad }])),
+  ...Object.fromEntries([[1, "900x800"], [1.5, "640x700"]].map(([scale, size]) => [`pixels-settings-${scale * 100}`, { view: "settings", size, scale, modes: "light", script: "pixels", scenes: ["pixels~"], bad: (r) => r.bad }])),
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 
