@@ -85,6 +85,24 @@ owner likes stays as it is; new looks are added beside it.
   the real screen.
 * Drive C: was found full (22 Dec). 555 MB were our own test profiles, removed;
   temporary files of our tools go to target\tmp now.
+* Q3 DONE, tested in every type: the edge of the closed notch glows as far as the song
+  has played, in the cover's colour; nothing without a song, gone 2 s after a pause;
+  "Wave" gives the player's line flowing colours; Edge glow / Wave / Off.
+* PARKED, not merged: branch `change/parked-q0-shared-motion-…`: Q0's shared movement values
+  for dock, top bar, menus and panels, with tests. Its glass part (`glass_fade`) was
+  never tried in the real app: do that first. On it too, as `docs/parked/`: the ready
+  fix for the Hot Corners page. CAUSE FOUND: choices are saved, but with the Hot
+  Corners module off `applyModules` shows every corner as "Nothing".
+* NEXT, in this order: Q0 (finish the parked branch, measure, real screen), Q1, Q2,
+  Q4, Q5.
+* NEW RULE (22 Dec, evening): disk and memory discipline, STANDING-RULES.md 6. Done:
+  `check-disk.ps1` for both drives, 8 Cargo jobs, Below Normal priority, one heavy
+  build at a time, one `.tmp`. To do with Q1's General page: "Clear caches", size
+  caps and log rotation checked; then the compact build, measured (installer,
+  installed, memory at rest). C: had 0.5 GB free, 10.3 GB a little later.
+  Sizes: target 8.1 GB, node_modules 136 MB, reference 467 MB, .git 17 MB, the app's
+  own data 180 MB. Deleted by us, all made by our tests: 33 browser profiles in the
+  user's temporary folder (555 MB, before this rule), `target\tmp` (51 MB).
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

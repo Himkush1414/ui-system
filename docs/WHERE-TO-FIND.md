@@ -24,7 +24,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | P4 | Eight clock styles, colour of the date | Gear > Time and date | #196 |
 | P4 | Seven scenes for Home | Gear > When it shows > What Home shows | #196 |
 | P4-B | Hide and Show | Notch > Home, beside the date; also Gear > When it shows > Keep it hidden | #197, #198 |
-| P4-C | How much of the song has played | Closed notch while music plays; look: Gear > Time and date > Song progress | #199 |
+| P4-C, Q3 | Song progress: the closed notch's bottom edge glows (or a colourful Wave, or Off) | Closed notch while music plays; choice: Notch > Gear > Time and date > Song progress; Wave: Notch > Music | this change |
 | P5 | Nine backgrounds beside black | Gear > Colour and glass, at the top | #200 |
 | P6 | Brightness that follows at once | Notch > Controls > Brightness | #200 |
 | P7 | Looks of the dock's icons | Settings > Dock > Advanced > Icons | #201 |

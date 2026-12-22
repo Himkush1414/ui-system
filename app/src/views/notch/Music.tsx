@@ -1,6 +1,6 @@
 // The song: its picture and player, buttons, volume, and the wavy line that
 // runs with the player's own clock.
-import { useEffect, useRef, useState } from "react";
+import { useId, useEffect, useRef, useState } from "react";
 import { ipc, type MediaState } from "../../lib/ipc";
 import { hex, lively, readable, type Rgb } from "../../lib/colour";
 import { clock, dateText, span, type EyesKind } from "../../lib/notch";
@@ -46,7 +46,7 @@ export function ArtGlow({ art }: { art: string | null | undefined }) {
   );
 }
 
-export function MusicPage({ media, eyes, art }: { media: MediaState | null; eyes: EyesKind; art: boolean }) {
+export function MusicPage({ media, eyes, art, colours }: { media: MediaState | null; eyes: EyesKind; art: boolean; /** The played part in flowing colours. */ colours: boolean }) {
   const { reduce } = useHost();
   const swipe = usePlayers(media);
   // On its own dark, blurred picture, whatever the notch's colours are.
@@ -74,7 +74,7 @@ export function MusicPage({ media, eyes, art }: { media: MediaState | null; eyes
           </div>
         </div>
       </div>
-      <Progress media={media} reduce={reduce} />
+      <Progress media={media} reduce={reduce} colours={colours} />
     </div>
       <PlayerDots media={media} onPick={swipe.go} />
     </div>
@@ -243,7 +243,9 @@ function Art({ media }: { media: MediaState }) {
 
 /** Drawn once a frame from the player's position and rate, only while it is
  *  seen and moves. Nothing of React runs then. */
-function Progress({ media, reduce }: { media: MediaState; reduce: boolean }) {
+function Progress({ media, reduce, colours }: { media: MediaState; reduce: boolean; colours: boolean }) {
+  const flow = useRef<SVGLinearGradientElement>(null);
+  const paint = `song-${useId().replace(/\W/g, "")}`;
   const box = useRef<HTMLDivElement>(null);
   const wave = useRef<SVGPathElement>(null);
   const rest = useRef<SVGPathElement>(null);
@@ -273,6 +275,8 @@ function Progress({ media, reduce }: { media: MediaState; reduce: boolean }) {
       const w = st.width;
       const x = live ? w : 2 + (w - 4) * Math.min(1, st.shown / media.duration);
       wave.current?.setAttribute("d", wavePath(live ? w : Math.max(0, x - WAVE.gap - 2), st.phase, st.swing));
+      // The colours move on with the song, not by themselves.
+      flow.current?.setAttribute("gradientTransform", `translate(${((st.shown / 45) % 260).toFixed(1)} 0)`);
       if (!live) {
         const from = x + WAVE.gap + 2;
         rest.current?.setAttribute("d", from < w ? `M${from.toFixed(1)} 0H${w.toFixed(1)}` : "");
@@ -352,7 +356,12 @@ function Progress({ media, reduce }: { media: MediaState; reduce: boolean }) {
         <svg className="absolute inset-0 size-full overflow-visible" fill="none" strokeWidth={3.3} strokeLinecap="round" aria-hidden>
           <g transform="translate(0 11)">
             <path ref={rest} stroke="currentColor" strokeOpacity={0.22} />
-            <path ref={wave} stroke="var(--n-accent)" style={{ opacity: media.playing ? 1 : 0.75, transition: "opacity 200ms ease" }} />
+            {colours && (
+              <linearGradient ref={flow} id={paint} gradientUnits="userSpaceOnUse" x1={0} x2={260} spreadMethod="repeat">
+                {["#ff6b8b", "#ffb35c", "#6fe3a5", "#5cc8ff", "#b58cff", "#ff6b8b"].map((c, i) => <stop key={i} offset={i / 5} stopColor={c} />)}
+              </linearGradient>
+            )}
+            <path ref={wave} data-wave={colours ? "colours" : undefined} stroke={colours ? `url(#${paint})` : "var(--n-accent)"} style={{ opacity: media.playing ? 1 : 0.75, transition: "opacity 200ms ease" }} />
             {!live && <rect ref={knob} y={-8} width={4} height={16} rx={2} fill="currentColor" />}
           </g>
         </svg>

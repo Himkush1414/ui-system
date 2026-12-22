@@ -41,6 +41,7 @@ pixle*/
 PixelPerch*/
 
 # --- Build output ---
+/.tmp/
 node_modules/
 dist/
 target/

@@ -201,6 +201,20 @@ export function outline(sh: NotchShape): [number, number][] {
   return [...left, ...left.toReversed().map(([x, y]): [number, number] => [x0 + x1 - x, y])];
 }
 
+/** The part of the outline that is its bottom edge, left to right, with both lower
+ *  corners; a round notch (`round`) gives all of it, from the top, clockwise. */
+export function edgeOf(sh: NotchShape, round = false): [number, number][] {
+  const all = outline(sh);
+  if (round) {
+    const half = all.length / 2;
+    const [left, right] = [all.slice(0, half), all.slice(half)];
+    const top: [number, number] = [sh.cx, sh.y];
+    return [top, ...right.toReversed(), ...left.toReversed(), top];
+  }
+  const n = STEPS + 1;
+  return all.slice(all.length / 2 - n, all.length / 2 + n);
+}
+
 /** The outline as a CSS or SVG path. */
 export const pathOf = (sh: NotchShape) => `M${outline(sh).map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}Z`;
 

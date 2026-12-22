@@ -146,8 +146,10 @@ export const DEFAULTS = {
     face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
     /** A small sign beside the time while something plays. */
     songSign: false,
-    /** How much of the song has played, under the time (views/notch/SongLine). */
-    songLine: { on: true, style: "line" as "line" | "dotted" | "glow" },
+    /** How much of the song has played: "edge", the closed notch's own bottom edge
+     *  glows (views/notch/SongLine; also what older looks saved here become), or
+     *  "wave", the player's line in flowing colours. */
+    songLine: { on: true, style: "edge" as "edge" | "wave" },
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
     quick: ["snip", "screensaver", "desktop", "off"] as string[],

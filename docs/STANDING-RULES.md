@@ -67,10 +67,38 @@ Read this file at the start of every session. These rules apply to all work.
   and nothing else, may be deleted, and only when D: has less than 10 GB free.
   First check that it is the real folder (no junction), ignored by git and only
   build output. In every other case, ask. `scripts/check-disk.ps1` tells.
+  Section 6 (added the same day) names a few more things.
 * Nothing is deleted. Every setting is backed up before it changes and restored
   on every way out.
-* Stop when D: has less than 5 GB free.
+* Stop when C: or D: has less than 5 GB free.
 * Work on the taskbar or reserved screen space needs the owner's approval.
 * On "stop": everything Off, Windows and all settings restored, PROGRESS.md
   updated, committed and pushed, the safety check run.
 * Windows is normal whenever work stops.
+
+## 6. A light neighbour: disk and memory
+
+Three projects share this PC's drives and memory (owner, 22 Dec 2026).
+
+* `scripts/check-disk.ps1` when work starts and after every build or burst of
+  tests: free space on C: and D:, and the size of what is ours. Under 5 GB free on
+  C: or D:: stop and tell the owner.
+* May be deleted, ONLY inside this repository and only because it can be made
+  again: `target\debug` (when D: has under 10 GB free), `incremental` folders,
+  `dist`, tool caches, our own temporary files (one ignored folder, `.tmp`, emptied
+  after each burst by `scripts/dev/clean-tmp.sh`) and our own logs older than 7
+  days. The path is checked before each deletion, and it is noted in PROGRESS.md.
+* Never deleted: `target\release`, source, docs, `.git`, `reference\`, `.env`,
+  signing keys, UISystem-Originals, Claude Code's session files, anything outside
+  this repository, anything of another project. Shared caches (Cargo, rustup, npm,
+  pip) are not ours: their size is reported (`-Caches`), they are never cleared.
+* Cargo's jobs are capped in this repository's `.cargo/config.toml` only. Builds and
+  tests run at Below Normal priority (`scripts/dev/win.sh`), one heavy build at a
+  time. Nothing keeps running afterwards; only processes we started are ended, by
+  their id. No binaries, videos or big pictures in git.
+* The app stays light: caches with a size cap that clean themselves (album art about
+  50 MB), logs that rotate and hold nothing personal, an uninstall that removes all
+  our data, and "Clear caches" on the General page (ours only, asks first).
+* The build stays compact, measured first: LTO, strip, unused dependencies, dead CSS,
+  doubled icons. Whatever hurts smooth movement or the watchdog's tests is dropped.
+  Installer size, installed size and memory at rest go into PROGRESS.md.

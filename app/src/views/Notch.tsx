@@ -14,6 +14,7 @@ import type { Reminder } from "../lib/remind";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
 import { Backdrop, gradientOf } from "./notch/Backdrop";
+import { SongEdge, hasLine, songKey } from "./notch/SongLine";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
 import { useArtAccent } from "./notch/Music";
@@ -158,6 +159,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const wide = state === "open" || state === "message";
   // The song's own colour, for the "Album" background.
   const songColour = useArtAccent(media?.art, BLACK, n.paint.back === "album" && !!media?.playing);
+  const edgeColour = useArtAccent(media?.art, BLACK, hasLine(n, media));
   const under0 = ground(n, dark, wide, songColour);
   const light = !wantsWhite(under0);
   // "Soft glass" lets more of the desktop through, softly.
@@ -594,6 +596,11 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             playing={!!media?.playing}
             moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))}
           />
+          {hasLine(n, media) && (
+            <div className="pointer-events-none absolute inset-0" style={fade(state === "closed", 70)}>
+              <SongEdge key={songKey(media)} media={media} shape={closed} round={n.style === "bead"} k={win.kc} color={edgeColour} still={still || state !== "closed"} reduce={reduce} />
+            </div>
+          )}
           <div style={{ ...box(state === "badge" ? "badge" : "closed"), ...fade(small, 70) }}>
             <ClosedNotch
               k={win.kc}
@@ -603,7 +610,6 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               awake={called}
               playing={!!media?.playing}
               bars={n.songSign}
-              media={media}
               still={still || !small}
               reduce={reduce}
               badge={state === "badge" ? message : null}

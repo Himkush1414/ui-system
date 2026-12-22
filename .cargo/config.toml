@@ -1,0 +1,5 @@
+# Only for this repository (never the global Cargo settings). Other projects use
+# this PC too: a third of its threads is enough, and saves memory as well
+# (docs/STANDING-RULES.md, 6).
+[build]
+jobs = 8
