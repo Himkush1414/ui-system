@@ -54,8 +54,11 @@ owner at the PC.
   when it is hidden (D-099, with what Windows does and does not allow). The
   shelf also takes Choose files, Paste and Add text. Filters Photos, Videos,
   Docs, Text (Links, Other when there are any) on the shelf and the clipboard,
-  one classifier for both (`lib/kinds.ts`, `kinds.test.mjs`). Owed: a live drag
-  from an Explorer window.
+  one classifier for both (`lib/kinds.ts`, `kinds.test.mjs`). NOT DONE after all,
+  found by the first live drag on 22 Dec: (1) it opened only for drags with a
+  picture under the cursor; fixed, the cursor itself is a sign too (opens in 50 to
+  70 ms, live); (2) the drop itself never arrives in the notch, while the same
+  drag into an ordinary window does. Being worked on (`file-drag.ps1`).
 * 8 DONE: three more notch types next to the two old ones, which are unchanged:
   Side rail (wide shoulders, eyes in the middle, pages in two columns at the
   side), Deck (floats, pages in a dock below with the name of the one you are
@@ -77,6 +80,13 @@ owner at the PC.
   its own list of Windows features, and Cargo keeps a copy of that library for
   every list it meets; now there is one list (`Cargo.toml`, `cargo.test.mjs`).
   `scripts/check-disk.ps1` warns; the rule is in STANDING-RULES.md, 5.
+* Live check of 22 Dec: `self-click.ps1` PASS (3 clicks, 40 at once, a second
+  start), `-Stuck` PASS (ended after 8.8 s, all Off, logged), `file-drag.ps1` see
+  7. Not yet run: `styles-live.ps1` (types, dock styles, brightness): the owner
+  was using the app; tests wait until it is Off and the PC rests.
+* Completion audit DONE again (COMPLETION.md): about 62 %; its punch list is the
+  queue from here. Store switch DONE (#188): the Store flavour has no taskbar
+  replacement, no grab gesture and no mouse hook.
 
 ## Session 2026-12-21 (work order of 12 items)
 
