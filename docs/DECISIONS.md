@@ -272,14 +272,13 @@ bottom of each section.
   position (2 decimals) goes out. The list adds 1.4 MB to the app.
 * **D-099 · A file dragged to the notch opens it, without a hook.** Windows tells
   a window about a drag only when the cursor is over it (OLE drop target: the
-  notch's window is one, through the web view). Nothing tells an app that a drag
+  notch's window is one; how the drop is taken: D-100). Nothing tells an app that a drag
   began elsewhere. So `edges.rs` looks, only while a button is held inside a zone
   around the notch, whether the picture Windows draws under a drag is on the
   screen (window class `SysDragImage`), and opens the notch, which then gets the
-  real drop. Limits: apps that drag without that picture open it only when they
-  are over the visible notch; an app run as administrator cannot drop on us
-  (Windows forbids it); only files are taken by a drop, text goes in with Paste
-  or Add text; Windows 11's own tray at the top edge while dragging may cover the
+  real drop. A drag without a picture is known by its
+  cursor. Limits: an app run as administrator cannot drop on us (Windows forbids
+  it); Windows 11's own tray at the top edge while dragging may cover the
   notch and can only be switched off by the person, in Windows' settings.
 * **D-100 · What is dropped on the notch is taken by a window of our own.** The
   notch's page lies in windows of the web view, partly of another process, and
@@ -292,6 +291,12 @@ bottom of each section.
   downloads; pictures; text. It never answers "moved", which would tell the
   other app to delete its own. What Windows does not allow: apps that run as
   administrator cannot drop on us, whatever we do.
+* **D-101 · Shut down, restart, sleep, lock and sign out wait five seconds, in
+  sight.** The countdown runs only while it can be seen: Cancel, Esc, a notch that
+  closes, an error, or a PC that slept in between all call it off. Then the
+  ordinary calls of the person's own session, never by force, so an app with
+  unsaved work can ask. The real calls are not even in a test build
+  (`actions.rs`, `trait Machine`).
 
 ## Window animations
 

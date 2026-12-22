@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, quickOf } from "../../app/src/lib/quick.ts";
+import { countdown, POWER, WAIT_MS } from "../../app/src/lib/power.ts";
 import { MODULES } from "../../app/src/lib/modules.ts";
 
 const file = (p) => readFileSync(new URL(`../../app/${p}`, import.meta.url), "utf8");
@@ -20,11 +21,17 @@ for (const q of QUICK) {
   else if (w.own) assert.ok(own.includes(`"${w.own}" => Own::`), `${q.id}: ${w.own} does not exist`);
   else if (w.module) assert.ok(MODULES.some((m) => m.id === w.module && m.built), q.id);
   else if (w.page) assert.ok(settings.includes(`{ id: "${w.page}", label:`), q.id);
+  else if (w.power) assert.ok(POWER.some((p) => p.id === w.power) && actions.includes(`"${w.power}" =>`), q.id);
   else assert.ok(["off", "focus", "mic", "play"].includes(w.notch), q.id);
 }
 // What ends the session of the person or of the app asks first.
-for (const id of ["off", "restore", "sleep"]) assert.ok(quickOf(id).sure, id);
-for (const no of ["restart", "shutdown", "signout"]) assert.ok(!QUICK.some((q) => q.way.sys === no), `${no} is not offered`);
+for (const id of ["off", "restore"]) assert.ok(quickOf(id).sure, id);
+// The PC's own power: only through the five seconds, never straight away.
+for (const id of ["restart", "shutdown", "signout", "sleep"]) assert.ok(quickOf(id).way.power === id && !QUICK.some((q) => q.way.sys === id), id);
+assert.deepEqual([0, 1, 999, 1000, 4000, 4999].map((ms) => countdown(ms, 100).left), [5, 5, 5, 4, 1, 1]);
+assert.equal(countdown(WAIT_MS, 100), "go");
+assert.equal(countdown(WAIT_MS + 60_000, 60_000), "cancel", "after the PC slept nothing is done");
+assert.equal(countdown(-5, 100), "cancel", "nor when the clock was set back");
 
 // Anything else in the settings is dropped: commands, paths, wrong types.
 for (const bad of [null, undefined, "snip", 7, {}, [["snip"]], ["cmd /c calc", "C:\\\\x.exe", "https://example.org", "__proto__", "constructor", 3, null, { id: "snip" }]]) assert.deepEqual(quickList(bad), [], JSON.stringify(bad));

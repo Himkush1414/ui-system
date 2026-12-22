@@ -20,6 +20,9 @@ owner likes stays as it is; new looks are added beside it.
 * The parked PR #190 is finished: names and contrast of all pages, a drag is also
   noticed by its cursor. `scripts/test/pages.mjs` runs all page tests (20 s),
   `npm test` runs side by side (15 s).
+* P1 DONE: Power on the Controls page (shut down, restart, sleep, lock, sign out)
+  and in the quick actions, each after five seconds with a Cancel (D-101).
+  `pages/power.js` goes through all of it; nothing real was ever called.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

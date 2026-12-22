@@ -8,6 +8,7 @@ import { useDesktops } from "../parts/DesktopStrip";
 import { Icon, type IconName } from "../parts/Icon";
 import { BatteryPill, Wifi } from "../parts/StatusIcons";
 import { AppIcon, Chip, LineSlider, RoundButton, Solid, Tile, ring, soft, softer, useHost, useStrip } from "./ui";
+import { PowerMenu } from "./Power";
 import { Sign, type Message } from "./Closed";
 
 // ------------------------------------------------------------------ timers
@@ -272,6 +273,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
     void ipc.radioSet(kind, on).catch((e) => setError(String(e)));
   };
   const page = (p: string) => void ipc.openSettingsPage(p).then(close);
+  const [menu, setMenu] = useState(false);
   return (
     <div className="grid h-full grid-cols-2 gap-[12px]">
       <Tile className="flex flex-col justify-between p-[13px]">
@@ -306,7 +308,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
             />
           </div>
         </div>
-        <div className="flex h-[20px] items-center gap-[8px] text-[12px]">
+        <div className="flex h-[28px] items-center gap-[8px] text-[12px]">
           {power?.hasBattery && power.percent !== null ? (
             <>
               <BatteryPill percent={power.percent} charging={power.charging} saver={power.saver} height={13} />
@@ -315,8 +317,15 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
           ) : (
             <span className="truncate opacity-70">{error ?? "On mains power"}</span>
           )}
+          <span className="flex-1" />
+          <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} title="Shut down, restart, sleep, lock, sign out" className={`flex h-[28px] shrink-0 items-center gap-[6px] rounded-full px-[11px] text-[12px] font-medium transition-[background,transform] duration-150 active:scale-[.95] ${ring} ${menu ? "bg-[color-mix(in_srgb,currentColor_24%,transparent)]" : `${soft} ${softer}`}`}>
+            <Icon name="power" size={15} /> Power
+          </button>
         </div>
       </Tile>
+      {menu ? (
+        <PowerMenu onBack={() => setMenu(false)} />
+      ) : (
       <div className="grid grid-cols-3 grid-rows-[1.15fr_1fr_1fr] gap-[8px]">
         <Radio label="Wi-Fi" note={net?.wifiConnected ? (net.ssid ?? "Connected") : net?.wifiOn ? "Not connected" : "Off"} on={!!net?.wifiOn} disabled={!net?.wifiPresent || net.wifiOn === null} icon={net?.wifiOn ? <Wifi size={18} level={net ? wifiBars(net.signal) : 0} /> : <Icon name="wifi-off" size={19} />} onClick={() => radio("wifi", !net?.wifiOn)} onMore={() => page("ms-settings:network-wifi")} />
         <Big icon="screenshot" label="Capture" title="Screenshot" onClick={() => { close(); void ipc.action("snip"); }} />
@@ -326,6 +335,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
         <Small icon="bolt" label="Energy saver" onClick={() => page("ms-settings:batterysaver")} />
         <Small icon="accessibility" label="Accessibility" onClick={() => page("ms-settings:easeofaccess")} />
       </div>
+      )}
     </div>
   );
 }

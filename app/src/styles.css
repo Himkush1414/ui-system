@@ -101,6 +101,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-notch-page { from { opacity: 0; transform: translateX(calc(var(--way, 0) * 26px)); } to { opacity: 1; transform: none; } }
 @keyframes uis-buddy-wave { from { transform: rotate(-16deg); } to { transform: rotate(22deg); } }
 @keyframes uis-notch-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes uis-power-round {
+  to { stroke-dashoffset: var(--round); }
+}
 @keyframes uis-notch-pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
 @keyframes uis-notch-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
 @keyframes uis-notch-roll { from { transform: translateX(0); } to { transform: translateX(-25%); } }

@@ -24,6 +24,7 @@ const RUNS = {
   settings: { view: "settings", size: "900x800", modes: "dark,light", script: "a11y", scenes: ["settings~"], bad: seen },
   notch: { size: "1000x420", modes: "dark,light", script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen },
   eyes: { size: "1000x420", script: "eyes", scenes: ["eyes~&notch=open"], bad: (r) => r.bad },
+  power: { size: "1000x420", script: "power", scenes: ["power~&notch=open&live=1&tab=controls"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 

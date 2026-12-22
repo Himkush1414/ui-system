@@ -3,11 +3,12 @@
 // imported profile, a hand-edited file) is dropped. No commands, no paths.
 // Pure: scripts/test/quick.test.mjs runs it in Node.
 import type { IconName } from "./iconShapes";
+import type { PowerId } from "./power";
 import { MODULES } from "./modules.ts";
 
 /** How it is done: a Windows action of ours by name (system/actions.rs), one of
  *  the app's own (quick.rs), or something the notch does itself. */
-export type QuickWay = { sys: string } | { own: "desktop" | "overview" | "screensaver" | "restore" } | { notch: "off" | "focus" | "mic" | "play" } | { module: string } | { page: string };
+export type QuickWay = { sys: string } | { own: "desktop" | "overview" | "screensaver" | "restore" } | { notch: "off" | "focus" | "mic" | "play" } | { module: string } | { page: string } | /** After five seconds with a Cancel (power.ts). */ { power: PowerId };
 export type Quick = { id: string; label: string; icon: IconName; group: "Dream UI" | "This PC" | "Modules" | "Settings pages"; way: QuickWay; /** Tapped twice before it happens. */ sure?: string };
 
 const PAGES: [string, string, IconName][] = [
@@ -32,8 +33,11 @@ export const QUICK: Quick[] = [
   { id: "task-view", label: "Task View", icon: "desktops", group: "This PC", way: { sys: "task-view" } },
   { id: "emoji", label: "Emoji", icon: "smile", group: "This PC", way: { sys: "emoji" } },
   { id: "captions", label: "Live captions", icon: "captions", group: "This PC", way: { sys: "live-captions" } },
+  { id: "shutdown", label: "Shut down", icon: "power", group: "This PC", way: { power: "shutdown" } },
+  { id: "restart", label: "Restart", icon: "refresh", group: "This PC", way: { power: "restart" } },
+  { id: "sleep", label: "Sleep", icon: "moon", group: "This PC", way: { power: "sleep" } },
+  { id: "signout", label: "Sign out", icon: "signout", group: "This PC", way: { power: "signout" } },
   { id: "lock", label: "Lock this PC", icon: "lock", group: "This PC", way: { sys: "lock" } },
-  { id: "sleep", label: "Sleep", icon: "moon", group: "This PC", way: { sys: "sleep" }, sure: "Sleep now?" },
   { id: "task-manager", label: "Task Manager", icon: "system", group: "This PC", way: { sys: "task-manager" } },
   // The notch cannot switch itself off here: its button would be gone with it.
   ...MODULES.filter((m) => m.built && m.id !== "notch").map((m): Quick => ({ id: `module:${m.id}`, label: `${m.name} on or off`, icon: SIGNS[m.id] ?? "app", group: "Modules", way: { module: m.id } })),

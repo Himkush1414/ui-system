@@ -13,6 +13,8 @@ import { ScreenTimePage, SearchPage, SystemPage, WeatherPage } from "./Info";
 import { MusicPage } from "./Music";
 import { SetupPage, type SetupTarget } from "./Setup";
 import { ClipboardPage, LaunchPage, ShelfPage, useShelfDrop } from "./Things";
+import { Countdown, PowerAsk } from "./Power";
+import type { PowerId } from "../../lib/power";
 import { Chip, Empty, RoundButton, ring, soft, softer, useHost, useStrip } from "./ui";
 
 /** A page of the notch, its Home, or its own settings behind the gear. */
@@ -60,7 +62,22 @@ class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
 const TURN = 70;
 const REST_MS = 260;
 
+/** The pages, and over them the five seconds before the PC is shut down. */
 export function Pages(p: PagesProps) {
+  const [asked, setAsked] = useState<PowerId | null>(null);
+  return (
+    <PowerAsk.Provider value={setAsked}>
+      <div className="relative size-full">
+        <div inert={!!asked} className="size-full transition-opacity duration-150" style={{ opacity: asked ? 0 : 1 }}>
+          <Leaves {...p} />
+        </div>
+        {asked && <Countdown key={asked} id={asked} onDone={() => setAsked(null)} />}
+      </div>
+    </PowerAsk.Provider>
+  );
+}
+
+function Leaves(p: PagesProps) {
   const { tiles, tab, onTab } = p;
   const { reduce } = useHost();
   const [way, setWay] = useState(0);

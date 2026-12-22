@@ -2,7 +2,7 @@
 
 <!-- Made by scripts/icons/build.mjs from scripts/icons/family.json and app/src/icons/own. Do not edit. -->
 
-110 icons, 61 of them also filled for the active state.
+113 icons, 61 of them also filled for the active state.
 
 * **Main family:** [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) 1.1.348,
   Microsoft Corporation, **MIT**, from the npm package `@fluentui/svg-icons` (exact version pinned, a build tool
@@ -71,6 +71,8 @@ maintainer, and the two morphs we want are a few lines of our own.
 | drop | Fluent `drop` | yes | MIT |
 | edit | Fluent `edit` |  | MIT |
 | external | Fluent `open` |  | MIT |
+| eye | Fluent `eye` |  | MIT |
+| eye-off | Fluent `eye_off` |  | MIT |
 | file | Fluent `document` |  | MIT |
 | filters | Fluent `circle_half_fill` |  | MIT |
 | focus | Fluent `target_arrow` |  | MIT |
@@ -121,6 +123,7 @@ maintainer, and the two morphs we want are a few lines of our own.
 | settings | Fluent `settings` | yes | MIT |
 | shelf | Fluent `archive` | yes | MIT |
 | shuffle | Fluent `arrow_shuffle` |  | MIT |
+| signout | Fluent `sign_out` |  | MIT |
 | smile | Fluent `emoji` |  | MIT |
 | snippet | Fluent `text_quote` |  | MIT |
 | snow | Fluent `weather_snow` |  | MIT |

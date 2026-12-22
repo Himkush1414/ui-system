@@ -2,12 +2,7 @@
 //! Windows Settings pages. `plan` says what a name does (tested for every
 //! name); `perform` does it; a debug dry run only logs it.
 
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
-use windows::Win32::Security::{AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
-use windows::Win32::System::Power::SetSuspendState;
-use windows::Win32::System::Shutdown::{ExitWindowsEx, LockWorkStation, EWX_LOGOFF, EWX_POWEROFF, EWX_REBOOT, EWX_SHUTDOWN, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_OTHER};
-use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+use windows::Win32::System::Shutdown::{EWX_LOGOFF, EWX_POWEROFF, EWX_REBOOT, EWX_SHUTDOWN, EXIT_WINDOWS_FLAGS};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 /// Press and release a key chord (modifiers first, released in reverse).
@@ -41,26 +36,6 @@ fn later(keys: &[VIRTUAL_KEY]) {
         std::thread::sleep(std::time::Duration::from_millis(150));
         chord(&keys);
     });
-}
-
-fn enable_shutdown_privilege() -> Result<(), String> {
-    unsafe {
-        let mut token = HANDLE::default();
-        OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token).map_err(|e| e.to_string())?;
-        let mut luid = LUID::default();
-        let name: Vec<u16> = "SeShutdownPrivilege\0".encode_utf16().collect();
-        let r = LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &mut luid);
-        if let Err(e) = r {
-            let _ = CloseHandle(token);
-            return Err(e.to_string());
-        }
-        let mut tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
-        tp.Privileges[0].Luid = luid;
-        tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
-        let r = AdjustTokenPrivileges(token, false, Some(&tp), 0, None, None);
-        let _ = CloseHandle(token);
-        r.map_err(|e| e.to_string())
-    }
 }
 
 pub(crate) fn open(target: &str) -> Result<(), String> {
@@ -135,30 +110,78 @@ pub fn plan(name: &str) -> Result<Effect, String> {
     })
 }
 
+/// The few calls that end the session or stop the PC. Behind a trait, so that
+/// no test can ever reach the real ones.
+trait Machine {
+    fn lock(&self) -> Result<(), String>;
+    fn sleep(&self) -> Result<(), String>;
+    fn end(&self, how: EXIT_WINDOWS_FLAGS) -> Result<(), String>;
+}
+
+/// Not in a test build at all.
+#[cfg(not(test))]
+mod real {
+    use super::Machine;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
+    use windows::Win32::Security::{AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
+    use windows::Win32::System::Power::SetSuspendState;
+    use windows::Win32::System::Shutdown::{ExitWindowsEx, LockWorkStation, EWX_LOGOFF, EXIT_WINDOWS_FLAGS, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_OTHER};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    /// This PC, as the person's own session may use it: no admin rights, and never
+    /// by force, so an app with unsaved work can ask and can stop it.
+    pub struct ThisPc;
+    impl Machine for ThisPc {
+        fn lock(&self) -> Result<(), String> {
+            unsafe { LockWorkStation() }.map_err(|e| e.to_string())
+        }
+        fn sleep(&self) -> Result<(), String> {
+            enable_shutdown_privilege()?;
+            // (hibernate = false, force = false, wake events allowed)
+            if unsafe { SetSuspendState(0, 0, 0) } == 0 { Err("Windows did not let this PC sleep.".into()) } else { Ok(()) }
+        }
+        fn end(&self, how: EXIT_WINDOWS_FLAGS) -> Result<(), String> {
+            if how != EWX_LOGOFF {
+                enable_shutdown_privilege()?;
+            }
+            unsafe { ExitWindowsEx(how, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED) }.map_err(|e| e.to_string())
+        }
+    }
+
+    /// What Windows asks of any program before it may end the session.
+    fn enable_shutdown_privilege() -> Result<(), String> {
+        unsafe {
+            let mut token = HANDLE::default();
+            OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token).map_err(|e| e.to_string())?;
+            let mut luid = LUID::default();
+            let name: Vec<u16> = "SeShutdownPrivilege\0".encode_utf16().collect();
+            let r = LookupPrivilegeValueW(PCWSTR::null(), PCWSTR(name.as_ptr()), &mut luid);
+            if let Err(e) = r {
+                let _ = CloseHandle(token);
+                return Err(e.to_string());
+            }
+            let mut tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
+            tp.Privileges[0].Luid = luid;
+            tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            let r = AdjustTokenPrivileges(token, false, Some(&tp), 0, None, None);
+            let _ = CloseHandle(token);
+            r.map_err(|e| e.to_string())
+        }
+    }
+}
+
 /// Do it.
-fn perform(e: Effect) -> Result<(), String> {
+fn perform(e: Effect, pc: &dyn Machine) -> Result<(), String> {
     let vks = |v: &[u16]| v.iter().map(|&x| VIRTUAL_KEY(x)).collect::<Vec<_>>();
-    let reason = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED;
     match e {
         Effect::Keys(v) => chord(&vks(&v)),
         Effect::KeysLater(v) => later(&vks(&v)),
-        Effect::Lock => unsafe { LockWorkStation().map_err(|e| e.to_string())? },
-        Effect::Sleep => {
-            enable_shutdown_privilege()?;
-            // (hibernate = false, force = false, wake events allowed)
-            if unsafe { SetSuspendState(0, 0, 0) } == 0 {
-                return Err("sleep was refused".into());
-            }
-        }
-        Effect::Restart => {
-            enable_shutdown_privilege()?;
-            unsafe { ExitWindowsEx(EWX_REBOOT, reason).map_err(|e| e.to_string())? }
-        }
-        Effect::Shutdown => {
-            enable_shutdown_privilege()?;
-            unsafe { ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF, reason).map_err(|e| e.to_string())? }
-        }
-        Effect::SignOut => unsafe { ExitWindowsEx(EWX_LOGOFF, reason).map_err(|e| e.to_string())? },
+        Effect::Lock => pc.lock()?,
+        Effect::Sleep => pc.sleep()?,
+        Effect::Restart => pc.end(EWX_REBOOT)?,
+        Effect::Shutdown => pc.end(EWX_SHUTDOWN | EWX_POWEROFF)?,
+        Effect::SignOut => pc.end(EWX_LOGOFF)?,
         Effect::Open(t) => open(t)?,
     }
     Ok(())
@@ -176,7 +199,10 @@ pub async fn sys_action(name: String) -> Result<(), String> {
         uis_restore::log::line("app", &format!("action {name}: {e:?} (dry run: not done)"));
         return Ok(());
     }
-    perform(e)
+    #[cfg(not(test))]
+    return perform(e, &real::ThisPc);
+    #[cfg(test)]
+    Err("a test never does it".into())
 }
 
 /// Open a Windows Settings page. Only `ms-settings:` URIs are accepted.
@@ -228,6 +254,37 @@ mod tests {
         }
         assert!(plan("format-c").is_err(), "unknown names do nothing");
         assert!(plan("empty-recycle-bin").is_err(), "nothing empties the Recycle Bin");
+    }
+
+    #[derive(Default)]
+    struct Pretend(std::cell::RefCell<Vec<String>>);
+    impl Machine for Pretend {
+        fn lock(&self) -> Result<(), String> {
+            self.0.borrow_mut().push("lock".into());
+            Ok(())
+        }
+        fn sleep(&self) -> Result<(), String> {
+            self.0.borrow_mut().push("sleep".into());
+            Err("Windows did not let this PC sleep.".into())
+        }
+        fn end(&self, how: EXIT_WINDOWS_FLAGS) -> Result<(), String> {
+            self.0.borrow_mut().push(format!("end {}", how.0));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn power_goes_the_ordinary_way_and_never_by_force() {
+        use windows::Win32::System::Shutdown::{EWX_FORCE, EWX_FORCEIFHUNG};
+        let pc = Pretend::default();
+        for n in ["shutdown", "restart", "signout", "lock"] {
+            perform(plan(n).unwrap(), &pc).unwrap();
+        }
+        assert_eq!(perform(Effect::Sleep, &pc), Err("Windows did not let this PC sleep.".into()), "a refusal is told");
+        assert_eq!(*pc.0.borrow(), [format!("end {}", EWX_SHUTDOWN.0 | EWX_POWEROFF.0), format!("end {}", EWX_REBOOT.0), "end 0".into(), "lock".into(), "sleep".into()]);
+        for said in pc.0.borrow().iter().filter_map(|s| s.strip_prefix("end ")) {
+            assert_eq!(said.parse::<u32>().unwrap() & (EWX_FORCE.0 | EWX_FORCEIFHUNG.0), 0, "never forced");
+        }
     }
 
     #[test]

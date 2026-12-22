@@ -12,7 +12,7 @@
 // pictures, that many ms after it. --dist: the built pages, if not app/dist.
 // (Windows' node, for Edge.)
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +45,12 @@ if (flag("build")) execFileSync(process.execPath, [vite, "build", "--logLevel", 
 const edge = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles].map((d) => join(d ?? "", "Microsoft/Edge/Application/msedge.exe")).find(existsSync);
 if (!edge) throw new Error("Edge is not installed");
 mkdirSync(out, { recursive: true });
+for (const d of readdirSync(tmpdir()).filter((d) => /^dream-(shots|pages)-\w{6}$/.test(d))) {
+  // Left by a run of this script more than an hour ago.
+  try {
+    if (Date.now() - statSync(join(tmpdir(), d)).mtimeMs > 3600_000) rmSync(join(tmpdir(), d), { recursive: true, force: true });
+  } catch {}
+}
 const own = mkdtempSync(join(tmpdir(), "dream-shots-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // --served: the caller has the pages on that port already.
@@ -79,7 +85,7 @@ try {
   const send = (method, params = {}) =>
     new Promise((ok, no) => {
       // A page that hangs is an error, not a wait without end.
-      const late = setTimeout(() => no(new Error(`${method}: no answer in 15 s, the page hangs (${params.url ?? "the last page"})`)), 15000);
+      const late = setTimeout(() => no(new Error(`${method}: no answer in ${params.awaitPromise ? 60 : 15} s, the page hangs (${params.url ?? "the last page"})`)), params.awaitPromise ? 60_000 : 15_000);
       waiting.set(++id, (m) => (clearTimeout(late), m.error ? no(new Error(m.error.message)) : ok(m.result)));
       ws.send(JSON.stringify({ id, method, params }));
     });
@@ -119,6 +125,9 @@ try {
   await sleep(500);
   browser.kill();
   await sleep(400);
-  rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // Edge may hold a file a moment longer: the next run takes it away then.
+  try {
+    rmSync(own, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+  } catch {}
 }
 process.exit(failed ? 1 : 0);

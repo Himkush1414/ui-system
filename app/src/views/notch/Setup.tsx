@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
+import { usePowerAsk } from "./Power";
 import { LIMITS, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
 import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib/quick";
 import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
@@ -222,6 +223,7 @@ export function QuickButton({ q, live, focus, onFocus, small, onRemove }: { q: Q
   const [error, setError] = useState(false);
   const [muted, setMuted] = useState<boolean | null>(null);
   const way = q.way;
+  const askPower = usePowerAsk();
   const mic = "notch" in way && way.notch === "mic";
   useEffect(() => {
     if (mic) void ipc.mic().then(setMuted).catch(() => {});
@@ -236,6 +238,7 @@ export function QuickButton({ q, live, focus, onFocus, small, onRemove }: { q: Q
   }, [sure, error]);
   const lit = "module" in way ? isOn(live.config.modules, way.module as ModuleId) : "notch" in way && (way.notch === "focus" ? focus : mic && !!muted);
   const go = async () => {
+    if ("power" in way) return askPower(way.power);
     if (q.sure && !sure) return setSure(true);
     setSure(false);
     try {
