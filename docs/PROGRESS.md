@@ -15,6 +15,11 @@ owner at the PC.
   built). Older branches: `change/fullscreen-stale-…` and
   `change/least-privilege-…` hold nothing that is not in main;
   `change/appearance-20261217110855` is an old draft, left alone.
+* Standing rules of 22 Dec: `docs/STANDING-RULES.md` (read it first in every
+  session), `POLISH.md`, `scripts/dev/check.sh` (run by ship.sh). The plan for
+  selling moved out of the public repository. Store verdict: leave "Replace the
+  taskbar" and "Grab the desktop" out of the Store flavour (TO DO: a compile
+  switch), see STORE-READINESS.md.
 * 1 IN PROGRESS: the freeze. Both restores by hotkey yesterday say "app did not
   quit within 3 s": the main thread was stuck.
 

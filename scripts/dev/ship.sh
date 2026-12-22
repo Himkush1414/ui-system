@@ -71,6 +71,13 @@ if git diff --cached --quiet; then echo "ship: nothing to commit"; exit 0; fi
 
 # ---------------------------------------------------------------- scan
 "$root/scripts/dev/secret-scan.sh" --staged
+# What goes out, to be read: no file that was not meant (docs/STANDING-RULES.md).
+git diff --cached --stat | tail -40
+
+# ---------------------------------------------------------------- checks
+if git diff --cached --name-only | grep -qvE '^(docs/|README|PRIVACY|SUPPORT|LICENSE|\.gitignore|assets/)'; then
+  [[ "${NO_MERGE:-}" == 1 ]] || "$root/scripts/dev/check.sh"
+fi
 
 # ---------------------------------------------------------------- commit + push
 remote_main="$(gitauth ls-remote "$REMOTE_URL" refs/heads/main | cut -f1 || true)"

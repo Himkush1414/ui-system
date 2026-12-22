@@ -27,7 +27,7 @@ fi
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   case "$f" in
-    .env|.env.*|*/.env|.ship-denylist|reference/*|*/reference/*|*.mp4|*.mov|*.pem|*.pfx|*.p12|*.key)
+    .env|.env.*|*/.env|.ship-denylist|reference/*|*/reference/*|*.mp4|*.mov|*.mkv|*.avi|*.pem|*.pfx|*.p12|*.p8|*.key|*.pvk|*.snk|*.jks|*.keystore|*.cer|*.crt|*.der|*.minisign|*.log|*.dmp|*.mdmp|*.jsonl|*.db|*.sqlite*|*.reg|*.bak|*.pdf|*.docx|*.xlsx|*.msix|*.msixbundle|*.appx|*MONETIZATION*|*PRICING*|private/*|secrets/*)
       [[ "$f" == ".env.example" ]] || report "forbidden path: $f" ;;
   esac
 done <<< "$files"
@@ -40,6 +40,7 @@ declare -A rules=(
   [github-token]='gh[pousr]_[A-Za-z0-9]{30,}'
   [aws-access-key]='AKIA[0-9A-Z]{16}'
   [private-key]='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----'
+  [updater-key]='untrusted comment: (rsign|minisign) encrypted secret key'
   [slack-token]='xox[baprs]-[A-Za-z0-9-]{10,}'
   [bearer-literal]='[Bb]earer [A-Za-z0-9_\-]{30,}'
 )

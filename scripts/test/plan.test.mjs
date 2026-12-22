@@ -21,8 +21,8 @@ is("no safety for sale", !PRO.some((f) => /safe|restore|privacy|access|off$/.tes
 const manifest = readFileSync(join(root, "packaging/store/AppxManifest.xml"), "utf8");
 const caps = [...manifest.matchAll(/Capability Name="([^"]+)"/g)].map((m) => m[1]).sort();
 is(`capabilities are the justified ones (${caps})`, caps.join() === "internetClient,radios,runFullTrust,userNotificationListener");
-const doc = readFileSync(join(root, "docs/STORE_READINESS.md"), "utf8");
-for (const c of caps) is(`${c} is justified in STORE_READINESS.md`, doc.includes(`\`${c}\``));
+const doc = readFileSync(join(root, "docs/STORE-READINESS.md"), "utf8");
+for (const c of caps) is(`${c} is justified in STORE-READINESS.md`, doc.includes(`\`${c}\``));
 is("starts with Windows only when asked", /StartupTask[^>]*Enabled="false"/.test(manifest));
 is("same task name in the app", readFileSync(join(root, "app/src-tauri/src/autostart.rs"), "utf8").includes(manifest.match(/TaskId="(\w+)"/)[1]));
 const listing = readFileSync(join(root, "packaging/store/listing/en-us.md"), "utf8");

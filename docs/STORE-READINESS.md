@@ -1,6 +1,6 @@
 # Microsoft Store readiness
 
-Checked on 2026-12-21 against Microsoft's own pages: [Store Policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
+Checked on 2026-12-22 against Microsoft's own pages: [Store Policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
 (effective 22 October 2026), [how packaged desktop apps run](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes),
 [flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization),
 [capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations),
@@ -38,7 +38,7 @@ if any text of the other flavour, or any unexpected program file, is inside.
 | 10.5.2 | Opt-in before anything personal goes to a third party, and a way back | Weather: off until a place is typed; switch in Settings |
 | 10.5.4 | Personal information stored with modern cryptography | Done: everything personal is sealed for the Windows account (DPAPI) in this flavour (`seal.rs`) |
 | 10.6 | Only capabilities that are needed | Four, below |
-| 10.8 | Non-games may use the Store's or a secure third-party purchase | No purchases now (MONETIZATION.md) |
+| 10.8 | Non-games may use the Store's or a secure third-party purchase | No purchases now |
 | 11.11 | IARC age rating questionnaire | Owner, at submission; nothing in the app raises it |
 
 ## What we change in Windows, and policy 10.2.8
@@ -54,6 +54,37 @@ if any text of the other flavour, or any unexpected program file, is inside.
 **If Microsoft objects to hiding the taskbar:** the Store flavour can leave the
 option out. The dock then sits above the taskbar, which already works and is the
 default for new installs. Decide only if it happens.
+
+## Feature by feature: will it pass?
+
+Our reading of policies 7.20, which is not Microsoft's answer. The policies do
+not mention hooks, input capture, startup entries or the taskbar by name; the
+sentence that decides is 10.2.8: *"use supported methods and must obtain user
+consent to change any user's Windows settings, preferences, settings UI, or
+modify the user's Windows experience in any way"*. Reviewers judge it case by case.
+
+| Feature | How it works | Verdict |
+|---|---|---|
+| **Dock replaces the taskbar** | Hides Explorer's own window, frees its space, hides it again when Explorer shows it | **Probably cannot ship in the Store flavour.** Consent is there, but no supported method exists to hide the taskbar. Plan: leave it out there; the dock sits above the taskbar |
+| **Grab the desktop to switch desktops** | A low-level mouse hook for the whole session, UI Automation to see whether the desktop is under the hand, sent mouse and key input | **High risk.** 10.2.8 names accessibility APIs used in unsupported ways, and scanners distrust such hooks. Plan: leave it out of the Store flavour |
+| **Live wallpaper** | Our window made a child of Explorer's desktop window | **At risk.** Others of this kind are in the Store, but the method is not documented. Off by default. Justify it; be ready to leave it out |
+| Desktop strip, switching desktops | Reads Explorer's list from the registry, sends Windows' own shortcut | Unsure. Read only and harmless, but the registry key is not documented |
+| Hot corners | Watch the pointer's place; no hook | Likely fine: off by default, a choice per corner |
+| Bringing a window to the front | A tap of Alt sent when Windows refuses | Unsure: a known trick, not a supported method |
+| Hotkeys (launcher, restore) | `RegisterHotKey` | Fine: documented |
+| Top bar | App bar | Fine: documented |
+| Reading other apps' notifications | `UserNotificationListener`, our consent, then Windows' | Likely fine with a justification. Shown in memory, never sent (10.5) |
+| Clipboard history, screen time | Documented events, off by default | Fine with the privacy policy; screen time will be asked about |
+| Lock screen still | `LockScreen.SetImageFileAsync`, the old one kept | Fine: supported, asked for each time |
+| Volume, brightness, Wi-Fi, Bluetooth, media | Documented interfaces, only when pressed | Fine |
+| Start with Windows | The package's startup task, off at first | Fine |
+| Weather | Only when switched on, sends only the place | Policy: fine. Licence of the source: settled before selling |
+| Voice control (not built) | Microphone, on this PC only | Possible: needs the `microphone` capability, a clear sign while listening, off by default |
+| Our own updater | Left out of the Store build (compile switch, checked by the build) | Fine |
+| The watchdog, a second program | Ours, in the package, started by the app, ends with it | Likely fine: explained in the certification notes |
+
+Until the first two rows are built as a compile switch, the Store flavour is **not
+ready to submit**. Tracked in PROGRESS.md.
 
 ## The process can disappear at any time
 

@@ -1,4 +1,4 @@
-// Free and Pro (docs/MONETIZATION.md): the only place that decides. Nothing is
+// Free and Pro: the only place that decides. Nothing is
 // sold yet, so everything is allowed. Safety, privacy and accessibility never
 // get a name here.
 export const PRO = ["notch.backgrounds", "notch.gradients", "notch.clipboard50", "dock.styles", "wallpaper.more", "wallpaper.perMonitor", "looks.profiles", "voice"] as const;

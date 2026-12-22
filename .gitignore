@@ -6,12 +6,39 @@
 *.key
 *.pfx
 *.p12
+*.p8
+*.jks
+*.keystore
+*.snk
+*.cer
+*.crt
+*.der
+*.spc
+*.pvk
+*.minisign
+*.secret
 secrets/
+private/
+# Business and personal papers
+MONETIZATION*
+PRICING*
+*pricing-plan*
+store-account*
+contracts/
+invoices/
+*.docx
+*.xlsx
+*.pdf
 # Reference material (video, extracted frames, personal screenshots)
 reference/
 /frames/
 *.mp4
 *.mov
+*.mkv
+*.webm
+*.avi
+pixle*/
+PixelPerch*/
 
 # --- Build output ---
 node_modules/
@@ -22,12 +49,25 @@ app/src-tauri/gen/schemas/
 *.tsbuildinfo
 build-out/
 release-out/
+*.msix
+*.msixbundle
+*.appx
 
 # --- Local test artefacts ---
 test-artifacts/
 screenshots-local/
 *.log
 *.dmp
+*.mdmp
+*.jsonl
+*.db
+*.db-*
+*.sqlite*
+test-data/
+session-logs/
+backups/
+*.bak
+*.reg
 
 # --- Editors / OS ---
 .vscode/*

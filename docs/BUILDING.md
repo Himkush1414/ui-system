@@ -27,4 +27,4 @@ Design notes: [DESIGN_SPEC.md](DESIGN_SPEC.md) · decisions:
 The package lands in `target\store-package\`, unsigned (the Store signs it). It is
 never installed by any script here. Windows' own packaging library checks the
 manifest, so no Windows SDK is needed. What to fill in and what is owed:
-[STORE_READINESS.md](STORE_READINESS.md).
+[STORE-READINESS.md](STORE-READINESS.md).
