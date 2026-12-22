@@ -5,6 +5,9 @@
 # the pages themselves (pages.mjs).
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"
+# One round at a time: a second one waits for the first (both at once make the
+# PC so slow that pages are looked at before they are there).
+exec 9>"$(git rev-parse --git-dir)/check.lock"; flock 9
 out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
 # Exactly these files passed before (every file's content, new ones too): done.
 cp "$(git rev-parse --git-dir)/index" "$out/index"

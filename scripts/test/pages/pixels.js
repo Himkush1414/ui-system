@@ -7,6 +7,17 @@ const q = new URLSearchParams(location.search);
 const win = doc.defaultView;
 const dpr = win.devicePixelRatio;
 const wait = (n) => new Promise((r) => setTimeout(r, n));
+/** Until nothing has been added to the page for a while (a busy PC is slow). */
+const settled = async (ms) => {
+  await wait(ms);
+  let [was, same] = [-1, 0];
+  for (let i = 0; i < 40 && same < 3; i++) {
+    const now = doc.body.querySelectorAll("*").length + doc.body.textContent.length;
+    same = now === was ? same + 1 : 0;
+    was = now;
+    await wait(40);
+  }
+};
 const problems = new Set();
 let seen = 0;
 const shown = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest("[inert]");
@@ -82,9 +93,9 @@ const nameOf = (b) => (b.getAttribute("aria-label") || b.textContent).trim();
 if (q.get("view") === "settings") {
   for (const b of doc.querySelectorAll("nav button")) {
     b.click();
-    await wait(220);
+    await settled(220);
     for (const f of doc.querySelectorAll('[data-fold] > button[aria-expanded="false"]')) f.click();
-    await wait(120);
+    await settled(120);
     look(nameOf(b));
   }
 } else if (!doc.querySelector('button[role="tab"][aria-label]')) {
@@ -96,7 +107,7 @@ if (q.get("view") === "settings") {
       const field = doc.querySelector("input");
       Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value").set.call(field, t);
       field.dispatchEvent(new win.Event("input", { bubbles: true }));
-      await wait(350);
+      await settled(350);
     }
     look(t ? `"${t}"` : (q.get("popup") ?? q.get("view")));
   }
@@ -104,12 +115,12 @@ if (q.get("view") === "settings") {
   const tab = (t) => doc.querySelector(`button[role="tab"][aria-label="${t}"]`);
   for (const t of [...doc.querySelectorAll('button[role="tab"][aria-label]')].map(nameOf)) {
     tab(t)?.click();
-    await wait(330);
+    await settled(330);
     look(t);
     const inner = [...(doc.querySelector('[role="tabpanel"]')?.querySelectorAll('[role="tablist"][aria-orientation="vertical"] [role="tab"]') ?? [])];
     for (const b of inner) {
       b.click();
-      await wait(140);
+      await settled(140);
       look(`${t}, ${nameOf(b)}`);
     }
   }
