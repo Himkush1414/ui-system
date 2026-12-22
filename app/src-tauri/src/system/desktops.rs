@@ -331,11 +331,10 @@ fn front_windows() -> HashMap<String, HWND> {
             if !is_app_window(h, me) {
                 continue;
             }
-            if let Ok(g) = m.GetWindowDesktopId(h) {
-                if g != GUID::zeroed() {
+            if let Ok(g) = m.GetWindowDesktopId(h)
+                && g != GUID::zeroed() {
                     out.entry(format!("{{{g:?}}}").to_uppercase()).or_insert(h);
                 }
-            }
         }
     }
     out

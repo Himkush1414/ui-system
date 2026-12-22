@@ -443,8 +443,8 @@ pub fn show(want: Vec<(String, Stage)>, done: impl FnOnce(Option<String>) + Send
                     continue;
                 }
                 // Only the colours or the speed: the picture carries on.
-                if let (Source::Scene { .. }, Source::Scene { look, speed }) = (&s.stage.source, &stage.source) {
-                    if (s.stage.place, s.stage.area, s.stage.detail) == (stage.place, stage.area, stage.detail) {
+                if let (Source::Scene { .. }, Source::Scene { look, speed }) = (&s.stage.source, &stage.source)
+                    && (s.stage.place, s.stage.area, s.stage.detail) == (stage.place, stage.area, stage.detail) {
                         with_board(|b| {
                             if let Some(c) = b.canvases.get_mut(&key) {
                                 (c.look, c.speed) = (*look, *speed);
@@ -455,7 +455,6 @@ pub fn show(want: Vec<(String, Stage)>, done: impl FnOnce(Option<String>) + Send
                         s.stage = stage;
                         continue;
                     }
-                }
             }
             // The new one opens before the old one goes: never a bare moment.
             match open(st, &key, stage) {

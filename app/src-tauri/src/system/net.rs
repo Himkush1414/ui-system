@@ -136,8 +136,8 @@ pub fn net_state() -> NetState {
         s.bluetooth_on = r.State().ok().map(|st| st == RadioState::On);
     }
     // Wi-Fi connection.
-    if let Some(Wlan(h)) = WLAN.lock().unwrap().as_ref() {
-        if let Some(g) = interface(*h) {
+    if let Some(Wlan(h)) = WLAN.lock().unwrap().as_ref()
+        && let Some(g) = interface(*h) {
             s.wifi_present = true;
             unsafe {
                 let mut size = 0u32;
@@ -153,7 +153,6 @@ pub fn net_state() -> NetState {
                 }
             }
         }
-    }
     // Internet.
     let mut hint = NL_NETWORK_CONNECTIVITY_HINT::default();
     s.connectivity = if unsafe { GetNetworkConnectivityHint(&mut hint) }.is_ok() {

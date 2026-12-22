@@ -243,7 +243,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
                 }
                 LRESULT(0)
             }
-            m if m >= WM_HUB_APPBAR_CB && m < WM_HUB_APPBAR_CB + 64 => {
+            m if (WM_HUB_APPBAR_CB..WM_HUB_APPBAR_CB + 64).contains(&m) => {
                 crate::appbar::callback((m - WM_HUB_APPBAR_CB) as usize, w, l);
                 if KEEP_HIDDEN.load(Ordering::SeqCst) {
                     SetTimer(Some(h), TIMER_WORKAREA, 150, None);

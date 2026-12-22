@@ -115,7 +115,7 @@ fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>) -> Result<Op
         let opts = d.GetOptions().map_err(|e| e.to_string())?;
         let extra = if save { FOS_OVERWRITEPROMPT } else { FOS_FILEMUSTEXIST };
         let _ = d.SetOptions(opts | FOS_FORCEFILESYSTEM | extra);
-        let owner = (owner != 0).then(|| HWND(owner as *mut _));
+        let owner = (owner != 0).then_some(HWND(owner as *mut _));
         if let Err(e) = d.Show(owner) {
             return if e.code().0 == CANCELLED { Ok(None) } else { Err(e.message().to_string()) };
         }

@@ -73,8 +73,7 @@ unsafe fn encode(hbm: HBITMAP, out: &PathBuf) -> Result<(), String> {
             return Err("GetObject failed".into());
         }
         let (w, h) = (bm.bmWidth, bm.bmHeight.abs());
-        let mut bi = BITMAPINFO::default();
-        bi.bmiHeader = BITMAPINFOHEADER {
+        let header = BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: w,
             biHeight: -h, // top-down
@@ -83,6 +82,7 @@ unsafe fn encode(hbm: HBITMAP, out: &PathBuf) -> Result<(), String> {
             biCompression: BI_RGB.0,
             ..Default::default()
         };
+        let mut bi = BITMAPINFO { bmiHeader: header, ..Default::default() };
         let mut px = vec![0u8; (w * h * 4) as usize];
         let dc = GetDC(None);
         let lines = GetDIBits(dc, hbm, 0, h as u32, Some(px.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);

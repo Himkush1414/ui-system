@@ -266,12 +266,12 @@ impl Glass {
     fn place(&self, x: f32, y: f32, w: f32, h: f32, r: f32) -> windows::core::Result<()> {
         let (w, h) = (w.max(0.0), h.max(0.0));
         let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
-        self.glass.SetOffset(Vector3 { x: x, y: y, z: 0.0 })?;
+        self.glass.SetOffset(Vector3 { x, y, z: 0.0 })?;
         self.glass.SetSize(Vector2 { x: w, y: h })?;
         self.clip_geom.SetSize(Vector2 { x: w, y: h })?;
         self.clip_geom.SetCornerRadius(Vector2 { x: r, y: r })?;
         // The hairline sits half a pixel inside the edge so it is not clipped.
-        self.stroke.SetOffset(Vector3 { x: x, y: y, z: 0.0 })?;
+        self.stroke.SetOffset(Vector3 { x, y, z: 0.0 })?;
         self.stroke.SetSize(Vector2 { x: w, y: h })?;
         self.stroke_geom.SetOffset(Vector2 { x: 0.5, y: 0.5 })?;
         self.stroke_geom.SetSize(Vector2 { x: (w - 1.0).max(0.0), y: (h - 1.0).max(0.0) })?;
@@ -502,13 +502,12 @@ pub fn refresh_contrast() {
                 g.paint(l, hc);
                 n += 1;
             }
-            if hc.is_some() {
-                if let Some(hz) = &win.haze {
+            if hc.is_some()
+                && let Some(hz) = &win.haze {
                     for (v, _, _) in &hz.layers {
                         let _ = v.SetOpacity(0.0);
                     }
                 }
-            }
         }
         uis_restore::log::line("app", &format!("glass: high contrast {}, {n} panel(s) repainted", if hc.is_some() { "on" } else { "off" }));
     });
@@ -714,11 +713,10 @@ fn tracker_loop() {
                 let (x, v) = spring(tr.from, tr.vel, tr.t.target, tr.since.elapsed().as_secs_f64(), tr.t.omega.max(1.0));
                 let done = spring_done(x, v, tr.t.target);
                 tr.amount = if done { tr.t.target } else { x.clamp(0.0, 1.0) };
-                if tr.t.target > 0.0 {
-                    if let Some(p) = cursor_main(tr) {
+                if tr.t.target > 0.0
+                    && let Some(p) = cursor_main(tr) {
                         tr.pointer = p;
                     }
-                }
                 let a = (tr.t.m - 1.0) * tr.amount;
                 let (s, e) = glass_ends(&tr.t, tr.pointer, a);
                 let t = &tr.t;

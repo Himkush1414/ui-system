@@ -251,15 +251,14 @@ fn fire(label: &str, corner: &str, action: &str) {
         "screensaver" => {
             let lock = MONS.lock().unwrap().as_ref().and_then(|m| m.get(label)).map(|m| m.corners.lock_saver).unwrap_or(true);
             if let Some(app) = crate::hub::app() {
-                crate::saver::open(&app, lock);
+                crate::saver::open(app, lock);
             }
         }
         "overview" => {
-            if let Some(app) = crate::hub::app() {
-                if let Err(e) = crate::overview::open(&app, label) {
+            if let Some(app) = crate::hub::app()
+                && let Err(e) = crate::overview::open(app, label) {
                     uis_restore::log::line("app", &format!("hot corner: overview failed: {e}"));
                 }
-            }
         }
         // Ours: the top bar of that monitor opens it.
         _ => {

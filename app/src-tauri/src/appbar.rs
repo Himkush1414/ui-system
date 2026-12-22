@@ -168,7 +168,7 @@ unsafe fn create_bar_window() -> Option<HWND> {
 }
 
 unsafe extern "system" fn bar_wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    if m >= hub::WM_HUB_APPBAR_CB && m < hub::WM_HUB_APPBAR_CB + 64 {
+    if (hub::WM_HUB_APPBAR_CB..hub::WM_HUB_APPBAR_CB + 64).contains(&m) {
         callback((m - hub::WM_HUB_APPBAR_CB) as usize, w, l);
         return LRESULT(0);
     }

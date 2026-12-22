@@ -14,11 +14,10 @@ pub fn display_name(aumid: Option<&str>, exe: Option<&str>) -> String {
             return "File Explorer".into();
         }
     }
-    if let Some(a) = aumid {
-        if let Some(n) = shell_name(&format!("shell:AppsFolder\\{a}")) {
+    if let Some(a) = aumid
+        && let Some(n) = shell_name(&format!("shell:AppsFolder\\{a}")) {
             return n;
         }
-    }
     if let Some(exe) = exe {
         if let Some(d) = file_description(exe) {
             return d;

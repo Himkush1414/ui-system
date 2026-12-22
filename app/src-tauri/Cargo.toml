@@ -117,3 +117,6 @@ features = [
   "Media",
   "Win32_System_WinRT_Composition",
 ]
+
+[lints]
+workspace = true

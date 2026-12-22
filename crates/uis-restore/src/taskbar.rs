@@ -28,11 +28,10 @@ use windows::core::w;
 pub fn windows() -> Vec<HWND> {
     let mut v = Vec::new();
     unsafe {
-        if let Ok(h) = FindWindowW(w!("Shell_TrayWnd"), None) {
-            if !h.is_invalid() {
+        if let Ok(h) = FindWindowW(w!("Shell_TrayWnd"), None)
+            && !h.is_invalid() {
                 v.push(h);
             }
-        }
         let mut after: Option<HWND> = None;
         while let Ok(h) = FindWindowExW(None, after, w!("Shell_SecondaryTrayWnd"), None) {
             if h.is_invalid() {

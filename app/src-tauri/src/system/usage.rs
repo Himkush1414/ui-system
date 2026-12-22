@@ -273,7 +273,7 @@ fn detail() -> Detail {
             let all = by_app(&list, &b.cpu, s * 1e7 * cores);
             // The busiest ones and the largest ones: the page sorts them.
             let mut large = all.clone();
-            large.sort_by(|a, b| b.memory.cmp(&a.memory));
+            large.sort_by_key(|a| std::cmp::Reverse(a.memory));
             d.apps = all.into_iter().take(8).collect();
             for a in large.into_iter().take(8) {
                 if !d.apps.iter().any(|x| x.exe == a.exe) {

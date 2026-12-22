@@ -181,11 +181,10 @@ static APPS: Mutex<Option<(std::time::Instant, Vec<AppItem>)>> = Mutex::new(None
 
 /// Every app in the shell's Apps folder (what Start lists), cached a minute.
 fn apps() -> Result<Vec<AppItem>, String> {
-    if let Some((at, list)) = APPS.lock().unwrap().as_ref() {
-        if at.elapsed().as_secs() < 60 {
+    if let Some((at, list)) = APPS.lock().unwrap().as_ref()
+        && at.elapsed().as_secs() < 60 {
             return Ok(list.clone());
         }
-    }
     use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, SHGetKnownFolderItem, KF_FLAG_DEFAULT, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING};
     let mut out = Vec::new();
