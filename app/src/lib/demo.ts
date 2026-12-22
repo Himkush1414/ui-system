@@ -189,7 +189,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "media_state":
         return q.get("song") === "0"
           ? { title: null, artist: null, playing: false, app: null, art: null, position: 0, duration: 0, at: 0, canNext: false, canPrevious: false, canSeek: false, rate: 1 }
-          : { title: "Morning Light", artist: "Demo Artist", playing: true, app: "demo:music", art: DEMO_ART, position: 82_000, duration: 214_000, at: Date.now(), canNext: true, canPrevious: true, canSeek: true, rate: 1, shuffle: false, canShuffle: true, repeat: "list", canRepeat: true };
+          : { title: "Morning Light", artist: "Demo Artist", playing: true, app: "demo:music", art: DEMO_ART, position: 82_000, duration: 214_000, at: Date.now(), canNext: true, canPrevious: true, canSeek: true, rate: 1, shuffle: false, canShuffle: true, repeat: "list", canRepeat: true, players: [{ id: 1, app: "demo:music", playing: true }, { id: 2, app: "demo:browser", playing: false }], player: 1 };
       case "timers_state":
         return [
           { id: 1, label: "Tea", total: 300_000, ends: Date.now() + 192_000, left: 0 },

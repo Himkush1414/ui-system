@@ -567,6 +567,7 @@ pub fn run() {
             system::media::media_state,
             system::media::media_key,
             system::media::media_do,
+            system::media::media_choose,
             system::privacy::privacy_state,
             system::desktops::desktops_state,
             system::desktops::desktops_of,

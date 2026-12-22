@@ -55,6 +55,9 @@ export type MediaState = {
   rate: number;
   shuffle: boolean | null;
   canShuffle: boolean;
+  /** Every player, and which one this is (only while the notch is on). */
+  players?: { id: number; app: string | null; playing: boolean }[];
+  player?: number;
   repeat: "none" | "track" | "list" | null;
   canRepeat: boolean;
 };
@@ -177,6 +180,8 @@ export const ipc = {
   /** A text field in the notch takes the keyboard, or gives it back. */
   notchKeyboard: (on: boolean) => invoke("notch_keyboard", { on }).catch(() => {}),
   notchHit: (shapes: NotchShape[]) => invoke("notch_hit", { shapes }),
+  /** With several players: show this one, and let the buttons mean it. */
+  mediaChoose: (id: number) => invoke("media_choose", { id }).catch(() => {}),
   mediaDo: (action: "play-pause" | "next" | "previous" | "seek" | "shuffle" | "repeat", ms?: number) => invoke("media_do", { action, ms: ms ?? null }).catch(() => {}),
   /** Clipboard history (clip.rs): off until switched on; answers only the notch. */
   clipSet: (options: { on: boolean; keep: number; remember: boolean; clearOnLock: boolean; maxMb: number }) => invoke("clip_set", { options }),

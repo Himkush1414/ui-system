@@ -46,17 +46,23 @@ export function ArtGlow({ art }: { art: string | null | undefined }) {
   );
 }
 
-export function MusicPage({ media, eyes }: { media: MediaState | null; eyes: EyesKind }) {
+export function MusicPage({ media, eyes, art }: { media: MediaState | null; eyes: EyesKind; art: boolean }) {
   const { reduce } = useHost();
-  if (!media) return <Quiet eyes={eyes} />;
+  const swipe = usePlayers(media);
+  // On its own dark, blurred picture, whatever the notch's colours are.
+  const accent = useArtAccent(media?.art, TILE_GROUND, art);
+  if (!media?.title) return <Quiet eyes={eyes} />;
+  const many = (media.players?.length ?? 0) > 1;
   return (
-    <div className="flex h-full flex-col justify-between gap-[6px]">
+    <div className="flex h-full flex-col gap-[5px]">
+    <div ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden rounded-[22px] px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
+      <ArtGlow art={media.art} />
       <div className="flex min-h-0 flex-1 items-center gap-[18px]">
         <Art media={media} />
         <div className="flex min-w-0 flex-1 flex-col gap-[9px]">
           <div>
             <div className="truncate text-[16.5px] font-semibold leading-[1.25] tracking-[-.01em]">{media.title}</div>
-            <div className="mt-[2px] truncate text-[13px] font-medium text-[var(--n-accent)]">{media.artist || " "}</div>
+            <div className="mt-[2px] truncate text-[13px] font-medium opacity-85">{media.artist || " "}</div>
           </div>
           <div className="flex items-center gap-[4px]">
             {media.canShuffle && <RoundButton icon="shuffle" label={media.shuffle ? "Shuffle is on" : "Shuffle"} size={32} iconSize={17} on={!!media.shuffle} onClick={() => void ipc.mediaDo("shuffle")} />}
@@ -70,7 +76,91 @@ export function MusicPage({ media, eyes }: { media: MediaState | null; eyes: Eye
       </div>
       <Progress media={media} reduce={reduce} />
     </div>
+      {many && (
+        <div role="radiogroup" aria-label="Players" className="flex h-[12px] shrink-0 items-center justify-center gap-[2px]">
+          {media.players!.map((p, i) => (
+            <button key={p.id} type="button" role="radio" aria-checked={p.id === media.player} aria-label={`Player ${i + 1}${p.playing ? ", playing" : ""}`} title={`Player ${i + 1}`} onClick={() => swipe.go(p.id)} className={`flex size-[16px] items-center justify-center rounded-full ${ring}`}>
+              <span className={`block h-[6px] rounded-full bg-current transition-[width,opacity] duration-200 ${p.id === media.player ? "w-[14px]" : "w-[6px] opacity-40"}`} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
+}
+
+const TILE_GROUND: Rgb = [40, 34, 44];
+
+/** Drag the tile aside, or two fingers sideways on it, for the next player.
+ *  Its buttons, the volume and the song's line keep their own presses. */
+function usePlayers(media: MediaState | null) {
+  const { reduce } = useHost();
+  const tile = useRef<HTMLDivElement>(null);
+  const from = useRef<{ x: number; at: number } | null>(null);
+  const side = useRef({ sum: 0, free: 0 });
+  const all = media?.players ?? [];
+  const now = all.findIndex((p) => p.id === media?.player);
+  const move = (dx: number, ms: number) => {
+    const el = tile.current;
+    if (!el) return;
+    el.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.9,.3,1), opacity ${ms}ms ease` : "none";
+    el.style.transform = dx ? `translateX(${dx}px)` : "";
+    el.style.opacity = dx ? String(Math.max(0.35, 1 - Math.abs(dx) / 420)) : "";
+  };
+  // The new player's song comes in from the side it was pulled from.
+  const coming = useRef(0);
+  useEffect(() => {
+    const way = coming.current;
+    coming.current = 0;
+    if (!way || reduce) return move(0, 0);
+    move(0, 0);
+    tile.current?.animate([{ transform: `translateX(${way * 90}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
+  }, [media?.player, reduce]);
+  const go = (id: number) => {
+    const to = all.findIndex((p) => p.id === id);
+    if (to < 0 || to === now) return;
+    coming.current = Math.sign(to - now);
+    void ipc.mediaChoose(id);
+  };
+  const step = (way: number) => {
+    const to = all[now + way];
+    if (to) go(to.id);
+    return !!to;
+  };
+  const end = (e: React.PointerEvent) => {
+    const f = from.current;
+    from.current = null;
+    if (!f) return;
+    const dx = e.clientX - f.x;
+    const fast = Math.abs(dx) / Math.max(1, e.timeStamp - f.at) > 0.5;
+    const turned = e.type === "pointerup" && (Math.abs(dx) > 90 || (fast && Math.abs(dx) > 24)) && step(dx < 0 ? 1 : -1);
+    if (!turned) move(0, 220);
+  };
+  const props = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (all.length < 2 || e.button !== 0 || (e.target as HTMLElement).closest("button, [role=slider]")) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      from.current = { x: e.clientX, at: e.timeStamp };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!from.current) return;
+      const dx = e.clientX - from.current.x;
+      // Nobody on that side: it gives only a little.
+      move(all[now + (dx < 0 ? 1 : -1)] ? dx : dx * 0.18, 0);
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onWheel: (e: React.WheelEvent) => {
+      const s = side.current;
+      if (all.length < 2 || e.timeStamp < s.free || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      s.sum += e.deltaX;
+      if (Math.abs(s.sum) < 70) return;
+      step(Math.sign(s.sum));
+      s.sum = 0;
+      s.free = e.timeStamp + 400;
+    },
+  };
+  return { tile, props, go };
 }
 
 function Volume() {

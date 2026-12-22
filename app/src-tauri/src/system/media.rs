@@ -5,6 +5,7 @@
 //! send the standard media keys. While the notch is on, `watch` listens to
 //! Windows' own events instead (no polling) and sends `media-changed`, with the
 //! picture and the position, and `media_do` talks to the very session shown.
+//! With several players the person may pick one (`media_choose`).
 //! Nothing is stored or logged.
 
 use serde::Serialize;
@@ -43,6 +44,35 @@ pub struct MediaState {
     /// "none", "track" or "list".
     pub repeat: Option<&'static str>,
     pub can_repeat: bool,
+    /// Every player there is (only while the notch watches), and which of them
+    /// this is.
+    pub players: Vec<Player>,
+    pub player: u32,
+}
+
+#[derive(Serialize, Default, Clone, Debug, PartialEq)]
+pub struct Player {
+    pub id: u32,
+    pub app: Option<String>,
+    pub playing: bool,
+}
+
+/// Which player is shown: the picked one as long as it is there, else the one
+/// Windows calls current if it plays, else any that plays, else the current.
+/// A pick ends when something else starts while the picked one is silent.
+fn choose(players: &[Player], current: Option<u32>, picked: &mut Option<u32>, was: &[Player]) -> Option<u32> {
+    let plays = |id: u32| players.iter().any(|p| p.id == id && p.playing);
+    if let Some(id) = *picked {
+        let started = players.iter().any(|p| p.id != id && p.playing && !was.iter().any(|w| w.id == p.id && w.playing));
+        if players.iter().any(|p| p.id == id) && (plays(id) || !started) {
+            return Some(id);
+        }
+        *picked = None;
+    }
+    match current {
+        Some(c) if plays(c) => Some(c),
+        _ => players.iter().find(|p| p.playing).map(|p| p.id).or(current).or(players.first().map(|p| p.id)),
+    }
 }
 
 /// Bigger pictures than this are left out.
@@ -149,7 +179,16 @@ pub async fn media_key(key: String) -> Result<MediaState, String> {
         "previous" => VK_MEDIA_PREV_TRACK,
         _ => return Err("unknown media key".into()),
     };
-    super::actions::chord(&[vk]);
+    // The session that is shown, not whichever Windows would send the key to.
+    let done = tauri::async_runtime::spawn_blocking(move || {
+        let shown = lock().shown.clone();
+        let s = shown.or_else(|| pick(&Manager::RequestAsync().ok()?.join().ok()?))?;
+        act(&s, &key, None).ok()
+    })
+    .await;
+    if !matches!(done, Ok(Some(()))) {
+        super::actions::chord(&[vk]);
+    }
     // Give the player a moment to change state, then report it.
     tokio_sleep(250).await;
     Ok(media_state().await)
@@ -172,6 +211,8 @@ struct Watch {
     tx: Option<std::sync::mpsc::Sender<Msg>>,
     shown: Option<Session>,
     last: Option<MediaState>,
+    /// The player someone picked.
+    picked: Option<u32>,
 }
 
 fn state() -> &'static Mutex<Watch> {
@@ -203,6 +244,7 @@ pub fn watch(on: bool) {
                 let mut w = lock();
                 w.shown = None;
                 w.last = None;
+                w.picked = None;
             });
             if let Err(e) = started {
                 uis_restore::log::line("app", &format!("media: {e}"));
@@ -239,7 +281,9 @@ fn follow(tx: std::sync::mpsc::Sender<Msg>, rx: std::sync::mpsc::Receiver<Msg>) 
         Ok(())
     }))?;
     // Every session is listened to: another one may start playing.
-    let mut heard: Vec<(Session, [i64; 3])> = Vec::new();
+    let mut heard: Vec<(Session, [i64; 3], u32)> = Vec::new();
+    let mut ids = 0u32;
+    let mut was: Vec<Player> = Vec::new();
     let mut late_art = 0u8;
     let mut next = Ok(Msg::Look);
     loop {
@@ -248,7 +292,7 @@ fn follow(tx: std::sync::mpsc::Sender<Msg>, rx: std::sync::mpsc::Receiver<Msg>) 
             Ok(Msg::Look) | Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
         let all: Vec<Session> = mgr.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
-        heard.retain(|(s, t)| {
+        heard.retain(|(s, t, _)| {
             let keep = all.contains(s);
             if !keep {
                 quiet(s, t);
@@ -256,7 +300,7 @@ fn follow(tx: std::sync::mpsc::Sender<Msg>, rx: std::sync::mpsc::Receiver<Msg>) 
             keep
         });
         for s in all {
-            if !heard.iter().any(|(h, _)| *h == s) {
+            if !heard.iter().any(|(h, ..)| *h == s) {
                 let (a, b, c) = (poke(&tx), poke(&tx), poke(&tx));
                 let t = [
                     s.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
@@ -273,11 +317,19 @@ fn follow(tx: std::sync::mpsc::Sender<Msg>, rx: std::sync::mpsc::Receiver<Msg>) 
                     })),
                 ]
                 .map(|r| r.unwrap_or(0));
-                heard.push((s, t));
+                ids += 1;
+                heard.push((s, t, ids));
             }
         }
-        let shown = pick(&mgr);
-        let now = shown.as_ref().and_then(|s| describe(s, true).ok()).filter(|m| m.title.is_some()).unwrap_or_default();
+        // A session without a title is a page that once made a sound: no player.
+        let titled = |s: &Session| s.TryGetMediaPropertiesAsync().and_then(|p| p.join()).and_then(|p| p.Title()).is_ok_and(|t| !t.is_empty());
+        let players: Vec<Player> = heard.iter().filter(|(s, ..)| titled(s)).map(|(s, _, id)| Player { id: *id, app: s.SourceAppUserModelId().ok().map(|a| a.to_string_lossy()).filter(|a| !a.is_empty()), playing: is_playing(s) }).collect();
+        let current = mgr.GetCurrentSession().ok().and_then(|c| heard.iter().find(|(s, ..)| *s == c)).map(|h| h.2);
+        let id = choose(&players, current, &mut lock().picked, &was);
+        was = players.clone();
+        let shown = heard.iter().find(|(.., i)| Some(*i) == id).map(|(s, ..)| s.clone());
+        let mut now = shown.as_ref().and_then(|s| describe(s, true).ok()).filter(|m| m.title.is_some()).unwrap_or_default();
+        (now.players, now.player) = (players, id.unwrap_or(0));
         // Browsers send the picture a little after the title: look again.
         let song = lock().last.as_ref().and_then(|l| l.title.clone());
         if song != now.title {
@@ -311,7 +363,7 @@ fn follow(tx: std::sync::mpsc::Sender<Msg>, rx: std::sync::mpsc::Receiver<Msg>) 
             }
         }
     }
-    for (s, t) in &heard {
+    for (s, t, _) in &heard {
         quiet(s, t);
     }
     let _ = mgr.RemoveSessionsChanged(sessions);
@@ -330,7 +382,21 @@ fn quiet(s: &Session, t: &[i64; 3]) {
 #[tauri::command]
 pub async fn media_do(action: String, ms: Option<i64>) -> Result<(), String> {
     let Some(s) = lock().shown.clone() else { return Err("nothing is playing".into()) };
-    match action.as_str() {
+    act(&s, &action, ms)
+}
+
+/// Show this player from now on (two dots under the song, or a swipe).
+#[tauri::command]
+pub fn media_choose(id: u32) {
+    let mut w = lock();
+    w.picked = Some(id);
+    if let Some(tx) = &w.tx {
+        let _ = tx.send(Msg::Look);
+    }
+}
+
+fn act(s: &Session, action: &str, ms: Option<i64>) -> Result<(), String> {
+    match action {
         "play-pause" => s.TryTogglePlayPauseAsync().map(drop),
         "next" => s.TrySkipNextAsync().map(drop),
         "previous" => s.TrySkipPreviousAsync().map(drop),
@@ -354,4 +420,42 @@ pub async fn media_do(action: String, ms: Option<i64>) -> Result<(), String> {
         _ => return Err("unknown media action".into()),
     }
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(id: u32, playing: bool) -> Player {
+        Player { id, app: None, playing }
+    }
+
+    #[test]
+    fn the_player_that_plays_is_shown_and_a_pick_is_kept() {
+        let mut picked = None;
+        assert_eq!(choose(&[], None, &mut picked, &[]), None);
+        assert_eq!(choose(&[p(1, false), p(2, true)], Some(1), &mut picked, &[]), Some(2));
+        assert_eq!(choose(&[p(1, false), p(2, false)], Some(2), &mut picked, &[]), Some(2));
+        let both = [p(1, true), p(2, true)];
+        assert_eq!(choose(&both, Some(1), &mut picked, &both), Some(1));
+        // Picked: stays, also when it is paused, while the other one goes on.
+        picked = Some(2);
+        assert_eq!(choose(&both, Some(1), &mut picked, &both), Some(2));
+        assert_eq!(choose(&[p(1, true), p(2, false)], Some(1), &mut picked, &both), Some(2));
+        // The other one stops and starts again while the picked one is silent.
+        let silent = [p(1, false), p(2, false)];
+        assert_eq!(choose(&silent, Some(1), &mut picked, &both), Some(2));
+        assert_eq!(choose(&[p(1, true), p(2, false)], Some(1), &mut picked, &silent), Some(1));
+        assert_eq!(picked, None);
+    }
+
+    #[test]
+    fn a_picked_player_that_closes_gives_way() {
+        let mut picked = Some(2);
+        assert_eq!(choose(&[p(1, false)], Some(1), &mut picked, &[p(1, false), p(2, true)]), Some(1));
+        assert_eq!(picked, None);
+        // Picked by an id that never was: nothing breaks.
+        picked = Some(99);
+        assert_eq!(choose(&[p(1, true)], None, &mut picked, &[]), Some(1));
+    }
 }

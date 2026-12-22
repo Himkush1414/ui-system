@@ -151,7 +151,7 @@ export function Pages(p: PagesProps) {
       <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className="min-h-0 flex-1 pt-[8px]" style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe>
         {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} />}
-        {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} />}
+        {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} />}
         {tab === "search" && <SearchPage />}
         {tab === "calendar" && <CalendarPage />}
         {tab === "notes" && <NotesPage />}
