@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, type KeptName } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
+import { HOLD_MS, glide, intent, letGo, wheelBy } from "../../lib/strip";
 import { Icon, type IconName } from "../parts/Icon";
 
 export const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]";
@@ -252,4 +253,117 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
       <span className="absolute left-[2px] top-[2px] size-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.35)] transition-transform duration-150" style={{ transform: on ? "translateX(14px)" : undefined }} />
     </button>
   );
+}
+
+/** A sideways list that is pulled with the mouse, glides a little, and takes
+ *  the wheel (also with Shift, or sideways). Its items may still be dragged
+ *  out: held for a moment first, or pulled up or down out of the list. */
+export function useStrip() {
+  const { hold, reduce } = useHost();
+  const el = useRef<HTMLDivElement>(null);
+  const [lifted, setLifted] = useState<string | number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const press = useRef<{ x: number; y: number; at: number; left: number; what: null | (() => Parameters<typeof ipc.dragOut>[0]); mode: "wait" | "scroll"; track: { x: number; t: number }[] } | null>(null);
+  const pending = useRef<{ key: string | number; what: () => Parameters<typeof ipc.dragOut>[0] } | null>(null);
+  const moved = useRef(false);
+  const timer = useRef(0);
+  const frame = useRef(0);
+  const stop = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+  const settle = () => {
+    clearTimeout(timer.current);
+    press.current = null;
+    setLifted(null);
+  };
+  const end = (e: React.PointerEvent) => {
+    const p = press.current;
+    settle();
+    if (p?.mode !== "scroll" || reduce || e.type !== "pointerup") return;
+    let v = -letGo(p.track, e.timeStamp);
+    let last = performance.now();
+    const step = (t: number) => {
+      const g = glide(v, Math.min(50, Math.max(0, t - last)));
+      last = t;
+      v = g.v;
+      if (el.current) el.current.scrollLeft += g.dx;
+      frame.current = v ? requestAnimationFrame(step) : 0;
+    };
+    if (v) frame.current = requestAnimationFrame(step);
+  };
+  const list = {
+    ref: el,
+    "data-wheel": true,
+    onPointerDown: (e: React.PointerEvent) => {
+      stop();
+      moved.current = false;
+      const it = pending.current;
+      pending.current = null;
+      // A finger scrolls the list by itself; fields keep their own presses.
+      if (e.button !== 0 || e.pointerType === "touch" || (e.target as HTMLElement).closest("input, textarea, [role=slider]")) return;
+      press.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, left: el.current?.scrollLeft ?? 0, what: it?.what ?? null, mode: "wait", track: [] };
+      if (it) timer.current = window.setTimeout(() => press.current?.mode === "wait" && setLifted(it.key), HOLD_MS);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = press.current;
+      if (!p || !el.current) return;
+      if (!(e.buttons & 1)) return settle();
+      const [dx, dy] = [e.clientX - p.x, e.clientY - p.y];
+      if (p.mode === "wait") {
+        const w = intent({ dx, dy, held: e.timeStamp - p.at, scrolls: el.current.scrollWidth > el.current.clientWidth + 1, items: !!p.what });
+        if (w === "wait") return;
+        moved.current = true;
+        clearTimeout(timer.current);
+        if (w === "item") {
+          const what = p.what!;
+          press.current = null;
+          hold(true);
+          ipc
+            .dragOut(what())
+            .then(() => setError(null))
+            .catch((x) => setError(String(x)))
+            .finally(() => {
+              hold(false);
+              setLifted(null);
+            });
+          return;
+        }
+        p.mode = "scroll";
+        el.current.setPointerCapture(e.pointerId);
+      }
+      el.current.scrollLeft = p.left - dx;
+      p.track = [...p.track.slice(-20), { x: e.clientX, t: e.timeStamp }];
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onClickCapture: (e: React.MouseEvent) => {
+      // The end of a pull is no click.
+      if (!moved.current) return;
+      moved.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    onWheel: (e: React.WheelEvent) => {
+      stop();
+      // Sideways it scrolls by itself.
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.currentTarget.scrollLeft += wheelBy(e, e.currentTarget.clientWidth);
+    },
+  };
+  /** For one item: what it is when it is dragged out. */
+  const item = (key: string | number, what: () => Parameters<typeof ipc.dragOut>[0]) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button === 0) pending.current = { key, what };
+    },
+    style: { transform: lifted === key ? "scale(.95)" : undefined, opacity: lifted === key ? 0.8 : undefined, transition: "transform 140ms ease, opacity 140ms ease" },
+  });
+  return { list, item, error };
 }

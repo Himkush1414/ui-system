@@ -7,7 +7,7 @@ import { useAudio, useClock, useNet, volumeWaves, wifiBars } from "../../lib/she
 import { useDesktops } from "../parts/DesktopStrip";
 import { Icon, type IconName } from "../parts/Icon";
 import { BatteryPill, Wifi } from "../parts/StatusIcons";
-import { AppIcon, Chip, LineSlider, RoundButton, Solid, Tile, ring, soft, softer, useHost } from "./ui";
+import { AppIcon, Chip, LineSlider, RoundButton, Solid, Tile, ring, soft, softer, useHost, useStrip } from "./ui";
 import { Sign, type Message } from "./Closed";
 
 // ------------------------------------------------------------------ timers
@@ -153,11 +153,12 @@ export function ToolsPage({ focus, onFocus }: { focus: boolean; onFocus: (on: bo
 
 export function DesktopsPage() {
   const d = useDesktops();
+  const strip = useStrip();
   const [walls, setWalls] = useState<{ image: string | null; color: string | null }[]>([]);
   useEffect(() => void ipc.desktopsWalls(Math.ceil(180 * devicePixelRatio)).then(setWalls).catch(() => {}), [d]);
   if (!d) return null;
   return (
-    <div data-wheel className="uis-scroll-x flex h-full items-center gap-[14px] overflow-x-auto px-[2px]" onWheel={(e) => !e.deltaX && (e.currentTarget.scrollLeft += e.deltaY)}>
+    <div {...strip.list} className="uis-scroll-x flex h-full items-center gap-[14px] overflow-x-auto px-[2px]">
       {d.desktops.map((x, i) => (
         <button key={x.id || i} type="button" aria-label={`Go to ${x.name}`} aria-current={d.current === i} onClick={() => void ipc.desktopSwitch(i)} className={`group w-[164px] shrink-0 rounded-[14px] text-center ${ring} ${i === 0 ? "ml-auto" : ""} ${i === d.desktops.length - 1 ? "mr-auto" : ""}`}>
           <span

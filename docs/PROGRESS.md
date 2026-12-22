@@ -44,6 +44,10 @@ owner at the PC.
   kept until that player closes, or another starts while it is silent. All
   buttons, also the Control Centre's, act on the session shown. Owed: live with
   two real players (needs the owner's browsers, which tests never touch).
+* 6 DONE: every sideways list (clipboard, desktops, the row of pages) is pulled
+  with the mouse, glides a little, takes the wheel and Shift + wheel. An item is
+  dragged out after a short hold, or by pulling it up or down (`lib/strip.ts`,
+  `strip.test.mjs`; tried with made pointer events in the real page).
 
 ## Session 2026-12-21 (work order of 12 items)
 

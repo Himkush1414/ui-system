@@ -13,7 +13,7 @@ import { ScreenTimePage, SearchPage, SystemPage, WeatherPage } from "./Info";
 import { MusicPage } from "./Music";
 import { SetupPage, type SetupTarget } from "./Setup";
 import { ClipboardPage, LaunchPage, ShelfPage, useShelfDrop } from "./Things";
-import { Chip, Empty, ring, useHost } from "./ui";
+import { Chip, Empty, ring, useHost, useStrip } from "./ui";
 
 /** A page of the notch, its Home, or its own settings behind the gear. */
 export type NotchTab = NotchTile | "home" | "setup";
@@ -93,7 +93,8 @@ export function Pages(p: PagesProps) {
   // The page the gear goes back to.
   const before = useRef<NotchTab | null>(null);
   if (tab !== "setup") before.current = tab;
-  const strip = useRef<HTMLDivElement>(null);
+  const pull = useStrip();
+  const strip = pull.list.ref;
   useEffect(() => {
     // Braces: scrollIntoView may answer with a promise, which is no clean-up.
     strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -107,7 +108,7 @@ export function Pages(p: PagesProps) {
           {tab === "home" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
         </button>
         <div
-          ref={strip}
+          {...pull.list}
           role="tablist"
           aria-label="Notch pages"
           className="uis-scroll-x flex h-full min-w-0 flex-1 items-center justify-between overflow-x-auto"

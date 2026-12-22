@@ -6,7 +6,7 @@ import { age } from "../../lib/notch";
 import { setOverride, useLive } from "../../lib/settings";
 import { useClock } from "../../lib/shellHooks";
 import { Icon, type IconName } from "../parts/Icon";
-import { AppIcon, Chip, Empty, Field, RoundButton, Solid, ring, soft, softer, useDragOut, useHost, useKept } from "./ui";
+import { AppIcon, Chip, Empty, Field, RoundButton, Solid, ring, soft, softer, useDragOut, useHost, useKept, useStrip } from "./ui";
 
 export function useClip(): ClipView | null {
   const [v, setV] = useState<ClipView | null>(null);
@@ -33,7 +33,7 @@ export function ClipboardPage() {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const drag = useDragOut();
+  const strip = useStrip();
   useEffect(() => {
     if (copied === null) return;
     const t = window.setTimeout(() => setCopied(null), 1100);
@@ -86,7 +86,7 @@ export function ClipboardPage() {
                 {k.label}
               </Chip>
             ))}
-            <span className="min-w-0 flex-1 truncate pl-[6px] text-[11.5px] text-[var(--n-accent)]">{error ?? drag.error ?? (view.paused ? "Paused" : "")}</span>
+            <span className="min-w-0 flex-1 truncate pl-[6px] text-[11.5px] text-[var(--n-accent)]">{error ?? strip.error ?? (view.paused ? "Paused" : "")}</span>
           </>
         )}
         {mode === "find" || mode === "write" ? (
@@ -115,9 +115,9 @@ export function ClipboardPage() {
           {view.items.length ? undefined : "Copy text, a picture or files in any app. Click a card to copy it back, or drag it into an app."}
         </Empty>
       ) : (
-        <div data-wheel className="uis-scroll-x flex min-h-0 flex-1 gap-[9px] overflow-x-auto pb-[4px]" onWheel={(e) => !e.deltaX && (e.currentTarget.scrollLeft += e.deltaY)}>
+        <div {...strip.list} className="uis-scroll-x flex min-h-0 flex-1 gap-[9px] overflow-x-auto pb-[4px]">
           {items.map((c) => (
-            <div key={c.id} className={`group relative flex w-[146px] shrink-0 flex-col overflow-hidden rounded-[14px] ${soft}`} {...drag.start(() => ({ clip: c.id }))}>
+            <div key={c.id} className={`group relative flex w-[146px] shrink-0 flex-col overflow-hidden rounded-[14px] ${soft}`} {...strip.item(c.id, () => ({ clip: c.id }))}>
               <button type="button" aria-label={`Copy ${c.kind === "image" ? "the picture" : c.kind === "files" ? base(c.files[0] ?? "files") : c.text.slice(0, 60)}`} onClick={() => run(ipc.clipDo("copy", c.id).then(() => setCopied(c.id)))} className={`min-h-0 flex-1 cursor-default overflow-hidden rounded-[14px] text-left ${ring}`}>
                 <Preview c={c} />
               </button>
