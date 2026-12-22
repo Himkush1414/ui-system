@@ -101,6 +101,22 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-notch-page { from { opacity: 0; transform: translateX(calc(var(--way, 0) * 26px)); } to { opacity: 1; transform: none; } }
 @keyframes uis-buddy-wave { from { transform: rotate(-16deg); } to { transform: rotate(22deg); } }
 @keyframes uis-notch-fade { from { opacity: 0; } to { opacity: 1; } }
+/* The drawn sky (views/parts/SkyArt.tsx). */
+.uis-sky-turn { animation: uis-turn 40s linear infinite; }
+.uis-sky-rock { animation: uis-sky-rock 7s ease-in-out infinite alternate; }
+.uis-sky-star { animation: uis-sky-star 3.2s ease-in-out infinite; }
+.uis-sky-drift { animation: uis-sky-drift 8s ease-in-out infinite alternate; }
+.uis-sky-rain { animation: uis-sky-rain 1.2s linear infinite; }
+.uis-sky-snow { animation: uis-sky-snow 2.6s linear infinite; }
+.uis-sky-bolt { animation: uis-sky-bolt 4.2s linear infinite; }
+.uis-sky[data-still] * { animation: none; }
+@keyframes uis-turn { to { transform: rotate(360deg); } }
+@keyframes uis-sky-rock { from { rotate: -5deg; } to { rotate: 5deg; } }
+@keyframes uis-sky-star { 50% { opacity: .25; scale: .6; } }
+@keyframes uis-sky-drift { from { translate: -2px 0; } to { translate: 2.5px 0; } }
+@keyframes uis-sky-rain { from { translate: 1.6px -5px; opacity: 0; } 25% { opacity: 1; } 75% { opacity: 1; } to { translate: -2.2px 7px; opacity: 0; } }
+@keyframes uis-sky-snow { from { translate: 0 -5px; opacity: 0; } 20% { opacity: 1; } 50% { translate: 2px 3px; } 80% { opacity: 1; } to { translate: -1px 12px; opacity: 0; } }
+@keyframes uis-sky-bolt { 0%, 62%, 70%, 100% { opacity: 1; } 65%, 74% { opacity: .15; } }
 @keyframes uis-power-round {
   to { stroke-dashoffset: var(--round); }
 }

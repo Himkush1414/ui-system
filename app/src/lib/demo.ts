@@ -74,6 +74,7 @@ const running = [
 const DEMO_CITIES = [
   { name: "Lakeside", region: "", country: "NO", lat: 60, lon: 10, tz: "" },
   { name: "Lakewood", region: "", country: "NZ", lat: -40, lon: 175, tz: "" },
+  { name: "Lake Harbour", region: "", country: "CA", lat: 62, lon: -69, tz: "" },
 ];
 
 /** Options out of the address: "face.on:true;paint.gradient:violet". */
@@ -88,7 +89,7 @@ function options(text: string | null, base: unknown) {
 
 /** `cfg` holds any other notch option, `dockcfg` those of the dock. */
 function demoNotch() {
-  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, city: DEMO_CITIES[0] }, screentime: { on: true } };
+  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, city: DEMO_CITIES[0], more: DEMO_CITIES.slice(1) }, screentime: { on: true } };
   return options(q.get("cfg"), base) as Partial<typeof DEFAULTS.notch>;
 }
 
@@ -125,12 +126,13 @@ const DEMO_CLIPS = [
 ];
 
 /** Five days of invented weather. */
-function demoWeather() {
+function demoWeather(lat: number) {
   const from = Math.floor(Date.now() / 3600_000) * 3600_000;
-  const skies = ["partlycloudy_day", "partlycloudy_day", "clearsky_day", "fair_day", "cloudy", "lightrain", "lightrain", "cloudy", "clearsky_night"];
-  const warm = (h: number) => 15 + 5 * Math.sin(((new Date(from + h * 3600_000).getHours() - 8) * Math.PI) / 12);
-  const step = (h: number, hours: number, symbol: string) => ({ time: new Date(from + h * 3600_000).toISOString(), temp: warm(h), wind: 3, humidity: 56, symbol, hours });
-  return [...Array.from({ length: 48 }, (_, h) => step(h, 1, skies[h % 9])), ...Array.from({ length: 14 }, (_, i) => step(48 + 6 * i, 6, ["rain", "cloudy", "clearsky_day"][Math.floor(i / 4) % 3]))];
+  const other: Record<number, string> = { [-40]: "rainshowers_day", 62: "snow" };
+  const skies = q.get("sky") ? [q.get("sky")!] : other[lat] ? [other[lat], other[lat], "cloudy"] : ["partlycloudy_day", "partlycloudy_day", "clearsky_day", "fair_day", "cloudy", "lightrain", "lightrain", "cloudy", "clearsky_night"];
+  const warm = (h: number) => (lat === 62 ? -9 : 15) + 5 * Math.sin(((new Date(from + h * 3600_000).getHours() - 8) * Math.PI) / 12);
+  const step = (h: number, hours: number, symbol: string) => ({ time: new Date(from + h * 3600_000).toISOString(), temp: warm(h), wind: 3, humidity: 56, symbol, hours, rain: /rain|snow/.test(symbol) ? 0.7 * hours : 0, chance: null, feels: null, lo: null, hi: null });
+  return [...Array.from({ length: 48 }, (_, h) => step(h, 1, skies[h % skies.length])), ...Array.from({ length: 14 }, (_, i) => step(48 + 6 * i, 6, ["rain", "cloudy", "clearsky_day"][Math.floor(i / 4) % 3]))];
 }
 
 // What a page changes in Settings really changes here, and a page test can
@@ -279,7 +281,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "recent_files":
         return ["Packing list.txt", "Lake at dawn.jpg", "Budget.xlsx", "Route.pdf", "Evening song.mp3", "Garden plan.docx", "Letter.txt", "Trail map.png"].map((name, i) => ({ name, path: ["demo:notes", "demo:photos", "demo:calculator", "demo:files"][i % 4], at: Date.now() - (i * i * 47 + 3) * 60_000 }));
       case "weather_get":
-        return demoWeather();
+        return { steps: demoWeather(args.lat as number), at: Date.now() - (q.get("old") ? 3 * 3600_000 : 0), old: !!q.get("old") };
       case "cities_find":
         return DEMO_CITIES;
       case "screentime_state": {

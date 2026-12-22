@@ -1,6 +1,6 @@
 // Effective settings = built-in defaults ← active UI pack ← user overrides.
 // Packs and overrides may leave anything out; the defaults always fill the gaps.
-import { NO_CITY, type Units } from "./weather";
+import { NO_CITY, type City, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
@@ -162,7 +162,7 @@ export const DEFAULTS = {
     clipboard: { on: false, keep: 15, remember: false, clearOnLock: false, maxMb: 5 },
     /** Weather asks the network (MET Norway) only when switched on and a city is
      *  picked. `place` is what was typed before there was a list to pick from. */
-    weather: { on: false, place: "", city: NO_CITY, units: "auto" as Units },
+    weather: { on: false, place: "", /** Home. */ city: NO_CITY, more: [] as City[], units: "auto" as Units },
     /** Not used for this many minutes: it opens on Home, not on the last page. */
     home: { on: true, after: 2.5 },
     /** Screen time counts the app in front, on this PC only, when switched on. */

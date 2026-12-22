@@ -38,6 +38,13 @@ const lines = rows
     return [name, plain === name.toLowerCase() ? "" : plain, r[8], region, Number(r[4]).toFixed(2), Number(r[5]).toFixed(2), zone(r[17]), [...others].join("|")].join("\t");
   })
   .filter(passes);
+// Smaller places people asked for, from GeoNames' own file of the country
+// (same licence). Two of one name: with the letters of their state.
+for (const [name, other, country, state, lat, lon, tz] of [
+  ["Dhaula Ku\u0101n", "dhola kuan", "IN", "HP", "30.50", "77.48", "Asia/Kolkata"],
+  ["Dhaula Ku\u0101n", "dhola kuan", "IN", "DL", "28.59", "77.17", "Asia/Kolkata"],
+])
+  lines.push([name, fold(name), country, state, lat, lon, zone(tz), other].join("\t"));
 const out = fileURLToPath(new URL("../../app/src-tauri/data/cities.tsv", import.meta.url));
 writeFileSync(out, `${zones.join("|")}\n${lines.join("\n")}\n`);
 console.log(`cities: ${lines.length} cities, ${zones.length} time zones, ${(readFileSync(out).length / 1024).toFixed(0)} KB`);

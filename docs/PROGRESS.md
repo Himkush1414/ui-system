@@ -23,6 +23,11 @@ owner likes stays as it is; new looks are added beside it.
 * P1 DONE: Power on the Controls page (shut down, restart, sleep, lock, sign out)
   and in the quick actions, each after five seconds with a Cancel (D-101).
   `pages/power.js` goes through all of it; nothing real was ever called.
+* P2 DONE: several places (home first, dots, pull, arrow keys, sideways wheel), rain
+  by the hour and day, a drawn sky that moves, "Offline. As of 11:20". MET Norway
+  tells a rain CHANCE for the Nordic countries only; elsewhere the page shows the
+  expected amount and when it starts, never an invented percentage. The owner's own
+  places go into their local settings, not here (needs the app Off).
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

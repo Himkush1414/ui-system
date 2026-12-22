@@ -14,9 +14,8 @@ import { setOverride, useLive, type Live, type Settings } from "../../lib/settin
 import { APP_NAME } from "../../lib/brand";
 import { Icon, type IconName } from "../parts/Icon";
 import { Chip, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
-import { cityPlace } from "../../lib/weather";
 import { Buddy } from "./Buddy";
-import { CityField } from "./Info";
+import { Places } from "./Weather";
 
 type N = Settings["notch"];
 type SectionProps = { n: N; live: Live; focus: boolean; onFocus: (on: boolean) => void };
@@ -600,34 +599,14 @@ function ClipSection({ n }: SectionProps) {
 }
 
 function WeatherSection({ n }: SectionProps) {
-  const [asking, setAsking] = useState(false);
-  const city = n.weather.city;
-  if (asking)
-    return (
-      <div className="flex h-full max-h-[190px] flex-col gap-[8px] pt-[2px]">
-        <span className="flex items-center justify-between text-[13px] font-semibold">
-          Which city? <Chip onClick={() => setAsking(false)}>Back</Chip>
-        </span>
-        <CityField
-          first={n.weather.place}
-          focus
-          onPick={(c) => {
-            setOverride(["notch", "weather"], { ...n.weather, city: c, on: true });
-            setAsking(false);
-          }}
-        />
-      </div>
-    );
   return (
     <>
-      <Row label="Weather" hint="Asks MET Norway about the city you pick, only while it is on screen. Your location is never read.">
+      <Row label="Weather" hint="Asks MET Norway about the place on screen, only while it is on screen. Your location is never read.">
         <Switch label="Weather" on={n.weather.on} onChange={(v) => set(["weather", "on"], v)} />
       </Row>
-      <Row label="City" hint={city.name ? cityPlace(city) : "From a list in the app. Nothing is looked up online."}>
-        <Chip on onClick={() => setAsking(true)}>
-          {city.name || "Choose"}
-        </Chip>
-      </Row>
+      <div data-row="City" className="py-[3px]">
+        <Places w={n.weather} />
+      </div>
       <Row label="Temperature" off={!n.weather.on}>
         <Pick label="Temperature" value={n.weather.units} options={[["auto", "By region"], ["c", "°C"], ["f", "°F"]]} onChange={(v) => set(["weather", "units"], v)} />
       </Row>

@@ -1,5 +1,5 @@
 // Typed bridge to the Rust side.
-import type { City, Step } from "./weather";
+import type { City, Report } from "./weather";
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -208,7 +208,7 @@ export const ipc = {
   screentime: () => invoke<Record<string, Record<string, number>>>("screentime_state"),
   screentimeClear: () => invoke("screentime_clear"),
   /** Asks MET Norway about a position; only with the weather switched on. */
-  weather: (lat: number, lon: number) => invoke<Step[]>("weather_get", { lat, lon }),
+  weather: (lat: number, lon: number) => invoke<Report>("weather_get", { lat, lon }),
   /** From the app's own list, never online. */
   cities: (text: string) => invoke<City[]>("cities_find", { text }),
   /** `beat` events (strength 0-1) for this window while music plays: from the output meter only. */

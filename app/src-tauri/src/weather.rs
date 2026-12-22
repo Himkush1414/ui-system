@@ -3,7 +3,7 @@
 //! * The city comes from a list inside the app (data/cities.tsv, GeoNames,
 //!   CC BY 4.0): looking one up asks nobody. Windows is never asked where this
 //!   PC is.
-//! * Only the picked city's position (two decimals, about 1 km) is sent, to
+//! * Only the position of the picked city that is on screen (two decimals, about 1 km) is sent, to
 //!   api.met.no: MET Norway's forecasts for the whole world, NLOD 2.0 and
 //!   CC BY 4.0, which allow commercial use (docs/THIRD_PARTY.md). Their terms:
 //!   say who asks, keep an answer until it expires, then ask "anything new?".
@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const HOST: &str = "api.met.no";
-const PATH: &str = "/weatherapi/locationforecast/2.0/compact";
+const PATH: &str = "/weatherapi/locationforecast/2.0/complete";
 /// A web page or an address of the product, never a private one: the owner fills
 /// it in before a release (scripts/release/checklist.mjs refuses until then).
 static CONTACT: &str = include_str!("../data/weather-contact.txt");
@@ -105,9 +105,26 @@ pub struct Step {
     temp: f64,
     wind: f64,
     humidity: f64,
+    /// As it feels, where they tell it.
+    feels: Option<f64>,
     /// MET's word for the sky over the next `hours`; empty at the very end.
     symbol: String,
     hours: u8,
+    /// Expected over those hours, in mm; and how likely, in %, which they only
+    /// tell for the Nordic countries.
+    rain: f64,
+    chance: Option<f64>,
+    lo: Option<f64>,
+    hi: Option<f64>,
+}
+
+/// What the page gets: the steps, when they were asked for (Unix ms), and
+/// whether that is an old answer because nobody could be reached just now.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Report {
+    steps: Vec<Step>,
+    at: u64,
+    old: bool,
 }
 
 /// Their answer, down to what is shown.
@@ -119,13 +136,19 @@ fn steps(v: &Value) -> Vec<Step> {
             let now = &s["data"]["instant"]["details"];
             let next = |h: u8| s["data"][format!("next_{h}_hours")]["summary"]["symbol_code"].as_str().map(|c| (c.chars().take(48).collect::<String>(), h));
             let (symbol, hours) = next(1).or_else(|| next(6)).or_else(|| next(12)).unwrap_or_default();
+            let then = &s["data"][format!("next_{hours}_hours")]["details"];
             Some(Step {
                 time: s["time"].as_str()?.chars().take(24).collect(),
                 temp: now["air_temperature"].as_f64()?,
                 wind: now["wind_speed"].as_f64().unwrap_or(0.0),
                 humidity: now["relative_humidity"].as_f64().unwrap_or(0.0),
+                feels: now["apparent_air_temperature"].as_f64(),
                 symbol,
                 hours,
+                rain: then["precipitation_amount"].as_f64().unwrap_or(0.0).max(0.0),
+                chance: then["probability_of_precipitation"].as_f64(),
+                lo: then["air_temperature_min"].as_f64(),
+                hi: then["air_temperature_max"].as_f64(),
             })
         })
         .collect()
@@ -135,14 +158,26 @@ fn steps(v: &Value) -> Vec<Step> {
 struct Kept {
     path: String,
     at: Instant,
+    /// `at` as the clock on the wall has it.
+    asked: u64,
     until: Instant,
     modified: Option<String>,
     steps: Vec<Step>,
+    /// The last try to ask again did not get through.
+    old: bool,
 }
-static LAST: Mutex<Option<Kept>> = Mutex::new(None);
+/// One answer for each place someone looks at, the latest first.
+static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
+const PLACES: usize = 8;
 
-fn last() -> std::sync::MutexGuard<'static, Option<Kept>> {
-    LAST.lock().unwrap_or_else(|e| e.into_inner())
+fn kept() -> std::sync::MutexGuard<'static, Vec<Kept>> {
+    KEPT.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn keep(list: &mut Vec<Kept>, k: Kept) {
+    list.retain(|o| o.path != k.path);
+    list.insert(0, k);
+    list.truncate(PLACES);
 }
 
 /// The request for a position. None: that is not on Earth.
@@ -150,24 +185,26 @@ fn request(lat: f64, lon: f64) -> Option<String> {
     ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then(|| format!("{PATH}?lat={lat:.2}&lon={lon:.2}"))
 }
 
-fn fetch(path: String) -> Result<Vec<Step>, String> {
-    let kept = last().clone().filter(|k| k.path == path);
-    if let Some(k) = &kept
+type Ask<'a> = &'a dyn Fn(&str, &str) -> Option<crate::http::Reply>;
+
+fn fetch(path: String, ask: Ask) -> Result<Report, String> {
+    let had = kept().iter().find(|k| k.path == path).cloned();
+    if let Some(k) = &had
         && Instant::now() < k.until
     {
-        return Ok(k.steps.clone());
+        return Ok(Report { steps: k.steps.clone(), at: k.asked, old: k.old });
     }
-    let since = kept.as_ref().and_then(|k| k.modified.as_ref()).map(|m| format!("If-Modified-Since: {m}\r\n")).unwrap_or_default();
-    let reply = crate::http::ask(&agent(CONTACT), HOST, &path, &since, MOST);
-    let problem = match reply {
+    let since = had.as_ref().and_then(|k| k.modified.as_ref()).map(|m| format!("If-Modified-Since: {m}\r\n")).unwrap_or_default();
+    let problem = match ask(&path, &since) {
         Some(r) if r.status == 304 || r.status == 200 || r.status == 203 => {
-            let new = if r.status == 304 { kept.as_ref().map(|k| k.steps.clone()).unwrap_or_default() } else { serde_json::from_str(&r.body).map(|v| steps(&v)).unwrap_or_default() };
+            let new = if r.status == 304 { had.as_ref().map(|k| k.steps.clone()).unwrap_or_default() } else { serde_json::from_str(&r.body).map(|v| steps(&v)).unwrap_or_default() };
             if !new.is_empty() {
                 let now = Instant::now();
+                let asked = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or_default();
                 let until = now + Duration::from_secs(r.fresh_for).clamp(KEEP, OLD);
-                let modified = r.modified.or_else(|| kept.and_then(|k| k.modified));
-                *last() = Some(Kept { path, at: now, until, modified, steps: new.clone() });
-                return Ok(new);
+                let modified = r.modified.or_else(|| had.and_then(|k| k.modified));
+                keep(&mut kept(), Kept { path, at: now, asked, until, modified, steps: new.clone(), old: false });
+                return Ok(Report { steps: new, at: asked, old: false });
             }
             "The weather service sent something unexpected.".to_string()
         }
@@ -175,11 +212,12 @@ fn fetch(path: String) -> Result<Vec<Step>, String> {
         None => "The weather service cannot be reached. Check the internet connection.".into(),
     };
     // Not asked again at once, by any page.
-    match kept.filter(|k| k.at.elapsed() < OLD) {
+    match had.filter(|k| k.at.elapsed() < OLD) {
         Some(mut k) => {
             k.until = Instant::now() + Duration::from_secs(5 * 60);
-            let old = k.steps.clone();
-            *last() = Some(k);
+            k.old = true;
+            let old = Report { steps: k.steps.clone(), at: k.asked, old: true };
+            keep(&mut kept(), k);
             Ok(old)
         }
         None => Err(problem),
@@ -190,11 +228,11 @@ fn fetch(path: String) -> Result<Vec<Step>, String> {
 static ASKING: Mutex<()> = Mutex::new(());
 
 #[tauri::command]
-pub async fn weather_get(lat: f64, lon: f64) -> Result<Vec<Step>, String> {
+pub async fn weather_get(lat: f64, lon: f64) -> Result<Report, String> {
     let path = request(lat, lon).ok_or("Pick a city first.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let _one = ASKING.lock().unwrap_or_else(|e| e.into_inner());
-        fetch(path)
+        fetch(path, &|p, since| crate::http::ask(&agent(CONTACT), HOST, p, since, MOST))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -202,7 +240,7 @@ pub async fn weather_get(lat: f64, lon: f64) -> Result<Vec<Step>, String> {
 
 /// The notch turned off: nothing is kept.
 pub fn forget() {
-    *last() = None;
+    kept().clear();
 }
 
 #[cfg(test)]
@@ -254,10 +292,42 @@ mod tests {
 
     #[test]
     fn only_a_position_is_ever_sent() {
-        assert_eq!(request(38.71667, -9.13333).unwrap(), "/weatherapi/locationforecast/2.0/compact?lat=38.72&lon=-9.13");
+        assert_eq!(request(38.71667, -9.13333).unwrap(), "/weatherapi/locationforecast/2.0/complete?lat=38.72&lon=-9.13");
         for (a, b) in [(91.0, 0.0), (0.0, 181.0), (f64::NAN, 0.0), (0.0, f64::INFINITY)] {
             assert!(request(a, b).is_none());
         }
+    }
+
+    /// The service is played by a closure: no test asks the network.
+    #[test]
+    fn each_place_keeps_its_answer_and_an_old_one_says_so() {
+        use crate::http::Reply;
+        let body = |t: f64| serde_json::json!({ "properties": { "timeseries": [{ "time": "2026-01-10T13:00:00Z", "data": { "instant": { "details": { "air_temperature": t, "apparent_air_temperature": t - 2.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 1.5 } } } }] } }).to_string();
+        let asked = std::cell::RefCell::new(Vec::new());
+        let yes = |p: &str, since: &str| {
+            asked.borrow_mut().push(format!("{p} {since}"));
+            Some(Reply { status: 200, body: body(if p == "a" { 1.0 } else { 2.0 }), modified: Some("Sat".into()), fresh_for: 60 })
+        };
+        let no = |_: &str, _: &str| None;
+        let a = fetch("a".into(), &yes).unwrap();
+        assert_eq!((a.steps[0].temp, a.steps[0].feels, a.steps[0].rain, a.steps[0].chance, a.old), (1.0, Some(-1.0), 1.5, None, false));
+        assert_eq!(fetch("b".into(), &yes).unwrap().steps[0].temp, 2.0);
+        assert_eq!(fetch("a".into(), &yes).unwrap(), a, "the second place did not push out the first");
+        assert_eq!(asked.borrow().len(), 2, "and nobody was asked again");
+        // Its time is over and the network is away: the old answer, marked as old.
+        kept().iter_mut().for_each(|k| k.until = Instant::now());
+        let b = fetch("a".into(), &no).unwrap();
+        assert!(b.old && b.steps == a.steps && b.at == a.at);
+        kept().iter_mut().for_each(|k| k.until = Instant::now());
+        assert!(!fetch("a".into(), &yes).unwrap().old);
+        assert_eq!(asked.borrow().last().unwrap(), "a If-Modified-Since: Sat\r\n");
+        assert!(fetch("c".into(), &no).unwrap_err().contains("cannot be reached"));
+        for i in 0..20 {
+            let _ = fetch(format!("p{i}"), &yes);
+        }
+        assert_eq!(kept().len(), PLACES);
+        forget();
+        assert!(kept().is_empty());
     }
 
     #[test]

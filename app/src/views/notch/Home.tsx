@@ -1,6 +1,7 @@
 // The notch's Home: the time in large, the weather, and the song in a curved
 // card when something plays, else the person's quick buttons. It is what the
 // notch opens on when it has not been used for a while (lib/notch.ts, pageFor).
+import { useState } from "react";
 import type { MediaState } from "../../lib/ipc";
 import { ipc } from "../../lib/ipc";
 import { clock, dateText, type NotchTile } from "../../lib/notch";
@@ -8,7 +9,8 @@ import { quickList } from "../../lib/quick";
 import { useLive, type Settings } from "../../lib/settings";
 import { useClock } from "../../lib/shellHooks";
 import { Icon } from "../parts/Icon";
-import { useWeather } from "./Info";
+import { places } from "../../lib/weather";
+import { PlaceDots, useWeather } from "./Weather";
 import { ArtGlow } from "./Music";
 import { QuickButton } from "./Setup";
 import { AppIcon, RoundButton, ring, soft, softer } from "./ui";
@@ -52,7 +54,9 @@ export function HomePage({ n, media, onTab, onSetup, focus, onFocus }: Props) {
 
 /** The weather in a few words; or how to have it, once, quietly. */
 function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => void; onPick: () => void }) {
-  const { data, city } = useWeather(n.weather);
+  const list = places(n.weather);
+  const [at, setAt] = useState(0);
+  const { data, city } = useWeather(n.weather, Math.min(at, Math.max(0, list.length - 1)));
   if (!n.weather.on || !city)
     return (
       <button type="button" onClick={onPick} className={`flex shrink-0 items-center gap-[8px] rounded-full px-[14px] py-[8px] text-[12px] font-medium opacity-70 transition-opacity hover:opacity-100 ${soft} ${ring}`}>
@@ -62,7 +66,8 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
   if (!data) return null;
   const today = data.days[0];
   return (
-    <button type="button" aria-label={`${city.name}: ${Math.round(data.now.temp)} degrees, ${data.now.sky.text}. Open the weather`} onClick={onOpen} className={`flex min-w-0 max-w-[52%] items-center gap-[13px] rounded-[20px] py-[7px] pl-[10px] pr-[13px] text-left transition-colors ${softer} ${ring}`}>
+    <span className="flex min-w-0 max-w-[52%] flex-col items-center gap-[2px]">
+    <button type="button" aria-label={`${city.name}: ${Math.round(data.now.temp)} degrees, ${data.now.sky.text}. Open the weather`} onClick={onOpen} className={`flex min-w-0 max-w-full items-center gap-[13px] rounded-[20px] py-[7px] pl-[10px] pr-[13px] text-left transition-colors ${softer} ${ring}`}>
       <span className="shrink-0 text-[var(--n-accent)]">
         <Icon name={data.now.sky.icon} size={44} />
       </span>
@@ -79,6 +84,8 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
         <span className="block truncate text-[12px] opacity-75">{data.now.sky.text}</span>
       </span>
     </button>
+    <PlaceDots list={list} at={at} onAt={setAt} />
+    </span>
   );
 }
 
