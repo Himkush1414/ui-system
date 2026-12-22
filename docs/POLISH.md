@@ -13,3 +13,13 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 | Launcher | | | | | | | |
 | Live wallpaper | | | | | | | |
 | Hot corners, strip, right panel | | | | | | | |
+
+## Log
+
+* 12-22, notch, Home: "Hide" stood over the weather and the song title; it is
+  beside the date now, and on a pill of its own in the corner of a scene.
+* 12-22, notch, scenes: the rings were cut at the top and bottom; they fit now,
+  with the day and the date beside them.
+* 12-22, notch, clocks: a sliver of a number at the end of the dial; stacked dates
+  stand to the left; the title of a song starts exactly under the time.
+* 12-22, notch, weather: room for "-13°"; a dry day no longer has a rain sign.
