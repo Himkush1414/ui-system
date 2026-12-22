@@ -1,6 +1,7 @@
 // Right-click on an empty part of the dock or the top bar: the few settings
 // people change most, where the thing itself is. The rest is a click away in
 // Settings. Every change shows at once, so the panel stays open.
+import { DOCK_STYLES } from "../../lib/dock";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { APP_NAME } from "../../lib/brand";
 import { ipc } from "../../lib/ipc";
@@ -95,6 +96,9 @@ export function DockQuick({ s, dark, onClose }: Props) {
       <Line label="Position">
         <Choice dark={dark} label="Position" value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => (set(["position"], v), onClose())} />
       </Line>
+      <Line label="Style">
+        <Choice dark={dark} label="Style" value={d.style} options={DOCK_STYLES.map((x): [string, string] => [x.id, x.label === "Icons only" ? "Icons" : x.label])} onChange={(v) => set(["style"], v)} />
+      </Line>
       <Line label="Icon size">
         <Slide dark={dark} label="Icon size" min={3.5} max={10} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} />
       </Line>
@@ -104,8 +108,8 @@ export function DockQuick({ s, dark, onClose }: Props) {
       <Line label="Magnification">
         <Switch dark={dark} label="Magnification" on={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
       </Line>
-      <Line label="Dots under open apps">
-        <Switch dark={dark} label="Dots under open apps" on={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
+      <Line label="Mark open apps">
+        <Switch dark={dark} label="Mark open apps" on={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
       </Line>
       <Line label="Recycle Bin">
         <Switch dark={dark} label="Recycle Bin" on={d.showTrash} onChange={(v) => set(["showTrash"], v)} />

@@ -61,6 +61,8 @@
         },
         "autoHide": { "type": "boolean" },
         "showRunningDots": { "type": "boolean" },
+        "style": { "enum": ["glass", "shelf", "attached", "bare"] },
+        "mark": { "enum": ["dot", "line"] },
         "showSeparator": { "type": "boolean" },
         "showTrash": { "type": "boolean" },
         "blur": { "type": "number", "minimum": 0, "maximum": 80 },

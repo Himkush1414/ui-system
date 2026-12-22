@@ -52,10 +52,11 @@ Your apps in a glass dock with magnification, running dots and the Recycle Bin.
 * **Touches the Windows taskbar:** Only with its own option, **Replace the Windows taskbar** (off for new installs).
 * **Quick style on its card (Position):** Bottom, Left, Right.
 * **Options:**
+  * Style: glass, shelf, attached to the edge, or icons only
   * Position: bottom, left or right
   * Icon size, magnification on or off, its strength and reach
   * Auto-hide, and how soon it comes back
-  * Running dots, separator, Recycle Bin and the app's own icon
+  * A dot or a line under open apps, separator, Recycle Bin and the app's own icon
   * Glass: blur, frost, edge light, reflection, shadow, corner curve and spacing
   * Bounce on open, per-app icon sizes, drag to reorder or remove
   * Replace the Windows taskbar: off for new installs, and only while the Dock is on

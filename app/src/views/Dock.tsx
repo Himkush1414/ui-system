@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings } from "../lib/settings";
 import { useIcon, useIconFit } from "../lib/icons";
+import { TIP_MAX_W, geometry, type DockMark } from "../lib/dock";
 import { TrashIcon } from "./parts/TrashIcon";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
@@ -124,51 +125,6 @@ export default function Dock() {
   return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings)} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
-/** Widest tooltip; longer names end in an ellipsis. */
-const TIP_MAX_W = 220;
-
-type Geo = {
-  s: number; pitchGap: number; pad: number; padBottom: number; dockH: number; margin: number;
-  radius: number; M: number; reach: number; zoneH: number; hoverH: number; sepW: number; tipH: number;
-};
-
-function geometry(st: Settings, mon: ViewMonitor, icons: number, separators: number): Geo {
-  const d = st.dock;
-  const M = d.magnification.enabled ? d.magnification.scale : 1;
-  const mainLen = d.position === "bottom" ? mon.width : mon.height;
-  // Too many icons for the screen: shrink them so the dock, fully magnified,
-  // still fits with a small margin at both ends (side docks also clear the top bar).
-  const avail = mainLen - 16 - (d.position === "bottom" ? 0 : 2 * 32);
-  // Half-width of the magnification bump, in pitches: "range" 1.5 → 3, so the
-  // hovered icon and two neighbours each side grow. Full magnification adds
-  // (M - 1) · reach pitches to the dock's length.
-  const reach = 2 * d.magnification.range;
-  const perS = (icons + (M - 1) * reach) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
-  const fit = perS > 0 ? Math.floor(avail / perS) : 160;
-  const s = Math.round(Math.min(160, fit, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
-  const pad = d.padding * s;
-  const padBottom = Math.max(0.2 * s, 8);
-  const dockH = s + pad + padBottom;
-  const margin = (d.edgeMarginVh / 100) * mon.height;
-  const tipH = 28;
-  // Above the glass: magnified (or bouncing) icons rise out of it with the
-  // tooltip above them; a dragged icon needs room for its "Remove" label.
-  // Beside a side dock the tooltip's width counts, not its height.
-  const tipRoom = d.position === "bottom" ? tipH : TIP_MAX_W;
-  const hoverH = padBottom + Math.max(M * s, d.bounce ? 1.42 * s : s) + 0.15 * s + tipRoom + 4;
-  const head = Math.max(hoverH - dockH, 2.2 * s + tipH);
-  return {
-    s, pad, padBottom, dockH, margin, M,
-    pitchGap: d.gap * s,
-    radius: d.radius * s,
-    reach,
-    hoverH,
-    zoneH: Math.ceil(margin + dockH + head),
-    sepW: Math.max(1, 0.45 * s * 2 + 1),
-    tipH,
-  };
-}
-
 type Drag = {
   index: number; key: string; pointerId: number;
   startMain: number; startCross: number; main: number; cross: number;
@@ -180,7 +136,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const { settings, mon, items, pins, fg, trashItems } = props;
   const iconCount = items.filter((i) => i.kind !== "separator").length;
   const sepCount = items.length - iconCount;
-  const g = useMemo(() => geometry(settings, mon, iconCount, sepCount), [settings, mon, iconCount, sepCount]);
+  const dpr = window.devicePixelRatio || 1;
+  const g = useMemo(() => geometry(settings, mon, iconCount, sepCount, dpr), [settings, mon, iconCount, sepCount, dpr]);
   const pos = settings.dock.position;
   const horizontal = pos === "bottom";
   const W = horizontal ? mon.width : g.zoneH;
@@ -239,6 +196,17 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     else if (pos === "left") ipc.place(0, 0, g.zoneH, mon.height);
     else ipc.place(mon.width - g.zoneH, 0, g.zoneH, mon.height);
   }, [pos, g.zoneH, mon]);
+
+  // Where a mark goes: its box is always `mark.size` across, on whole pixels of
+  // the display (while moving, only across the dock).
+  const markAt = useCallback(
+    (x: number, y: number, still: boolean) => {
+      const half = g.mark.size / 2;
+      const snap = (v: number, now: boolean) => (now ? Math.round((v - half) * dpr) / dpr : v - half);
+      return `translate3d(${snap(x, still || !horizontal)}px, ${snap(y, still || horizontal)}px, 0)`;
+    },
+    [g, dpr, horizontal],
+  );
 
   // Map (main, cross-from-edge) to window coordinates.
   const toXY = useCallback(
@@ -406,7 +374,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const lastGlass = useRef("");
   const placeGlass = useCallback(
     (start: number, len: number) => {
-      const r = band(start, len, g.margin, g.margin + g.dockH);
+      const r = band(start, len, g.slab[0], g.slab[1]);
       const key = r.map((v) => Math.round(v * 4)).join(",") + "/" + g.radius;
       if (key === lastGlass.current) return;
       lastGlass.current = key;
@@ -424,7 +392,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const reduce = settings.animations.reduceMotion;
     ipc.glassTrack({
       restStart, restLen, pitch: g.s + g.pitchGap, m: reduce ? 1 : g.M, reach: g.reach, mainLen,
-      margin: g.margin, dockH: g.dockH, radius: g.radius, pos, w: W, h: H, target,
+      margin: g.slab[0], dockH: g.slab[1] - g.slab[0], radius: g.radius, pos, w: W, h: H, target,
       omega: SPRING_W * settings.animations.speed,
       pointer: st.current.pointer,
     });
@@ -440,7 +408,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const [r, gr, b] = tint.split(",").map((v) => Number(v.trim()));
     const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.10 + 0.14 * settings.dock.edge] : [0, 0, 0, 0.1];
     const a = a11yGlass(settings, [r, gr, b, settings.dock.opacity], stroke);
-    ipc.glassStyle(a.tint, a.stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, settings.dock.shadow);
+    ipc.glassStyle(a.tint, a.stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, settings.dock.style === "bare" ? 0 : settings.dock.shadow);
   }, [tint, dark, settings]);
   useEffect(() => () => void (lastGlass.current = ""), []);
 
@@ -485,7 +453,6 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       end += shift;
       const total = end - start;
       // At rest, edges sit on whole device pixels (crisp); in motion, no snapping.
-      const dpr = window.devicePixelRatio || 1;
       const still = S.amount === 0 && S.bounces.size === 0;
       const px = still ? (v: number) => Math.round(v * dpr) / dpr : (v: number) => v;
 
@@ -529,7 +496,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             }
           }
           if (it.kind === "separator") {
-            const [x, y] = toXY(px(centre), g.margin + g.padBottom + g.s / 2);
+            const [x, y] = toXY(px(centre), g.margin + g.line.at);
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
           } else {
             S.cur.set(it.key, centre);
@@ -539,8 +506,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / maxSize})`;
             const dot = dotEls.current[i];
             if (dot) {
-              const [dx, dy] = toXY(px(centre), g.margin + g.padBottom * 0.42);
-              dot.style.transform = `translate3d(${dx}px, ${dy}px, 0) translate(-50%, -50%)`;
+              // Same distance from the edge at every magnification: icons grow away from it.
+              const [dx, dy] = toXY(centre, g.margin + g.mark.at);
+              dot.style.transform = markAt(dx, dy, still);
             }
             // Hovered: the pointer is within this icon's share of the dock (rest
             // coordinates; the map keeps order and the pointer's point fixed).
@@ -681,7 +649,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           if (t === undefined) return;
           const cx = ease(it.key, t);
           if (it.kind === "separator") {
-            const [x, y] = toXY(cx, base + g.s / 2);
+            const [x, y] = toXY(cx, g.margin + g.line.at);
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
             return;
           }
@@ -690,8 +658,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${g.s / maxSize})`;
           if (dot) {
             dot.style.opacity = "";
-            const [dx, dy] = toXY(cx, g.margin + g.padBottom * 0.42);
-            dot.style.transform = `translate3d(${dx}px, ${dy}px, 0) translate(-50%, -50%)`;
+            const [dx, dy] = toXY(cx, g.margin + g.mark.at);
+            dot.style.transform = markAt(dx, dy, false);
           }
         });
 
@@ -723,7 +691,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         }
       }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, gapAfter, maxSize, tick, sendHit, activeRect, restRect, placeGlass, settings.animations.reduceMotion, settings.animations.speed],
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, markAt, dpr, gapAfter, maxSize, tick, sendHit, activeRect, restRect, placeGlass, settings.animations.reduceMotion, settings.animations.speed],
   );
 
   frameRef.current = frame;
@@ -1086,7 +1054,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             className="absolute left-0 top-0"
             style={{
               [horizontal ? "width" : "height"]: 1,
-              [horizontal ? "height" : "width"]: g.s * 0.9,
+              [horizontal ? "height" : "width"]: g.line.long,
               background: dark ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.15)",
               willChange: "transform",
             }}
@@ -1103,7 +1071,11 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             onContextMenu={(el) => contextMenu(it, el)}
             onPointerDown={(e) => dragStart(it, i, e)}
             showDot={settings.dock.showRunningDots && it.kind === "app" && !!it.app}
-            dotSize={Math.max(4, 0.07 * g.s)}
+            mark={settings.dock.mark}
+            markSize={g.mark.size}
+            markLight={dark || settings.dock.style === "bare"}
+            markLong={horizontal ? (it.kind === "app" && !!it.app?.windows.some((w) => w.hwnd === fg?.hwnd) ? 0.34 * g.s : 0.16 * g.s) : 0.24 * g.s}
+            upright={!horizontal}
             dark={dark}
             origin={pos === "bottom" ? "50% 100%" : pos === "left" ? "0% 50%" : "100% 50%"}
             onClick={(e) => click(it, e.currentTarget)}
@@ -1134,7 +1106,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
 function DockIcon(props: {
   item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
-  showDot: boolean; dotSize: number; dark: boolean; origin: string; onClick: (e: React.MouseEvent<HTMLElement>) => void;
+  showDot: boolean; mark: DockMark; markSize: number; markLight: boolean; markLong: number; upright: boolean; dark: boolean; origin: string; onClick: (e: React.MouseEvent<HTMLElement>) => void;
   /** Even out icon margins; per-app size. */
   even: boolean; scale: number;
 }) {
@@ -1179,16 +1151,21 @@ function DockIcon(props: {
       </div>
       <div
         ref={props.dotRef}
-        className="pointer-events-none absolute left-0 top-0 rounded-full"
-        style={{
-          width: props.dotSize,
-          height: props.dotSize,
-          background: props.dark ? "rgba(255,255,255,.85)" : "rgba(0,0,0,.7)",
-          opacity: props.showDot ? 1 : 0,
-          transition: "opacity 160ms ease-out",
-          willChange: "transform",
-        }}
-      />
+        className="pointer-events-none absolute left-0 top-0 flex items-center justify-center"
+        style={{ width: props.markSize, height: props.markSize, opacity: props.showDot ? 1 : 0, transition: "opacity 160ms ease-out", willChange: "transform" }}
+      >
+        <span
+          className="shrink-0 rounded-full"
+          style={{
+            [props.upright ? "height" : "width"]: props.mark === "line" ? Math.max(props.markLong, props.markSize) : props.markSize,
+            [props.upright ? "width" : "height"]: props.mark === "line" ? Math.max(3, props.markSize * 0.75) : props.markSize,
+            background: props.markLight ? "rgba(255,255,255,.92)" : "rgba(0,0,0,.78)",
+            // A thin rim of the other colour: seen on any wallpaper through clear glass.
+            boxShadow: props.markLight ? "0 0 0 .5px rgba(0,0,0,.35), 0 0 3px rgba(0,0,0,.35)" : "0 0 0 .5px rgba(255,255,255,.55), 0 0 3px rgba(255,255,255,.5)",
+            transition: "width 200ms cubic-bezier(.3,.9,.4,1), height 200ms cubic-bezier(.3,.9,.4,1)",
+          }}
+        />
+      </div>
     </>
   );
 }

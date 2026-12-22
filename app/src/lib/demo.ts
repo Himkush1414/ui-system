@@ -76,15 +76,20 @@ const DEMO_CITIES = [
   { name: "Lakewood", region: "", country: "NZ", lat: -40, lon: 175, tz: "" },
 ];
 
-/** `cfg` holds any other notch option: face.on:true;paint.gradient:violet. */
-function demoNotch() {
-  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, city: DEMO_CITIES[0] }, screentime: { on: true } };
-  const more = (q.get("cfg") ?? "").split(";").filter(Boolean).map((line) => {
+/** Options out of the address: "face.on:true;paint.gradient:violet". */
+function options(text: string | null, base: unknown) {
+  const more = (text ?? "").split(";").filter(Boolean).map((line) => {
     const [path, v] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
     const value: unknown = v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
     return path.split(".").reduceRight<unknown>((x, k) => ({ [k]: x }), value);
   });
-  return more.reduce<unknown>((a, b) => merge(a, b), base) as Partial<typeof DEFAULTS.notch>;
+  return more.reduce<unknown>((a, b) => merge(a, b), base);
+}
+
+/** `cfg` holds any other notch option, `dockcfg` those of the dock. */
+function demoNotch() {
+  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, city: DEMO_CITIES[0] }, screentime: { on: true } };
+  return options(q.get("cfg"), base) as Partial<typeof DEFAULTS.notch>;
 }
 
 /** What the notch's pages keep, invented. */
@@ -132,7 +137,7 @@ function config() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
-    overrides: { appearance: { mode: MODE }, notch: demoNotch() },
+    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}) },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
     modules: { ...presetModules(PRESET), ...(q.get("notch") ? { notch: { enabled: true } } : {}) },

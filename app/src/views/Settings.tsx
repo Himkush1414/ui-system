@@ -21,6 +21,7 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
+import { DOCK_STYLES, type DockMark, type DockStyle } from "../lib/dock";
 import { NOTCH_STYLES, styleOf, PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
@@ -419,7 +420,7 @@ export default function Settings() {
             {page === "home" && <HomePage live={live} t={t} go={go} dark={dark} onSetup={() => setFirstRun("welcome")} />}
             {page === "general" && <GeneralPage live={live} t={t} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
-            {page === "dock" && <DockPage s={live.settings} t={t} modules={live.config.modules} />}
+            {page === "dock" && <DockPage s={live.settings} t={t} dark={dark} modules={live.config.modules} />}
             {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
             {page === "notch" && <NotchPage live={live} t={t} dark={dark} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
@@ -1392,7 +1393,26 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
   );
 }
 
-function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefined }) {
+/** A small picture of a dock style. */
+function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMark; t: Theme; dark: boolean }) {
+  const apps = ["#3b8cff", "#34c26b", "#ff9f2e", "#f0527a"];
+  const [bottom, height, extra] = { glass: [7, 34, 7], shelf: [7, 16, 9], attached: [-12, 46, 7], bare: [7, 0, 0] }[style];
+  const base = style === "attached" ? 0 : 7;
+  return (
+    <span aria-hidden className="relative block h-[70px] w-full overflow-hidden rounded-[9px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+      <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "shelf" ? 7 : 10, background: dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)", boxShadow: height ? `inset 0 0 0 1px rgba(255,255,255,${dark ? 0.25 : 0.7}), 0 4px 10px rgba(0,0,0,.18)` : undefined }} />
+      <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={{ bottom: base + 9 }}>
+        {apps.map((c, i) => (
+          <span key={c} className="relative block size-[18px] rounded-[5px]" style={{ background: c, boxShadow: "0 1px 2px rgba(0,0,0,.25)" }}>
+            {i < 2 && <span className="absolute left-1/2 top-[20.5px] h-[2px] -translate-x-1/2 rounded-full" style={{ width: mark === "line" ? (i ? 4 : 8) : 2, background: dark ? "#fff" : "rgba(0,0,0,.75)" }} />}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined }) {
   const d = s.dock;
   const set = (k: string[], v: unknown) => setOverride(["dock", ...k], v);
   return (
@@ -1417,6 +1437,16 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
           <Toggle value={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
         </Row>
       </Card>
+      <SectionTitle t={t}>Style</SectionTitle>
+      <div role="radiogroup" aria-label="Dock style" className="grid grid-cols-[repeat(auto-fill,minmax(142px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
+        {DOCK_STYLES.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={d.style === x.id} data-row={x.label} onClick={() => set(["style"], x.id)} className="flex flex-col rounded-[13px] p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: d.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+            <DockPreview style={x.id} mark={d.mark} t={t} dark={dark} />
+            <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
+            <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
+          </button>
+        ))}
+      </div>
       <Tip t={t}>Right-click an empty part of the dock for its quick settings, or an icon for its own.</Tip>
       <Advanced t={t}>
       <SectionTitle t={t}>Glass</SectionTitle>
@@ -1454,7 +1484,7 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
         <Row label="Padding" t={t}>
           <Slider t={t} min={0.1} max={0.5} step={0.01} value={d.padding} onChange={(v) => set(["padding"], v)} ends={["Slim", "Roomy"]} />
         </Row>
-        <Row label="Distance from screen edge" t={t}>
+        <Row label="Distance from screen edge" t={t} disabled={d.style === "attached"}>
           <Slider t={t} min={0} max={3} step={0.05} value={d.edgeMarginVh} onChange={(v) => set(["edgeMarginVh"], v)} ends={["Flush", "Floating"]} />
         </Row>
       </Card>
@@ -1472,8 +1502,11 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
         <Row label="Bounce when opening apps" t={t}>
           <Toggle value={d.bounce} onChange={(v) => set(["bounce"], v)} />
         </Row>
-        <Row label="Show dots under open apps" t={t}>
+        <Row label="Show which apps are open" t={t}>
           <Toggle value={d.showRunningDots} onChange={(v) => set(["showRunningDots"], v)} />
+        </Row>
+        <Row label="Mark under open apps" hint="The line is longer under the app you are using." t={t} disabled={!d.showRunningDots}>
+          <Segmented t={t} value={d.mark} options={[["dot", "Dot"], ["line", "Line"]]} onChange={(v) => set(["mark"], v)} />
         </Row>
         <Row label={`Show ${APP_NAME} in the Dock`} hint={`Click for these Settings; right-click to turn ${APP_NAME} off.`} t={t}>
           <Toggle value={d.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />

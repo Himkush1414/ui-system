@@ -1,0 +1,90 @@
+// The dock's measures: icons, glass, and the marks under open apps. Pure, for
+// scripts/test/dock.test.mjs. All in CSS px; "from the edge" is the distance
+// from the edge of the screen the dock is at.
+import type { Settings } from "./settings";
+
+/** What the icons stand in. Only the glass differs; the icons, their order and
+ *  the magnification are the same in all of them. */
+export type DockStyle = "glass" | "shelf" | "attached" | "bare";
+export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
+  { id: "glass", label: "Glass", hint: "Icons inside a floating slab of glass." },
+  { id: "shelf", label: "Shelf", hint: "Icons stand on a low glass shelf." },
+  { id: "attached", label: "Attached", hint: "Glass that grows out of the screen edge." },
+  { id: "bare", label: "Icons only", hint: "No glass, only your icons." },
+];
+export type DockMark = "dot" | "line";
+
+export type Geo = {
+  s: number; pitchGap: number; pad: number; padBottom: number; dockH: number; margin: number;
+  radius: number; M: number; reach: number; zoneH: number; hoverH: number; sepW: number; tipH: number;
+  /** Where the glass begins and ends, from the edge. */
+  slab: [number, number];
+  /** The mark: its thickness, and its middle from the edge of the dock. */
+  mark: { size: number; at: number };
+  /** The line before the Recycle Bin: its length, and its middle from the dock's edge. */
+  line: { long: number; at: number };
+};
+
+/** Widest tooltip; longer names end in an ellipsis. */
+export const TIP_MAX_W = 220;
+
+/** The mark and the room it needs below the icons: always more space towards
+ *  the dock's edge line than towards the icon it belongs to, and never less
+ *  than 5 px of it. On whole pixels of the display. */
+export function markRoom(s: number, dpr: number): { size: number; at: number; room: number } {
+  const snap = (v: number) => Math.round(v * dpr) / dpr;
+  const size = Math.max(snap(Math.max(4, 0.07 * s)), 1 / dpr);
+  const below = snap(Math.max(5, 0.1 * s));
+  const above = snap(Math.max(3, 0.05 * s));
+  return { size, at: below + size / 2, room: below + size + above };
+}
+
+export function geometry(st: Settings, mon: { width: number; height: number }, icons: number, separators: number, dpr = 1): Geo {
+  const d = st.dock;
+  const snap = (v: number) => Math.round(v * dpr) / dpr;
+  const M = d.magnification.enabled ? d.magnification.scale : 1;
+  const mainLen = d.position === "bottom" ? mon.width : mon.height;
+  // Too many icons for the screen: shrink them so the dock, fully magnified,
+  // still fits with a small margin at both ends (side docks also clear the top bar).
+  const avail = mainLen - 16 - (d.position === "bottom" ? 0 : 2 * 32);
+  // Half-width of the magnification bump, in pitches: "range" 1.5 → 3, so the
+  // hovered icon and two neighbours each side grow. Full magnification adds
+  // (M - 1) · reach pitches to the dock's length.
+  const reach = 2 * d.magnification.range;
+  const perS = (icons + (M - 1) * reach) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
+  const fit = perS > 0 ? Math.floor(avail / perS) : 160;
+  const s = Math.round(Math.min(160, fit, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
+  const pad = d.padding * s;
+  const { size, at, room } = markRoom(s, dpr);
+  const padBottom = d.showRunningDots ? room : snap(Math.max(0.2 * s, 8));
+  const attached = d.style === "attached";
+  const margin = attached ? 0 : snap((d.edgeMarginVh / 100) * mon.height);
+  // On a shelf, or without glass, nothing is above the icons.
+  const dockH = snap(padBottom + s + (d.style === "glass" || attached ? pad : 0));
+  const radius = d.radius * s;
+  const slab: [number, number] =
+    d.style === "bare" ? [margin, margin]
+    : d.style === "shelf" ? [margin, margin + snap(padBottom + 0.36 * s)]
+    // Its lower corners are past the edge of the screen.
+    : attached ? [-Math.ceil(radius) - 8, dockH]
+    : [margin, margin + dockH];
+  const tipH = 28;
+  // Above the glass: magnified (or bouncing) icons rise out of it with the
+  // tooltip above them; a dragged icon needs room for its "Remove" label.
+  // Beside a side dock the tooltip's width counts, not its height.
+  const tipRoom = d.position === "bottom" ? tipH : TIP_MAX_W;
+  const hoverH = padBottom + Math.max(M * s, d.bounce ? 1.42 * s : s) + 0.15 * s + tipRoom + 4;
+  const head = Math.max(hoverH - dockH, 2.2 * s + tipH);
+  return {
+    s, pad, padBottom, dockH, margin, M, slab,
+    pitchGap: d.gap * s,
+    radius: d.style === "shelf" ? Math.min(radius, (slab[1] - slab[0]) / 2) : radius,
+    reach,
+    hoverH,
+    zoneH: Math.ceil(margin + dockH + head),
+    sepW: Math.max(1, 0.45 * s * 2 + 1),
+    tipH,
+    mark: { size, at },
+    line: d.style === "shelf" ? { long: 0.26 * s, at: (slab[1] - slab[0]) / 2 } : { long: 0.9 * s, at: padBottom + s / 2 },
+  };
+}

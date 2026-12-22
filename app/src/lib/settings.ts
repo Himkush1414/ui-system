@@ -4,6 +4,7 @@ import { NO_CITY, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
+import type { DockMark, DockStyle } from "./dock";
 import type { NotchStyle, ClockLook, EyesKind, NotchIdle, NotchSize, NotchTile } from "./notch";
 
 export type StatusItem =
@@ -26,11 +27,15 @@ export const DEFAULTS = {
   },
   dock: {
     enabled: true,
+    /** What the icons stand in (lib/dock.ts). */
+    style: "glass" as DockStyle,
     position: "bottom" as "bottom" | "left" | "right",
     iconSizeVh: 6.0,
     magnification: { enabled: true, scale: 1.33, range: 1.7 },
     autoHide: false,
     showRunningDots: true,
+    /** The mark under open apps: a dot, or a line that is longer for the app in front. */
+    mark: "dot" as DockMark,
     showSeparator: true,
     showTrash: true,
     /** UI System's own icon (Settings, On/Off) in the dock. */

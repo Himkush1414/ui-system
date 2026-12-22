@@ -59,6 +59,12 @@ owner at the PC.
   side), Deck (floats, pages in a dock below with the name of the one you are
   on) and Bead (a tiny round clock that opens into a soft card with a board of
   all pages). One table in `lib/notch.ts` (`NOTCH_STYLES`); each has its own size.
+* 9 DONE: the marks under open apps were 1.4 px (small icons) to 3 px from the
+  dock's edge line; now at least 5 px, and always nearer to their icon, on whole
+  pixels at 100 to 200 % and the same at every magnification (`lib/dock.ts`,
+  `dock.test.mjs`, 2160 docks). A thin rim keeps them visible on any wallpaper.
+  Dot or line (longer under the app in front). Three more dock styles: Shelf,
+  Attached and Icons only; Glass is as it was, 2 to 4 px higher for the marks.
 
 ## Session 2026-12-21 (work order of 12 items)
 
