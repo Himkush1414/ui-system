@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
 import { pageFor,
-  BADGE_MS, CLOSING, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, clipFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
+  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
@@ -110,7 +110,14 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const message = queue[0] ?? null;
 
   const size = n.sizes[n.style];
-  const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, mon.scale]);
+  // Home with a song: its buttons stay above the song, so it is a row taller.
+  const [homePlain, setHomePlain] = useState(false);
+  const songHome = tab === "home" && !!media?.title && (n.home.scene === "classic" || homePlain);
+  const extra = songHome ? ROW + ((media.players?.length ?? 0) > 1 ? DOTS : 0) : 0;
+  useEffect(() => {
+    if (!open || tab !== "home") setHomePlain(false);
+  }, [open, tab]);
+  const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, extra, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, extra, mon.scale]);
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
@@ -586,9 +593,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           </div>
           <div style={{ ...box("open"), ...fade(state === "open", 120) }}>
             {pages && (
-              <div style={{ width: win.openW / win.k, height: win.openH / win.k, zoom: win.k }}>
+              <div style={{ width: win.openW / win.k, height: opened.h / win.k, zoom: win.k }}>
                 <Guard name="notch pages" again>
-                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} />
+                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} homePlain={homePlain} onHomePlain={() => setHomePlain(true)} />
                 </Guard>
               </div>
             )}

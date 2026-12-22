@@ -1,0 +1,38 @@
+# Where to find it
+
+Every finished feature of the 22 December feedback, and the way to it. "Gear" is
+the gear at the end of the notch's icons (Notch > Settings). All of it is on
+`main`.
+
+**Is it in the build I am running?** Every part is in a build made after its
+merge. To get the newest: right-click the Dream UI icon near the clock > Quit,
+then in PowerShell, in the project's `app` folder:
+
+```powershell
+npx tauri build --debug --no-bundle
+```
+
+and open **Dream UI** from the desktop or the Start menu as always.
+
+| Part | What | Click path | Merged |
+|---|---|---|---|
+| P0-A | The notch no longer goes blank | Gear > Eyes > any design | #192 |
+| P0-B | Files dropped on the notch | Drag a file to the top centre > Drop here | #190 |
+| P1 | Shut down, restart, sleep, lock, sign out | Notch > Controls > Power | #193 |
+| P2 | Weather for several places | Notch > Weather; cities: Gear > Weather, screen time | #194 |
+| P3 | Ten kinds of eyes, headphones, nodding | Gear > Eyes; headphones show while music plays | #195 |
+| P4 | Eight clock styles, colour of the date | Gear > Time and date | #196 |
+| P4 | Seven scenes for Home | Gear > When it shows > What Home shows | #196 |
+| P4-B | Hide and Show | Notch > Home, beside the date; also Gear > When it shows > Keep it hidden | #197, #198 |
+| P4-C | How much of the song has played | Closed notch while music plays; look: Gear > Time and date > Song progress | #199 |
+| P5 | Nine backgrounds beside black | Gear > Colour and glass, at the top | #200 |
+| P6 | Brightness that follows at once | Notch > Controls > Brightness | #200 |
+| P7 | Looks of the dock's icons | Settings > Dock > Advanced > Icons | #201 |
+| P8 | Notifications of your apps (Off until you say yes) | Gear > Messages > Notifications of your apps; read them: Notch > bell | earlier |
+| N1 | Buttons above the song, and Shut down | Notch > Home; choose the buttons: Gear > Quick actions | this change |
+| N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: this change |
+| N3 | Every settings page opens at the first click | Gear > any page | #192, tested here |
+| | Types of notch | Settings > Notch | earlier |
+| | Styles of the dock | Settings > Dock > Style, or right-click an empty part of the dock | earlier |
+
+Partial: P9 (polish) and P10 (pixel pass) go on; see [POLISH.md](POLISH.md).

@@ -29,6 +29,10 @@ const RUNS = {
   home: { size: "1000x420", script: "home", scenes: ["home~&notch=open&tab=home&cfg=home.scene:mix"], bad: (r) => r.bad },
   song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
+  tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
+  players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
+  // Home's rows at every scaling of Windows.
+  ...Object.fromEntries([1, 1.25, 1.5, 2].map((scale) => [`fit-${scale * 100}`, { size: "1000x560", scale, script: "fit", scenes: ["fit~&notch=open&tab=home"], bad: (r) => r.bad }])),
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 
@@ -52,7 +56,7 @@ try {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const { port } = server.address();
   const one = async ([name, t]) => {
-    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
+    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
     const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
     const lines = r.stdout.split(/\r?\n/);
     for (const l of lines.filter((l) => /^ {2}ERROR|nothing drawn/.test(l))) fail(name, l.trim());

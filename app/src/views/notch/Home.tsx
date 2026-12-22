@@ -1,7 +1,7 @@
 // The notch's Home: the time in large, the weather, and the song in a curved
-// card when something plays, else the person's quick buttons. It is what the
-// notch opens on when it has not been used for a while (lib/notch.ts, pageFor).
-import { useState } from "react";
+// card when something plays, always below the person's quick buttons (the notch
+// is a row taller then: lib/notch.ts, ROW). It is what the notch opens on when it has not been used for a while (lib/notch.ts, pageFor).
+import { useState, type ReactNode } from "react";
 import type { MediaState } from "../../lib/ipc";
 import { ipc } from "../../lib/ipc";
 import { clock, dateText, type NotchTile } from "../../lib/notch";
@@ -11,23 +11,23 @@ import { useClock } from "../../lib/shellHooks";
 import { Icon } from "../parts/Icon";
 import { places } from "../../lib/weather";
 import { PlaceDots, useWeather } from "./Weather";
-import { ArtGlow } from "./Music";
+import { ArtGlow, PlayerDots, usePlayers } from "./Music";
 import { Scenes } from "./Scenes";
 import { QuickButton } from "./Setup";
-import { AppIcon, RoundButton, ring, soft, softer } from "./ui";
+import { usePowerAsk } from "./Power";
+import { AppIcon, RoundButton, ring, soft, softer, useStrip } from "./ui";
 
-type Props = { n: Settings["notch"]; media: MediaState | null; onTab: (t: NotchTile) => void; onSetup: (section: string, label?: string) => void; focus: boolean; onFocus: (on: boolean) => void; onAway: (on: boolean) => void };
+type Props = { n: Settings["notch"]; media: MediaState | null; onTab: (t: NotchTile) => void; onSetup: (section: string, label?: string) => void; focus: boolean; onFocus: (on: boolean) => void; onAway: (on: boolean) => void; /** A tapped scene: the buttons, until the notch closes. */ plain: boolean; onPlain: () => void };
 
 /** The classic Home, or a scene until someone taps it. */
 export function HomePage(p: Props) {
-  const [plain, setPlain] = useState(false);
   return (
     <div className="relative size-full">
-      {p.n.home.scene === "classic" || plain ? (
+      {p.n.home.scene === "classic" || p.plain ? (
         <Classic {...p} />
       ) : (
         <>
-          <Scenes n={p.n} media={p.media} onAway={() => setPlain(true)} />
+          <Scenes n={p.n} media={p.media} onAway={p.onPlain} />
           <AwayButton away={p.n.away.on} onAway={p.onAway} over />
         </>
       )}
@@ -52,7 +52,7 @@ function AwayButton({ away, onAway, over }: { away: boolean; onAway: (on: boolea
 function Classic({ n, media, onTab, onSetup, focus, onFocus, onAway }: Props) {
   const now = useClock(false);
   const live = useLive();
-  const mine = quickList(n.quick).slice(0, 5);
+  const swipe = usePlayers(media);
   // The time without "am" at the same size: it is the figures that are large.
   const [, digits, half] = /^(.*?\d)\s*(\D*)$/.exec(clock(now, { hours: n.clock.hours })) ?? ["", clock(now), ""];
   return (
@@ -72,18 +72,41 @@ function Classic({ n, media, onTab, onSetup, focus, onFocus, onAway }: Props) {
         </div>
         {n.tiles.includes("weather") && <Outside n={n} onOpen={() => onTab("weather")} onPick={() => onSetup("weather", "City")} />}
       </div>
-      {media?.title ? (
-        <SongCard media={media} onOpen={() => onTab("music")} />
-      ) : (
-        live && (
-          <div className="flex h-[40px] shrink-0 items-center gap-[10px]">
-            {mine.map((q) => (
-              <QuickButton key={q.id} q={q} live={live} focus={focus} onFocus={onFocus} small />
-            ))}
-          </div>
-        )
+      {live && (
+        <Buttons>
+          {quickList(n.quick).filter((q) => q.id !== "shutdown").map((q) => (
+            <QuickButton key={q.id} q={q} live={live} focus={focus} onFocus={onFocus} small />
+          ))}
+          <ShutDown />
+        </Buttons>
+      )}
+      {media?.title && (
+        <div className="flex shrink-0 flex-col gap-[5px]">
+          <SongCard media={media} swipe={swipe} onOpen={() => onTab("music")} />
+          <PlayerDots media={media} onPick={swipe.go} />
+        </div>
       )}
     </div>
+  );
+}
+
+/** The buttons in one row; too many of them are pulled or wheeled sideways. */
+function Buttons({ children }: { children: ReactNode }) {
+  const pull = useStrip();
+  return (
+    <div {...pull.list} data-buttons role="group" aria-label="Quick actions" className="uis-scroll-x flex h-[34px] shrink-0 items-center gap-[10px] overflow-x-auto px-[2px]">
+      {children}
+    </div>
+  );
+}
+
+/** Always the last one. Five seconds with a Cancel come first (Power.tsx). */
+function ShutDown() {
+  const ask = usePowerAsk();
+  return (
+    <button type="button" title="Shut down this PC, after five seconds with a Cancel" onClick={() => ask("shutdown")} className={`flex h-[30px] shrink-0 items-center gap-[6px] rounded-full bg-[color-mix(in_srgb,#e5484d_26%,transparent)] pl-[10px] pr-[13px] text-[11.5px] font-medium transition-[background,transform] duration-150 hover:bg-[#c8322b] hover:text-white active:scale-[.96] ${ring}`}>
+      <Icon name="power" size={15} /> Shut down
+    </button>
   );
 }
 
@@ -125,11 +148,12 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
 }
 
 /** One long, round card lit by the song's own picture. */
-function SongCard({ media, onOpen }: { media: MediaState; onOpen: () => void }) {
+function SongCard({ media, onOpen, swipe }: { media: MediaState; onOpen: () => void; /** Pulled aside: the next player. */ swipe: ReturnType<typeof usePlayers> }) {
+  const many = (media.players?.length ?? 0) > 1;
   return (
-    <div className="relative isolate flex h-[74px] shrink-0 items-center gap-[13px] overflow-hidden rounded-[37px] pl-[9px] pr-[16px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]">
+    <div data-song ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className="relative isolate flex h-[74px] touch-none shrink-0 items-center gap-[13px] overflow-hidden rounded-[37px] pl-[9px] pr-[16px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]">
       <ArtGlow art={media.art} />
-      <button type="button" aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-[13px] rounded-[30px] text-left ${ring}`}>
+      <button type="button" aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} data-pull onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-[13px] rounded-[30px] text-left ${ring}`}>
         <span className="relative size-[56px] shrink-0">
           {media.art ? (
             <img src={media.art} alt="" draggable={false} className="size-full rounded-full object-cover shadow-[0_3px_12px_rgba(0,0,0,.4)]" />

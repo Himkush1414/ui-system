@@ -1,7 +1,7 @@
 // The open notch: the row of icons, and the page under it. The wheel or two
 // fingers sideways over the row (sideways anywhere) go to the next page.
-import { Component, useCallback, useEffect, useRef, useState, type ReactNode, type WheelEvent } from "react";
-import { ipc, type MediaState, type Notices, type PowerState, type UiTimer } from "../../lib/ipc";
+import { useCallback, useEffect, useRef, useState, type WheelEvent } from "react";
+import type { MediaState, Notices, PowerState, UiTimer } from "../../lib/ipc";
 import { TILES, styleOf, type NotchTile } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
 import { Icon } from "../parts/Icon";
@@ -16,7 +16,8 @@ import { SetupPage, type SetupTarget } from "./Setup";
 import { ClipboardPage, LaunchPage, ShelfPage, useShelfDrop } from "./Things";
 import { Countdown, PowerAsk } from "./Power";
 import type { PowerId } from "../../lib/power";
-import { Chip, Empty, RoundButton, ring, soft, softer, useHost, useStrip } from "./ui";
+import { Safe } from "./Safe";
+import { RoundButton, ring, soft, softer, useHost, useStrip } from "./ui";
 
 /** A page of the notch, its Home, or its own settings behind the gear. */
 export type NotchTab = NotchTile | "home" | "setup";
@@ -39,26 +40,10 @@ export type PagesProps = {
   over: boolean;
   /** "Hide" and "Show" on Home. */
   onAway: (on: boolean) => void;
+  /** A scene was tapped: Home shows its buttons until the notch closes. */
+  homePlain: boolean;
+  onHomePlain: () => void;
 };
-
-/** A page that fails says so; the notch and its other pages go on. */
-class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(e: Error) {
-    void ipc.log(`notch page failed: ${e.name}: ${e.message}`.slice(0, 300));
-  }
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return (
-      <Empty icon="refresh" title="This page stopped working" action={<Chip on onClick={() => this.setState({ failed: false })}>Try again</Chip>}>
-        The other pages still work.
-      </Empty>
-    );
-  }
-}
 
 /** Sideways movement in wheel "pixels" that turns a page, and the rest after
  *  one: a touchpad goes on sending for a while after the fingers left. */
@@ -160,8 +145,8 @@ function Leaves(p: PagesProps) {
   const outer = (e: WheelEvent) => !strip.current?.contains(e.target as Node) && wheel(e, false);
   const panel = (
       <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
-        <Safe>
-        {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} />}
+        <Safe name={tab}>
+        {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} plain={p.homePlain} onPlain={p.onHomePlain} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} />}
         {tab === "search" && <SearchPage />}
         {tab === "calendar" && <CalendarPage />}

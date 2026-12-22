@@ -9,6 +9,7 @@ import { BACKS, backColors, backPaint } from "../../lib/backgrounds";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
 import { useClock } from "../../lib/shellHooks";
+import { Safe } from "./Safe";
 import { usePowerAsk } from "./Power";
 import { TimeMark } from "./Clocks";
 import { CLOCKS, LIMITS, SCENES, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
@@ -90,7 +91,7 @@ export function SetupPage({ n, focus, onFocus, target }: { n: N; focus: boolean;
         ))}
       </div>
       <div ref={rows} key={s.id} role="tabpanel" aria-label={s.label} className="uis-scroll min-h-0 overflow-y-auto pr-[2px]" style={reduce ? undefined : { animation: "uis-notch-page 160ms ease both" }}>
-        {s.view({ n, live, focus, onFocus })}
+        <Safe name={`setup, ${s.id}`}>{s.view({ n, live, focus, onFocus })}</Safe>
       </div>
     </div>
   );

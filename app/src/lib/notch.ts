@@ -60,6 +60,11 @@ export const SIZE = {
   over: 2,
 };
 
+/** Home with its buttons above a song: one row more, and the players' dots. */
+export const ROW = 42;
+export const DOTS = 14;
+const TALLER = ROW + DOTS;
+
 /** Springs, rad/s and damping (docs/NOTCH_SPEC.md, 1.4). */
 export const OPENING = { w: 22.9, z: 0.82 };
 export const CLOSING = { w: 30, z: 1 };
@@ -109,6 +114,9 @@ export type NotchLayout = {
   curves: number;
   /** What the closed contents need (CSS px); it is never narrower. */
   need: number;
+  /** Home needs this much more while it has both its buttons and a song (CSS px
+   *  at size 1); at most TALLER. */
+  extra?: number;
   /** The monitor's scaling: every edge lies on a whole physical pixel. */
   scale: number;
 };
@@ -133,7 +141,8 @@ export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
   const h = clamp(l.size.h, LIMITS.h);
   const kc = l.fit ? h / SIZE.closed.h : Math.min(1, h / 26);
   const w = even(Math.min(Math.floor(mon.width) - 1, openW + 2 * SIZE.margin), l.scale);
-  return { w, h: Math.ceil(openH + SIZE.gap + SIZE.margin), openW, openH, k, kc };
+  // Always with room for the taller Home: the window itself never changes for it.
+  return { w, h: Math.min(Math.ceil(openH + TALLER * k + SIZE.gap + SIZE.margin), Math.floor(mon.height)), openW, openH, k, kc };
 }
 
 export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchShape {
@@ -145,7 +154,7 @@ export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchSha
   // A bead is as wide as it is high.
   const closedW = bead ? small : Math.max(clamp(l.size.w, LIMITS.w), l.need);
   const [bw, bh, br] =
-    state === "open" ? [win.openW, win.openH, look.openR * win.k]
+    state === "open" ? [win.openW, Math.min(win.openH + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
     : state === "message" ? [SIZE.message.w * win.k, SIZE.message.h * win.k, SIZE.message.r * win.k]
     : [closedW + (state === "badge" ? small + 6 * win.kc : 0), small, SIZE.closed.r * (small / SIZE.closed.h)];
   const h = whole(bh, l.scale);

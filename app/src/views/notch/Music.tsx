@@ -76,15 +76,21 @@ export function MusicPage({ media, eyes, art }: { media: MediaState | null; eyes
       </div>
       <Progress media={media} reduce={reduce} />
     </div>
-      {many && (
-        <div role="radiogroup" aria-label="Players" className="flex h-[12px] shrink-0 items-center justify-center gap-[2px]">
-          {media.players!.map((p, i) => (
-            <button key={p.id} type="button" role="radio" aria-checked={p.id === media.player} aria-label={`Player ${i + 1}${p.playing ? ", playing" : ""}`} title={`Player ${i + 1}`} onClick={() => swipe.go(p.id)} className={`flex size-[16px] items-center justify-center rounded-full ${ring}`}>
-              <span className={`block h-[6px] rounded-full bg-current transition-[width,opacity] duration-200 ${p.id === media.player ? "w-[14px]" : "w-[6px] opacity-40"}`} />
-            </button>
-          ))}
-        </div>
-      )}
+      <PlayerDots media={media} onPick={swipe.go} />
+    </div>
+  );
+}
+
+/** One dot for each player, the shown one longer. A click goes there. */
+export function PlayerDots({ media, onPick }: { media: MediaState; onPick: (id: number) => void }) {
+  if ((media.players?.length ?? 0) < 2) return null;
+  return (
+    <div role="radiogroup" aria-label="Players" className="flex h-[12px] shrink-0 items-center justify-center gap-[2px]">
+      {media.players!.map((p, i) => (
+        <button key={p.id} type="button" role="radio" aria-checked={p.id === media.player} aria-label={`Player ${i + 1}${p.playing ? ", playing" : ""}`} title={`Player ${i + 1}${p.playing ? ", playing" : ""}. Or pull the song aside`} onClick={() => onPick(p.id)} className={`flex size-[16px] items-center justify-center rounded-full ${ring}`}>
+          <span className={`block h-[6px] rounded-full bg-current transition-[width,opacity] duration-200 ${p.id === media.player ? "w-[14px]" : "w-[6px] opacity-40"}`} />
+        </button>
+      ))}
     </div>
   );
 }
@@ -92,11 +98,14 @@ export function MusicPage({ media, eyes, art }: { media: MediaState | null; eyes
 const TILE_GROUND: Rgb = [40, 34, 44];
 
 /** Drag the tile aside, or two fingers sideways on it, for the next player.
- *  Its buttons, the volume and the song's line keep their own presses. */
-function usePlayers(media: MediaState | null) {
+ *  Its buttons, the volume and the song's line keep their own presses; a press
+ *  on something marked data-pull is a click until it has moved PULL px. */
+const PULL = 6;
+export function usePlayers(media: MediaState | null) {
   const { reduce } = useHost();
   const tile = useRef<HTMLDivElement>(null);
-  const from = useRef<{ x: number; at: number } | null>(null);
+  const from = useRef<{ x: number; at: number; pulls: boolean } | null>(null);
+  const pulled = useRef(false);
   const side = useRef({ sum: 0, free: 0 });
   const all = media?.players ?? [];
   const now = all.findIndex((p) => p.id === media?.player);
@@ -131,6 +140,7 @@ function usePlayers(media: MediaState | null) {
     const f = from.current;
     from.current = null;
     if (!f) return;
+    if (!f.pulls) return;
     const dx = e.clientX - f.x;
     const fast = Math.abs(dx) / Math.max(1, e.timeStamp - f.at) > 0.5;
     const turned = e.type === "pointerup" && (Math.abs(dx) > 90 || (fast && Math.abs(dx) > 24)) && step(dx < 0 ? 1 : -1);
@@ -138,18 +148,32 @@ function usePlayers(media: MediaState | null) {
   };
   const props = {
     onPointerDown: (e: React.PointerEvent) => {
-      if (all.length < 2 || e.button !== 0 || (e.target as HTMLElement).closest("button, [role=slider]")) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      from.current = { x: e.clientX, at: e.timeStamp };
+      pulled.current = false;
+      if (all.length < 2 || e.button !== 0 || (e.target as HTMLElement).closest("button:not([data-pull]), [role=slider]")) return;
+      from.current = { x: e.clientX, at: e.timeStamp, pulls: false };
     },
     onPointerMove: (e: React.PointerEvent) => {
-      if (!from.current) return;
-      const dx = e.clientX - from.current.x;
+      const f = from.current;
+      if (!f) return;
+      if (!(e.buttons & 1)) return end(e);
+      const dx = e.clientX - f.x;
+      if (!f.pulls) {
+        if (Math.abs(dx) < PULL) return;
+        f.pulls = pulled.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
       // Nobody on that side: it gives only a little.
       move(all[now + (dx < 0 ? 1 : -1)] ? dx : dx * 0.18, 0);
     },
     onPointerUp: end,
     onPointerCancel: end,
+    // It was a pull, not a click on what lay under it.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!pulled.current) return;
+      pulled.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
     onWheel: (e: React.WheelEvent) => {
       const s = side.current;
       if (all.length < 2 || e.timeStamp < s.free || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
