@@ -1145,11 +1145,12 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
       )}
       <Card t={t}>
         <Row label="Emergency restore" hint={`Works from anywhere, even if ${APP_NAME} stops responding.`} t={t}>
-          <kbd className="rounded-[6px] px-[8px] font-sans py-[3px] text-[12px] font-medium" style={{ background: t.field }}>
-            Ctrl Alt Shift R
-          </kbd>
+          <Keys of="Ctrl Alt Shift R" t={t} />
         </Row>
       </Card>
+      <Advanced title="Keyboard shortcuts" t={t}>
+        <KeyboardShortcuts launcher={isOn(live.config.modules, "launcher")} t={t} />
+      </Advanced>
       <Advanced t={t}>
         <Profiles t={t} />
         {!STORE && <Shortcuts t={t} />}
@@ -1163,6 +1164,59 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         </Row>
       </Card>
       </Advanced>
+    </>
+  );
+}
+
+/** Keys as they are pressed; "/" between two ways to do the same. */
+function Keys({ of, t }: { of: string; t: Theme }) {
+  return (
+    <span className="flex shrink-0 items-center gap-[4px]">
+      {of.split(" ").map((k, i) =>
+        k === "/" ? (
+          <span key={i} className="px-[2px] text-[12px]" style={{ color: t.secondary }}>or</span>
+        ) : (
+          <kbd key={i} className="flex h-[22px] min-w-[22px] items-center justify-center rounded-[6px] px-[6px] font-sans text-[12px] font-medium" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+            {k}
+          </kbd>
+        ),
+      )}
+    </span>
+  );
+}
+
+/** Every key the app listens to. Only two of them work outside its own
+ *  windows; the search's is chosen on its page. */
+function KeyboardShortcuts({ launcher, t }: { launcher: boolean; t: Theme }) {
+  const [search, setSearch] = useState<{ hotkey: string; registered: boolean } | null>(null);
+  useEffect(() => void ipc.launcherState().then(setSearch).catch(() => {}), [launcher]);
+  const hotkey = (search?.hotkey || "alt+space").split("+").map((k) => k[0].toUpperCase() + k.slice(1)).join(" ");
+  return (
+    <>
+      <SectionTitle t={t}>From anywhere</SectionTitle>
+      <Card t={t}>
+        <Row label="Turn everything off and bring Windows back" t={t}><Keys of="Ctrl Alt Shift R" t={t} /></Row>
+        <Row label="Open the search" hint={!launcher ? "Works while the Search launcher is on (Home, Extras)." : search && !search.registered ? "Another app uses this key now. Choose another on the Search launcher's card." : "Another key can be chosen on the Search launcher's card."} t={t}>
+          <span className={launcher ? "" : "opacity-50"}><Keys of={hotkey} t={t} /></span>
+        </Row>
+      </Card>
+      <SectionTitle t={t}>In the search and in menus</SectionTitle>
+      <Card t={t}>
+        <Row label="Choose a result" t={t}><Keys of="↑ ↓" t={t} /></Row>
+        <Row label="Open it, or copy the answer to a sum" t={t}><Keys of="Enter" t={t} /></Row>
+        <Row label="Close" hint="The window overview too." t={t}><Keys of="Esc" t={t} /></Row>
+      </Card>
+      <SectionTitle t={t}>In a text field of the notch</SectionTitle>
+      <Card t={t}>
+        <Row label="Add it, or open the first result" t={t}><Keys of="Enter" t={t} /></Row>
+        <Row label="Leave the field" hint="Typing goes back to the app you were in. Apart from its fields the notch never takes the keyboard from an app." t={t}><Keys of="Esc" t={t} /></Row>
+      </Card>
+      <SectionTitle t={t}>In these Settings</SectionTitle>
+      <Card t={t}>
+        <Row label="Find a setting" t={t}><Keys of="Ctrl F / Ctrl K" t={t} /></Row>
+        <Row label="Next or previous page of Settings" hint="While a page's name is chosen." t={t}><Keys of="↑ ↓" t={t} /></Row>
+        <Row label="First or last page" t={t}><Keys of="Home / End" t={t} /></Row>
+      </Card>
     </>
   );
 }

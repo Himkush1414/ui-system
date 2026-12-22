@@ -21,6 +21,7 @@ const PAGE_FNS: Record<string, string> = {
   MotionPage: "motion",
   AboutPage: "about",
   // Parts drawn inside a page.
+  KeyboardShortcuts: "general",
   Shortcuts: "general",
   Updates: "general",
   Profiles: "general",

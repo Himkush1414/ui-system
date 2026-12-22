@@ -55,7 +55,7 @@ exists averages about 77 %.
    styles, both quick settings, brightness (`styles-live.ps1`, `file-drag.ps1`).
 3. ~~Contrast and names of every control, by a test that fails the build.~~ Done: `scripts/test/pages.mjs`.
 4. Signed updates for the direct flavour.
-5. Keyboard shortcuts page.
+5. ~~Keyboard shortcuts page.~~ Done: Settings > General > Keyboard shortcuts.
 6. The real taskbar test, with the owner's yes. Unlocks about 8 % on six modules.
 7. What's new, diagnostics export, strings ready for translation.
 8. Jump lists and folders in the dock.
