@@ -73,7 +73,9 @@ try {
   };
   const send = (method, params = {}) =>
     new Promise((ok, no) => {
-      waiting.set(++id, (m) => (m.error ? no(new Error(m.error.message)) : ok(m.result)));
+      // A page that hangs is an error, not a wait without end.
+      const late = setTimeout(() => no(new Error(`${method}: no answer in 15 s, the page hangs (${params.url ?? "the last page"})`)), 15000);
+      waiting.set(++id, (m) => (clearTimeout(late), m.error ? no(new Error(m.error.message)) : ok(m.result)));
       ws.send(JSON.stringify({ id, method, params }));
     });
   await send("Page.enable");

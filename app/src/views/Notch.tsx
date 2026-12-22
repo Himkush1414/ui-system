@@ -460,7 +460,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     <Host.Provider value={host}>
       <div
         className="fixed inset-0 select-none overflow-hidden"
-        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow }}
+        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419" }}
         onPointerMove={() => !called && state !== "hidden" && setCalled(true)}
         onPointerDown={() => (pressed.current = true)}
         onPointerUp={() => (pressed.current = false)}
@@ -479,7 +479,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               cx={closed.cx}
               mood={mood}
               awake={called}
-              playing={n.songSign && !!media?.playing}
+              playing={!!media?.playing}
+              bars={n.songSign}
               still={still || !small}
               reduce={reduce}
               badge={state === "badge" ? message : null}

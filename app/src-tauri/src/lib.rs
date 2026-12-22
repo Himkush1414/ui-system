@@ -540,6 +540,7 @@ pub fn run() {
             screentime::screentime_clear,
             weather::weather_get,
             system::audio::audio_peak,
+            system::beat::audio_beat,
             system::mic::mic_state,
             system::mic::mic_mute,
             system::usage::sys_detail,

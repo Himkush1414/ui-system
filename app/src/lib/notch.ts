@@ -9,6 +9,11 @@ export type NotchTile =
   | "music" | "search" | "calendar" | "notes" | "clipboard" | "shelf" | "timers" | "weather" | "system"
   | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
+/** The eyes to choose from. "normal" are the ones it always had. */
+export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses";
+export const EYES: { id: EyesKind; label: string }[] = [
+  { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" },
+];
 /** badge: the closed notch with an app's small icon, before and after a message. */
 export type NotchState = "hidden" | "closed" | "badge" | "message" | "open";
 

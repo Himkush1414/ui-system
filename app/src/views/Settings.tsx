@@ -1229,7 +1229,7 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
               <Backdrop n={n} open={open} playing moving={!s.animations.reduceMotion} />
             </div>
             <div className="absolute" style={{ left: closed.cx - closed.w / 2, top: closed.y, width: closed.w, height: closed.h, opacity: open ? 0 : 1, transition: "opacity 140ms ease" }}>
-              <ClosedNotch k={win.kc} n={{ ...n, face: { ...n.face, follow: false } }} cx={closed.cx} mood="calm" awake={false} playing={n.songSign} still={false} reduce={s.animations.reduceMotion} badge={null} height={closed.h} onNeed={setNeed} onOpen={() => {}} />
+              <ClosedNotch k={win.kc} n={{ ...n, face: { ...n.face, follow: false } }} cx={closed.cx} mood="calm" awake={false} playing={n.songSign} bars={n.songSign} still={false} reduce={s.animations.reduceMotion} badge={null} height={closed.h} onNeed={setNeed} onOpen={() => {}} />
             </div>
             <div className="absolute origin-top-left" style={{ left: page.cx - page.w / 2, top: page.y, width: win.openW / win.k, height: win.openH / win.k, scale: String(win.k), opacity: open ? 1 : 0, transition: "opacity 160ms ease" }}>
               {n.tiles.slice(0, 15).map((_, i, all) => bar(24 + (i * (win.openW / win.k - 60)) / Math.max(1, all.length - 1), 16, 13, 13, 4, i ? 0.35 : 0.95))}

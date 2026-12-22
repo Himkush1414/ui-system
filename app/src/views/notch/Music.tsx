@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ipc, type MediaState } from "../../lib/ipc";
 import { hex, lively, readable, type Rgb } from "../../lib/colour";
-import { clock, dateText, span } from "../../lib/notch";
+import { clock, dateText, span, type EyesKind } from "../../lib/notch";
 import { WAVE, songAt, steady, wavePath } from "../../lib/song";
 import { useAudio, useClock, volumeWaves } from "../../lib/shellHooks";
 import { Icon } from "../parts/Icon";
 import { AppIcon, LineSlider, RoundButton, Tile, ring, useHost } from "./ui";
-import { Face } from "./Closed";
+import { Buddy } from "./Buddy";
 
 /** The liveliest colour of the song's picture, made readable on `on`. */
 export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: boolean): string | null {
@@ -34,9 +34,9 @@ export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: bo
   return c ? hex(readable(c, on)) : null;
 }
 
-export function MusicPage({ media }: { media: MediaState | null }) {
+export function MusicPage({ media, eyes }: { media: MediaState | null; eyes: EyesKind }) {
   const { reduce } = useHost();
-  if (!media) return <Quiet />;
+  if (!media) return <Quiet eyes={eyes} />;
   return (
     <div className="flex h-full flex-col justify-between gap-[6px]">
       <div className="flex min-h-0 flex-1 items-center gap-[18px]">
@@ -84,12 +84,12 @@ function Volume() {
 }
 
 /** Nothing plays: the time, large, with our fellow keeping company. */
-function Quiet() {
+function Quiet({ eyes }: { eyes: EyesKind }) {
   const now = useClock(false);
   const { reduce } = useHost();
   return (
     <div className="flex h-full items-center justify-center gap-[34px]">
-      <Face height={64} mood="calm" look={[0, 0]} brows lively={!reduce} />
+      <Buddy kind={eyes} music={false} height={64} mood="calm" look={[0, 0]} brows lively={!reduce} />
       <div>
         <div className="text-[44px] font-semibold leading-none tabular-nums tracking-[-.03em]">{clock(now)}</div>
         <div className="mt-[8px] text-[13px] opacity-80">{dateText(now, "long")}</div>

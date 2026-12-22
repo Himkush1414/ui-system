@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
-import type { ClockLook, NotchIdle, NotchSize, NotchTile } from "./notch";
+import type { ClockLook, EyesKind, NotchIdle, NotchSize, NotchTile } from "./notch";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -126,7 +126,7 @@ export const DEFAULTS = {
     /** The closed notch's time and date. */
     clock: { hours: "auto", seconds: false, date: "short" } as ClockLook,
     /** The little face beside the time. */
-    face: { on: false, size: 1, brows: true, follow: false, moods: true, color: "" },
+    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
     /** A small sign beside the time while something plays. */
     songSign: false,
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],

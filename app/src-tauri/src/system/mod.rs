@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod audio;
+pub mod beat;
 pub mod brightness;
 pub mod desktops;
 pub mod media;

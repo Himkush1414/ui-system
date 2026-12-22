@@ -109,7 +109,7 @@ A small clock at the top centre that opens into 15 pages: music, search, calenda
   * Hides from windows, always there, now and then, or only when called
   * Width and height of each shape, closed and open, with presets and a live preview
   * Time and date: 12 or 24 h, date format, seconds
-  * A face with eyebrows and moods that blinks, glances around and can follow the cursor
+  * Eyes in six designs that blink, glance around, wave, follow the cursor, and nod in headphones while music plays
   * Colours for closed and open, gradients, glass or solid, and moving backgrounds
   * Which of its 15 pages it has, and their order
   * Clipboard history with drag and drop: off until switched on, in memory only unless you choose otherwise

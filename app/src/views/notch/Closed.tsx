@@ -7,6 +7,7 @@ import { clock, dateText, type NotchTile } from "../../lib/notch";
 import { useClock } from "../../lib/shellHooks";
 import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
+import { Buddy } from "./Buddy";
 
 export type Message = {
   id: number;
@@ -109,13 +110,15 @@ function useCursorLook(on: boolean, cx: number): [number, number] {
   return look;
 }
 
-export function ClosedNotch({ k, n, cx, mood, awake, playing, still, reduce, badge, height, onNeed, onOpen }: {
+export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, height, onNeed, onOpen }: {
   k: number;
   n: Settings["notch"];
   cx: number;
   mood: Mood;
   awake: boolean;
   playing: boolean;
+  /** Three moving bars while it plays. */
+  bars: boolean;
   /** Not seen, or saving power: nothing moves by itself. */
   still: boolean;
   reduce: boolean;
@@ -149,10 +152,10 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, still, reduce, bad
         )}
       </span>
       <span ref={inner} className="flex shrink-0 items-center whitespace-nowrap" style={{ gap: 8 * k, fontSize: 13.5 * k }}>
-        {n.face.on && <Face height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
+        {n.face.on && <Buddy kind={n.face.kind} music={n.face.music && playing} height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
         <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
         {date && <span className="font-medium opacity-70">{date}</span>}
-        {playing && <Bars k={k} moving={!still && !reduce} />}
+        {bars && playing && <Bars k={k} moving={!still && !reduce} />}
       </span>
     </button>
   );

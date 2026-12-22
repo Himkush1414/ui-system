@@ -29,6 +29,10 @@ owner at the PC.
 * 2 b DONE: every other page keeps its basics, the rest is folded under
   Advanced (a search result inside opens it). Right-click on an empty part of
   the dock or the top bar opens its quick settings. Owed: a live look at both.
+* 3 DONE: six eyes (Normal is the old drawing, unchanged), five of them with
+  small hands. With music they wear headphones and nod on beats found from the
+  output level meter (`system/beat.rs`, tested on made-up levels); 100 a minute
+  when nothing is heard. Owed: a live look with real music and its processor use.
 
 ## Session 2026-12-21 (work order of 12 items)
 

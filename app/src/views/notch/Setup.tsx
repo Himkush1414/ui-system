@@ -7,12 +7,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
-import { LIMITS, TILES, type DateLook, type NotchSize, type NotchTile } from "../../lib/notch";
+import { LIMITS, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
 import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib/quick";
 import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
 import { APP_NAME } from "../../lib/brand";
 import { Icon, type IconName } from "../parts/Icon";
 import { Chip, Field, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
+import { Buddy } from "./Buddy";
 
 type N = Settings["notch"];
 type SectionProps = { n: N; live: Live; focus: boolean; onFocus: (on: boolean) => void };
@@ -328,14 +329,32 @@ function QuickSection({ n, live, focus, onFocus }: SectionProps) {
 
 // ---------------------------------------------------------------- sections
 
+/** The designs that have eyebrows. */
+const BROWED: EyesKind[] = ["normal", "wide", "glasses"];
+
 function EyesSection({ n }: SectionProps) {
+  const { reduce } = useHost();
   const off = !n.face.on;
   return (
     <>
       <Row label="Eyes beside the time" hint="They blink and glance around.">
         <Switch label="Eyes beside the time" on={n.face.on} onChange={(v) => set(["face", "on"], v)} />
       </Row>
-      <Row label="Eyebrows" off={off}>
+      <div role="radiogroup" aria-label="Eyes" className="grid grid-cols-6 gap-[6px] py-[6px]">
+        {EYES.map((e) => {
+          const on = n.face.kind === e.id;
+          return (
+            <button key={e.id} type="button" role="radio" aria-checked={on} onClick={() => setOverride(["notch", "face"], { ...n.face, kind: e.id, on: true })} className={`flex h-[62px] min-w-0 flex-col items-center justify-between rounded-[11px] pb-[5px] pt-[9px] text-[11px] transition-[background,opacity] ${ring} ${soft} ${on ? "opacity-100 shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : "opacity-75 hover:opacity-100"}`}>
+              <Buddy kind={e.id} height={27} mood="calm" look={[0, 0]} brows={n.face.brows} color={n.face.color} lively={!reduce && on} music={false} />
+              <span className="w-full truncate text-center">{e.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <Row label="Headphones with music" hint="They put them on and nod with the beat. Only how loud it is gets read, never the sound." off={off}>
+        <Switch label="Headphones with music" on={n.face.music} onChange={(v) => set(["face", "music"], v)} />
+      </Row>
+      <Row label="Eyebrows" off={off || !BROWED.includes(n.face.kind)}>
         <Switch label="Eyebrows" on={n.face.brows} onChange={(v) => set(["face", "brows"], v)} />
       </Row>
       <Row label="Moods" hint="Surprised by a message, happy with music, sleepy at night and while you focus." off={off}>

@@ -201,6 +201,8 @@ export const ipc = {
   screentimeClear: () => invoke("screentime_clear"),
   /** Asks open-meteo.com; only with the weather page switched on. */
   weather: (place: string, fahrenheit: boolean) => invoke<Weather>("weather_get", { place, fahrenheit }),
+  /** `beat` events (strength 0-1) for this window while music plays: from the output meter only. */
+  audioBeat: (on: boolean) => invoke("audio_beat", { on }).catch(() => {}),
   audioPeak: () => invoke<number>("audio_peak"),
   mic: () => invoke<boolean | null>("mic_state"),
   micMute: (on: boolean) => invoke<boolean>("mic_mute", { on }),
