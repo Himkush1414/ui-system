@@ -36,7 +36,7 @@ pub fn busy(prev: (u64, u64), now: (u64, u64)) -> f32 {
     if dt == 0 { 0.0 } else { (100.0 * (1.0 - di as f64 / dt as f64)).clamp(0.0, 100.0) as f32 }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sys_usage() -> Usage {
     let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
     let cpu = unsafe {

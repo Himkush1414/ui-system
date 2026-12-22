@@ -86,7 +86,7 @@ pub fn desktops_state() -> DesktopsState {
 }
 
 /// Which desktop each window is on (public IVirtualDesktopManager); "" if unknown.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktops_of(hwnds: Vec<isize>) -> Vec<String> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -109,7 +109,7 @@ pub fn steps(from: usize, to: usize) -> i64 {
 }
 
 /// Go to desktop `index` with Windows' own shortcut.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktops_switch(index: usize) -> Result<(), String> {
     let st = desktops_state();
     let cur = st.current.ok_or("current desktop unknown")?;
@@ -128,7 +128,7 @@ pub fn desktops_switch(index: usize) -> Result<(), String> {
 }
 
 /// One step left (-1) or right (+1), as the mouse gesture does.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktops_step(dir: i32) -> Result<(), String> {
     let st = desktops_state();
     let cur = st.current.ok_or("current desktop unknown")? as i64;

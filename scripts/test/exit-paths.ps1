@@ -13,7 +13,7 @@
     revert      no answer to "Keep UI System on?" -> Off after 15 s, restored, app exits
     keep        "Keep" -> stays on; then a crash (kill) -> watchdog restores
     watchdog    the watchdog is killed -> app restores, new watchdog, applied again
-    hang        main thread blocked -> watchdog ends the app within ~25 s, restores, Off
+    hang        main thread blocked -> watchdog ends the app within ~10 s, restores, Off
     signout     sign-out delivered to the app's hub -> app restores at once
     signout-wd  sign-out delivered to the watchdog's window -> watchdog restores
     powerloss   both processes die without restoring -> RunOnce armed; running

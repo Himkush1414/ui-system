@@ -236,7 +236,7 @@ pub fn notices_access() -> Access {
 }
 
 /// Open the app a notification came from; it leaves our list.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notice_open(window: tauri::WebviewWindow, id: u32) -> Result<(), String> {
     only_notch(&window)?;
     let aumid = lock().now.items.iter().find(|n| n.id == id).map(|n| n.aumid.clone()).ok_or("it is gone")?;

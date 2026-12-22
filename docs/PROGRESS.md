@@ -20,8 +20,10 @@ owner at the PC.
   selling moved out of the public repository. Store verdict: leave "Replace the
   taskbar" and "Grab the desktop" out of the Store flavour (TO DO: a compile
   switch), see STORE-READINESS.md.
-* 1 IN PROGRESS: the freeze. Both restores by hotkey yesterday say "app did not
-  quit within 3 s": the main thread was stuck.
+* 1 DONE: the freeze, reproduced and fixed (D-095, D-096). Our dock icon made a
+  window inside the web view's callback: a deadlock. Live tests: `self-click.ps1`
+  (3 clicks, 40 at once, a second start) and `-Stuck` (the freeze on purpose:
+  ended after 8 s, all Off, logged).
 
 ## Session 2026-12-21 (work order of 12 items)
 

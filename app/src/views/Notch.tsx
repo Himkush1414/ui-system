@@ -3,11 +3,11 @@
 // (notch.rs); this page draws the contents, cut to the same moving outline,
 // and decides when it is hidden, closed, saying something, or open. The rules
 // and the geometry are in lib/notch.ts. Nothing runs per frame.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
 import {
-  BADGE_MS, CLOSING, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, clipFrames, moveLength, pathOf, shapeFor, startMove, stateFor, under, watchesEdge, windowSize,
+  BADGE_MS, CLOSING, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, clipFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
@@ -100,8 +100,18 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: message ? (phase === "message" ? "message" : "badge") : false, peek };
-  const state = stateFor(facts);
-  const shape = shapeFor(state, layout, room);
+  // What it should be now, and what is on the screen: the second follows as
+  // soon as the window has room for it (lib/notch.ts, stage).
+  const wanted = stateFor(facts);
+  const wantedShape = shapeFor(wanted, layout, room);
+  const [scene, send] = useReducer(stage, null, () => firstStage({ state: "hidden", shape: shapeFor("hidden", layout, room) }));
+  const [again, setAgain] = useState(0);
+  const wantedKey = JSON.stringify(wantedShape);
+  useLayoutEffect(() => {
+    send({ type: "want", state: wanted, shape: wantedShape });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, wantedKey, again]);
+  const { state, shape } = scene.shown;
   const closed = shapeFor("closed", layout, room);
 
   // -------------------------------------------------------------- its window
@@ -134,7 +144,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // ------------------------------------------------------------------ motion
   const contents = useRef<HTMLDivElement>(null);
   const move = useRef<Move | null>(null);
-  const area = useRef(0);
+  const sceneNow = useRef(scene);
+  sceneNow.current = scene;
   const regionTimer = useRef(0);
   const key = JSON.stringify(shape);
   useLayoutEffect(() => {
@@ -150,21 +161,38 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     for (const a of el.getAnimations()) a.cancel();
     el.style.clipPath = `path("${pathOf(shape)}")`;
     if (animate) el.animate({ clipPath: clipFrames(m) }, { duration: ms, easing: "linear" });
-    // Clicks: the new shape at once when it grows; when it shrinks the old one
-    // stays until the glass has arrived (the region also cuts what is drawn).
-    const space = state === "hidden" ? 0 : shape.w * shape.h;
-    const grows = space >= area.current;
-    area.current = space;
-    const hit = () => void ipc.notchHit(state === "hidden" ? [] : [shape]);
+    // The region is cut down when the glass has arrived, unless more room has
+    // been asked for since.
     window.clearTimeout(regionTimer.current);
-    if (!animate) hit();
-    else {
-      // Growing: room for the spring to go past its end, or its corners are cut.
-      if (grows) void ipc.notchHit([{ ...shape, w: shape.w * 1.02 + 2, h: shape.h * 1.02 + 2 }]);
-      regionTimer.current = window.setTimeout(hit, ms);
-    }
+    const trim = () => {
+      if (sceneNow.current.asked) return;
+      void ipc.notchHit(state === "hidden" ? [] : [shape]);
+      send({ type: "trimmed" });
+    };
+    if (animate) regionTimer.current = window.setTimeout(trim, ms);
+    else trim();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, state, speed, reduce]);
+  // Room for something bigger: what is there now stays, and the spring may go
+  // past its end, or its corners are cut.
+  const asked = scene.asked;
+  useLayoutEffect(() => {
+    if (!asked) return;
+    const { id, shape: to } = asked;
+    const now = sceneNow.current.shown;
+    const areas = [{ ...to, w: to.w * 1.02 + 2, h: to.h * 1.02 + 2 }];
+    if (now.state !== "hidden") areas.push(now.shape);
+    let t = 0;
+    ipc.notchHit(areas).then(
+      () => send({ type: "granted", id }),
+      () => {
+        send({ type: "refused", id });
+        t = window.setTimeout(() => setAgain((n) => n + 1), 400);
+      },
+    );
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked?.id]);
 
   // ------------------------------------------------------- hearing about things
   /** Kept as it is for a screenshot, wherever the cursor is. */

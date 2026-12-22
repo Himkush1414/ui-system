@@ -136,6 +136,7 @@ pub async fn drag_out(app: tauri::AppHandle, window: tauri::WebviewWindow, clip:
     // Windows wants the thread that has the mouse: the one with the windows.
     let (tx, rx) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
+        let _busy = crate::pulse::busy();
         let _ = tx.send(drag(&what, moves).map_err(|e| e.message()));
     })
     .map_err(|e| e.to_string())?;

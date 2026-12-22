@@ -60,14 +60,14 @@ fn read_dir_packs(dir: &Path, builtin: bool, out: &mut Vec<PackInfo>) {
 }
 
 /// Open the user's packs folder in File Explorer (created if missing).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn themes_open_user_dir() -> Result<(), String> {
     let dir = user_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     crate::apps::shell_open(&dir.to_string_lossy(), None)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn themes_list() -> Vec<PackInfo> {
     let mut out = Vec::new();
     read_dir_packs(&builtin_dir(), true, &mut out);
@@ -91,7 +91,7 @@ pub fn asset_path(id: &str, asset: &str) -> Result<PathBuf, String> {
 }
 
 /// A pack asset as a data URL (wallpapers and previews are small vector files).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_asset(id: String, asset: String) -> Result<String, String> {
     let path = asset_path(&id, &asset)?;
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;

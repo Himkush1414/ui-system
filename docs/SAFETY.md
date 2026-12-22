@@ -66,7 +66,7 @@ end of every session, and after every test burst.
 | Off switch, quit, Ctrl+Alt+Shift+R | restore via `restore_all` (done) |
 | Crash / kill of the app | watchdog restores (done); the crash is logged (panic hook, no personal data); an unexpected end while On (non-zero exit, no Off marker) starts UI again once (`--autostart --after-crash`); a second one within 10 minutes leaves UI Off with marker `crashed`, and Settings says why (`crashes.json` holds the times; done) |
 | Kill of the watchdog | app restores, starts a new watchdog (done) |
-| Hang | the app writes a heartbeat every 2 s; 10 stale checks (20 s) while applied: the watchdog ends the app, restores, leaves UI System Off (done) |
+| Hang | the app writes a heartbeat every 2 s, but only while its main thread and every page answer; more than 5 s without one while UI is On: the watchdog ends the app, restores, leaves UI System Off and logs why (25 s while starting and after sleep). Live: `self-click.ps1 -Stuck`, 8 s |
 | Sign-out / shutdown / reboot | `WM_ENDSESSION` in the app's hub and in the watchdog: quick restore (done); nothing persistent is left anyway |
 | Power loss | `RunOnce` safety net runs `ui-system-watchdog --recover-if-dirty` at the next logon, and every app start checks too, even while Off (done) |
 | Turning on | "Keep UI System on? Reverting in 15 s" (native dialog on its own thread): only Keep keeps it; timeout, Revert, Esc, close or a failed dialog turn it Off (done) |

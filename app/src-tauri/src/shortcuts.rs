@@ -171,12 +171,12 @@ pub fn remove(p: Place) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcuts_state() -> ShortcutState {
     state()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn shortcuts_set(place: String, on: bool) -> Result<ShortcutState, String> {
     let p = match place.as_str() {
         "startMenu" => Place::StartMenu,

@@ -28,10 +28,8 @@ pub const WM_HUB_APPBARS: u32 = WM_APP + 2;
 pub const WM_HUB_RECYCLE: u32 = WM_APP + 3;
 /// One-shot timer that settles a burst of Recycle Bin notifications.
 const TIMER_RECYCLE: usize = 1;
-/// Heartbeat for the watchdog (docs/SAFETY.md): every 2 s the hub asks the main
-/// thread to write it, so a hang of either thread stops the heartbeat.
+/// Heartbeat for the watchdog, every 2 s (pulse.rs, docs/SAFETY.md).
 const TIMER_HEARTBEAT: usize = 2;
-static BEATS: AtomicU32 = AtomicU32::new(0);
 /// Debounce for giving the taskbar's space back after Explorer recomputed it.
 const TIMER_WORKAREA: usize = 3;
 /// Recent re-releases (to stop, rather than fight Explorer, if it insists).
@@ -117,6 +115,7 @@ unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
         if GetSystemMetrics(SM_REMOTESESSION) != 0 {
             log::line("app", "running in a remote desktop session");
         }
+        crate::pulse::start();
         SetTimer(Some(h), TIMER_HEARTBEAT, 2000, None);
         heartbeat();
         let _ = ready.send(());
@@ -448,14 +447,9 @@ pub fn dev_end_session() {
 }
 
 fn heartbeat() {
-    let Some(app) = APP.get() else { return };
-    let n = BEATS.fetch_add(1, Ordering::SeqCst);
-    let _ = app.run_on_main_thread(move || {
-        let _ = uis_restore::paths::write_atomic(
-            &uis_restore::paths::heartbeat_file(),
-            format!("{} {n}", std::process::id()).as_bytes(),
-        );
-    });
+    if let Some(app) = APP.get() {
+        crate::pulse::beat(app);
+    }
 }
 
 fn on_displays_changed() {

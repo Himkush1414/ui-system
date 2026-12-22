@@ -82,6 +82,29 @@ const ipcSrc = read("app/src/lib/ipc.ts");
 const sent = new Set([...ipcSrc.matchAll(/invoke(?:<[^>]*>)?\("(\w+)"/g)].map((m) => m[1]));
 for (const c of sent) assert.ok(handlers.has(c), `ipc.ts sends "${c}", which the app does not register`);
 
+// A synchronous command runs inside the web view's own callback on the main
+// thread: a window made in there never finishes, and a wait there stops every
+// page (the freeze of 21 Dec 2026). Those that do either are async.
+{
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("app/src-tauri/src/", root);
+  const slow = /WebviewWindowBuilder|\.build\(\)|settings_window\(|ensure_window\(|shell_open\(|ShellExecute|\bopen\(&?(?:app|page)|overview::open\(|saver::open\(|shell::(?:ensure|create)\(|launcher::toggle\(|\.join\(\)\.|recv\(\)|sleep\(|\bShowWindow\(HWND/;
+  let sync = 0;
+  for (const f of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".rs"))) {
+    const src = readFileSync(new URL(f.replaceAll("\\", "/"), dir), "utf8").replaceAll("\r\n", "\n");
+    for (const m of src.matchAll(/#\[tauri::command\]\n(?:pub )?fn (\w+)[\s\S]*?\n}\n/g)) {
+      sync++;
+      // What it hands to a thread of its own is not its problem.
+      if (m[1] === "dev_stuck") continue; // stuck on purpose, debug builds only
+      const own = m[0].replace(/std::thread::spawn\([\s\S]*?\n    }\);/g, "");
+      assert.ok(!slow.test(own), `${f}: ${m[1]} is synchronous but does "${own.match(slow)?.[0]}"`);
+    }
+  }
+  assert.ok(sync > 40, `looked at ${sync} commands`);
+  const open = libRs.replaceAll("\r\n", "\n").match(/pub fn open_settings\([\s\S]*?\n}\n/)[0];
+  assert.ok(open.includes("later_on_main") && !/builder/i.test(open), "Settings opens outside the callback");
+}
+
 /** Run one action; return the commands it sent. */
 async function press(a) {
   calls.length = 0;

@@ -7,9 +7,9 @@ use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYEVENTF_KEYUP, VK_MENU};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-use windows::Win32::UI::Shell::{IShellLinkW, ShellExecuteExW, ShellLink, SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW};
+use windows::Win32::UI::Shell::{IShellLinkW, ShellExecuteExW, ShellLink, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, IsIconic, IsWindow, PostMessageW, SetForegroundWindow, ShowWindow, SC_CLOSE, SC_MINIMIZE,
+    GetForegroundWindow, IsIconic, IsWindow, PostMessageW, SetForegroundWindow, ShowWindowAsync, SC_CLOSE, SC_MINIMIZE,
     SW_RESTORE, SW_SHOWNORMAL, WM_SYSCOMMAND,
 };
 use windows::core::{Interface, HSTRING, PCWSTR};
@@ -20,19 +20,33 @@ fn hwnd(h: isize) -> HWND {
 
 /// Open a target: an exe, a shortcut, a folder, an `ms-settings:` URI or a
 /// packaged app's AUMID.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_launch(target: String, args: Option<String>) -> Result<(), String> {
     let file = crate::icons::parsing_name(&target);
     let file = if target.contains(':') || target.contains('\\') { target.clone() } else { file };
     shell_open(&file, args.as_deref())
 }
 
+/// On a thread of its own: Windows may take seconds to find or start something,
+/// asks shell extensions, and wants a single-threaded apartment for it.
 pub fn shell_open(file: &str, args: Option<&str>) -> Result<(), String> {
+    let (file, args) = (file.to_string(), args.map(str::to_string));
+    std::thread::spawn(move || {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        execute(&file, args.as_deref())
+    })
+    .join()
+    .unwrap_or_else(|_| Err("could not open it".into()))
+}
+
+fn execute(file: &str, args: Option<&str>) -> Result<(), String> {
     let file_w = HSTRING::from(file);
     let args_w = args.map(HSTRING::from);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_FLAG_NO_UI,
+        fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
         lpVerb: windows::core::w!("open"),
         lpFile: PCWSTR(file_w.as_ptr()),
         lpParameters: args_w.as_ref().map(|a| PCWSTR(a.as_ptr())).unwrap_or(PCWSTR::null()),
@@ -43,7 +57,7 @@ pub fn shell_open(file: &str, args: Option<&str>) -> Result<(), String> {
 }
 
 /// Bring a window to the front, restoring it if minimized.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn window_activate(hwnd_value: isize) -> Result<(), String> {
     let h = hwnd(hwnd_value);
     unsafe {
@@ -51,7 +65,8 @@ pub fn window_activate(hwnd_value: isize) -> Result<(), String> {
             return Err("window is gone".into());
         }
         if IsIconic(h).as_bool() {
-            let _ = ShowWindow(h, SW_RESTORE);
+            // Not ShowWindow: it waits for an app that may not answer.
+            let _ = ShowWindowAsync(h, SW_RESTORE);
         }
         if !SetForegroundWindow(h).as_bool() || GetForegroundWindow() != h {
             // Windows' foreground lock: a tap of Alt counts as fresh user input.
@@ -76,7 +91,7 @@ pub fn window_close(hwnd_value: isize) -> Result<(), String> {
 }
 
 /// Show a file in File Explorer.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_reveal(path: String) -> Result<(), String> {
     shell_open("explorer.exe", Some(&format!("/select,\"{path}\"")))
 }
@@ -94,7 +109,7 @@ pub struct Pin {
 }
 
 /// Seed pins from the user's own taskbar pins (File Explorer first).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pinned_defaults() -> Vec<Pin> {
     let explorer = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into()) + "\\explorer.exe";
     let mut pins = vec![Pin { key: explorer.to_lowercase(), name: "File Explorer".into(), target: explorer.clone(), icon: explorer }];

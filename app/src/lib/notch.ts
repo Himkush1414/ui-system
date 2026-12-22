@@ -232,6 +232,49 @@ export function stateFor(f: NotchFacts): NotchState {
   return "hidden";
 }
 
+/**
+ * What may be drawn. The window's region cuts the picture as well as the
+ * clicks, so something bigger is drawn only once Windows has made the room for
+ * it; until then the notch stays as it is, contents and all. Something smaller
+ * is drawn at once. So its size and its contents can never disagree, however
+ * long Windows or our own main thread takes to answer.
+ */
+export type Look = { state: NotchState; shape: NotchShape };
+export type Stage = {
+  /** On the screen now: the glass, the clip and the contents all follow it. */
+  shown: Look;
+  /** What the window's region has room for: width, and height from the top. */
+  room: [number, number];
+  /** Waiting for room for this. */
+  asked: (Look & { id: number }) | null;
+  ids: number;
+};
+export type StageEvent = ({ type: "want" } & Look) | { type: "granted" | "refused"; id: number } | { type: "trimmed" };
+/** The room something needs. Hidden needs none. */
+export const roomFor = ({ state, shape: s }: Look): [number, number] => (state === "hidden" ? [0, 0] : [s.w + 2 * s.s, s.y + s.h]);
+const same = (a: Look, b: Look) => a.state === b.state && JSON.stringify(a.shape) === JSON.stringify(b.shape);
+export const firstStage = (shown: Look): Stage => ({ shown, room: [0, 0], asked: null, ids: 0 });
+export function stage(s: Stage, e: StageEvent): Stage {
+  switch (e.type) {
+    case "want": {
+      const look = { state: e.state, shape: e.shape };
+      const [w, h] = roomFor(look);
+      if (w <= s.room[0] && h <= s.room[1]) return same(s.shown, look) && !s.asked ? s : { ...s, shown: look, asked: null };
+      if (s.asked && same(s.asked, look)) return s;
+      return { ...s, asked: { ...look, id: s.ids + 1 }, ids: s.ids + 1 };
+    }
+    case "granted":
+      // An answer to an older question: something else is wanted by now.
+      if (s.asked?.id !== e.id) return s;
+      return { ...s, shown: { state: s.asked.state, shape: s.asked.shape }, room: roomFor(s.asked), asked: null };
+    case "refused":
+      return s.asked?.id === e.id ? { ...s, asked: null } : s;
+    // The movement is over: the region is cut down to what is there.
+    case "trimmed":
+      return { ...s, room: roomFor(s.shown) };
+  }
+}
+
 /** The reveal zone is watched only while the notch is away. */
 export const watchesEdge = (s: NotchState, f: NotchFacts) => s === "hidden" && !f.fullscreen;
 

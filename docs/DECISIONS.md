@@ -249,6 +249,18 @@ bottom of each section.
   Microsoft's notice. Remix Icon was refused: npm says Apache-2.0, its licence
   file does not.
 
+* **D-095 · A heartbeat that proves the pages work.** On 21 Dec our own icon in
+  the dock made the Settings window inside a web view's callback, which waits for
+  itself for ever (D-074 again, by another door). The stuck main thread still
+  handled window messages and still wrote the heartbeat, so the watchdog saw
+  nothing. Now: Settings opens only through `open_settings`, which queues it and
+  merges repeated clicks; a beat is written only when every page has answered a
+  question (`pulse.rs`); 5 to 7 s without one and the watchdog turns everything
+  Off. A test reads every synchronous command for window making and waiting.
+* **D-096 · The notch draws nothing bigger than its window has room for.** Its
+  region was asked for and forgotten, so a late answer left an open page in a
+  closed notch. Now the page asks, waits, then draws (`stage` in lib/notch.ts).
+
 ## Window animations
 
 * **D-060 · We do not animate other apps' windows.** Genie minimize and round

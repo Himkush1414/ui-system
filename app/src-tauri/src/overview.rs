@@ -183,7 +183,7 @@ pub fn open(app: &AppHandle, from_label: &str) -> Result<(), String> {
     w.emit_to(tauri::EventTarget::webview_window(w.label()), "overview-open", ()).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn overview_open(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     open(&app, window.label())
 }

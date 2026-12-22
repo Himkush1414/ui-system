@@ -107,6 +107,8 @@ export const ipc = {
   action: (name: string) => invoke("sys_action", { name }),
   openSettingsPage: (page: string) => invoke("sys_open_settings", { page }),
   openUiSettings: () => invoke("settings_open"),
+  /** Debug builds only: the app has no such command otherwise. */
+  devStuck: () => invoke("dev_stuck"),
   power: () => invoke<PowerState>("power_state"),
   audio: () => invoke<AudioState>("audio_state"),
   audioSet: (level?: number, muted?: boolean) => invoke("audio_set", { level, muted }),

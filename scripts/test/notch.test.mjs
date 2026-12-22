@@ -4,7 +4,7 @@
 //
 //   node scripts/test/notch.test.mjs
 import assert from "node:assert/strict";
-import { CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, moveAt, moveLength, onShape, outline, shapeFor, span, spring, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
+import { CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
 
 // ---- when it shows: every combination of facts
 const idles = ["smart", "always", "sometimes", "hover"];
@@ -28,6 +28,54 @@ const base = { idle: "smart", covered: true, fullscreen: false, called: false, o
 assert.equal(stateFor(base), "badge");
 assert.equal(stateFor({ ...base, message: "message" }), "message");
 assert.equal(stateFor({ ...base, message: "message", open: true }), "open");
+
+// ---- size and contents never disagree (the freeze of 21 Dec 2026)
+{
+  const l = { style: "attached", size: PRESETS[0].size, curves: 1, need: 0, fit: true, scale: 1 };
+  const mon = { width: 1920, height: 1080 };
+  const look = (state) => ({ state, shape: shapeFor(state, l, mon) });
+  const want = (s, state) => stage(s, { type: "want", ...look(state) });
+  const fits = (s) => roomFor(s.shown).every((v, i) => v <= s.room[i] + 1e-9);
+  const start = () => { let s = want(firstStage(look("hidden")), "closed"); return stage(s, { type: "granted", id: s.asked.id }); };
+
+  // Windows does not answer: whatever is hovered or pressed, it stays small, contents too.
+  let s = start();
+  assert.equal(s.shown.state, "closed");
+  for (const st of ["open", "closed", "open", "message", "open", "open"]) {
+    s = want(s, st);
+    assert.equal(s.shown.state, "closed", "nothing bigger is drawn without room");
+    assert.deepEqual(s.shown.shape, look("closed").shape);
+  }
+  const late = s.asked.id;
+  // An answer to an older question changes nothing; the right one opens it.
+  assert.equal(stage(s, { type: "granted", id: late - 1 }), s);
+  assert.equal(stage(s, { type: "granted", id: late }).shown.state, "open");
+  // The cursor left before the answer came: it does not open after all.
+  const left = want(s, "closed");
+  assert.equal(left.asked, null);
+  assert.equal(stage(left, { type: "granted", id: late }).shown.state, "closed");
+  // Refused: still whole, and it may be asked for again.
+  const no = stage(s, { type: "refused", id: late });
+  assert.equal(no.shown.state, "closed");
+  assert.ok(want(no, "open").asked.id > late);
+
+  // Any order of events, 20000 of them: what is drawn always has its room.
+  let seed = 7;
+  const rnd = (k) => (seed = (seed * 1103515245 + 12345) % 2147483648) % k;
+  s = start();
+  const seen = new Set();
+  for (let i = 0; i < 20000; i++) {
+    const k = rnd(10);
+    if (k < 5) s = want(s, ["hidden", "closed", "badge", "message", "open"][rnd(5)]);
+    else if (k < 8) s = stage(s, { type: "granted", id: s.ids - rnd(3) });
+    else if (k < 9) s = stage(s, { type: "refused", id: s.ids - rnd(2) });
+    else if (!s.asked) s = stage(s, { type: "trimmed" });
+    assert.ok(fits(s), `step ${i}: ${s.shown.state} without room`);
+    assert.deepEqual(s.shown.shape, look(s.shown.state).shape, "the shape belongs to the state");
+    seen.add(s.shown.state);
+  }
+  assert.equal(seen.size, 5);
+}
 
 // ---- shapes fit every screen, and their edges lie on whole physical pixels
 const near = (v) => Math.abs(v - Math.round(v)) < 1e-6;

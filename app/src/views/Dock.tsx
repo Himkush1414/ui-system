@@ -1034,6 +1034,20 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     return ipc.activate(target.hwnd);
   };
 
+  // `--dev-dock <item key> [times]` (debug builds): click an icon as the mouse
+  // would, without the mouse (scripts/test/self-click.ps1).
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
+  useEffect(() => {
+    const un = on<[string, number]>("dev-dock", ([key, times]) => {
+      if (key === "stuck") return void ipc.devStuck();
+      if (key === "ping") return void ipc.log(`pong ${times}`);
+      const el = itemEls.current[itemsNow.current.findIndex((i) => i.key === key)];
+      for (let n = 0; n < times; n++) el?.click();
+    });
+    return () => void un.then((f) => f());
+  }, []);
+
   return (
     <div className="fixed inset-0 overflow-hidden" style={{ width: W, height: H }}>
       <div ref={wrapEl} className="absolute inset-0" style={{ willChange: "transform" }}>

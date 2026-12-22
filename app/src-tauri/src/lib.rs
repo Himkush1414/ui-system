@@ -11,6 +11,7 @@ pub mod saver;
 pub mod dockcover;
 pub mod edges;
 pub mod profiles;
+pub mod pulse;
 pub mod glass;
 pub mod notch;
 pub mod notices;
@@ -57,6 +58,14 @@ fn ui_log(window: tauri::WebviewWindow, msg: String) {
 #[tauri::command]
 fn settings_open(app: tauri::AppHandle) {
     open_settings(&app);
+}
+
+/// Debug builds only: the freeze of 21 Dec 2026 on purpose, a window made
+/// inside the web view's callback (scripts/test/self-click.ps1 -Stuck).
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn dev_stuck(app: tauri::AppHandle) {
+    settings_window(&app);
 }
 
 pub fn run() {
@@ -291,6 +300,14 @@ pub fn run() {
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-notch") {
                 let _ = tauri::Emitter::emit(app, "dev-notch", args.get(i + 1).cloned().unwrap_or_default());
+                return;
+            }
+            // Debug builds only: `--dev-dock <item key> [times]`: click an icon of
+            // the dock through the page itself (no mouse input).
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-dock") {
+                let times: u32 = args.get(i + 2).and_then(|v| v.parse().ok()).unwrap_or(1);
+                let _ = tauri::Emitter::emit(app, "dev-dock", (args.get(i + 1).cloned().unwrap_or_default(), times));
                 return;
             }
             // Debug builds only: `--dev-clip <file>`: test items in the clipboard
@@ -566,6 +583,8 @@ pub fn run() {
             themes::themes_open_user_dir,
             ui_log,
             settings_open,
+            #[cfg(debug_assertions)]
+            dev_stuck,
             themes::theme_asset,
         ])
         .setup(move |app| {
@@ -723,9 +742,27 @@ fn showcase(app: &tauri::AppHandle, query: &str) {
     }
 }
 
+/// Open Settings, or bring it to the front. From any thread, as often as one
+/// likes: asked again before it is there, it is still one window.
+///
+/// Never here and now: a click in one of our pages arrives inside that web
+/// view's callback, and a new web view made in there waits for ever (D-095).
 pub fn open_settings(app: &tauri::AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    if ASKED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    config::later_on_main(app, |app| {
+        settings_window(app);
+        ASKED.store(false, Ordering::SeqCst);
+    });
+}
+
+fn settings_window(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
         return;

@@ -245,7 +245,7 @@ pub fn launcher_hide(app: AppHandle) {
 }
 
 /// Open Settings at one of its rows (a launcher result).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn settings_jump(app: AppHandle, page: String, label: String) {
     crate::open_settings(&app);
     std::thread::spawn(move || {

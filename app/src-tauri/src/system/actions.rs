@@ -180,7 +180,7 @@ pub async fn sys_action(name: String) -> Result<(), String> {
 }
 
 /// Open a Windows Settings page. Only `ms-settings:` URIs are accepted.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sys_open_settings(page: String) -> Result<(), String> {
     if !page.starts_with("ms-settings:") || page.contains(char::is_whitespace) {
         return Err("not a settings page".into());

@@ -136,7 +136,7 @@ impl Config {
 }
 
 /// Run `f` on the main thread after the current event has been handled.
-pub fn later_on_main(app: &AppHandle, f: fn(&AppHandle)) {
+pub fn later_on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
     let a = app.clone();
     std::thread::spawn(move || {
         let b = a.clone();

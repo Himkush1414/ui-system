@@ -104,7 +104,7 @@ pub fn update_state() -> UpdateState {
 
 /// Open the release page the last check found. The page comes from that
 /// check (github.com only), never from the caller.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_open_release() -> Result<(), String> {
     if cfg!(feature = "store") {
         return crate::system::actions::open("ms-windows-store://downloadsandupdates");

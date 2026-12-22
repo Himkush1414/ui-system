@@ -194,7 +194,7 @@ pub async fn radio_set(kind: String, on: bool) -> Result<(), String> {
 
 /// Visible Wi-Fi networks, strongest first, one entry per SSID. Also asks the
 /// adapter for a fresh scan (results arrive as `net-changed`).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn wifi_networks() -> Vec<WifiNetwork> {
     let g = WLAN.lock().unwrap();
     let Some(Wlan(h)) = g.as_ref() else { return vec![] };
@@ -241,7 +241,7 @@ pub fn wifi_networks() -> Vec<WifiNetwork> {
 
 /// Join a network that has a saved profile. Networks without one (a password
 /// is needed) open the Windows Wi-Fi list instead: we never handle passwords.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn wifi_connect(ssid: String) -> Result<String, String> {
     let net = wifi_networks().into_iter().find(|n| n.ssid == ssid).ok_or("network not found")?;
     if !net.saved {
@@ -265,7 +265,7 @@ pub fn wifi_connect(ssid: String) -> Result<String, String> {
     Ok("connecting".into())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn wifi_disconnect() -> Result<(), String> {
     let g = WLAN.lock().unwrap();
     let Some(Wlan(h)) = g.as_ref() else { return Err("no Wi-Fi".into()) };

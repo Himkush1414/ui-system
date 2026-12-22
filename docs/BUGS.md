@@ -1,0 +1,9 @@
+# Bugs found and fixed
+
+What was wrong, why, and what keeps it from coming back. Newest first.
+
+| Found | What happened | Why | Fixed by | Kept fixed by |
+|---|---|---|---|---|
+| 21 Dec 2026, real use | Clicking our own icon in the dock did nothing; after a few clicks everything froze | The Settings window was made inside the web view's own callback, which then waited for itself for ever | Settings opens through one queued, merged request (D-095) | `self-click.ps1`; `behaviour.test.mjs` reads every synchronous command for window making and waiting |
+| 21 Dec 2026, real use | The notch drew its open pages in its closed size | The window's region was asked for without waiting for the answer, and the main thread was stuck | The page draws only what its window has room for (D-096) | `notch.test.mjs`, 20,000 random orders of events |
+| 22 Dec 2026, found while looking | A frozen app was not noticed by the watchdog | The heartbeat went on: a stuck main thread still handles window messages | A beat needs an answer from every page (`pulse.rs`); 5 to 7 s without one turns everything Off | `self-click.ps1 -Stuck`, unit tests |
