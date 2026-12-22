@@ -952,8 +952,15 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       profilesOff: !settings.active.browserProfiles,
     };
   };
+  /** The item nearest to a point: where the dock's own menu opens. */
+  const nearest = (x: number, y: number) =>
+    items
+      .map((it, i) => ({ it, el: itemEls.current[i] as HTMLElement | null }))
+      .filter((n): n is { it: Item; el: HTMLElement } => !!n.el)
+      .map((n) => ({ ...n, r: n.el.getBoundingClientRect() }))
+      .sort((a, b) => Math.hypot(a.r.x + a.r.width / 2 - x, a.r.y + a.r.height / 2 - y) - Math.hypot(b.r.x + b.r.width / 2 - x, b.r.y + b.r.height / 2 - y))[0];
   const contextMenu = (it: Item, el: HTMLElement) => {
-    if (it.kind === "separator") return;
+    if (it.kind === "separator") return void openMenu(it, el, "dock-quick");
     if (it.kind === "trash") return void openMenu(it, el, "dock-trash", { items: trashItems });
     if (it.kind === "uis") return void openMenu(it, el, "dock-uis");
     openMenu(it, el, "dock-app", appMenuData(it));
@@ -1049,7 +1056,17 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   }, []);
 
   return (
-    <div className="fixed inset-0 overflow-hidden" style={{ width: W, height: H }}>
+    <div
+      className="fixed inset-0 overflow-hidden"
+      style={{ width: W, height: H }}
+      onContextMenu={(e) => {
+        // An icon has answered already; this is the glass between them.
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        const near = nearest(e.clientX, e.clientY);
+        if (near) openMenu(near.it, near.el, "dock-quick");
+      }}
+    >
       <div ref={wrapEl} className="absolute inset-0" style={{ willChange: "transform" }}>
       <div
         ref={glassEl}

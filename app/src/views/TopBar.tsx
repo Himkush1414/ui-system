@@ -589,6 +589,12 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     <div
       ref={barEl}
       data-bar
+      onContextMenu={(e) => {
+        // On the bar itself, not one of its items; it opens at the cursor.
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        if (!(e.target as HTMLElement).closest("button")) popup.toggle("topbar-quick", { getBoundingClientRect: () => new DOMRect(e.clientX, 0, 1, h) } as HTMLElement);
+      }}
       className={`fixed inset-x-0 top-0 flex select-none items-center ${dark ? "text-white" : "text-black/[.86]"}`}
       style={{
         height: h,

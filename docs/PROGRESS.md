@@ -26,6 +26,9 @@ owner at the PC.
   ended after 8 s, all Off, logged).
 * 2 a DONE: the notch's settings moved into the notch (D-097), with quick
   actions. The Settings page is one screen: on or off, type, size, a hint.
+* 2 b DONE: every other page keeps its basics, the rest is folded under
+  Advanced (a search result inside opens it). Right-click on an empty part of
+  the dock or the top bar opens its quick settings. Owed: a live look at both.
 
 ## Session 2026-12-21 (work order of 12 items)
 

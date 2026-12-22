@@ -291,6 +291,7 @@ export default function Settings() {
   }, [railOpen]);
 
   if (!live) return null;
+  pageNow = page;
   const rail = narrow && !railOpen;
   const go = (id: Page) => {
     setPage(id);
@@ -301,10 +302,12 @@ export default function Settings() {
     setQuery("");
     if (h.page.startsWith("notch:")) return void openSetting(h.page, h.label);
     go(h.page as Page);
-    setTimeout(() => {
+    setTimeout(async () => {
       const els = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
       const el = els.find((e) => e.dataset.row === h.label) ?? els.find((e) => (e.dataset.row ?? "").startsWith(h.label));
       if (!el) return;
+      el.closest('[data-fold="shut"]')?.querySelector<HTMLElement>("button")?.click();
+      await new Promise((r) => setTimeout(r, 40));
       el.scrollIntoView({ block: "center", behavior: live.settings.animations.reduceMotion ? "auto" : "smooth" });
       el.classList.remove("uis-flash");
       void el.offsetWidth;
@@ -1119,7 +1122,6 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           <Toggle value={hidesTaskbar(live.config.modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
       </Card>
-      <Profiles t={t} />
       {STORE ? (
         <>
           <SectionTitle t={t}>Updates</SectionTitle>
@@ -1134,7 +1136,6 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
       ) : (
         <>
           <Updates enabled={g.checkUpdates === true} onToggle={(v) => setGeneral("checkUpdates", v)} t={t} />
-          <Shortcuts t={t} />
         </>
       )}
       <Card t={t}>
@@ -1144,6 +1145,9 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           </kbd>
         </Row>
       </Card>
+      <Advanced t={t}>
+        <Profiles t={t} />
+        {!STORE && <Shortcuts t={t} />}
       <SectionTitle t={t}>Mouse, trackpad and pointer</SectionTitle>
       <Card t={t}>
         <Row label="Tracking speed, scrolling, primary button" hint={`Windows' own settings: ${APP_NAME} opens them but never changes them for you.`} t={t}>
@@ -1153,6 +1157,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
           <LinkButton t={t} onClick={() => ipc.openSettingsPage("ms-settings:easeofaccess-mousepointer")}>Open…</LinkButton>
         </Row>
       </Card>
+      </Advanced>
     </>
   );
 }
@@ -1404,12 +1409,14 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
         <Row label="Icon size" t={t}>
           <Slider t={t} min={3.5} max={10} step={0.1} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} ends={["Small", "Large"]} />
         </Row>
-        <Row label="Same visual size for every icon" t={t}>
-          <Toggle value={d.evenIcons} onChange={(v) => set(["evenIcons"], v)} />
+        <Row label="Magnification" hint="Icons grow under the cursor." t={t}>
+          <Toggle value={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
         </Row>
-        <Row label={`Per-app sizes${Object.keys(d.appScale).length ? ` (${Object.keys(d.appScale).length} set)` : ""}`} t={t}>
-          <span className="text-[12px]" style={{ color: t.secondary }}>Right-click an icon: Larger / Smaller Icon</span>
-        </Row>
+      </Card>
+      <Tip t={t}>Right-click an empty part of the dock for its quick settings, or an icon for its own.</Tip>
+      <Advanced t={t}>
+      <SectionTitle t={t}>Glass</SectionTitle>
+      <Card t={t}>
         <Row label="Glass" t={t}>
           <Slider t={t} min={0} max={1} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Ultraclear", "Tinted"]} />
         </Row>
@@ -1428,6 +1435,12 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
       </Card>
       <SectionTitle t={t}>Shape</SectionTitle>
       <Card t={t}>
+        <Row label="Same visual size for every icon" t={t}>
+          <Toggle value={d.evenIcons} onChange={(v) => set(["evenIcons"], v)} />
+        </Row>
+        <Row label={`Per-app sizes${Object.keys(d.appScale).length ? ` (${Object.keys(d.appScale).length} set)` : ""}`} t={t}>
+          <span className="text-[12px]" style={{ color: t.secondary }}>Right-click an icon: Larger / Smaller Icon</span>
+        </Row>
         <Row label="Corner curve" t={t}>
           <Slider t={t} min={0} max={0.5} step={0.01} value={d.radius} onChange={(v) => set(["radius"], v)} ends={["Square", "Round"]} />
         </Row>
@@ -1443,9 +1456,6 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
       </Card>
       <SectionTitle t={t}>Magnification</SectionTitle>
       <Card t={t}>
-        <Row label="Magnification" t={t}>
-          <Toggle value={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
-        </Row>
         <Row label="Strength" t={t} disabled={!d.magnification.enabled}>
           <Slider t={t} min={1.05} max={2} step={0.01} value={d.magnification.scale} onChange={(v) => set(["magnification", "scale"], v)} ends={["Subtle", "Large"]} />
         </Row>
@@ -1453,6 +1463,7 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
           <Slider t={t} min={0.8} max={3} step={0.05} value={d.magnification.range} onChange={(v) => set(["magnification", "range"], v)} ends={["Narrow", "Wide"]} />
         </Row>
       </Card>
+      <SectionTitle t={t}>What it shows</SectionTitle>
       <Card t={t}>
         <Row label="Bounce when opening apps" t={t}>
           <Toggle value={d.bounce} onChange={(v) => set(["bounce"], v)} />
@@ -1470,6 +1481,7 @@ function DockPage({ s, t, modules }: { s: S; t: Theme; modules: Modules | undefi
           <Toggle value={d.showSeparator} onChange={(v) => set(["showSeparator"], v)} />
         </Row>
       </Card>
+      </Advanced>
     </>
   );
 }
@@ -1492,23 +1504,26 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
             onChange={(v) => set(["mode"], v)}
           />
         </Row>
-        <Row label={`Show the ${APP_NAME} icon`} hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
-          <Toggle value={b.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
-        </Row>
         <Row label="Show the active app's name" t={t} disabled={mode === "hidden"}>
           <Toggle value={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
-        </Row>
-        <Row label="Shadow under text" hint="Keeps text readable on light wallpapers." t={t} disabled={mode === "hidden"}>
-          <Toggle value={b.textShadow} onChange={(v) => set(["textShadow"], v)} />
         </Row>
         <Row label="Show top bar background" hint="Frosted glass behind the bar on the desktop too. Off: clear over the desktop, frosted over windows." t={t} disabled={mode === "hidden"}>
           <Toggle value={b.background} onChange={(v) => set(["background"], v)} />
         </Row>
+        <Row label="Show seconds" t={t}>
+          <Toggle value={b.clock.showSeconds} onChange={(v) => set(["clock", "showSeconds"], v)} />
+        </Row>
+        <Row
+          label="Notification Center from the right edge"
+          hint={s.dock.position === "right" ? "Off while the dock is on the right." : "Rest the cursor at the right edge: notifications, calendar, clocks, Now Playing. Move away to close."}
+          t={t}
+          disabled={s.dock.position === "right"}
+        >
+          <Toggle value={s.reveal.rightEdge} onChange={(v) => setOverride(["reveal", "rightEdge"], v)} />
+        </Row>
       </Card>
-      <SectionTitle t={t}>Status icons</SectionTitle>
-      <Card t={t}>
-        <Row label="Choose, add, remove and reorder the icons on the right" hint="On the Top Right page, with the look of everything that drops down." t={t} />
-      </Card>
+      <Tip t={t}>Right-click an empty part of the bar for its quick settings. Its icons, and all that drops down from it, are on the Top Right page.</Tip>
+      <Advanced t={t}>
       <SectionTitle t={t}>Showing and hiding</SectionTitle>
       <Card t={t}>
         <Row label="Reveal zone" hint={`${s.reveal.zonePx} px from the edge, at any scaling. Corners stay free.`} t={t}>
@@ -1526,14 +1541,6 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s.`} t={t}>
           <Slider t={t} min={100} max={1500} step={50} value={s.reveal.hideDelayMs} onChange={(v) => setOverride(["reveal", "hideDelayMs"], v)} ends={["Quick", "1.5 s"]} />
         </Row>
-        <Row
-          label="Notification Center from the right edge"
-          hint={s.dock.position === "right" ? "Off while the dock is on the right." : "Rest the cursor at the right edge: notifications, calendar, clocks, Now Playing. Move away to close."}
-          t={t}
-          disabled={s.dock.position === "right"}
-        >
-          <Toggle value={s.reveal.rightEdge} onChange={(v) => setOverride(["reveal", "rightEdge"], v)} />
-        </Row>
         <Row label="Wait before it comes out" hint={`${(s.reveal.rightEdgeMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.reveal.rightEdge || s.dock.position === "right"}>
           <Slider t={t} min={100} max={1500} step={50} value={s.reveal.rightEdgeMs} onChange={(v) => setOverride(["reveal", "rightEdgeMs"], v)} ends={["Soon", "1.5 s"]} />
         </Row>
@@ -1547,7 +1554,7 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
           <Slider t={t} min={200} max={1000} step={50} value={s.gestures.holdMs} onChange={(v) => setOverride(["gestures", "holdMs"], v)} ends={["Short", "1 s"]} />
         </Row>
       </Card>
-      <SectionTitle t={t}>Clock</SectionTitle>
+      <SectionTitle t={t}>Clock and icon</SectionTitle>
       <Card t={t}>
         <Row label="Show the day of the week" t={t}>
           <Toggle value={b.clock.showWeekday} onChange={(v) => set(["clock", "showWeekday"], v)} />
@@ -1555,10 +1562,14 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Show the date" t={t}>
           <Toggle value={b.clock.showDate} onChange={(v) => set(["clock", "showDate"], v)} />
         </Row>
-        <Row label="Show seconds" t={t}>
-          <Toggle value={b.clock.showSeconds} onChange={(v) => set(["clock", "showSeconds"], v)} />
+        <Row label="Shadow under text" hint="Keeps text readable on light wallpapers." t={t} disabled={mode === "hidden"}>
+          <Toggle value={b.textShadow} onChange={(v) => set(["textShadow"], v)} />
+        </Row>
+        <Row label={`Show the ${APP_NAME} icon`} hint="A menu with these Settings and the Off switch, at the left of the status icons." t={t} disabled={mode === "hidden"}>
+          <Toggle value={b.showUiSystem} onChange={(v) => set(["showUiSystem"], v)} />
         </Row>
       </Card>
+      </Advanced>
     </>
   );
 }
@@ -1701,14 +1712,18 @@ function CornersPage({ s, t }: { s: S; t: Theme }) {
         </div>
       </Card>
       <Card t={t}>
-        <Row label="Rest time" hint={`${(c.delayMs / 1000).toFixed(2)} s in the corner. Sleep waits one more second and shows how to cancel.`} t={t}>
-          <Slider t={t} min={200} max={1500} step={50} value={c.delayMs} onChange={(v) => set("delayMs", v)} ends={["Short", "Long"]} />
-        </Row>
         <Row label="Screen saver: require password" hint="Ending the screen saver locks Windows (its own lock screen and sign-in). Your PC still turns the screen off and sleeps on its usual timers." t={t}>
           <Toggle value={c.lockSaver} onChange={(v) => set("lockSaver", v)} />
         </Row>
-        <Row label="When corners stay quiet" hint="While a mouse button is held (dragging or selecting), while a full-screen app or game runs, and where two screens meet. Each corner acts once per visit." t={t} />
       </Card>
+      <Advanced t={t}>
+        <Card t={t}>
+        <Row label="Rest time" hint={`${(c.delayMs / 1000).toFixed(2)} s in the corner. Sleep waits one more second and shows how to cancel.`} t={t}>
+          <Slider t={t} min={200} max={1500} step={50} value={c.delayMs} onChange={(v) => set("delayMs", v)} ends={["Short", "Long"]} />
+        </Row>
+        <Row label="When corners stay quiet" hint="While a mouse button is held (dragging or selecting), while a full-screen app or game runs, and where two screens meet. Each corner acts once per visit." t={t} />
+        </Card>
+      </Advanced>
     </>
   );
 }
@@ -1952,6 +1967,7 @@ function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean 
           <Segmented t={t} value={w.show} options={[["all", "All"], ["primary", "Main"]]} onChange={(v) => set({ show: v })} />
         </Row>
       </Card>
+      <Advanced t={t}>
       {!video && (
         <>
           <SectionTitle t={t}>Colours and movement</SectionTitle>
@@ -2001,6 +2017,7 @@ function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean 
           <Toggle value={w.pauseBattery} onChange={(v) => set({ pauseBattery: v })} />
         </Row>
       </Card>
+      </Advanced>
     </>
   );
 }
@@ -2182,7 +2199,6 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         Everything that drops down from the top bar: the glass boxes, the floating Controls and the desktops strip, and the icons on the right.
       </Header>
       <DropPreview s={s} dark={dark} />
-      <SectionTitle t={t}>Size and spacing</SectionTitle>
       <Card t={t}>
         <Row label="Size" t={t}>
           <Segmented t={t} value={sizeName} options={SIZES.map(([n]) => [n, n] as [string, string])} onChange={(v) => set("size", SIZES.find((x) => x[0] === v)![1])} />
@@ -2190,12 +2206,26 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         <Row label="" t={t}>
           <Slider t={t} min={0.8} max={1.3} step={0.01} value={dd.size} onChange={(v) => set("size", v)} ends={["Smaller", "Larger"]} />
         </Row>
+        <Row label="Controls style" hint="The four-circles panel floats with no box either way." t={t}>
+          <Segmented t={t} value={s.topbar.controls.style} options={[["glass", "Glass"], ["normal", "Normal"]]} onChange={(v) => setOverride(["topbar", "controls", "style"], v)} />
+        </Row>
+      </Card>
+      <Advanced t={t} title="Top bar icons">
+      <Card t={t}>
+        <OrderList ids={s.topbar.items} all={STATUS_ITEMS} onChange={(v) => setOverride(["topbar", "items"], v)} t={t} />
+      </Card>
+      </Advanced>
+      <Advanced t={t} title="Controls in the four-circles panel">
+      <Card t={t}>
+        <OrderList ids={s.topbar.controls.items} all={CATALOG.map((c) => ({ id: c.id, label: c.label.replace(/ \(.*\)$/, "") }))} onChange={(v) => setOverride(["topbar", "controls", "items"], v)} t={t} />
+      </Card>
+      </Advanced>
+      <Advanced t={t}>
+      <SectionTitle t={t}>Spacing and glass</SectionTitle>
+      <Card t={t}>
         <Row label="Gap from the top bar" hint={`${Math.round(dd.gap)} px, also kept from the screen edges.`} t={t}>
           <Slider t={t} min={0} max={24} step={1} value={dd.gap} onChange={(v) => set("gap", v)} ends={["None", "Wide"]} />
         </Row>
-      </Card>
-      <SectionTitle t={t}>Glass</SectionTitle>
-      <Card t={t}>
         <Row label="Blur" t={t}>
           <Slider t={t} min={0} max={24} step={1} value={dd.blur} onChange={(v) => set("blur", v)} ends={["Clear", "Frosted"]} />
         </Row>
@@ -2214,24 +2244,54 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         <Row label="Corner curve" t={t}>
           <Slider t={t} min={6} max={26} step={1} value={dd.radius} onChange={(v) => set("radius", v)} ends={["Tight", "Round"]} />
         </Row>
-        <Row label="Controls style" hint="The four-circles panel floats with no box either way." t={t}>
-          <Segmented t={t} value={s.topbar.controls.style} options={[["glass", "Glass"], ["normal", "Normal"]]} onChange={(v) => setOverride(["topbar", "controls", "style"], v)} />
-        </Row>
       </Card>
-      <SectionTitle t={t}>Top bar icons</SectionTitle>
-      <Card t={t}>
-        <OrderList ids={s.topbar.items} all={STATUS_ITEMS} onChange={(v) => setOverride(["topbar", "items"], v)} t={t} />
-      </Card>
-      <SectionTitle t={t}>Controls in the four-circles panel</SectionTitle>
-      <Card t={t}>
-        <OrderList ids={s.topbar.controls.items} all={CATALOG.map((c) => ({ id: c.id, label: c.label.replace(/ \(.*\)$/, "") }))} onChange={(v) => setOverride(["topbar", "controls", "items"], v)} t={t} />
-      </Card>
+      </Advanced>
       <div className="mt-[16px] flex justify-end">
         <button type="button" className="h-[28px] rounded-[8px] px-[14px] text-[13px] font-medium" style={{ background: t.button }} onClick={reset}>
           Reset to Default
         </button>
       </div>
     </>
+  );
+}
+
+/** Folds left open stay open while Settings is. */
+const unfolded = new Set<string>();
+/** The page being drawn: each has its own. */
+let pageNow: Page = "home";
+
+/** What few people need, folded away: always the last thing on a page. A
+ *  search result inside opens it (Settings, `jump`). */
+function Advanced({ children, title = "Advanced", t }: { children: ReactNode; title?: string; t: Theme }) {
+  const key = `${pageNow}/${title}`;
+  const [open, setOpen] = useState(unfolded.has(key));
+  return (
+    <section data-fold={open ? "open" : "shut"} className="mt-[14px]">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          open ? unfolded.delete(key) : unfolded.add(key);
+          setOpen(!open);
+        }}
+        className="flex h-[40px] w-full items-center gap-[8px] rounded-[13px] px-[16px] text-left font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+        style={{ background: t.card, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}` }}
+      >
+        <span className="flex-1">{title}</span>
+        <span className="opacity-70 transition-transform duration-200" style={{ transform: open ? "rotate(90deg)" : undefined }}>
+          <Icon name="right" size={14} />
+        </span>
+      </button>
+      <div hidden={!open}>{children}</div>
+    </section>
+  );
+}
+
+function Tip({ children, t }: { children: ReactNode; t: Theme }) {
+  return (
+    <p className="mt-[10px] px-[4px] text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
+      {children}
+    </p>
   );
 }
 

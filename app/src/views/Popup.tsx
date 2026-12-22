@@ -8,6 +8,7 @@ import { Menu, run, type Row } from "./parts/menu";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import { BluetoothPanel, ControlCenter, NetworkPanel, SoundPanel } from "./parts/Panels";
 import { FloatControls, FloatFrame, NotificationsPanel, PrivacyPanel } from "./parts/Controls";
+import { DockQuick, TopBarQuick } from "./parts/QuickSettings";
 import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
 import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
@@ -389,6 +390,10 @@ export default function Popup() {
         <NotificationCenter dark={dark} notes={Boolean(live?.settings.active.quickNotes)} onRun={(a) => (run(a), close())} />
       ) : p.kind === "control-center" ? (
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
+      ) : p.kind === "dock-quick" && live ? (
+        <DockQuick s={live.settings} dark={dark} onClose={close} />
+      ) : p.kind === "topbar-quick" && live ? (
+        <TopBarQuick s={live.settings} dark={dark} onClose={close} />
       ) : (
         <Menu rows={menuFor(p)} dark={dark} onRun={(a) => (a.do === "confirm" ? setConfirm(a.what) : (run(a), close()))} />
       )}
