@@ -1,90 +1,257 @@
-//! The notch's weather page: asks Open-Meteo (open-meteo.com, no key, no
-//! account) for the place the person typed. Only when switched on in the
-//! notch's page or Settings; the place is never guessed and Windows is never
-//! asked where this PC is. Answers are kept in memory for half an hour.
+//! The weather, in the notch. Off until it is switched on and a city is picked.
+//!
+//! * The city comes from a list inside the app (data/cities.tsv, GeoNames,
+//!   CC BY 4.0): looking one up asks nobody. Windows is never asked where this
+//!   PC is.
+//! * Only the picked city's position (two decimals, about 1 km) is sent, to
+//!   api.met.no: MET Norway's forecasts for the whole world, NLOD 2.0 and
+//!   CC BY 4.0, which allow commercial use (docs/THIRD_PARTY.md). Their terms:
+//!   say who asks, keep an answer until it expires, then ask "anything new?".
+//! * Answers are kept in memory only, and only asked for while shown.
 
+use serde::Serialize;
 use serde_json::Value;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-const MOST: usize = 256 * 1024;
+const HOST: &str = "api.met.no";
+const PATH: &str = "/weatherapi/locationforecast/2.0/compact";
+/// Their terms want a name they can recognise, not a browser's.
+const AGENT: &str = concat!("DreamUI/", env!("CARGO_PKG_VERSION"));
+const MOST: usize = 512 * 1024;
+/// Never asked more often, whatever the answer says; and an old answer is
+/// better than none for a while when they cannot be reached.
 const KEEP: Duration = Duration::from_secs(30 * 60);
-static LAST: Mutex<Option<(String, Instant, Value)>> = Mutex::new(None);
+const OLD: Duration = Duration::from_secs(6 * 3600);
 
-/// Percent-encode everything but letters, digits and "-._~".
-fn encode(s: &str) -> String {
-    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+static CITIES: &str = include_str!("../data/cities.tsv");
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct City {
+    name: String,
+    /// A state, where people use them to tell cities apart.
+    region: String,
+    /// Two letters; the page knows their names in every language.
+    country: String,
+    lat: f64,
+    lon: f64,
+    tz: String,
 }
 
-fn ask(host: &str, path: &str) -> Result<Value, String> {
-    let (status, body) = crate::http::get(host, path, "", MOST).ok_or("The weather service cannot be reached. Check the internet connection.")?;
-    if status != 200 {
-        return Err(format!("The weather service answered with an error ({status})."));
+/// Cities by the start of their name, the largest first; then those with the
+/// words elsewhere in the name.
+fn find(text: &str, most: usize) -> Vec<City> {
+    let q = text.trim().to_lowercase();
+    let mut lines = CITIES.lines();
+    let zones: Vec<&str> = lines.next().unwrap_or("").split('|').collect();
+    if q.chars().count() < 2 {
+        return vec![];
     }
-    serde_json::from_str(&body).map_err(|_| "The weather service sent something unexpected.".into())
-}
-
-/// Name and position of the first place found.
-fn place(v: &Value) -> Option<(String, f64, f64)> {
-    let p = v["results"].get(0)?;
-    Some((p["name"].as_str()?.chars().take(60).collect(), p["latitude"].as_f64()?, p["longitude"].as_f64()?))
-}
-
-fn fetch(name: &str, fahrenheit: bool) -> Result<Value, String> {
-    let found = ask("geocoding-api.open-meteo.com", &format!("/v1/search?count=1&format=json&name={}", encode(name)))?;
-    let (name, lat, lon) = place(&found).ok_or("No place of that name was found.")?;
-    let unit = if fahrenheit { "&temperature_unit=fahrenheit&wind_speed_unit=mph" } else { "" };
-    let mut v = ask(
-        "api.open-meteo.com",
-        &format!(
-            "/v1/forecast?latitude={lat:.2}&longitude={lon:.2}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day\
-             &hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=5&timezone=auto{unit}"
-        ),
-    )?;
-    if !v["current"]["temperature_2m"].is_number() {
-        return Err("The weather service sent something unexpected.".into());
+    let inside = format!(" {q}");
+    let mut found: [Vec<&str>; 3] = Default::default();
+    for l in lines {
+        let mut c = l.split('\t');
+        let (name, plain) = (c.next().unwrap_or(""), c.next().unwrap_or(""));
+        let lower = name.to_lowercase();
+        let names = [lower.as_str(), plain];
+        let mut others = c.nth(5).unwrap_or("").split('|');
+        let rank = if names.contains(&q.as_str()) {
+            0
+        } else if names.iter().any(|n| n.starts_with(&q)) || (q.len() > 3 && others.any(|o| o.starts_with(&q))) {
+            1
+        } else if names.iter().any(|n| n.contains(&inside)) {
+            2
+        } else {
+            continue;
+        };
+        if found[rank].len() < most {
+            found[rank].push(l);
+        }
     }
-    v["place"] = Value::String(name);
-    Ok(v)
+    let city = |l: &str| {
+        let c: Vec<&str> = l.split('\t').collect();
+        Some(City {
+            name: c.first()?.to_string(),
+            country: c.get(2)?.to_string(),
+            region: c.get(3)?.to_string(),
+            lat: c.get(4)?.parse().ok()?,
+            lon: c.get(5)?.parse().ok()?,
+            tz: zones.get(c.get(6)?.parse::<usize>().ok()?)?.to_string(),
+        })
+    };
+    found.concat().into_iter().take(most).filter_map(city).collect()
 }
 
 #[tauri::command]
-pub async fn weather_get(place: String, fahrenheit: bool) -> Result<Value, String> {
-    let name: String = place.trim().chars().take(80).collect();
-    if name.is_empty() {
-        return Err("Type a place first.".into());
-    }
-    let key = format!("{name}|{fahrenheit}");
-    if let Some((k, at, v)) = LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
-        && *k == key
-        && at.elapsed() < KEEP
+pub async fn cities_find(text: String) -> Vec<City> {
+    let text: String = text.chars().take(60).collect();
+    tauri::async_runtime::spawn_blocking(move || find(&text, 8)).await.unwrap_or_default()
+}
+
+/// The weather at one time, in °C and m/s.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Step {
+    /// UTC.
+    time: String,
+    temp: f64,
+    wind: f64,
+    humidity: f64,
+    /// MET's word for the sky over the next `hours`; empty at the very end.
+    symbol: String,
+    hours: u8,
+}
+
+/// Their answer, down to what is shown.
+fn steps(v: &Value) -> Vec<Step> {
+    let list = v["properties"]["timeseries"].as_array().map(Vec::as_slice).unwrap_or_default();
+    list.iter()
+        .take(200)
+        .filter_map(|s| {
+            let now = &s["data"]["instant"]["details"];
+            let next = |h: u8| s["data"][format!("next_{h}_hours")]["summary"]["symbol_code"].as_str().map(|c| (c.chars().take(48).collect::<String>(), h));
+            let (symbol, hours) = next(1).or_else(|| next(6)).or_else(|| next(12)).unwrap_or_default();
+            Some(Step {
+                time: s["time"].as_str()?.chars().take(24).collect(),
+                temp: now["air_temperature"].as_f64()?,
+                wind: now["wind_speed"].as_f64().unwrap_or(0.0),
+                humidity: now["relative_humidity"].as_f64().unwrap_or(0.0),
+                symbol,
+                hours,
+            })
+        })
+        .collect()
+}
+
+#[derive(Clone)]
+struct Kept {
+    path: String,
+    at: Instant,
+    until: Instant,
+    modified: Option<String>,
+    steps: Vec<Step>,
+}
+static LAST: Mutex<Option<Kept>> = Mutex::new(None);
+
+fn last() -> std::sync::MutexGuard<'static, Option<Kept>> {
+    LAST.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The request for a position. None: that is not on Earth.
+fn request(lat: f64, lon: f64) -> Option<String> {
+    ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then(|| format!("{PATH}?lat={lat:.2}&lon={lon:.2}"))
+}
+
+fn fetch(path: String) -> Result<Vec<Step>, String> {
+    let kept = last().clone().filter(|k| k.path == path);
+    if let Some(k) = &kept
+        && Instant::now() < k.until
     {
-        return Ok(v.clone());
+        return Ok(k.steps.clone());
     }
-    let v = tauri::async_runtime::spawn_blocking(move || fetch(&name, fahrenheit)).await.map_err(|e| e.to_string())??;
-    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, Instant::now(), v.clone()));
-    Ok(v)
+    let since = kept.as_ref().and_then(|k| k.modified.as_ref()).map(|m| format!("If-Modified-Since: {m}\r\n")).unwrap_or_default();
+    let reply = crate::http::ask(AGENT, HOST, &path, &since, MOST);
+    let problem = match reply {
+        Some(r) if r.status == 304 || r.status == 200 || r.status == 203 => {
+            let new = if r.status == 304 { kept.as_ref().map(|k| k.steps.clone()).unwrap_or_default() } else { serde_json::from_str(&r.body).map(|v| steps(&v)).unwrap_or_default() };
+            if !new.is_empty() {
+                let now = Instant::now();
+                let until = now + Duration::from_secs(r.fresh_for).clamp(KEEP, OLD);
+                let modified = r.modified.or_else(|| kept.and_then(|k| k.modified));
+                *last() = Some(Kept { path, at: now, until, modified, steps: new.clone() });
+                return Ok(new);
+            }
+            "The weather service sent something unexpected.".to_string()
+        }
+        Some(r) => format!("The weather service answered with an error ({}).", r.status),
+        None => "The weather service cannot be reached. Check the internet connection.".into(),
+    };
+    // Not asked again at once, by any page.
+    match kept.filter(|k| k.at.elapsed() < OLD) {
+        Some(mut k) => {
+            k.until = Instant::now() + Duration::from_secs(5 * 60);
+            let old = k.steps.clone();
+            *last() = Some(k);
+            Ok(old)
+        }
+        None => Err(problem),
+    }
+}
+
+/// One at a time: two pages asking together are one request.
+static ASKING: Mutex<()> = Mutex::new(());
+
+#[tauri::command]
+pub async fn weather_get(lat: f64, lon: f64) -> Result<Vec<Step>, String> {
+    let path = request(lat, lon).ok_or("Pick a city first.")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _one = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+        fetch(path)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The notch turned off: nothing is kept.
 pub fn forget() {
-    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *last() = None;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_typed_place_cannot_change_the_request() {
-        assert_eq!(encode("São Paulo&x=1/../?"), "S%C3%A3o%20Paulo%26x%3D1%2F..%2F%3F");
+    fn names(q: &str) -> Vec<String> {
+        find(q, 8).into_iter().map(|c| format!("{}, {}", c.name, c.country)).collect()
     }
 
     #[test]
-    fn the_first_place_is_taken_and_nonsense_refused() {
-        let v = serde_json::json!({ "results": [{ "name": "Lisbon", "latitude": 38.7, "longitude": -9.1 }] });
-        assert_eq!(place(&v), Some(("Lisbon".into(), 38.7, -9.1)));
-        assert_eq!(place(&serde_json::json!({})), None);
-        assert_eq!(place(&serde_json::json!({ "results": [{ "name": 3 }] })), None);
+    fn cities_are_found_as_people_type_them() {
+        assert_eq!(names("london")[0], "London, GB");
+        assert_eq!(names("Paris")[0], "Paris, FR");
+        assert!(names("Pari")[..3].contains(&"Paris, FR".to_string()));
+        assert_eq!(names("koln")[0], "Köln, DE");
+        assert_eq!(names("koeln")[0], "Köln, DE");
+        assert_eq!(names("Bombay")[0], "Mumbai, IN");
+        assert_eq!(names("são paulo")[0], "São Paulo, BR");
+        assert!(names("york").contains(&"New York City, US".to_string()));
+        assert!(names("x").is_empty() && names("").is_empty() && names("qqqqzz").is_empty());
+        let c = &find("lisbon", 1)[0];
+        assert_eq!((c.tz.as_str(), c.lat, c.lon), ("Europe/Lisbon", 38.73, -9.15));
+    }
+
+    #[test]
+    fn every_line_of_the_list_is_whole() {
+        let mut lines = CITIES.lines();
+        let zones = lines.next().unwrap().split('|').count();
+        let mut n = 0;
+        for l in lines {
+            let c: Vec<&str> = l.split('\t').collect();
+            assert_eq!(c.len(), 8, "{l}");
+            assert!(request(c[4].parse().unwrap(), c[5].parse().unwrap()).is_some(), "{l}");
+            assert!(c[6].parse::<usize>().unwrap() < zones && c[2].len() == 2, "{l}");
+            n += 1;
+        }
+        assert!(n > 30_000);
+    }
+
+    #[test]
+    fn only_a_position_is_ever_sent() {
+        assert_eq!(request(38.71667, -9.13333).unwrap(), "/weatherapi/locationforecast/2.0/compact?lat=38.72&lon=-9.13");
+        for (a, b) in [(91.0, 0.0), (0.0, 181.0), (f64::NAN, 0.0), (0.0, f64::INFINITY)] {
+            assert!(request(a, b).is_none());
+        }
+    }
+
+    #[test]
+    fn an_answer_is_cut_down_and_nonsense_gives_nothing() {
+        let v = serde_json::json!({ "properties": { "timeseries": [
+            { "time": "2026-01-10T13:00:00Z", "data": { "instant": { "details": { "air_temperature": 3.5, "wind_speed": 4.0, "relative_humidity": 80.0 } }, "next_1_hours": { "summary": { "symbol_code": "lightrain" } }, "next_6_hours": { "summary": { "symbol_code": "rain" } } } },
+            { "time": "2026-01-13T12:00:00Z", "data": { "instant": { "details": { "air_temperature": -1.0 } }, "next_6_hours": { "summary": { "symbol_code": "clearsky_day" } } } },
+            { "time": "2026-01-14T12:00:00Z", "data": { "instant": { "details": { "air_temperature": 0.0 } } } },
+            { "time": 5, "data": {} }
+        ] } });
+        let s = steps(&v);
+        assert_eq!(s.iter().map(|s| (s.symbol.as_str(), s.hours, s.temp)).collect::<Vec<_>>(), [("lightrain", 1, 3.5), ("clearsky_day", 6, -1.0), ("", 0, 0.0)]);
+        assert!(steps(&serde_json::json!({ "properties": 3 })).is_empty());
     }
 }

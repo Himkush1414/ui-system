@@ -34,6 +34,18 @@ export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: bo
   return c ? hex(readable(c, on)) : null;
 }
 
+/** The song's picture, blurred, behind what is about it (its box needs
+ *  `relative isolate overflow-hidden`). One picture fades into the next. */
+export function ArtGlow({ art }: { art: string | null | undefined }) {
+  const { reduce } = useHost();
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(120deg,#3a2a66,#1f3d63)]">
+      {art && <img key={art.length + art.slice(-40)} src={art} alt="" draggable={false} className="absolute inset-[-18%] h-[136%] w-[136%] max-w-none object-cover" style={{ filter: "blur(22px) saturate(1.5)", animation: reduce ? undefined : "uis-notch-fade 420ms ease both" }} />}
+      <span className="absolute inset-0 bg-black/45" />
+    </span>
+  );
+}
+
 export function MusicPage({ media, eyes }: { media: MediaState | null; eyes: EyesKind }) {
   const { reduce } = useHost();
   if (!media) return <Quiet eyes={eyes} />;

@@ -12,7 +12,7 @@ Nothing, unless you switch it on:
 
 | What | When | What is sent | To |
 |---|---|---|---|
-| Weather in the notch | Only if you switch Weather on and type a place, and only while its page is open | The name of the place you typed, then its coordinates | open-meteo.com |
+| Weather in the notch | Only if you switch Weather on and pick a city (from a list inside the app; looking it up asks nobody), and only while the weather is on screen | The city's position, rounded to about 1 km, and the app's name and version. As with any request, the service sees your internet address | api.met.no (MET Norway) |
 | Update check (not in the Microsoft Store version) | Only if you switch it on, once a day, or when you press "Check now" | A plain request for the newest version number | GitHub |
 
 As with every internet request, these services see your IP address. Your real

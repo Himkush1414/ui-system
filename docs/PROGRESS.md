@@ -33,6 +33,12 @@ owner at the PC.
   small hands. With music they wear headphones and nod on beats found from the
   output level meter (`system/beat.rs`, tested on made-up levels); 100 a minute
   when nothing is heard. Owed: a live look with real music and its processor use.
+* 4 DONE: a Home page (large time, weather, the song in a curved card, else the
+  quick buttons), opened when the notch was not used for 2.5 minutes (1 to 10,
+  or off, in the notch's settings, "When it shows"). Weather: MET Norway, licence
+  allows commercial use; the city is picked from a list in the app (GeoNames).
+  Owed: one real answer from the service (tests use invented ones), and the
+  owner's word on a contact in the User-Agent before a release.
 
 ## Session 2026-12-21 (work order of 12 items)
 

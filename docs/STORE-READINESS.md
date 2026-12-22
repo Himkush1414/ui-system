@@ -35,7 +35,7 @@ if any text of the other flavour, or any unexpected program file, is inside.
 | 10.3 | Testable | `packaging/store/certification-notes.md` |
 | 10.4.2 | Starts promptly, shuts down gracefully | Leaves when Windows asks (`ENDSESSION_CLOSEAPP`), tested as a message |
 | 10.5.1 | Privacy policy, always for desktop apps, reachable in the listing | [PRIVACY.md](../PRIVACY.md) |
-| 10.5.2 | Opt-in before anything personal goes to a third party, and a way back | Weather: off until a place is typed; switch in Settings |
+| 10.5.2 | Opt-in before anything personal goes to a third party, and a way back | Weather: off until a city is picked; switch in the notch's settings |
 | 10.5.4 | Personal information stored with modern cryptography | Done: everything personal is sealed for the Windows account (DPAPI) in this flavour (`seal.rs`) |
 | 10.6 | Only capabilities that are needed | Four, below |
 | 10.8 | Non-games may use the Store's or a secure third-party purchase | No purchases now |
@@ -78,7 +78,7 @@ modify the user's Windows experience in any way"*. Reviewers judge it case by ca
 | Lock screen still | `LockScreen.SetImageFileAsync`, the old one kept | Fine: supported, asked for each time |
 | Volume, brightness, Wi-Fi, Bluetooth, media | Documented interfaces, only when pressed | Fine |
 | Start with Windows | The package's startup task, off at first | Fine |
-| Weather | Only when switched on, sends only the place | Policy: fine. Licence of the source: settled before selling |
+| Weather | Only when switched on, sends only the picked city's position | Policy: fine. Source: MET Norway, whose licence allows commercial use (THIRD_PARTY.md, Services) |
 | Voice control (not built) | Microphone, on this PC only | Possible: needs the `microphone` capability, a clear sign while listening, off by default |
 | Our own updater | Left out of the Store build (compile switch, checked by the build) | Fine |
 | The watchdog, a second program | Ours, in the package, started by the app, ends with it | Likely fine: explained in the certification notes |
@@ -107,7 +107,7 @@ taskbar, and see that the taskbar comes back.
 | `runFullTrust` (restricted, justified in Submission options) | A desktop program that draws over the desktop, reads window positions and places bars | "Dream UI is a Win32 desktop app. It needs full trust to show a dock and bars beside other apps' windows, follow the foreground window, and register app bars." |
 | `userNotificationListener` | Shows notifications in the notch, only after our own consent screen and Windows' question | Off by default; in memory only |
 | `radios` | Wi-Fi and Bluetooth switches in Control Centre | Used when pressed |
-| `internetClient` | Weather, off until a place is typed | open-meteo.com only |
+| `internetClient` | Weather, off until a city is picked | api.met.no only |
 
 Not declared: microphone (added only if voice control ships), location, webcam,
 `unvirtualizedResources` (the Store rarely approves it, and we do not need it).
@@ -134,7 +134,8 @@ pass in COMPLETION.md is done.
 - [ ] Confirm the rights to the logo and have the name searched (NAMING.md).
 - [ ] Reserve the name (kept for three months), then copy the product identity
       into `packaging/store/identity.json`.
-- [ ] Decide about weather: Open-Meteo's free service is for non-commercial use.
+- [x] Weather: MET Norway instead of Open-Meteo (its free service is for non-commercial use).
+- [ ] Before a release: a contact (web page or e-mail for the product) in the weather's User-Agent, as MET's terms ask, and decide about a small caching proxy if many people use it.
 - [ ] Upload the package, texts, pictures; answer the age questionnaire; paste
       the certification notes and the four reasons above.
 - [ ] Test the package on an own PC or in Windows Sandbox first (list below).

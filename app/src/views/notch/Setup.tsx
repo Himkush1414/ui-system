@@ -12,8 +12,10 @@ import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib
 import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
 import { APP_NAME } from "../../lib/brand";
 import { Icon, type IconName } from "../parts/Icon";
-import { Chip, Field, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
+import { Chip, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
+import { cityPlace } from "../../lib/weather";
 import { Buddy } from "./Buddy";
+import { CityField } from "./Info";
 
 type N = Settings["notch"];
 type SectionProps = { n: N; live: Live; focus: boolean; onFocus: (on: boolean) => void };
@@ -504,6 +506,12 @@ function WhenSection({ n }: SectionProps) {
       <Row label="Wait before a hidden notch comes out" hint={`${(n.revealMs / 1000).toFixed(2)} s with the cursor at the top centre and no button held.`}>
         <Line label="Wait before a hidden notch comes out" min={150} max={1500} step={50} value={n.revealMs} onChange={(v) => set(["revealMs"], v)} />
       </Row>
+      <Row label="Home after a while" hint="Not used for a while, it opens on the time, the weather and your music instead of the last page.">
+        <Switch label="Home after a while" on={n.home.on} onChange={(v) => set(["home", "on"], v)} />
+      </Row>
+      <Row label="How long that is" hint={n.home.after === 1 ? "1 minute" : `${n.home.after} minutes`} off={!n.home.on}>
+        <Line label="How long that is" min={1} max={10} step={0.5} value={n.home.after} onChange={(v) => set(["home", "after"], v)} />
+      </Row>
       <Row label="Depth of that zone" hint={`${n.zonePx} px from the top, at any scaling.`}>
         <Line label="Depth of that zone" min={5} max={10} step={1} value={n.zonePx} onChange={(v) => set(["zonePx"], v)} />
       </Row>
@@ -586,18 +594,33 @@ function ClipSection({ n }: SectionProps) {
 }
 
 function WeatherSection({ n }: SectionProps) {
-  const [place, setPlace] = useState(n.weather.place);
-  useEffect(() => setPlace(n.weather.place), [n.weather.place]);
-  const save = () => place.trim() !== n.weather.place && set(["weather", "place"], place.trim());
+  const [asking, setAsking] = useState(false);
+  const city = n.weather.city;
+  if (asking)
+    return (
+      <div className="flex h-full max-h-[190px] flex-col gap-[8px] pt-[2px]">
+        <span className="flex items-center justify-between text-[13px] font-semibold">
+          Which city? <Chip onClick={() => setAsking(false)}>Back</Chip>
+        </span>
+        <CityField
+          first={n.weather.place}
+          focus
+          onPick={(c) => {
+            setOverride(["notch", "weather"], { ...n.weather, city: c, on: true });
+            setAsking(false);
+          }}
+        />
+      </div>
+    );
   return (
     <>
-      <Row label="Weather" hint="Asks open-meteo.com about the place you type, only while its page is open. Your location is never read.">
+      <Row label="Weather" hint="Asks MET Norway about the city you pick, only while it is on screen. Your location is never read.">
         <Switch label="Weather" on={n.weather.on} onChange={(v) => set(["weather", "on"], v)} />
       </Row>
-      <Row label="Place" off={!n.weather.on}>
-        <span className="flex w-[210px]" onBlur={save}>
-          <Field label="Place" placeholder="City or town" icon="globe" value={place} onChange={setPlace} onEnter={save} />
-        </span>
+      <Row label="City" hint={city.name ? cityPlace(city) : "From a list in the app. Nothing is looked up online."}>
+        <Chip on onClick={() => setAsking(true)}>
+          {city.name || "Choose"}
+        </Chip>
       </Row>
       <Row label="Temperature" off={!n.weather.on}>
         <Pick label="Temperature" value={n.weather.units} options={[["auto", "By region"], ["c", "°C"], ["f", "°F"]]} onChange={(v) => set(["weather", "units"], v)} />

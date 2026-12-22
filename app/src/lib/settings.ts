@@ -1,5 +1,6 @@
 // Effective settings = built-in defaults ← active UI pack ← user overrides.
 // Packs and overrides may leave anything out; the defaults always fill the gaps.
+import { NO_CITY, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
@@ -150,8 +151,11 @@ export const DEFAULTS = {
     motion: { kind: "none" as "none" | "waves" | "flow" | "glow" | "beat", speed: 1, strength: 0.6, colors: ["#7d5cf5", "#2fb5e8", "#ef6bb1"], closed: false },
     /** Clipboard history: only when switched on, in memory unless `remember`. */
     clipboard: { on: false, keep: 15, remember: false, clearOnLock: false, maxMb: 5 },
-    /** Weather asks the network (Open-Meteo) only when switched on. */
-    weather: { on: false, place: "", units: "auto" as "auto" | "c" | "f" },
+    /** Weather asks the network (MET Norway) only when switched on and a city is
+     *  picked. `place` is what was typed before there was a list to pick from. */
+    weather: { on: false, place: "", city: NO_CITY, units: "auto" as Units },
+    /** Not used for this many minutes: it opens on Home, not on the last page. */
+    home: { on: true, after: 2.5 },
     /** Screen time counts the app in front, on this PC only, when switched on. */
     screentime: { on: false },
   },

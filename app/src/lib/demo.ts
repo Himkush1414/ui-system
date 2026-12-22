@@ -71,9 +71,14 @@ const running = [
   { key: "music", aumid: null, exe: "demo:music", name: "Music", windows: [win(13, "Music")] },
 ];
 
+const DEMO_CITIES = [
+  { name: "Lakeside", region: "", country: "NO", lat: 60, lon: 10, tz: "" },
+  { name: "Lakewood", region: "", country: "NZ", lat: -40, lon: 175, tz: "" },
+];
+
 /** `cfg` holds any other notch option: face.on:true;paint.gradient:violet. */
 function demoNotch() {
-  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, place: "Lakeside" }, screentime: { on: true } };
+  const base = { style: q.get("style") ?? "attached", idle: "always", look: q.get("look") ?? "dark", clipboard: { on: true }, weather: { on: true, city: DEMO_CITIES[0] }, screentime: { on: true } };
   const more = (q.get("cfg") ?? "").split(";").filter(Boolean).map((line) => {
     const [path, v] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
     const value: unknown = v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
@@ -114,18 +119,13 @@ const DEMO_CLIPS = [
   { id: 5, kind: "text", text: "Best wishes,\nAlex Demo", count: 1, at: 90, own: true, pinned: false },
 ];
 
-/** A week of invented weather. */
+/** Five days of invented weather. */
 function demoWeather() {
-  const now = new Date();
-  const iso = (h: number) => new Date(now.getTime() - now.getTimezoneOffset() * 60_000 + h * 3600_000).toISOString().slice(0, 13) + ":00";
-  const n = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-  return {
-    place: "Lakeside",
-    current: { temperature_2m: 18.4, apparent_temperature: 17.1, relative_humidity_2m: 56, weather_code: 2, wind_speed_10m: 11, is_day: 1, time: iso(0) },
-    current_units: { wind_speed_10m: "km/h" },
-    hourly: { time: n.map(iso), temperature_2m: [18, 19, 19, 18, 17, 15, 14, 13, 13], weather_code: [2, 2, 0, 0, 3, 61, 61, 3, 3], is_day: [1, 1, 1, 1, 1, 0, 0, 0, 0] },
-    daily: { time: [0, 1, 2, 3, 4].map((d) => iso(24 * d).slice(0, 10)), weather_code: [2, 61, 3, 0, 0], temperature_2m_max: [19, 16, 17, 21, 23], temperature_2m_min: [11, 10, 8, 9, 12], precipitation_probability_max: [10, 80, 30, 0, 0] },
-  };
+  const from = Math.floor(Date.now() / 3600_000) * 3600_000;
+  const skies = ["partlycloudy_day", "partlycloudy_day", "clearsky_day", "fair_day", "cloudy", "lightrain", "lightrain", "cloudy", "clearsky_night"];
+  const warm = (h: number) => 15 + 5 * Math.sin(((new Date(from + h * 3600_000).getHours() - 8) * Math.PI) / 12);
+  const step = (h: number, hours: number, symbol: string) => ({ time: new Date(from + h * 3600_000).toISOString(), temp: warm(h), wind: 3, humidity: 56, symbol, hours });
+  return [...Array.from({ length: 48 }, (_, h) => step(h, 1, skies[h % 9])), ...Array.from({ length: 14 }, (_, i) => step(48 + 6 * i, 6, ["rain", "cloudy", "clearsky_day"][Math.floor(i / 4) % 3]))];
 }
 
 function config() {
@@ -248,6 +248,8 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return ["Packing list.txt", "Lake at dawn.jpg", "Budget.xlsx", "Route.pdf", "Evening song.mp3", "Garden plan.docx", "Letter.txt", "Trail map.png"].map((name, i) => ({ name, path: ["demo:notes", "demo:photos", "demo:calculator", "demo:files"][i % 4], at: Date.now() - (i * i * 47 + 3) * 60_000 }));
       case "weather_get":
         return demoWeather();
+      case "cities_find":
+        return DEMO_CITIES;
       case "screentime_state": {
         const t = new Date();
         return Object.fromEntries(

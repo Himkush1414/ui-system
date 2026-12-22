@@ -1,0 +1,10 @@
+GeoNames, cities15000 (https://www.geonames.org/)
+The list of cities the notch's weather is picked from. Changed: fewer columns,
+rounded positions, places that no longer exist left out, other names only for
+large cities.
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Copyright (c) GeoNames. The data is provided "as is" without warranty or any
+representation of accuracy, timeliness or completeness.

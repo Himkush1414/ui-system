@@ -329,3 +329,11 @@ export function age(at: number, now: number): string {
   const h = Math.floor(m / 60);
   return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`;
 }
+
+/** The page the notch opens on when nobody asked for one: the last, or Home
+ *  when it has not been used for `after` minutes. */
+export function pageFor<T extends string>(tab: T, home: { on: boolean; after: number }, usedAt: number, now: number): T | "home" {
+  const minutes = Math.min(60, Math.max(0.5, home.after || 2.5));
+  // A clock set back is a while too.
+  return home.on && (now - usedAt >= minutes * 60_000 || now < usedAt) ? "home" : tab;
+}

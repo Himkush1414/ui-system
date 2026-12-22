@@ -32,5 +32,5 @@ purchases. Needs Windows 11 24H2 or later.
 
 * Notifications: off until Settings > Notch > "Notifications of your apps" is
   switched on; then Windows asks too. Shown in the notch, never saved or sent.
-* Weather: off until a place is typed. Asks open-meteo.com about that place.
+* Weather: off until a city is picked from a list in the app. Asks api.met.no (MET Norway) about its position.
 * Clipboard history and screen time: off by default, stay on the PC.

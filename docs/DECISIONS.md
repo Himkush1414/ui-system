@@ -266,6 +266,10 @@ bottom of each section.
   fixed list (`lib/quick.ts`); anything else in the settings is dropped, and Rust
   knows only its own four names (`quick.rs`). No commands, no paths. A test
   checks that every option can still be set from one of the two places.
+* **D-098 · Weather from MET Norway, cities from a list in the app.** Open-Meteo
+  is free only for non-commercial use. MET's licence (NLOD 2.0, CC BY 4.0) allows
+  selling. Looking a city up sends nothing any more; only the picked city's
+  position (2 decimals) goes out. The list adds 1.4 MB to the app.
 
 ## Window animations
 

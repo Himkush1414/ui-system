@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
-import {
+import { pageFor,
   BADGE_MS, CLOSING, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, clipFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
@@ -143,7 +143,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, reduce]);
   const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
   const fromArt = useArtAccent(media?.art, under0, n.paint.art);
-  const accentNow = ((!open || tab === "music") && fromArt) || hex(readable(accent, under0));
+  const accentNow = ((!open || tab === "music" || tab === "home") && fromArt) || hex(readable(accent, under0));
 
   // ------------------------------------------------------------------ motion
   const contents = useRef<HTMLDivElement>(null);
@@ -198,6 +198,19 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked?.id]);
 
+  /** When the cursor was last on it while open. Not used for a while: it opens
+   *  on Home (lib/notch.ts, pageFor). */
+  const usedAt = useRef(0);
+  const openNow = useRef(open);
+  openNow.current = open;
+  const { on: homeOn, after: homeAfter } = n.home;
+  const openUp = useCallback(() => {
+    const was = usedAt.current;
+    setTab((t) => pageFor(t, { on: homeOn, after: homeAfter }, was, Date.now()));
+    usedAt.current = Date.now();
+    setOpen(true);
+  }, [homeOn, homeAfter]);
+
   // ------------------------------------------------------- hearing about things
   /** Kept as it is for a screenshot, wherever the cursor is. */
   const held = useRef(DEMO);
@@ -238,13 +251,15 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       on<number>("notch-toggle", (monitor) => {
         if (monitor !== mon.index) return;
         visit.current = Date.now();
-        setOpen((o) => !o);
+        // Outside the update: React may run that twice.
+        if (!openNow.current) openUp();
+        else setOpen(false);
       }),
     ];
     return () => {
       for (const u of uns) void u.then((f) => f());
     };
-  }, [mon.index, say]);
+  }, [mon.index, say, openUp]);
 
   // Like a phone: the app's small icon, its words, the icon again, then as
   // before. The words wait while the cursor is on them.
@@ -402,11 +417,12 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       const on = !!c && under(shapeRef.current, c[0], c[1], open ? 10 : 4);
       resting.current = on;
       if (on) visit.current = 0;
+      if (on && open) usedAt.current = Date.now();
       const waits = open && visit.current > 0 && Date.now() - visit.current < VISIT_MS;
       if (on || waits || pressed.current || holding.current) {
         away = 0;
         there += every;
-        if (!open && there >= n.hoverMs) setOpen(true);
+        if (!open && there >= n.hoverMs) openUp();
         return;
       }
       there = 0;
@@ -420,7 +436,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       clearInterval(t);
       resting.current = false;
     };
-  }, [out, open, n.hoverMs]);
+  }, [out, open, n.hoverMs, openUp]);
 
   const close = useCallback(() => {
     holding.current = false;
@@ -439,7 +455,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [open]);
 
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
-  const page: NotchTab = tab === "setup" || tiles.includes(tab) ? tab : tiles[0];
+  const page: NotchTab = tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
   const lastMessage = useRef<Message | null>(null);
   if (message) lastMessage.current = message;
   const fade = (on: boolean, wait: number) => ({
@@ -486,7 +502,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               badge={state === "badge" ? message : null}
               height={closed.h}
               onNeed={setNeed}
-              onOpen={() => setOpen(true)}
+              onOpen={openUp}
             />
           </div>
           <div style={{ ...box("message"), ...fade(state === "message", 90) }}>

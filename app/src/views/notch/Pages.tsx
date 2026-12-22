@@ -8,14 +8,15 @@ import { Icon } from "../parts/Icon";
 import type { Message } from "./Closed";
 import { CalendarPage, NotesPage } from "./Days";
 import { AlertsPage, ControlsPage, DesktopsPage, TimersPage, ToolsPage } from "./Doing";
+import { HomePage } from "./Home";
 import { ScreenTimePage, SearchPage, SystemPage, WeatherPage } from "./Info";
 import { MusicPage } from "./Music";
 import { SetupPage, type SetupTarget } from "./Setup";
 import { ClipboardPage, LaunchPage, ShelfPage, useShelfDrop } from "./Things";
 import { Chip, Empty, ring, useHost } from "./ui";
 
-/** A page of the notch, or its own settings behind the gear. */
-export type NotchTab = NotchTile | "setup";
+/** A page of the notch, its Home, or its own settings behind the gear. */
+export type NotchTab = NotchTile | "home" | "setup";
 
 export type PagesProps = {
   n: Settings["notch"];
@@ -90,7 +91,7 @@ export function Pages(p: PagesProps) {
     t.free = e.timeStamp + REST_MS;
   };
   // The page the gear goes back to.
-  const before = useRef<NotchTile | null>(null);
+  const before = useRef<NotchTab | null>(null);
   if (tab !== "setup") before.current = tab;
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -101,6 +102,10 @@ export function Pages(p: PagesProps) {
   return (
     <div className="flex size-full flex-col text-[13px]" style={{ padding: "5px 16px 13px" }} onWheel={(e) => !strip.current?.contains(e.target as Node) && wheel(e, false)}>
       <div className="flex h-[36px] shrink-0 items-center">
+        <button type="button" aria-label="Home" title="Home" aria-pressed={tab === "home"} onClick={() => onTab("home")} className={`relative mr-[2px] flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] transition-opacity ${tab === "home" ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring}`}>
+          <Icon name="home" size={18} fill={tab === "home"} />
+          {tab === "home" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
+        </button>
         <div
           ref={strip}
           role="tablist"
@@ -143,8 +148,9 @@ export function Pages(p: PagesProps) {
           {tab === "setup" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
         </button>
       </div>
-      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : TILES.find((x) => x.id === tab)?.label} className="min-h-0 flex-1 pt-[8px]" style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
+      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className="min-h-0 flex-1 pt-[8px]" style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe>
+        {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} />}
         {tab === "search" && <SearchPage />}
         {tab === "calendar" && <CalendarPage />}

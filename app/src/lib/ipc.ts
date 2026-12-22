@@ -1,4 +1,5 @@
 // Typed bridge to the Rust side.
+import type { City, Step } from "./weather";
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -45,13 +46,6 @@ export type SysDetail = {
   up: number;
   drives: { letter: string; name: string; free: number; total: number }[];
   apps: { exe: string; name: string; cpu: number; memory: number }[];
-};
-export type Weather = {
-  place: string;
-  current: { temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; weather_code: number; wind_speed_10m: number; is_day: number; time: string };
-  current_units: { wind_speed_10m: string };
-  hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; is_day: number[] };
-  daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] };
 };
 export type MediaState = {
   title: string | null; artist: string | null; playing: boolean; app: string | null;
@@ -199,8 +193,10 @@ export const ipc = {
   screentimeSet: (on: boolean) => invoke("screentime_set", { on }),
   screentime: () => invoke<Record<string, Record<string, number>>>("screentime_state"),
   screentimeClear: () => invoke("screentime_clear"),
-  /** Asks open-meteo.com; only with the weather page switched on. */
-  weather: (place: string, fahrenheit: boolean) => invoke<Weather>("weather_get", { place, fahrenheit }),
+  /** Asks MET Norway about a position; only with the weather switched on. */
+  weather: (lat: number, lon: number) => invoke<Step[]>("weather_get", { lat, lon }),
+  /** From the app's own list, never online. */
+  cities: (text: string) => invoke<City[]>("cities_find", { text }),
   /** `beat` events (strength 0-1) for this window while music plays: from the output meter only. */
   audioBeat: (on: boolean) => invoke("audio_beat", { on }).catch(() => {}),
   audioPeak: () => invoke<number>("audio_peak"),

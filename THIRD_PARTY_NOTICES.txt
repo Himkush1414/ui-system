@@ -32,6 +32,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
+GeoNames, cities15000 (https://www.geonames.org/)
+The list of cities the notch's weather is picked from. Changed: fewer columns,
+rounded positions, places that no longer exist left out, other names only for
+large cities.
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Copyright (c) GeoNames. The data is provided "as is" without warranty or any
+representation of accuracy, timeliness or completeness.
+
+==============================================================================
 PixelPerch 1.3.0 (https://github.com/Rover1218/PixelPerch)
 Parts of its code are ported in app/src-tauri/src/notch.rs (geometry source),
 app/src-tauri/src/notices.rs (reading the notification list),
