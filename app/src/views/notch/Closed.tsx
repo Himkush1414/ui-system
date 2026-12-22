@@ -8,6 +8,7 @@ import { useClock } from "../../lib/shellHooks";
 import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
 import { Buddy } from "./Buddy";
+import { DateMark, TimeMark } from "./Clocks";
 
 export type Message = {
   id: number;
@@ -134,6 +135,11 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const look2 = styleOf(n.style).closed;
   const time = clock(now, n.clock);
   const date = dateText(now, n.clock.date);
+  // On the pill inside "Deck" there is a little less room.
+  const room = look2 === "chip" ? height - 8 * k : height;
+  const timeMark = <TimeMark look={n.clock} now={now} k={k} height={room} />;
+  const dateColor = n.clock.color === "accent" ? "var(--n-accent)" : n.clock.color || undefined;
+  const dateMark = (style?: React.CSSProperties) => <DateMark look={n.clock} now={now} date={date} k={k} height={height} color={dateColor} style={style} />;
   // The shape is never narrower than what it holds.
   useLayoutEffect(() => {
     const el = inner.current;
@@ -155,12 +161,12 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
       </span>
       <span ref={inner} className="flex shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
         {look2 !== "line" ? (
-          <NewClosed look={look2} time={time} date={date} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? (h) => <Buddy kind={n.face.kind} music={n.face.music && playing} height={h * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} /> : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
+          <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? (h) => <Buddy kind={n.face.kind} music={n.face.music && playing} height={h * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} /> : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
         ) : (
           <>
         {n.face.on && <Buddy kind={n.face.kind} music={n.face.music && playing} height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
-        <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
-        {date && <span className="font-medium opacity-70">{date}</span>}
+        {timeMark}
+        {dateMark()}
         {bars && playing && <Bars k={k} moving={!still && !reduce} />}
           </>
         )}
@@ -170,7 +176,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
 }
 
 /** The closed contents of the newer types (lib/notch.ts, NOTCH_STYLES). */
-function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: { look: "spread" | "chip" | "bead"; time: string; date: string; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
+function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: { look: "spread" | "chip" | "bead"; time: ReactNode; date: (style?: React.CSSProperties) => ReactNode; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
   if (look === "bead") {
     const [h, m] = [((now.getHours() % 12) + now.getMinutes() / 60) * 30, now.getMinutes() * 6];
     return (
@@ -195,17 +201,17 @@ function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: {
       <>
         <span className="flex items-center rounded-full bg-[color-mix(in_srgb,currentColor_15%,transparent)]" style={{ gap: 7 * k, height: height - 8 * k, padding: `0 ${10 * k}px` }}>
           {buddy?.(17 * k)}
-          <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
+          {time}
         </span>
-        {date && <span className="font-medium opacity-75" style={{ paddingRight: 7 * k }}>{date}</span>}
+        {date({ paddingRight: 7 * k })}
         {bars}
       </>
     );
   return (
     <>
-      <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
+      {time}
       {buddy?.(19 * k) ?? <span aria-hidden className="rounded-full bg-[var(--n-accent)]" style={{ width: 5 * k, height: 5 * k }} />}
-      {date && <span className="font-medium opacity-75">{date}</span>}
+      {date()}
       {bars}
     </>
   );

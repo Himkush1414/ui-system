@@ -6,7 +6,7 @@ import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockStyle } from "./dock";
-import type { NotchStyle, ClockLook, EyesKind, NotchIdle, NotchSize, NotchTile } from "./notch";
+import { styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -134,7 +134,7 @@ export const DEFAULTS = {
     revealMs: 400,
     zonePx: 8,
     /** The closed notch's time and date. */
-    clock: { hours: "auto", seconds: false, date: "short" } as ClockLook,
+    clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
     face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
     /** A small sign beside the time while something plays. */
@@ -164,7 +164,7 @@ export const DEFAULTS = {
      *  picked. `place` is what was typed before there was a list to pick from. */
     weather: { on: false, place: "", /** Home. */ city: NO_CITY, more: [] as City[], units: "auto" as Units },
     /** Not used for this many minutes: it opens on Home, not on the last page. */
-    home: { on: true, after: 2.5 },
+    home: { on: true, after: 2.5, /** "classic", a scene of its own, or "mix": a new one at random. */ scene: "classic" as "classic" | "mix" | SceneId },
     /** Screen time counts the app in front, on this PC only, when switched on. */
     screentime: { on: false },
   },
@@ -233,6 +233,9 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   const { clipboard, weather, screentime } = DEFAULTS.notch;
   s = { ...s, notch: { ...s.notch, clipboard, weather, screentime }, wallpaper: DEFAULTS.wallpaper };
   s = merge(s, pick(DEFAULTS, config.overrides ?? {}));
+  // A type this version does not know (an edited file, a newer one's profile).
+  const { id } = styleOf(s.notch.style);
+  if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
   // A module that is off has its settings switched off here: every view follows.
   s = applyModules(s, config.modules);
   return { settings: s, pack };

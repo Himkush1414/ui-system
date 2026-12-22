@@ -26,6 +26,7 @@ const RUNS = {
   eyes: { size: "1000x420", script: "eyes", scenes: ["eyes~&notch=open"], bad: (r) => r.bad },
   power: { size: "1000x420", script: "power", scenes: ["power~&notch=open&live=1&tab=controls"], bad: (r) => r.bad },
   weather: { size: "1000x420", script: "weather", scenes: ["weather~&notch=open&tab=weather"], bad: (r) => r.bad },
+  home: { size: "1000x420", script: "home", scenes: ["home~&notch=open&tab=home&cfg=home.scene:mix"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 

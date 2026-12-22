@@ -329,7 +329,17 @@ export function onShape(sh: NotchShape, x: number, y: number, slack = 4): boolea
 
 // ----------------------------------------------------------------- wording
 
-export type ClockLook = { hours: "auto" | "12" | "24"; seconds: boolean; date: DateLook };
+/** `color` of the date: "accent", "" (as the time, softer) or a colour. */
+export type ClockLook = { hours: "auto" | "12" | "24"; seconds: boolean; date: DateLook; face: ClockFace; color: string };
+export type ClockFace = "text" | "big" | "analog" | "compass" | "tape" | "ring" | "flip" | "minimal";
+export const CLOCKS: { id: ClockFace; label: string }[] = [
+  { id: "text", label: "Classic" }, { id: "big", label: "Big" }, { id: "analog", label: "Hands" }, { id: "compass", label: "Compass" }, { id: "tape", label: "Dial" }, { id: "ring", label: "Ring" }, { id: "flip", label: "Flip" }, { id: "minimal", label: "Minimal" },
+];
+/** What the idle Home can show behind and around the time. */
+export type SceneId = "drift" | "orbit" | "dots" | "waves" | "song" | "buddy" | "sky";
+export const SCENES: { id: SceneId; label: string }[] = [
+  { id: "drift", label: "Gliding time" }, { id: "orbit", label: "Rings" }, { id: "dots", label: "Lights" }, { id: "waves", label: "Music waves" }, { id: "song", label: "The song" }, { id: "buddy", label: "The eyes" }, { id: "sky", label: "The sky" },
+];
 export type DateLook = "none" | "short" | "weekday" | "long" | "numeric";
 
 export const clock = (d: Date, look: Partial<ClockLook> = {}, locale?: string) =>

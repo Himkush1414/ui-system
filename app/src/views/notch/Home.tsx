@@ -12,12 +12,19 @@ import { Icon } from "../parts/Icon";
 import { places } from "../../lib/weather";
 import { PlaceDots, useWeather } from "./Weather";
 import { ArtGlow } from "./Music";
+import { Scenes } from "./Scenes";
 import { QuickButton } from "./Setup";
 import { AppIcon, RoundButton, ring, soft, softer } from "./ui";
 
 type Props = { n: Settings["notch"]; media: MediaState | null; onTab: (t: NotchTile) => void; onSetup: (section: string, label?: string) => void; focus: boolean; onFocus: (on: boolean) => void };
 
-export function HomePage({ n, media, onTab, onSetup, focus, onFocus }: Props) {
+/** The classic Home, or a scene until someone taps it. */
+export function HomePage(p: Props) {
+  const [plain, setPlain] = useState(false);
+  return p.n.home.scene === "classic" || plain ? <Classic {...p} /> : <Scenes n={p.n} media={p.media} onAway={() => setPlain(true)} />;
+}
+
+function Classic({ n, media, onTab, onSetup, focus, onFocus }: Props) {
   const now = useClock(false);
   const live = useLive();
   const mine = quickList(n.quick).slice(0, 5);

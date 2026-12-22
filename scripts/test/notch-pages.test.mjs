@@ -1,6 +1,7 @@
 // What the notch's pages work out by themselves: where the song is, its wavy
 // line, readable colours, and reminders in plain words. Pure.
 import assert from "node:assert/strict";
+import { nextScene } from "../../app/src/lib/scenes.ts";
 import { GRADIENTS, contrast, hex, lively, readable, rgb, wantsWhite } from "../../app/src/lib/colour.ts";
 import { parseReminder, week } from "../../app/src/lib/remind.ts";
 import { WAVE, songAt, steady, wavePath } from "../../app/src/lib/song.ts";
@@ -73,4 +74,21 @@ assert.deepEqual(parseReminder("bake a cake", now, new Date(2026, 11, 30)), { te
 assert.equal(parseReminder("6pm", now), null, "a time alone is no reminder");
 assert.equal(parseReminder("  ", now), null);
 assert.deepEqual([week(new Date(2026, 11, 7)), week(new Date(2027, 0, 1)), week(new Date(2027, 0, 4))], [50, 53, 1]);
+// ---- the idle Home's scenes: another one each time, only what has something to show
+{
+  const all = { drift: true, orbit: true, dots: true, buddy: true, waves: true, song: true, sky: true };
+  const quiet = { ...all, waves: false, song: false, sky: false };
+  let now = null;
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    const next = nextScene(now, i % 2 ? all : quiet, ((i * 37) % 100) / 100);
+    assert.notEqual(next, now);
+    if (i % 2 === 0) assert.ok(quiet[next], `${next} has nothing to show`);
+    seen.add((now = next));
+  }
+  assert.equal(seen.size, 7, "every scene comes up");
+  for (const chance of [-1, 0, 1, 5, NaN]) assert.ok(all[nextScene("drift", all, chance)] ?? true);
+  assert.equal(nextScene("drift", { drift: true }, 0.5), "drift", "the only one stays");
+}
+
 console.log(`notch-pages: song line, ${cases.length} reminders in words, colours PASS`);

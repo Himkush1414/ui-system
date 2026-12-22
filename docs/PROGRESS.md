@@ -38,6 +38,12 @@ owner likes stays as it is; new looks are added beside it.
   without a clear beat, or changing tempo, will be followed less well.
   The time that goes for a moment on a new song is meant: the app's icon (half a
   second), then the title (4 s), then the time again.
+* P4 DONE: eight clock styles for the closed notch (Classic is the default) and a
+  colour for the date (accent by default, "as the time" is the old look); seven
+  scenes for Home ("Surprise me" changes every 14 s), Classic stays the default.
+  Every movement is one CSS transform of a layer; nothing of it exists while the
+  notch is closed. Found on the way: a notch type unknown to this version left the
+  notch empty; it is "Attached" now.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

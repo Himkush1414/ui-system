@@ -105,6 +105,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-buddy-read { from { translate: -1.3px 0; } to { translate: 1.3px 0; } }
 @keyframes uis-buddy-glint { from { transform: translateX(-11px); } to { transform: none; } }
 @keyframes uis-buddy-note { 0% { opacity: 0; transform: translate(0, 2px) rotate(-8deg); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(1px, -9px) rotate(12deg); } }
+/* The clocks and the scenes of the idle Home (views/notch/Clocks.tsx, Scenes.tsx). */
+@keyframes uis-clock-flip { from { transform: perspective(60px) rotateX(-80deg); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes uis-scene-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes uis-scene-in { from { transform: translateX(var(--from)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes uis-scene-slide { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }
+@keyframes uis-scene-rise { from { transform: none; } to { transform: translateY(-50%); } }
+@keyframes uis-scene-breathe { from { transform: scale(.985); } to { transform: scale(1.025); } }
+@keyframes uis-scene-flow { from { transform: none; } to { transform: translateX(-50%); } }
+@keyframes uis-scene-tilt { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg) scale(1.02); } }
 @keyframes uis-notch-fade { from { opacity: 0; } to { opacity: 1; } }
 /* The drawn sky (views/parts/SkyArt.tsx). */
 .uis-sky-turn { animation: uis-turn 40s linear infinite; }

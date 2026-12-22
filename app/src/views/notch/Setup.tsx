@@ -7,8 +7,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
+import { useClock } from "../../lib/shellHooks";
 import { usePowerAsk } from "./Power";
-import { LIMITS, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
+import { TimeMark } from "./Clocks";
+import { CLOCKS, LIMITS, SCENES, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
 import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib/quick";
 import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
 import { APP_NAME } from "../../lib/brand";
@@ -514,6 +516,10 @@ function WhenSection({ n }: SectionProps) {
       <Row label="Home after a while" hint="Not used for a while, it opens on the time, the weather and your music instead of the last page.">
         <Switch label="Home after a while" on={n.home.on} onChange={(v) => set(["home", "on"], v)} />
       </Row>
+      <Row label="What Home shows" hint="Scenes move behind a large time. A tap on one brings the buttons." off={!n.home.on}>
+        <span />
+      </Row>
+      <Chips label="What Home shows" off={!n.home.on} value={n.home.scene} options={[["classic", "Classic"], ["mix", "Surprise me"], ...SCENES.map((s) => [s.id, s.label] as const)]} onChange={(v) => set(["home", "scene"], v)} />
       <Row label="How long that is" hint={n.home.after === 1 ? "1 minute" : `${n.home.after} minutes`} off={!n.home.on}>
         <Line label="How long that is" min={1} max={10} step={0.5} value={n.home.after} onChange={(v) => set(["home", "after"], v)} />
       </Row>
@@ -525,9 +531,45 @@ function WhenSection({ n }: SectionProps) {
 }
 
 const DATES: Record<DateLook, string> = { none: "Only the time.", short: "Mon 7 Dec", weekday: "Monday", long: "Monday 7 December", numeric: "7/12" };
+const DATE_COLORS = [["accent", "Accent", "var(--n-accent)"], ["", "As the time", "currentColor"], ["#ffb454", "Amber", "#ffb454"], ["#5fd6a4", "Mint", "#5fd6a4"], ["#ff8fa8", "Rose", "#ff8fa8"], ["#a99bff", "Violet", "#a99bff"]] as const;
+
+/** One of many short words. */
+function Chips<T extends string>({ label, value, options, onChange, off }: { label: string; value: T; options: (readonly [T, string])[]; onChange: (v: T) => void; off?: boolean }) {
+  return (
+    <div role="radiogroup" aria-label={label} inert={off} className={`flex flex-wrap gap-[5px] pb-[8px] ${off ? "opacity-45" : ""}`}>
+      {options.map(([id, text]) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id} onClick={() => onChange(id)} className={`h-[26px] rounded-full px-[11px] text-[11.5px] font-medium transition-[background,transform] active:scale-[.96] ${ring} ${value === id ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ClockSection({ n }: SectionProps) {
+  const now = useClock(n.clock.seconds);
   return (
     <>
+      <div data-row="Clock style" role="radiogroup" aria-label="Clock style" className="grid grid-cols-4 gap-[6px] pb-[6px]">
+        {CLOCKS.map((c) => {
+          const on = n.clock.face === c.id;
+          return (
+            <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => set(["clock", "face"], c.id)} className={`flex h-[58px] min-w-0 flex-col items-center justify-between overflow-hidden rounded-[11px] px-[4px] pb-[5px] pt-[7px] text-[11px] ${ring} ${soft} ${on ? "shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : softer}`}>
+              <span className="flex h-[27px] items-center text-[13px]"><TimeMark look={{ ...n.clock, face: c.id, seconds: false }} now={now} k={0.95} height={c.id === "tape" ? 27 : 31} /></span>
+              <span>{c.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <Row label="Colour of the date" off={n.clock.date === "none"}>
+        <span role="radiogroup" aria-label="Colour of the date" className="flex gap-[5px]">
+          {DATE_COLORS.map(([id, label, color]) => (
+            <button key={label} type="button" role="radio" aria-checked={n.clock.color === id} aria-label={label} title={label} onClick={() => set(["clock", "color"], id)} className={`flex size-[24px] items-center justify-center rounded-full ${ring} ${n.clock.color === id ? "shadow-[inset_0_0_0_1.5px_currentColor]" : ""}`}>
+              <span className="size-[14px] rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_25%,transparent)]" style={{ background: color }} />
+            </button>
+          ))}
+        </span>
+      </Row>
       <Row label="Hours">
         <Pick label="Hours" value={n.clock.hours} options={[["auto", "As Windows"], ["12", "12 h"], ["24", "24 h"]]} onChange={(v) => set(["clock", "hours"], v)} />
       </Row>
