@@ -8,7 +8,7 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 | Settings | | 12-22 | 12-22 | | | | |
 | Notch | | 12-22 | 12-22 | | | | |
 | Dock | | 12-22 | 12-22 | | | | |
-| Top bar and Control Centre | | | | | | | |
+| Top bar and Control Centre | | | 12-22 | | | | |
 | Window overview | | | | | | | |
 | Launcher | | | | | | | |
 | Live wallpaper | | | | | | | |
@@ -29,3 +29,5 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
   125, 150 and 200 % (`pages.mjs pixels-*`): nothing cut, nothing over anything,
   no icon off the middle of its button. Icons laid out at half a pixel are drawn on
   whole ones: compared pixel by pixel at 100 %.
+* 12-22, the ten small panels and menus and the top bar: measured the same way at
+  100, 125 and 150 %, nothing found.

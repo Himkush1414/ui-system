@@ -36,6 +36,8 @@ const RUNS = {
   // Cut, over one another or off the middle: every page, at every scaling.
   ...Object.fromEntries([[1, "style:floating"], [1.25, "look:auto"], [1.5, "style:side"], [2, "style:deck"], [1.25, "sizes.attached.openW:440;sizes.attached.openH:210", "-small"]].map(([scale, cfg, more = ""]) => [`pixels-${scale * 100}${more}`, { size: "1000x420", scale, script: "pixels", scenes: [`pixels~&notch=open&tab=music&cfg=${cfg}`], bad: (r) => r.bad }])),
   ...Object.fromEntries([[1, "900x800"], [1.5, "640x700"]].map(([scale, size]) => [`pixels-settings-${scale * 100}`, { view: "settings", size, scale, modes: "light", script: "pixels", scenes: ["pixels~"], bad: (r) => r.bad }])),
+  "pixels-panels": { view: "popup", size: "1600x900", scale: 1.25, script: "pixels", scenes: ["control-center", "controls", "volume", "network", "bluetooth", "notifications", "privacy", "notification-center", "dock-quick", "topbar-quick", "system"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
+  "pixels-bar": { view: "topbar", size: "1600x900", scale: 1.5, script: "pixels", scenes: ["bar~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 

@@ -29,9 +29,9 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | P6 | Brightness that follows at once | Notch > Controls > Brightness | #200 |
 | P7 | Looks of the dock's icons | Settings > Dock > Advanced > Icons | #201 |
 | P8 | Notifications of your apps (Off until you say yes) | Gear > Messages > Notifications of your apps; read them: Notch > bell | earlier |
-| N1 | Buttons above the song, and Shut down | Notch > Home; choose the buttons: Gear > Quick actions | this change |
-| N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: this change |
-| N3 | Every settings page opens at the first click | Gear > any page | #192, tested here |
+| N1 | Buttons above the song, and Shut down | Notch > Home; choose the buttons: Gear > Quick actions | #202 |
+| N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: #202 |
+| N3 | Every settings page opens at the first click | Gear > any page | #192, #202 |
 | | Types of notch | Settings > Notch | earlier |
 | | Styles of the dock | Settings > Dock > Style, or right-click an empty part of the dock | earlier |
 

@@ -87,6 +87,10 @@ if (q.get("view") === "settings") {
     await wait(120);
     look(nameOf(b));
   }
+} else if (!doc.querySelector('button[role="tab"][aria-label]')) {
+  // A panel, a menu, the dock, the launcher: the whole of it is one page.
+  await wait(300);
+  look(q.get("popup") ?? q.get("view"));
 } else {
   const tab = (t) => doc.querySelector(`button[role="tab"][aria-label="${t}"]`);
   for (const t of [...doc.querySelectorAll('button[role="tab"][aria-label]')].map(nameOf)) {
@@ -101,5 +105,6 @@ if (q.get("view") === "settings") {
     }
   }
 }
-if (seen < 700) problems.add(`only ${seen} things looked at at ${dpr * 100} %`);
+const pages = q.get("view") === "settings" || q.get("notch");
+if (seen < (pages ? 700 : 1)) problems.add(`only ${seen} things looked at at ${dpr * 100} %`);
 return { seen, bad: [...problems].slice(0, 12) };
