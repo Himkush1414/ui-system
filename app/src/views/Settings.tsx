@@ -16,7 +16,7 @@ import { STORE } from "../lib/flavour";
 import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
-import { PageTile } from "./parts/settingsIcons";
+import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
@@ -33,18 +33,18 @@ import { APP_NAME, logoFor } from "../lib/brand";
 type Page = "home" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "wallpaper" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
-  { id: "home", label: "Home", color: "#0A84FF" },
-  { id: "general", label: "General", color: "#8E8E93" },
-  { id: "packs", label: "UI Packs", color: "#BF5AF2" },
-  { id: "dock", label: "Dock", color: "#0A84FF" },
-  { id: "topbar", label: "Top Bar", color: "#30D158" },
-  { id: "notch", label: "Notch", color: "#7D5CF5" },
-  { id: "topright", label: "Top Right", color: "#5E5CE6" },
-  { id: "corners", label: "Hot Corners", color: "#FF6B3D" },
-  { id: "appearance", label: "Appearance", color: "#FF9F0A" },
-  { id: "wallpaper", label: "Live Wallpaper", color: "#32ADE6" },
-  { id: "motion", label: "Animations", color: "#FF375F" },
-  { id: "about", label: "About", color: "#64D2FF" },
+  { id: "home", label: "Home", color: PAGE_COLORS.home },
+  { id: "general", label: "General", color: PAGE_COLORS.general },
+  { id: "packs", label: "UI Packs", color: PAGE_COLORS.packs },
+  { id: "dock", label: "Dock", color: PAGE_COLORS.dock },
+  { id: "topbar", label: "Top Bar", color: PAGE_COLORS.topbar },
+  { id: "notch", label: "Notch", color: PAGE_COLORS.notch },
+  { id: "topright", label: "Top Right", color: PAGE_COLORS.topright },
+  { id: "corners", label: "Hot Corners", color: PAGE_COLORS.corners },
+  { id: "appearance", label: "Appearance", color: PAGE_COLORS.appearance },
+  { id: "wallpaper", label: "Live Wallpaper", color: PAGE_COLORS.wallpaper },
+  { id: "motion", label: "Animations", color: PAGE_COLORS.motion },
+  { id: "about", label: "About", color: PAGE_COLORS.about },
 ];
 
 const FRAME_MARGIN = 18;
@@ -910,7 +910,6 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
   );
 }
 
-const PAGE_COLORS: Record<string, string> = Object.fromEntries(PAGES.map((p) => [p.id, p.color]));
 
 function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { info: ModuleInfo; modules: Modules | undefined; settings: S; t: Theme; onToggle: (v: boolean) => void; onCustomize?: () => void }) {
   const on = isOn(modules, info.id);

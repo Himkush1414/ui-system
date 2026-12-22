@@ -26,6 +26,8 @@ taskbar test, because no release is built before it is approved.
 | Launcher open, idle | 0.18 % / 0.66 % | 5.1 % | 159 MB |
 | Notch closed, idle (2026-12-21, blinking eyes on) | 0.04 to 0.05 % / 0.55 % | 1.1 to 1.5 % | 143 MB |
 | Notch closed, idle (2026-12-21, round 2: date, face, 15 pages) | **0.03 %** / 0.28 % | 0.7 % | 161 MB |
+| Everything a person had on, untouched and still (2026-12-22, 8 s) | **0.05 %** | 1.35 % | 156 MB |
+| The same in busier stretches (moving, or music with nodding eyes) | 0.1 to 1 % / 5.6 % | 3 to 27 % | 57 to 205 MB |
 | Settings open, idle | 0.14 to 0.27 % / 1.47 % | 3.8 to 7.6 % | 166 to 212 MB |
 
 All states are well under the 1 % target. Of the Settings idle time, UI's own

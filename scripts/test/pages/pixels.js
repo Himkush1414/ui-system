@@ -90,7 +90,16 @@ if (q.get("view") === "settings") {
 } else if (!doc.querySelector('button[role="tab"][aria-label]')) {
   // A panel, a menu, the dock, the launcher: the whole of it is one page.
   await wait(300);
-  look(q.get("popup") ?? q.get("view"));
+  const typed = q.get("view") === "launcher" ? ["12*4", "dis", "no", "zzzz"] : [null];
+  for (const t of typed) {
+    if (t) {
+      const field = doc.querySelector("input");
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value").set.call(field, t);
+      field.dispatchEvent(new win.Event("input", { bubbles: true }));
+      await wait(350);
+    }
+    look(t ? `"${t}"` : (q.get("popup") ?? q.get("view")));
+  }
 } else {
   const tab = (t) => doc.querySelector(`button[role="tab"][aria-label="${t}"]`);
   for (const t of [...doc.querySelectorAll('button[role="tab"][aria-label]')].map(nameOf)) {

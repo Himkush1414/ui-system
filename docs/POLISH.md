@@ -10,7 +10,7 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 | Dock | | 12-22 | 12-22 | | | | |
 | Top bar and Control Centre | | | 12-22 | | | | |
 | Window overview | | | | | | | |
-| Launcher | | | | | | | |
+| Launcher | | 12-22 | 12-22 | | | | |
 | Live wallpaper | | | | | | | |
 | Hot corners, strip, right panel | | | | | | | |
 
@@ -31,3 +31,9 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
   whole ones: compared pixel by pixel at 100 %.
 * 12-22, the ten small panels and menus and the top bar: measured the same way at
   100, 125 and 150 %, nothing found.
+* 12-22, launcher: "=", a gear and a star out of a system font are icons of our own
+  set now, a setting has the tile of its page; the answer to a sum no longer sticks
+  to the line above it.
+* 12-22, dock at 125 %: the middle of every icon and its dot lie on whole pixels.
+* 12-22, window overview: not measured. It draws only the name of a window; the rest
+  is pictures of real windows, drawn by Windows.

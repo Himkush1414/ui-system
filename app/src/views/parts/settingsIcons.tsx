@@ -31,6 +31,24 @@ const PAGE_ICONS: Record<string, IconName> = {
   systemMonitor: "system",
   customIcons: "app",
   customCursor: "cursor",
+  // In the launcher.
+  sum: "calculator",
+};
+
+/** The colour of each page's tile. */
+export const PAGE_COLORS: Record<string, string> = {
+  home: "#0A84FF",
+  general: "#8E8E93",
+  packs: "#BF5AF2",
+  dock: "#0A84FF",
+  topbar: "#30D158",
+  notch: "#7D5CF5",
+  topright: "#5E5CE6",
+  corners: "#FF6B3D",
+  appearance: "#FF9F0A",
+  wallpaper: "#32ADE6",
+  motion: "#FF375F",
+  about: "#64D2FF",
 };
 
 /** A shape flowing out of the screen's edge, with two eyes. */

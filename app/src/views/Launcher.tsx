@@ -1,4 +1,5 @@
 import { Icon } from "./parts/Icon";
+import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calc, formatNumber } from "../lib/calc";
@@ -153,7 +154,7 @@ export default function Launcher() {
             id="uis-launch-results"
             role="listbox"
             aria-label="Results"
-            className="uis-scroll min-h-0 overflow-y-auto overflow-x-hidden px-[8px] pb-[8px]"
+            className={`uis-scroll min-h-0 overflow-y-auto overflow-x-hidden px-[8px] pb-[8px] ${results[0]?.group ? "" : "pt-[8px]"}`}
             style={{ borderTop: `1px solid ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}` }}
           >
             {results.length === 0 && (
@@ -202,11 +203,16 @@ export default function Launcher() {
 
 function ResultIcon({ r, src }: { r: Result; src?: string }) {
   if (src) return <img src={src} width={28} height={28} alt="" draggable={false} className="shrink-0" />;
-  const glyph = r.kind === "sum" ? "=" : r.kind === "windows" ? "⚙" : r.kind === "setting" ? "✦" : (r.title[0] ?? "?").toUpperCase();
-  const bg = r.kind === "sum" ? "#FF9F0A" : r.kind === "windows" ? "#8E8E93" : r.kind === "setting" ? "#5E5CE6" : "#0A84FF";
+  if (r.kind === "sum") return <PageTile id="sum" color="#FF9F0A" size={28} />;
+  if (r.kind === "windows") return <PageTile id="general" color="#8E8E93" size={28} />;
+  // Ours: the tile of the page it is on, as in Settings.
+  if (r.kind === "setting") {
+    const page = r.page!.split(":")[0];
+    return <PageTile id={page} color={PAGE_COLORS[page] ?? "#5E5CE6"} size={28} />;
+  }
   return (
-    <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: bg }}>
-      {glyph}
+    <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: "#0A84FF" }}>
+      {(r.title[0] ?? "?").toUpperCase()}
     </span>
   );
 }
