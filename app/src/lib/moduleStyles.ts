@@ -26,6 +26,9 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     options: [
       { id: "attached", name: "Attached", patch: { notch: { style: "attached" } } },
       { id: "floating", name: "Floating", patch: { notch: { style: "floating" } } },
+      { id: "side", name: "Side rail", patch: { notch: { style: "side" } } },
+      { id: "deck", name: "Deck", patch: { notch: { style: "deck" } } },
+      { id: "bead", name: "Bead", patch: { notch: { style: "bead" } } },
     ],
     current: (s) => s.notch.style,
   },

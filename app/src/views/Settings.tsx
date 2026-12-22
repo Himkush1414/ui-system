@@ -21,7 +21,7 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
-import { PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
+import { NOTCH_STYLES, styleOf, PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
@@ -1191,7 +1191,8 @@ function Shortcuts({ t }: { t: Theme }) {
 
 /** The notch as it is set, with its own parts, on a small piece of screen. */
 function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"]; t: Theme; dark: boolean }) {
-  const n = s.notch;
+  const n = { ...s.notch, style };
+  const { icons } = styleOf(style);
   // Open; closed while the cursor is on it.
   const [open, setOpen] = useState(true);
   const [need, setNeed] = useState(0);
@@ -1221,7 +1222,7 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
   const clip = { clipPath: `path("${pathOf(shape)}")`, transition: "clip-path 260ms cubic-bezier(.2,.9,.3,1.05)" };
   const bar = (x: number, y: number, w: number, h: number, r: number, o: number) => <span key={`${x},${y}`} className="absolute block" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: "currentColor", opacity: o }} />;
   return (
-    <div ref={box} onPointerEnter={() => setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden rounded-[9px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, height: win.h * zoom + 6 }}>
+    <div ref={box} onPointerEnter={() => setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden rounded-[9px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, aspectRatio: 1.55 }}>
       <div aria-hidden inert className="absolute left-1/2 top-0" style={{ width: win.w, height: win.h, zoom, translate: "-50%", color: white ? "#fff" : "rgba(0,0,0,.88)", ["--n-accent" as string]: "var(--uis-accent)" }}>
         <div className="absolute inset-0" style={{ filter: `drop-shadow(0 6px 14px rgba(0,0,0,${0.45 * n.shadow}))` }}>
           <div className="absolute inset-0" style={{ ...clip, background: `rgba(${tint.map(Math.round).join(",")},${alpha})` }}>
@@ -1232,15 +1233,23 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
               <ClosedNotch k={win.kc} n={{ ...n, face: { ...n.face, follow: false } }} cx={closed.cx} mood="calm" awake={false} playing={n.songSign} bars={n.songSign} still={false} reduce={s.animations.reduceMotion} badge={null} height={closed.h} onNeed={setNeed} onOpen={() => {}} />
             </div>
             <div className="absolute origin-top-left" style={{ left: page.cx - page.w / 2, top: page.y, width: win.openW / win.k, height: win.openH / win.k, scale: String(win.k), opacity: open ? 1 : 0, transition: "opacity 160ms ease" }}>
-              {n.tiles.slice(0, 15).map((_, i, all) => bar(24 + (i * (win.openW / win.k - 60)) / Math.max(1, all.length - 1), 16, 13, 13, 4, i ? 0.35 : 0.95))}
-              {bar(18, 56, 92, 92, 16, 0.24)}
-              {bar(128, 66, 170, 13, 6, 0.8)}
-              {bar(128, 88, 110, 10, 5, 0.4)}
-              {bar(128, 118, 26, 26, 13, 0.45)}
-              {bar(166, 114, 34, 34, 17, 0.8)}
-              {bar(212, 118, 26, 26, 13, 0.45)}
-              {bar(18, win.openH / win.k - 46, win.openW / win.k - 36, 3, 2, 0.25)}
-              {bar(18, win.openH / win.k - 46, (win.openW / win.k - 36) * 0.4, 3, 2, 0.95)}
+              {icons === "board"
+                ? [bar(26, 20, 16, 16, 5, 0.95), bar(50, 22, 96, 13, 6, 0.85), bar(win.openW / win.k - 60, 21, 13, 13, 4, 0.35), bar(win.openW / win.k - 88, 21, 13, 13, 4, 0.35)]
+                : n.tiles.slice(0, 15).map((_, i, all) => {
+                    const step = (win.openW / win.k - (icons === "below" ? 180 : 60)) / Math.max(1, all.length - 1);
+                    if (icons === "side") return bar(24 + (i % 2) * 30, 24 + Math.floor(i / 2) * 27, 14, 14, 4, i ? 0.35 : 0.95);
+                    return bar((icons === "below" ? 84 : 24) + i * step, icons === "below" ? win.openH / win.k - 34 : 16, 13, 13, 4, i ? 0.35 : 0.95);
+                  })}
+              <div className="absolute" style={{ left: icons === "side" ? 82 : 0, top: icons === "side" || icons === "below" ? -34 : 0, right: 0, height: "100%" }}>
+                {bar(18, 56, 92, 92, 16, 0.24)}
+                {bar(128, 66, 170, 13, 6, 0.8)}
+                {bar(128, 88, 110, 10, 5, 0.4)}
+                {bar(128, 118, 26, 26, 13, 0.45)}
+                {bar(166, 114, 34, 34, 17, 0.8)}
+                {bar(212, 118, 26, 26, 13, 0.45)}
+                {bar(18, win.openH / win.k - 46, win.openW / win.k - (icons === "side" ? 118 : 36), 3, 2, 0.25)}
+                {bar(18, win.openH / win.k - 46, (win.openW / win.k - 36) * 0.4, 3, 2, 0.95)}
+              </div>
             </div>
           </div>
         </div>
@@ -1279,11 +1288,6 @@ function Colour({ value, own, label, onChange, t }: { value: string; own?: strin
   );
 }
 
-const NOTCH_TYPES: { id: S["notch"]["style"]; label: string; hint: string }[] = [
-  { id: "attached", label: "Attached", hint: "Hangs from the screen edge and flows into it." },
-  { id: "floating", label: "Floating", hint: "A pill just below the screen edge." },
-];
-
 /** The notch's basics. Everything else is in the notch itself, behind its gear
  *  (views/notch/Setup.tsx). */
 function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
@@ -1302,10 +1306,10 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
         </Row>
       </Card>
       <SectionTitle t={t}>Type</SectionTitle>
-      <div role="radiogroup" aria-label="Notch type" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
-        {NOTCH_TYPES.map((x) => (
-          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="rounded-[13px] p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
-            <NotchPreview s={live.settings} style={x.id} t={t} dark={dark} />
+      <div role="radiogroup" aria-label="Notch type" className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
+        {NOTCH_STYLES.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="flex flex-col rounded-[13px] p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+            <span className="block w-full"><NotchPreview s={live.settings} style={x.id} t={t} dark={dark} /></span>
             <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
             <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
           </button>

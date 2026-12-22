@@ -71,8 +71,37 @@ export const MESSAGE_MS = 4000;
 export const PEEK_MS = 6000;
 export const PEEK_EVERY_MIN = 15;
 
+/** The types of notch. Each is a shape, a way to be closed, and a place for the
+ *  icons of its pages; the pages themselves are the same in all of them. */
+export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead";
+export type NotchLook = {
+  id: NotchStyle;
+  label: string;
+  hint: string;
+  /** Hangs from the screen's edge, or floats below it. */
+  hangs: boolean;
+  /** Along the top, two columns at the side, a dock below, or a title with a
+   *  board of all pages behind it. */
+  icons: "top" | "side" | "below" | "board";
+  /** Closed: a line, spread out with the eyes in the middle, the time on a
+   *  chip, or a small round clock. */
+  closed: "line" | "spread" | "chip" | "bead";
+  shoulder: number;
+  openR: number;
+  /** What its icons need beyond the size someone set (CSS px at size 1). */
+  more: [number, number];
+};
+export const NOTCH_STYLES: NotchLook[] = [
+  { id: "attached", label: "Attached", hint: "Hangs from the screen edge and flows into it.", hangs: true, icons: "top", closed: "line", shoulder: SIZE.shoulder, openR: SIZE.open.r, more: [0, 0] },
+  { id: "floating", label: "Floating", hint: "A pill just below the screen edge.", hangs: false, icons: "top", closed: "line", shoulder: 0, openR: SIZE.open.r, more: [0, 0] },
+  { id: "side", label: "Side rail", hint: "Wide shoulders, and its pages down the side.", hangs: true, icons: "side", closed: "spread", shoulder: 22, openR: 24, more: [84, 0] },
+  { id: "deck", label: "Deck", hint: "Floats, with its pages in a small dock below.", hangs: false, icons: "below", closed: "chip", shoulder: 0, openR: 34, more: [0, 14] },
+  { id: "bead", label: "Bead", hint: "A tiny round clock that opens into a soft card.", hangs: false, icons: "board", closed: "bead", shoulder: 0, openR: 44, more: [0, 6] },
+];
+export const styleOf = (id: NotchStyle): NotchLook => NOTCH_STYLES.find((s) => s.id === id) ?? NOTCH_STYLES[0];
+
 export type NotchLayout = {
-  style: "attached" | "floating";
+  style: NotchStyle;
   size: NotchSize;
   /** Text and icons grow and shrink with the shape. */
   fit: boolean;
@@ -95,10 +124,12 @@ export type NotchWindow = { w: number; h: number; openW: number; openH: number; 
 /** The window: wide and deep enough for the open shape and its shadow, never
  *  larger than the monitor. `k` scales the open contents, `kc` the closed. */
 export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
-  const openW = even(Math.min(clamp(l.size.openW, LIMITS.openW), mon.width - 40), l.scale);
-  const openH = whole(Math.min(clamp(l.size.openH, LIMITS.openH), mon.height * 0.8), l.scale);
+  const { more } = styleOf(l.style);
+  const grow = Math.min(1.6, l.fit ? clamp(l.size.openW, LIMITS.openW) / SIZE.open.w : 1);
+  const openW = even(Math.min(clamp(l.size.openW, LIMITS.openW) + more[0] * grow, mon.width - 40), l.scale);
+  const openH = whole(Math.min(clamp(l.size.openH, LIMITS.openH) + more[1] * grow, mon.height * 0.8), l.scale);
   // The pages need 480 x 220; less than that and they shrink, whatever `fit` says.
-  const k = l.fit ? Math.min(openW / SIZE.open.w, openH / SIZE.open.h) : Math.min(1, openW / 480, openH / 220);
+  const k = l.fit ? Math.min(openW / (SIZE.open.w + more[0]), openH / (SIZE.open.h + more[1])) : Math.min(1, openW / (480 + more[0]), openH / (220 + more[1]));
   const h = clamp(l.size.h, LIMITS.h);
   const kc = l.fit ? h / SIZE.closed.h : Math.min(1, h / 26);
   const w = even(Math.min(Math.floor(mon.width) - 1, openW + 2 * SIZE.margin), l.scale);
@@ -107,15 +138,18 @@ export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
 
 export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchShape {
   const win = windowSize(l, mon);
-  const hangs = l.style === "attached";
-  const small = clamp(l.size.h, LIMITS.h);
-  const closedW = Math.max(clamp(l.size.w, LIMITS.w), l.need);
+  const look = styleOf(l.style);
+  const { hangs } = look;
+  const bead = look.closed === "bead";
+  const small = clamp(l.size.h, LIMITS.h) * (bead ? 1.12 : 1);
+  // A bead is as wide as it is high.
+  const closedW = bead ? small : Math.max(clamp(l.size.w, LIMITS.w), l.need);
   const [bw, bh, br] =
-    state === "open" ? [win.openW, win.openH, SIZE.open.r * win.k]
+    state === "open" ? [win.openW, win.openH, look.openR * win.k]
     : state === "message" ? [SIZE.message.w * win.k, SIZE.message.h * win.k, SIZE.message.r * win.k]
     : [closedW + (state === "badge" ? small + 6 * win.kc : 0), small, SIZE.closed.r * (small / SIZE.closed.h)];
   const h = whole(bh, l.scale);
-  const s = hangs ? whole(Math.min(SIZE.shoulder * (state === "open" ? win.k : win.kc) * l.curves, h * 0.45), l.scale) : 0;
+  const s = hangs ? whole(Math.min(look.shoulder * (state === "open" ? win.k : win.kc) * l.curves, h * 0.45), l.scale) : 0;
   const w = even(Math.min(bw, win.w - 2 * s - 8), l.scale);
   // Floating and closed is a pill: round ends, whatever the curves are.
   const r = !hangs && state !== "open" ? h / 2 : br * l.curves;

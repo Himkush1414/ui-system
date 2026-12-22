@@ -1,9 +1,9 @@
 // The closed notch: the time, the date and the little face; an app's small
 // icon before and after a message; and the message itself.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Settings } from "../../lib/settings";
 import { ipc } from "../../lib/ipc";
-import { clock, dateText, type NotchTile } from "../../lib/notch";
+import { clock, dateText, styleOf, type NotchTile } from "../../lib/notch";
 import { useClock } from "../../lib/shellHooks";
 import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
@@ -130,18 +130,19 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const now = useClock(n.clock.seconds);
   const inner = useRef<HTMLSpanElement>(null);
   const look = useCursorLook(n.face.on && n.face.follow && !still && !reduce, cx);
+  const look2 = styleOf(n.style).closed;
   const time = clock(now, n.clock);
   const date = dateText(now, n.clock.date);
   // The shape is never narrower than what it holds.
   useLayoutEffect(() => {
     const el = inner.current;
     if (!el) return;
-    const tell = () => onNeed(Math.ceil(el.offsetWidth + 26 * k));
+    const tell = () => onNeed(look2 === "bead" ? 0 : Math.ceil(el.offsetWidth + (look2 === "chip" ? 14 : 26) * k));
     tell();
     const o = new ResizeObserver(tell);
     o.observe(el);
     return () => o.disconnect();
-  }, [k, onNeed]);
+  }, [k, onNeed, look2]);
   return (
     <button type="button" aria-label={`${time}${date ? `, ${date}` : ""}. Open the notch`} onClick={onOpen} className="flex size-full cursor-default items-center justify-center outline-none">
       <span className="flex shrink-0 items-center justify-start overflow-hidden" style={{ width: badge ? height : 0, height, transition: reduce ? undefined : "width 260ms cubic-bezier(.3,1.2,.4,1)" }}>
@@ -151,13 +152,61 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
           </span>
         )}
       </span>
-      <span ref={inner} className="flex shrink-0 items-center whitespace-nowrap" style={{ gap: 8 * k, fontSize: 13.5 * k }}>
+      <span ref={inner} className="flex shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
+        {look2 !== "line" ? (
+          <NewClosed look={look2} time={time} date={date} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? (h) => <Buddy kind={n.face.kind} music={n.face.music && playing} height={h * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} /> : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
+        ) : (
+          <>
         {n.face.on && <Buddy kind={n.face.kind} music={n.face.music && playing} height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
         <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
         {date && <span className="font-medium opacity-70">{date}</span>}
         {bars && playing && <Bars k={k} moving={!still && !reduce} />}
+          </>
+        )}
       </span>
     </button>
+  );
+}
+
+/** The closed contents of the newer types (lib/notch.ts, NOTCH_STYLES). */
+function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: { look: "spread" | "chip" | "bead"; time: string; date: string; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
+  if (look === "bead") {
+    const [h, m] = [((now.getHours() % 12) + now.getMinutes() / 60) * 30, now.getMinutes() * 6];
+    return (
+      <span className="relative flex items-center justify-center" style={{ width: height * 0.8, height: height * 0.8 }}>
+        <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 size-full" fill="none" strokeLinecap="round">
+          <circle cx={12} cy={12} r={10.6} stroke={playing ? "var(--n-accent)" : "currentColor"} strokeOpacity={playing ? 1 : 0.35} strokeWidth={1.6} />
+          {buddy && <circle cx={12} cy={1.4} r={1.4} fill="currentColor" transform={`rotate(${m} 12 12)`} />}
+          {!buddy && (
+            <>
+              <path d="M12 12V7" stroke="currentColor" strokeWidth={2.2} transform={`rotate(${h} 12 12)`} />
+              <path d="M12 12V4.6" stroke="var(--n-accent)" strokeWidth={1.7} transform={`rotate(${m} 12 12)`} />
+              <circle cx={12} cy={12} r={1.5} fill="currentColor" />
+            </>
+          )}
+        </svg>
+        {buddy?.(height * 0.4)}
+      </span>
+    );
+  }
+  if (look === "chip")
+    return (
+      <>
+        <span className="flex items-center rounded-full bg-[color-mix(in_srgb,currentColor_15%,transparent)]" style={{ gap: 7 * k, height: height - 8 * k, padding: `0 ${10 * k}px` }}>
+          {buddy?.(17 * k)}
+          <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
+        </span>
+        {date && <span className="font-medium opacity-75" style={{ paddingRight: 7 * k }}>{date}</span>}
+        {bars}
+      </>
+    );
+  return (
+    <>
+      <span className="font-semibold tabular-nums tracking-[-.01em]">{time}</span>
+      {buddy?.(19 * k) ?? <span aria-hidden className="rounded-full bg-[var(--n-accent)]" style={{ width: 5 * k, height: 5 * k }} />}
+      {date && <span className="font-medium opacity-75">{date}</span>}
+      {bars}
+    </>
   );
 }
 

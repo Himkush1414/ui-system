@@ -2,7 +2,7 @@
 // fingers sideways over the row (sideways anywhere) go to the next page.
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode, type WheelEvent } from "react";
 import { ipc, type MediaState, type Notices, type PowerState, type UiTimer } from "../../lib/ipc";
-import { TILES, type NotchTile } from "../../lib/notch";
+import { TILES, styleOf, type NotchTile } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
 import { Icon } from "../parts/Icon";
 import type { Message } from "./Closed";
@@ -13,7 +13,7 @@ import { ScreenTimePage, SearchPage, SystemPage, WeatherPage } from "./Info";
 import { MusicPage } from "./Music";
 import { SetupPage, type SetupTarget } from "./Setup";
 import { ClipboardPage, LaunchPage, ShelfPage, useShelfDrop } from "./Things";
-import { Chip, Empty, ring, useHost, useStrip } from "./ui";
+import { Chip, Empty, RoundButton, ring, soft, softer, useHost, useStrip } from "./ui";
 
 /** A page of the notch, its Home, or its own settings behind the gear. */
 export type NotchTab = NotchTile | "home" | "setup";
@@ -100,56 +100,46 @@ export function Pages(p: PagesProps) {
     strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
   const count = p.notices.items.length + p.history.length;
-  return (
-    <div className="flex size-full flex-col text-[13px]" style={{ padding: "5px 16px 13px" }} onWheel={(e) => !strip.current?.contains(e.target as Node) && wheel(e, false)}>
-      <div className="flex h-[36px] shrink-0 items-center">
-        <button type="button" aria-label="Home" title="Home" aria-pressed={tab === "home"} onClick={() => onTab("home")} className={`relative mr-[2px] flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] transition-opacity ${tab === "home" ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring}`}>
-          <Icon name="home" size={18} fill={tab === "home"} />
-          {tab === "home" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
-        </button>
-        <div
-          {...pull.list}
-          role="tablist"
-          aria-label="Notch pages"
-          className="uis-scroll-x flex h-full min-w-0 flex-1 items-center justify-between overflow-x-auto"
-          onWheel={(e) => wheel(e, true)}
-          onKeyDown={(e) => {
-            const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-            if (d) {
-              e.preventDefault();
-              go(at + d);
-              strip.current?.querySelectorAll<HTMLElement>('[role="tab"]')[at + d]?.focus();
-            }
-          }}
-        >
-          {tiles.map((id, i) => {
-            const t = TILES.find((x) => x.id === id)!;
-            const active = id === tab;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                tabIndex={active ? 0 : -1}
-                aria-selected={active}
-                aria-label={t.label}
-                title={t.label}
-                onClick={() => go(i)}
-                className={`relative flex h-[32px] min-w-[29px] flex-1 items-center justify-center rounded-[10px] transition-[opacity,transform] duration-150 active:scale-[.9] ${ring} ${active ? "opacity-100" : "opacity-60 hover:opacity-95"}`}
-              >
-                <Icon name={t.icon} size={19} fill={active} />
-                {active && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" style={reduce ? undefined : { animation: "uis-notch-pop 200ms ease both" }} />}
-                {id === "alerts" && count > 0 && !active && <span className="absolute right-[calc(50%-11px)] top-[5px] size-[6px] rounded-full bg-[var(--n-accent)]" />}
-              </button>
-            );
-          })}
-        </div>
-        <button type="button" aria-label="Notch settings" title="Notch settings" aria-pressed={tab === "setup"} onClick={() => onTab(tab === "setup" ? (before.current ?? tiles[0]) : "setup")} className={`relative ml-[2px] flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] transition-opacity ${tab === "setup" ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring}`}>
-          <Icon name="settings" size={18} fill={tab === "setup"} />
-          {tab === "setup" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
-        </button>
-      </div>
-      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className="min-h-0 flex-1 pt-[8px]" style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
+  const { icons } = styleOf(p.n.style);
+  const [board, setBoard] = useState(false);
+  useEffect(() => setBoard(false), [tab]);
+  const name = tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label;
+  const dot = <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" style={reduce ? undefined : { animation: "uis-notch-pop 200ms ease both" }} />;
+  const news = <span className="absolute right-[calc(50%-11px)] top-[5px] size-[6px] rounded-full bg-[var(--n-accent)]" />;
+  // Home and the gear, at the two ends of the icons.
+  const end = (id: "home" | "setup", more = "") => {
+    const on = tab === id;
+    return (
+      <button type="button" aria-label={id === "home" ? "Home" : "Notch settings"} title={id === "home" ? "Home" : "Notch settings"} aria-pressed={on} onClick={() => onTab(id === "home" ? "home" : on ? (before.current ?? tiles[0]) : "setup")} className={`relative flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] transition-opacity ${on ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring} ${more}`}>
+        <Icon name={id === "home" ? "home" : "settings"} size={18} fill={on} />
+        {on && icons === "top" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
+      </button>
+    );
+  };
+  const one = (id: NotchTile, i: number, more: string, named = false) => {
+    const t = TILES.find((x) => x.id === id)!;
+    const active = id === tab;
+    return (
+      <button key={id} type="button" role="tab" tabIndex={active || (i === 0 && at < 0) ? 0 : -1} aria-selected={active} aria-label={t.label} title={t.label} onClick={() => go(i)} className={`relative flex h-[32px] items-center justify-center rounded-[10px] transition-[opacity,transform] duration-150 active:scale-[.9] ${ring} ${active ? "opacity-100" : "opacity-60 hover:opacity-95"} ${more}`}>
+        <Icon name={t.icon} size={19} fill={active} />
+        {named && active && <span className="whitespace-nowrap pl-[7px] text-[12px] font-semibold">{t.label.split(" ")[0]}</span>}
+        {active && icons === "top" && dot}
+        {id === "alerts" && count > 0 && !active && news}
+      </button>
+    );
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1, ...(icons === "side" ? { ArrowDown: 2, ArrowUp: -2 } : {}) }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const to = Math.min(tiles.length - 1, Math.max(0, at + d));
+    go(to);
+    strip.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+  };
+  const row = { role: "tablist", "aria-label": "Notch pages", onKeyDown: keys, onWheel: (e: WheelEvent) => wheel(e, true) };
+  const outer = (e: WheelEvent) => !strip.current?.contains(e.target as Node) && wheel(e, false);
+  const panel = (
+      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe>
         {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} />}
@@ -170,6 +160,78 @@ export function Pages(p: PagesProps) {
         {tab === "controls" && <ControlsPage power={p.power} />}
         </Safe>
       </div>
+  );
+  const on = "bg-[color-mix(in_srgb,currentColor_16%,transparent)]";
+  if (icons === "side")
+    return (
+      <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
+        <div className={`flex w-[74px] shrink-0 flex-col rounded-[17px] p-[4px] ${soft}`}>
+          <div {...row} ref={strip} aria-orientation="vertical" className="uis-scroll grid min-h-0 flex-1 auto-rows-[minmax(23px,1fr)] grid-cols-2 overflow-y-auto">
+            {tiles.map((id, i) => one(id, i, `!h-full ${id === tab ? on : ""}`))}
+          </div>
+          <div className="flex h-[29px] shrink-0 justify-between">
+            {end("home", `!h-full !w-[33px] ${tab === "home" ? on : ""}`)}
+            {end("setup", `!h-full !w-[33px] ${tab === "setup" ? on : ""}`)}
+          </div>
+        </div>
+        {panel}
+      </div>
+    );
+  if (icons === "below")
+    return (
+      <div className="flex size-full flex-col text-[13px]" style={{ padding: "13px 18px 9px" }} onWheel={outer}>
+        {panel}
+        <div className={`mx-auto flex h-[38px] max-w-full shrink-0 items-center rounded-full px-[5px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+          {end("home", `!rounded-full ${tab === "home" ? on : ""}`)}
+          <div {...pull.list} {...row} className="uis-scroll-x flex h-full min-w-0 items-center overflow-x-auto">
+            {tiles.map((id, i) => one(id, i, `!h-[28px] shrink-0 !rounded-full ${id === tab ? `px-[10px] ${on}` : "w-[25px]"}`, true))}
+          </div>
+          {end("setup", `!rounded-full ${tab === "setup" ? on : ""}`)}
+        </div>
+      </div>
+    );
+  if (icons === "board")
+    return (
+      <div className="flex size-full flex-col text-[13px]" style={{ padding: "10px 24px 18px" }} onWheel={outer}>
+        <div className="flex h-[36px] shrink-0 items-center gap-[2px]">
+          <button type="button" aria-expanded={board} aria-label="All pages" onClick={() => setBoard(!board)} className={`-ml-[8px] flex h-[34px] min-w-0 items-center gap-[9px] rounded-full pl-[9px] pr-[13px] text-[16px] font-semibold tracking-[-.01em] ${softer} ${ring}`} title="All pages">
+            <span className="flex text-[var(--n-accent)]"><Icon name="tiles" size={19} fill={false} /></span>
+            <span className="truncate">{board ? "All pages" : name}</span>
+          </button>
+          <span className="flex-1" />
+          <RoundButton icon="left" label="Previous page" size={30} iconSize={15} disabled={at === 0} onClick={() => go(at < 0 ? 0 : at - 1)} />
+          <RoundButton icon="right" label="Next page" size={30} iconSize={15} disabled={at === tiles.length - 1} onClick={() => go(at < 0 ? 0 : at + 1)} />
+          {end("home")}
+          {end("setup")}
+        </div>
+        {board ? (
+          <div {...row} ref={strip} className="uis-scroll mt-[8px] grid min-h-0 flex-1 auto-rows-fr grid-cols-5 gap-[5px] overflow-y-auto" onWheel={undefined}>
+            {tiles.map((id) => {
+              const t = TILES.find((x) => x.id === id)!;
+              return (
+                <button key={id} type="button" role="tab" aria-selected={id === tab} onClick={() => (id === tab ? setBoard(false) : onTab(id))} className={`relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-[4px] rounded-[15px] px-[4px] text-[11px] transition-transform active:scale-[.95] ${ring} ${id === tab ? on : softer}`}>
+                  <Icon name={t.icon} size={20} fill={id === tab} />
+                  <span className="w-full truncate text-center">{t.label.split(" and ")[0]}</span>
+                  {id === "alerts" && count > 0 && <span className="absolute right-[calc(50%-15px)] top-[8px] size-[6px] rounded-full bg-[var(--n-accent)]" />}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          panel
+        )}
+      </div>
+    );
+  return (
+    <div className="flex size-full flex-col text-[13px]" style={{ padding: "5px 16px 13px" }} onWheel={outer}>
+      <div className="flex h-[36px] shrink-0 items-center">
+        {end("home", "mr-[2px]")}
+        <div {...pull.list} {...row} className="uis-scroll-x flex h-full min-w-0 flex-1 items-center justify-between overflow-x-auto">
+          {tiles.map((id, i) => one(id, i, "min-w-[29px] flex-1"))}
+        </div>
+        {end("setup", "ml-[2px]")}
+      </div>
+      {panel}
     </div>
   );
 }

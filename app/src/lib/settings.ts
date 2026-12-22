@@ -4,7 +4,7 @@ import { NO_CITY, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
-import type { ClockLook, EyesKind, NotchIdle, NotchSize, NotchTile } from "./notch";
+import type { NotchStyle, ClockLook, EyesKind, NotchIdle, NotchSize, NotchTile } from "./notch";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -96,7 +96,7 @@ export const DEFAULTS = {
   reveal: { zonePx: 8, dockDelayMs: 150, topbarDelayMs: 150, desktopsDelayMs: 600, hideDelayMs: 350, rightEdge: true, rightEdgeMs: 400 },
   /** The notch (docs/NOTCH_SPEC.md). */
   notch: {
-    style: "attached" as "attached" | "floating",
+    style: "attached" as NotchStyle,
     /** When it is there: smart (hides from windows), always, sometimes (now
      *  and then), hover (only when called). */
     idle: "smart" as NotchIdle,
@@ -104,6 +104,9 @@ export const DEFAULTS = {
     sizes: {
       attached: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       floating: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      side: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      deck: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      bead: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
     },
     /** Text and icons grow and shrink with it. */
     fit: true,

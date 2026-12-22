@@ -4,7 +4,7 @@
 //
 //   node scripts/test/notch.test.mjs
 import assert from "node:assert/strict";
-import { CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
+import { NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
 
 // ---- when it shows: every combination of facts
 const idles = ["smart", "always", "sometimes", "hover"];
@@ -82,7 +82,7 @@ const near = (v) => Math.abs(v - Math.round(v)) < 1e-6;
 let shapes = 0;
 for (const [pw, ph] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3840, 2160], [2560, 1080], [3440, 1440], [1080, 1920]])
   for (const scale of [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5])
-    for (const style of ["attached", "floating"])
+    for (const { id: style } of NOTCH_STYLES)
       for (const size of [...PRESETS.map((p) => p.size), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[0]])), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[1]]))])
         for (const curves of [0.3, 1, 1.4])
           for (const need of [0, 230.4])
@@ -105,12 +105,13 @@ for (const [pw, ph] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3
                 if (st === "hidden") assert.ok(Math.max(...ys) < 0, "hidden is above the screen");
                 else {
                   // Attached: over the screen's edge, so nothing shows between.
-                  if (style === "attached") assert.equal(Math.min(...ys), -SIZE.over);
+                  if (styleOf(style).hangs) assert.equal(Math.min(...ys), -SIZE.over);
                   assert.ok(near(sh.y * scale) && near(sh.h * scale) && near((sh.w / 2) * scale) && near(sh.s * scale) && near(sh.cx * scale), `${st} on whole pixels at ${where}: ${JSON.stringify(sh)}`);
                 }
                 shapes++;
               }
-              assert.ok(shapeFor("closed", l, mon).w >= Math.min(need, w.w - 2 * SIZE.shoulder - 20) - 1, "never narrower than what it shows");
+              if (style === "bead") assert.ok(Math.abs(shapeFor("closed", l, mon).w - shapeFor("closed", l, mon).h) <= 2 / scale + 1e-6, "a bead is round, and reports no width of its own");
+              else assert.ok(shapeFor("closed", l, mon).w >= Math.min(need, w.w - 2 * SIZE.shoulder - 20) - 1, "never narrower than what it shows");
             }
 
 // ---- springs: the numbers measured in the recording
@@ -139,6 +140,12 @@ assert.equal(new Set(frames.map((f) => f.split("L").length)).size, 1, "every key
 
 // ---- the cursor
 assert.ok(onShape(closed, closed.cx, 10) && onShape(closed, closed.cx + 74, 29) && !onShape(closed, closed.cx + 90, 10) && !onShape(closed, closed.cx, 40));
+
+// The two first types are as they always were; the newer ones have room for their icons.
+assert.deepEqual(NOTCH_STYLES.slice(0, 2).map((s) => [s.id, s.icons, s.closed, s.openR, ...s.more]), [["attached", "top", "line", 28, 0, 0], ["floating", "top", "line", 28, 0, 0]]);
+assert.ok(NOTCH_STYLES.length >= 5 && new Set(NOTCH_STYLES.map((s) => s.icons)).size >= 4, "different places for the icons");
+assert.equal(styleOf("side").id, "side");
+assert.equal(styleOf("gone").id, "attached", "an unknown type is the first one");
 
 const pill = shapeFor("closed", { ...l, style: "floating" }, hd);
 for (const y of [0, 3, 7]) assert.ok(under(pill, pill.cx, y) && !under(pill, pill.cx + pill.w, y), "the gap above the floating pill counts as on it, only over the pill");

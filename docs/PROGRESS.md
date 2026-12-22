@@ -54,6 +54,11 @@ owner at the PC.
   Docs, Text (Links, Other when there are any) on the shelf and the clipboard,
   one classifier for both (`lib/kinds.ts`, `kinds.test.mjs`). Owed: a live drag
   from an Explorer window.
+* 8 DONE: three more notch types next to the two old ones, which are unchanged:
+  Side rail (wide shoulders, eyes in the middle, pages in two columns at the
+  side), Deck (floats, pages in a dock below with the name of the one you are
+  on) and Bead (a tiny round clock that opens into a soft card with a board of
+  all pages). One table in `lib/notch.ts` (`NOTCH_STYLES`); each has its own size.
 
 ## Session 2026-12-21 (work order of 12 items)
 
