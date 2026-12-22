@@ -320,7 +320,7 @@ export default function Popup() {
       null,
     );
   }, []);
-  useLayoutEffect(() => syncGlass());
+  useLayoutEffect(() => void syncGlass());
 
   useLayoutEffect(() => {
     if (!p || !box.current) return;
@@ -406,7 +406,7 @@ export default function Popup() {
 function Confirm({ what, dark, onCancel, onOk }: { what: keyof typeof CONFIRM; dark: boolean; onCancel: () => void; onOk: () => void }) {
   const c = CONFIRM[what];
   const ok = useRef<HTMLButtonElement>(null);
-  useEffect(() => ok.current?.focus(), []);
+  useEffect(() => void ok.current?.focus(), []);
   return (
     <div className="flex w-[326px] flex-col items-center px-[22px] pb-[18px] pt-[22px] text-center">
       <img src={LOGO_TILE} width={56} height={56} alt="" draggable={false} />

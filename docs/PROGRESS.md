@@ -2,6 +2,54 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Session 2026-12-22, afternoon (after the pause)
+
+Order (kept locally, `reference/work-orders/6-after-the-pause.md`): P0-A blank
+notch, P0-B file drop, P1 power buttons, P2 weather, P3 eyes, P4 clocks and idle
+scenes, P4-B Hide / Show, P4-C song line, P5 backgrounds, P6 brightness, P7 dock
+icons, P8 notifications (only if clean), P9 polish, P10 pixel pass. What the
+owner likes stays as it is; new looks are added beside it.
+
+* P0-A DONE: the blank notch (BUGS.md, first line), with a guard around every
+  view. The demo pages are a test bench now: settings really change in them and
+  a test can send any event (`window.uisDemo`).
+
+
+## PAUSED by the owner, 22 December 2026, about 13:10
+
+Everything Off (through our own emergency restore), no process of ours running,
+`Windows state: normal`. The owner had been using the app themselves
+from 12:43; their settings were left as they set them.
+
+* MERGED today, last ones: #185 one list of Windows features (`target\debug` 3.4
+  GB after a full rebuild, was 19.6), #186 volume and network, #187 release
+  checklist (blocked by the weather contact placeholder), city list, exact-cell
+  exceptions for the secret scan, #188 Store switch, #189 completion audit.
+* PARKED, not merged: PR #190, branch
+  `change/parked-a11y-and-file-drag-20261222073724`:
+  1. Names and contrast of every page (`scripts/test/a11y.mjs`, a new lane in
+     `check.sh`): passes with 1876 controls, but the full `check.sh` has not run
+     with it, and its own build folder (`--dist`) was only tried by hand. Seen in
+     the pictures: a light notch look was asked for (`notch.look:auto`) but the
+     notch stayed dark, so light notch text is NOT covered yet; one dark
+     calendar picture came out without its content (taken too early, or a bug).
+  2. A drag is noticed by its cursor too (`edges.rs`): live, opened in 50 to 67
+     ms. In one of three live runs with it, a press that dragged nothing also
+     opened the notch, cause unknown (the PC may have been in use).
+  3. Live tests `file-drag.ps1`, `styles-live.ps1` (this one never run yet).
+* OPEN BUG: a file dropped on the open notch does not arrive. The same drag into
+  an ordinary window works; Windows finds a registered target under the cursor,
+  but the app hears nothing. Next step: the same drop on the Settings window, to
+  know whether it is only the notch or every window. If need be, a drop window of
+  our own over the notch while a drag goes on.
+* NOT DONE from the live check: notch hover, new notch types, new dock styles,
+  brightness from the notch, quick settings.
+* NEXT, in this order: the drop bug, the rest of the live check, finish and merge
+  #190, then the punch list in COMPLETION.md. Store build: the switch is
+  merged and its pages were checked, but the whole package was not built again
+  after the last change of its check.
+* PR #170 (old brightness draft) can be closed: #184 replaced it.
+
 ## Session 2026-12-22 (feedback from real use, 10 parts)
 
 Order: 1 freeze (P0), 2 simpler Settings, 3 eyes, 4 notch home screen, 5 music
@@ -56,8 +104,8 @@ owner at the PC.
   Docs, Text (Links, Other when there are any) on the shelf and the clipboard,
   one classifier for both (`lib/kinds.ts`, `kinds.test.mjs`). NOT DONE after all,
   found by the first live drag on 22 Dec: (1) it opened only for drags with a
-  picture under the cursor; fixed, the cursor itself is a sign too (opens in 50 to
-  70 ms, live); (2) the drop itself never arrives in the notch, while the same
+  picture under the cursor; a fix is PARKED in PR #190, not merged (the cursor
+  itself is a sign too: opened in 50 to 67 ms, live); (2) the drop itself never arrives in the notch, while the same
   drag into an ordinary window does. Being worked on (`file-drag.ps1`).
 * 8 DONE: three more notch types next to the two old ones, which are unchanged:
   Side rail (wide shoulders, eyes in the middle, pages in two columns at the

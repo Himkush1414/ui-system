@@ -751,7 +751,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
   const [chosen, setChosen] = useState<Modules>(() => (matchPreset(live.config.modules) === "custom" ? structuredClone(live.config.modules ?? presetModules("full-mac")) : presetModules(matchPreset(live.config.modules) as PresetId)));
   const [busy, setBusy] = useState(false);
   const primary = useRef<HTMLButtonElement>(null);
-  useEffect(() => primary.current?.focus(), [step]);
+  useEffect(() => void primary.current?.focus(), [step]);
   const finish = async (turnOn: boolean) => {
     setBusy(true);
     try {

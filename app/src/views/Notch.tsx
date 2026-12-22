@@ -20,12 +20,17 @@ import { useArtAccent } from "./notch/Music";
 import { Pages, useShelfDrop, type NotchTab } from "./notch/Pages";
 import { useSetupTarget } from "./notch/Setup";
 import { Host, useKept } from "./notch/ui";
+import { Guard } from "./parts/Guard";
 
 export default function Notch() {
   const live = useLive();
   const mon = useMonitor();
   if (!live || !mon || !live.settings.active.notch) return null;
-  return <Body s={live.settings} mon={mon} />;
+  return (
+    <Guard name="notch" again>
+      <Body s={live.settings} mon={mon} />
+    </Guard>
+  );
 }
 
 /** The media session, from Windows' own events (media.rs). */
@@ -216,7 +221,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
 
   // ------------------------------------------------------- hearing about things
   /** Kept as it is for a screenshot, wherever the cursor is. */
-  const held = useRef(DEMO);
+  const held = useRef(DEMO && demo.get("live") !== "1");
   const say = useCallback((m: Omit<Message, "id" | "at">, keep = true) => {
     const full = { ...m, id: Date.now() + Math.random(), at: Date.now() };
     if (keep) setHistory((h) => [full, ...h].slice(0, 20));
@@ -547,7 +552,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           <div style={{ ...box("open"), ...fade(state === "open", 120) }}>
             {pages && (
               <div style={{ width: win.openW / win.k, height: win.openH / win.k, zoom: win.k }}>
+                <Guard name="notch pages" again>
                 <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} />
+                </Guard>
               </div>
             )}
           </div>

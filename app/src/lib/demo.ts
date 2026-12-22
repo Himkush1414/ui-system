@@ -133,7 +133,28 @@ function demoWeather() {
   return [...Array.from({ length: 48 }, (_, h) => step(h, 1, skies[h % 9])), ...Array.from({ length: 14 }, (_, i) => step(48 + 6 * i, 6, ["rain", "cloudy", "clearsky_day"][Math.floor(i / 4) % 3]))];
 }
 
-function config() {
+// What a page changes in Settings really changes here, and a page test can
+// send any event Rust would (window.uisDemo, scripts/test/pages/).
+let changes: unknown = {};
+const heard = new Map<string, Set<(p: unknown) => void>>();
+export function demoOn(event: string, cb: (p: unknown) => void): () => void {
+  if (!heard.has(event)) heard.set(event, new Set());
+  heard.get(event)!.add(cb);
+  return () => void heard.get(event)!.delete(cb);
+}
+function demoEmit(event: string, payload: unknown) {
+  for (const cb of [...(heard.get(event) ?? [])]) cb(payload);
+}
+function demoSet(patch: unknown) {
+  changes = merge(changes, patch);
+  queueMicrotask(() => demoEmit("config-changed", config()));
+  return config();
+}
+const calls: [string, unknown][] = [];
+Object.assign(window, { uisDemo: { emit: demoEmit, set: demoSet, calls } });
+
+const config = () => merge(firstConfig(), changes);
+function firstConfig() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
@@ -153,12 +174,13 @@ const DEMO_ART =
 
 /** Answers for every command the views use; anything else resolves to null. */
 export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (calls.push([cmd, args]) > 2000) calls.splice(0, 1000);
   const r = ((): unknown => {
     switch (cmd) {
       case "get_config":
         return config();
       case "set_config":
-        return config();
+        return demoSet(args.patch);
       case "themes_list":
         return packs;
       case "theme_asset": {

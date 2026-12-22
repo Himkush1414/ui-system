@@ -92,6 +92,9 @@ try {
     for (const scene of args) {
       const [name, query = ""] = scene.split(/~(.*)/s);
       await send("Page.navigate", { url: `http://127.0.0.1:4179/index.html?view=${view}&demo=1&scene=desktop&mode=${mode}&w=${w}&h=${h}&preset=${preset}${query}` });
+      // The page has drawn something (the notch's own page, if there is one).
+      const drawn = `new Promise((ok) => { const t0 = Date.now(); const look = () => { const f = document.querySelector('iframe[title="notch"]'); const d = f ? f.contentDocument : ${/[?&]notch=/.test(query) ? "null" : "document"}; if (d?.querySelector("#root > *") || Date.now() - t0 > 10000) ok(!!d?.querySelector("#root > *")); else setTimeout(look, 50); }; look(); })`;
+      if (!(await send("Runtime.evaluate", { expression: drawn, awaitPromise: true, returnByValue: true })).result.value) console.log(`  ${name}: nothing drawn after 10 s`);
       await sleep(wait);
       if (then) {
         const code = `(async () => { const doc = document.querySelector('iframe[title="notch"]')?.contentDocument ?? document; ${then} })()`;

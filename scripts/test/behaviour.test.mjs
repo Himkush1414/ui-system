@@ -8,7 +8,7 @@
 // nothing ever empties the Recycle Bin; every command the UI can send exists.
 import { settingsIndexPlugin } from "../../app/settings-index.ts";
 import assert from "node:assert/strict";
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync, mkdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
@@ -227,6 +227,16 @@ for (const [v, label] of UI.CORNER_ACTIONS) {
   if (["start", "lock", "sleep", "task-view"].includes(v)) assert.ok(sysNames.has(v), `hot corner ${v} is a backend action`);
 }
 assert.ok(fireBody.includes("dry_apply()"), "hot corners honour the dry run");
+
+// ---------------------------------------------------------------- effects
+// React calls whatever an effect answers as its clean-up. scrollTo and its
+// kind answer with a promise now, and the error took the whole notch away. So
+// a one-line effect answers nothing (void), a clean-up, or sets a state.
+for (const f of readdirSync(new URL("app/src/", root), { recursive: true }).filter((f) => /\.tsx?$/.test(f))) {
+  const text = read(`app/src/${f.replaceAll("\\", "/")}`);
+  for (const [, body] of text.matchAll(/use(?:Layout)?Effect\(\(\) => ([^{\n][^\n]*)/g))
+    assert.ok(/^(void |\(\) => |set[A-Z]\w*\()/.test(body), `${f}: an effect answers with something that may not be a clean-up: ${body.slice(0, 80)}`);
+}
 
 // ---------------------------------------------------------------- dry run
 // The Rust side: actions and radios log instead of acting in a dry run.
