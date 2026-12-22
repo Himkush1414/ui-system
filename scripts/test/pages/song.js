@@ -63,6 +63,26 @@ check("hidden: nothing moves", share() === hidden);
 bench.emit("fullscreen", false);
 await set({ songLine: { on: false } });
 check("off is off", !line());
+// The backgrounds: only when open, unless asked for; "Album" only with a song.
+const back = () => doc.querySelector("[data-back]");
+const seen = () => !!back() && back().style.opacity === "1";
+await set({ paint: { back: "none" } });
+check("black has nothing on it", !back());
+for (const id of ["glass", "graphite", "aurora", "stars", "lagoon", "ember", "plum", "moss"]) {
+  await set({ paint: { back: id } }, 50);
+  check(`${id}: not on the closed notch`, back()?.dataset.back === id && !seen());
+}
+await set({ paint: { back: "plum", gradientClosed: true } });
+check("on the closed notch too, when asked for", seen());
+const cover = Object.assign(doc.createElement("canvas"), { width: 28, height: 28 });
+Object.assign(cover.getContext("2d"), { fillStyle: "#d03060" }).fillRect(0, 0, 28, 28);
+await play({ art: cover.toDataURL() });
+await set({ paint: { back: "album" } }, 300);
+check("album: the song's colour", seen());
+await play({ art: cover.toDataURL(), playing: false });
+check("album: paused, it fades to black", back() && !seen());
+await set({ paint: { back: "nonsense" } });
+check("an unknown background is black", !back() && !!doc.querySelector('button[aria-label$="Open the notch"]'));
 const failed = bench.calls.filter(([c, a]) => c === "ui_log" && /failed/.test(a?.msg ?? "")).map(([, a]) => a.msg);
 check(`failed on the way: ${failed[0]}`, !failed.length);
 return { bad };

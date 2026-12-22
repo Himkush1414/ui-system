@@ -6,6 +6,8 @@ import { ipc } from "../../lib/ipc";
 import type { Settings } from "../../lib/settings";
 import { GRADIENTS } from "../../lib/colour";
 import type { NotchStyle } from "../../lib/notch";
+import { PAGE_LIGHT, backColors, backPaint } from "../../lib/backgrounds";
+import { hex } from "../../lib/colour";
 
 export type Painted = { solid: string | null; gradient: string | null };
 
@@ -22,7 +24,48 @@ const LIGHT: Partial<Record<NotchStyle, string>> = {
   bead: "radial-gradient(60% 90% at 4% 0%, color-mix(in srgb, var(--n-accent) 34%, transparent), transparent), radial-gradient(55% 90% at 100% 100%, color-mix(in srgb, var(--n-accent) 20%, transparent), transparent)",
 };
 
-export function Backdrop({ n, open, moving, playing }: { n: Settings["notch"]; open: boolean; moving: boolean; playing: boolean }) {
+/** The background someone chose; on the closed notch only when asked for. */
+function Back({ n, open, moving, art, page }: { n: Settings["notch"]; open: boolean; moving: boolean; art: string | null; page?: string }) {
+  const { back } = n.paint;
+  const c = backColors(back, art);
+  // The song has ended: its colours fade instead of going out.
+  const last = useRef(c);
+  if (c) last.current = c;
+  const colors = back === "album" ? last.current : c;
+  if (back === "none" || !colors) return null;
+  const on = !!c && (open || n.paint.gradientClosed);
+  const seconds = (s: number) => `${(s / n.motion.speed).toFixed(1)}s`;
+  const veil = (i: number, style: React.CSSProperties, name: string, s: number) => (
+    <span className="absolute block rounded-full" style={{ background: `radial-gradient(closest-side, ${hex(colors[i])}, transparent)`, animation: `${name} ${seconds(s)} ease-in-out infinite alternate`, animationPlayState: moving && on ? "running" : "paused", ...style }} />
+  );
+  const light = open && n.paint.pages && page ? PAGE_LIGHT[page] : undefined;
+  return (
+    <div data-back={back} className="absolute inset-0" style={{ opacity: on ? 1 : 0, transition: "opacity 320ms ease" }}>
+      <div className="absolute inset-0" style={{ background: backPaint(back, colors) }} />
+      {back === "aurora" && (
+        <>
+          {veil(1, { left: "-18%", top: "-70%", width: "86%", height: "170%" }, "uis-notch-drift-a", 19)}
+          {veil(2, { right: "-14%", top: "-46%", width: "82%", height: "176%" }, "uis-notch-drift-b", 23)}
+          {veil(3, { left: "18%", bottom: "-104%", width: "74%", height: "170%" }, "uis-notch-drift-c", 29)}
+        </>
+      )}
+      {back === "stars" && <Stars />}
+      {Object.entries(PAGE_LIGHT).map(([id, l]) => (light && id === page ? <div key={id} className="absolute inset-0" style={{ background: `radial-gradient(58% 92% at 100% 100%, ${l}, transparent)`, opacity: 0.17, animation: "uis-notch-in 420ms ease backwards" }} /> : null))}
+    </div>
+  );
+}
+
+// Always the same sky: places in %, size in px, how bright.
+const SKY = Array.from({ length: 34 }, (_, i) => ({ x: (i * 61.8034 + 7) % 100, y: ((i * 37.11 + 5) % 92) * (0.55 + 0.45 * ((i % 5) / 4)), r: i % 11 === 0 ? 0.9 : i % 3 === 0 ? 0.65 : 0.45, o: 0.22 + ((i * 7) % 10) / 22 }));
+function Stars() {
+  return (
+    <svg className="absolute inset-0 size-full">
+      {SKY.map((s, i) => <circle key={i} cx={`${s.x.toFixed(1)}%`} cy={`${s.y.toFixed(1)}%`} r={s.r} fill="#fff" opacity={s.o.toFixed(2)} />)}
+    </svg>
+  );
+}
+
+export function Backdrop({ n, open, moving, playing, art = null, page }: { n: Settings["notch"]; open: boolean; moving: boolean; playing: boolean; /** The song's colour, while one plays. */ art?: string | null; page?: string }) {
   const { kind, strength, speed, colors, closed } = n.motion;
   const layer = (on: boolean) => {
     const g = gradientOf(n.paint, on);
@@ -54,6 +97,7 @@ export function Backdrop({ n, open, moving, playing }: { n: Settings["notch"]; o
   const blob = (c: string, style: React.CSSProperties) => <span className="absolute block rounded-full" style={{ background: `radial-gradient(closest-side, ${c}, transparent)`, willChange: moving ? "transform" : undefined, ...style }} />;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <Back n={n} open={open} moving={moving} art={art} page={page} />
       {layer(false)}
       {layer(true)}
       {LIGHT[n.style] && <div className="absolute inset-0" style={{ background: LIGHT[n.style], opacity: open ? 1 : 0.55, transition: "opacity 220ms ease" }} />}

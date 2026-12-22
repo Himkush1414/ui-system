@@ -17,6 +17,7 @@ import { Backdrop, gradientOf } from "./notch/Backdrop";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
 import { useArtAccent } from "./notch/Music";
+import { backColors, backGround } from "../lib/backgrounds";
 import { Pages, useShelfDrop, type NotchTab } from "./notch/Pages";
 import { useSetupTarget } from "./notch/Setup";
 import { Host, useKept } from "./notch/ui";
@@ -66,12 +67,16 @@ function useNotices(): Notices {
 
 /** How long it stays open for a cursor that has not come yet. */
 const VISIT_MS = 12_000;
+const BLACK: Rgb = [14, 14, 18];
 
 const demo = new URLSearchParams(DEMO ? location.search : "");
 
 /** The colour under the text: what someone picked, or the look's own. */
-export function ground(n: Settings["notch"], dark: boolean, open: boolean): Rgb {
+export function ground(n: Settings["notch"], dark: boolean, open: boolean, art: string | null = null): Rgb {
   const g = gradientOf(n.paint, open);
+  // Glass is no colour of its own: what is under the text stays the same.
+  const back = !g && n.paint.back !== "glass" && (open || n.paint.gradientClosed) ? backColors(n.paint.back, art) : null;
+  if (back && n.motion.kind === "none") return backGround(back);
   const base = g ? mix(rgb(g.from) ?? [14, 14, 18], rgb(g.to) ?? [14, 14, 18], 0.5) : (rgb(open ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249]));
   if (n.motion.kind === "none" || (!open && !n.motion.closed)) return base;
   // A moving background shades it by about this much.
@@ -138,16 +143,20 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
 
   // ----------------------------------------------------------------- colours
   const wide = state === "open" || state === "message";
-  const under0 = ground(n, dark, wide);
+  // The song's own colour, for the "Album" background.
+  const songColour = useArtAccent(media?.art, BLACK, n.paint.back === "album" && !!media?.playing);
+  const under0 = ground(n, dark, wide, songColour);
   const light = !wantsWhite(under0);
-  const tintAt = n.paint.solid ? 1 : light ? Math.max(0.55, n.tint) : n.tint;
+  // "Soft glass" lets more of the desktop through, softly.
+  const glassy = n.paint.back === "glass" && !n.paint.solid && (wide || n.paint.gradientClosed);
+  const tintAt = n.paint.solid ? 1 : glassy ? Math.min(n.tint, light ? 0.6 : 0.66) : light ? Math.max(0.55, n.tint) : n.tint;
   const looked = useRef(false);
   const [r0, g0, b0] = (rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
   useEffect(() => {
     const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, n.edge]);
-    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? 180 : 0);
+    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : glassy ? Math.max(20, n.blur) : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? 180 : 0);
     looked.current = true;
-  }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, reduce]);
+  }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, glassy, reduce]);
   const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
   // Readable on the glass and on the slightly lighter (or darker) tiles on it.
   const tile = mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
@@ -539,7 +548,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
         <div ref={contents} className="absolute inset-0">
           <Drops on={tiles.includes("shelf")} onOver={setOver} onOpen={() => { setTab("shelf"); setCalled(true); setOpen(true); }} />
           <div style={{ position: "absolute", left: shape.cx - shape.w / 2 - shape.s, top: Math.max(0, shape.y), width: shape.w + 2 * shape.s, height: shape.h }}>
-            <Backdrop n={n} open={wide} playing={!!media?.playing} moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))} />
+            <Backdrop n={n} open={wide} art={songColour} page={state === "open" ? page : undefined} playing={!!media?.playing} moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))} />
           </div>
           <div style={{ ...box(state === "badge" ? "badge" : "closed"), top: state === "hidden" ? shape.y : closed.y, ...fade(small, 70) }}>
             <ClosedNotch

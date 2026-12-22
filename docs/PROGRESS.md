@@ -53,6 +53,14 @@ owner likes stays as it is; new looks are added beside it.
   has played (on "Bead" its ring); line, dots or soft glow, or off. One step a
   second, eased by CSS; no timer while paused, hidden, locked or asleep. A stream,
   or a player that tells no position, has no line. Tint: the album art's colour.
+* P5 DONE: nine backgrounds beside Black (the default): Soft glass, Graphite, Aurora
+  (moves only while seen), Album (the song's colour while it plays), Stars, Lagoon,
+  Ember, Plum, Moss; a soft light per page on them; also on the closed notch when
+  asked for. Every colour in them carries white text at 5.2:1 or more (tested).
+* P6 DONE: the brightness slider. Cause of the lag: during a slow monitor write the
+  moves queued up and the oldest was written next. Now the first goes out at once
+  and then only the newest (100 ms apart; laptop panels 50 ms). A monitor's own
+  delay over its cable (often 50 to 200 ms) cannot be removed by any app.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

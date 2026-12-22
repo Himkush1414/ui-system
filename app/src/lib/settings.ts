@@ -7,6 +7,7 @@ import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockStyle } from "./dock";
 import { styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
+import type { BackId } from "./backgrounds";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
@@ -152,6 +153,9 @@ export const DEFAULTS = {
     messages: { song: true, timer: true, battery: true, notices: true, nameOnly: false },
     /** Colours: "" keeps the look's own. Solid leaves no glass. */
     paint: {
+      /** One of lib/backgrounds.ts, and a light of its own for each page on it. */
+      back: "none" as BackId,
+      pages: true,
       solid: false,
       closed: "",
       open: "",

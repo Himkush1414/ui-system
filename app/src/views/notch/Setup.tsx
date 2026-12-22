@@ -5,6 +5,7 @@
 // written out in the rows.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
+import { BACKS, backColors, backPaint } from "../../lib/backgrounds";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
 import { useClock } from "../../lib/shellHooks";
@@ -383,9 +384,25 @@ function EyesSection({ n }: SectionProps) {
 }
 
 function LookSection({ n }: SectionProps) {
+  const { dark } = useHost();
   const gradients = [{ id: "none", label: "No gradient", from: "", to: "" }, ...GRADIENTS, { id: "custom", label: "Your own", from: n.paint.from, to: n.paint.to }];
   return (
     <>
+      <div data-row="Background" role="radiogroup" aria-label="Background" className="grid grid-cols-5 gap-[6px] pb-[7px] pt-[2px]">
+        {BACKS.map((b) => {
+          const c = backColors(b.id, "#c2466b");
+          const on = n.paint.back === b.id;
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
+              <span aria-hidden className="block h-[27px] w-full rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : b.id === "glass" ? `${backPaint("glass", c!)}, linear-gradient(120deg, #4a5670, #6a5570)` : b.id === "aurora" ? `radial-gradient(70% 120% at 12% 0%, ${hex(c![1])}, transparent), radial-gradient(70% 120% at 92% 8%, ${hex(c![2])}, transparent), radial-gradient(60% 90% at 50% 110%, ${hex(c![3])}, transparent), ${hex(c![0])}` : backPaint(b.id, c!) }} />
+              {b.id === "none" && !dark ? "Plain" : b.label}
+            </button>
+          );
+        })}
+      </div>
+      <Row label="A light for each page" hint="On a background, every page has a soft colour in its corner." off={n.paint.back === "none"}>
+        <Switch label="A light for each page" on={n.paint.pages} onChange={(v) => set(["paint", "pages"], v)} />
+      </Row>
       <Row label="Look" hint={n.look === "dark" ? "Dark in Light mode too." : "Follows Light and Dark."}>
         <Pick label="Look" value={n.look} options={[["dark", "Dark"], ["auto", "Automatic"]]} onChange={(v) => set(["look"], v)} />
       </Row>
@@ -417,8 +434,8 @@ function LookSection({ n }: SectionProps) {
           </Row>
         </>
       )}
-      <Row label="Gradient while closed too" off={n.paint.gradient === "none"}>
-        <Switch label="Gradient while closed too" on={n.paint.gradientClosed} onChange={(v) => set(["paint", "gradientClosed"], v)} />
+      <Row label="On the closed notch too" hint="The background and the gradient." off={n.paint.gradient === "none" && n.paint.back === "none"}>
+        <Switch label="On the closed notch too" on={n.paint.gradientClosed} onChange={(v) => set(["paint", "gradientClosed"], v)} />
       </Row>
       <Row label="Colour while closed">
         <ColourPick own label="Colour while closed" value={n.paint.closed} onChange={(v) => set(["paint", "closed"], v)} />

@@ -6,9 +6,11 @@
 //! **Read only unless the person moves our slider.** `Keeper::set` is the only
 //! way to a write and `brightness_set` its only caller: opening, looking,
 //! reconnecting and an answer that differs never lead to one, and a value that
-//! could not be set is dropped, not tried again. While the slider moves at most
-//! one value goes out every `EVERY`, then the last one, read back once: some
-//! monitors keep the value in memory that wears out.
+//! could not be set is dropped, not tried again. The first movement goes out at
+//! once; while the slider moves on, only the newest value does, as soon as the
+//! display can take one (`Panel::rest`), then the last, read back once: some
+//! monitors keep the value in memory that wears out. How long a monitor takes to
+//! obey over its cable (often 50 to 200 ms) is its own; no app can shorten it.
 
 use serde::Serialize;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -16,8 +18,9 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::Emitter;
 
-/// The least time between two writes.
-const EVERY: Duration = Duration::from_millis(150);
+/// The least time from one write to the next, and from its end.
+const EVERY: Duration = Duration::from_millis(100);
+const REST: Duration = Duration::from_millis(50);
 /// A monitor answers with its old value right after a write.
 const SETTLE: Duration = Duration::from_millis(600);
 /// How long an unused display stays open.
@@ -46,6 +49,10 @@ impl Range {
 trait Panel {
     fn read(&mut self) -> Option<Range>;
     fn write(&mut self, raw: u32) -> bool;
+    /// From one write to the next, at least.
+    fn every(&self) -> Duration {
+        EVERY
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -64,7 +71,8 @@ struct Keeper<F> {
     display: isize,
     panel: Option<(Box<dyn Panel>, Range)>,
     want: Option<u32>,
-    wrote: Option<Instant>,
+    /// The next write not before this.
+    free: Option<Instant>,
     /// Read back at this time what was asked for.
     check: Option<(u32, Instant)>,
     used: Instant,
@@ -72,7 +80,7 @@ struct Keeper<F> {
 
 impl<F: FnMut(isize) -> Option<Box<dyn Panel>>> Keeper<F> {
     fn new(open: F, now: Instant) -> Self {
-        Keeper { open, display: 0, panel: None, want: None, wrote: None, check: None, used: now }
+        Keeper { open, display: 0, panel: None, want: None, free: None, check: None, used: now }
     }
 
     fn state(&self, percent: Option<u32>, refused: bool) -> Brightness {
@@ -126,7 +134,7 @@ impl<F: FnMut(isize) -> Option<Box<dyn Panel>>> Keeper<F> {
     /// How long until `step` has something to do. None: nothing is waiting.
     fn wait(&self, now: Instant) -> Option<Duration> {
         let at = if self.want.is_some() {
-            self.wrote.map_or(now, |w| w + EVERY)
+            self.free.unwrap_or(now)
         } else if let Some((_, at)) = self.check {
             at
         } else if self.panel.is_some() {
@@ -150,8 +158,11 @@ impl<F: FnMut(isize) -> Option<Box<dyn Panel>>> Keeper<F> {
             // The same step again (a slow drag) is no new value. A value set
             // elsewhere since is not known here, so only right after our own.
             if self.check.is_none() || range.now != raw {
-                self.wrote = Some(now);
-                if !panel.write(raw) {
+                let begun = Instant::now();
+                let taken = panel.write(raw);
+                let took = begun.elapsed();
+                self.free = Some(now + panel.every().max(took + REST));
+                if !taken {
                     self.panel = None;
                     self.check = None;
                     let is = self.read().map(Range::percent);
@@ -322,6 +333,10 @@ mod real {
         fn write(&mut self, raw: u32) -> bool {
             self.put(super::nearest(&self.levels, raw.min(100) as u8)).is_ok()
         }
+        /// No cable and no memory that wears out: as smooth as it looks.
+        fn every(&self) -> std::time::Duration {
+            std::time::Duration::from_millis(50)
+        }
     }
 }
 
@@ -343,6 +358,19 @@ enum Ask {
     Set(isize, u32),
 }
 
+/// Everything that has come in, in one go: a write may have taken long, and
+/// of the values that came meanwhile only the newest counts.
+fn take<F: FnMut(isize) -> Option<Box<dyn Panel>>>(keeper: &mut Keeper<F>, first: Option<Ask>, rx: &Receiver<Ask>) {
+    for ask in first.into_iter().chain(rx.try_iter()) {
+        match ask {
+            Ask::Look(display, answer) => {
+                let _ = answer.send(keeper.look(display, Instant::now()));
+            }
+            Ask::Set(display, percent) => keeper.set(display, percent, Instant::now()),
+        }
+    }
+}
+
 fn work(rx: Receiver<Ask>) {
     let mut keeper = Keeper::new(real::open, Instant::now());
     loop {
@@ -351,10 +379,7 @@ fn work(rx: Receiver<Ask>) {
             None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match ask {
-            Ok(Ask::Look(display, answer)) => {
-                let _ = answer.send(keeper.look(display, Instant::now()));
-            }
-            Ok(Ask::Set(display, percent)) => keeper.set(display, percent, Instant::now()),
+            Ok(first) => take(&mut keeper, Some(first), &rx),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
@@ -496,13 +521,50 @@ mod tests {
         let end = t + ms(360 * 8);
         let said = run(&mut k, end, end + ms(3000));
         let w = f.borrow().writes.clone();
-        assert!(w.len() <= 21, "{} writes in 3 s", w.len());
+        assert!(w.len() <= 31, "{} writes in 3 s", w.len());
         assert_eq!(*w.last().unwrap(), 80 - 359 / 8);
         assert_eq!(said.last().unwrap().percent, Some(80 - 359 / 8), "read back at the end");
         // And then silence.
         let before = f.borrow().writes.len();
         run(&mut k, end + ms(3000), end + ms(600_000));
         assert_eq!(f.borrow().writes.len(), before);
+    }
+
+    #[test]
+    fn the_first_movement_goes_out_at_once_and_a_slow_monitor_never_lags_behind() {
+        let (f, mut k, t) = desk(85);
+        k.set(1, 84, t);
+        k.step(t);
+        assert_eq!(f.borrow().writes, [84], "no waiting before the first");
+        // While that was written, 40 more came in: the newest is next, alone.
+        let (tx, rx) = channel();
+        for p in 0..40 {
+            tx.send(Ask::Set(1, 83 - p)).unwrap();
+        }
+        let first = rx.recv().ok();
+        take(&mut k, first, &rx);
+        run(&mut k, t + ms(200), t + ms(210));
+        assert_eq!(f.borrow().writes, [84, 44]);
+    }
+
+    #[test]
+    fn a_monitor_that_takes_long_gets_its_rest() {
+        struct Slow;
+        impl Panel for Slow {
+            fn read(&mut self) -> Option<Range> {
+                Some(Range { lo: 0, now: 50, hi: 100 })
+            }
+            fn write(&mut self, _: u32) -> bool {
+                std::thread::sleep(ms(80));
+                true
+            }
+        }
+        let t = Instant::now();
+        let mut k = Keeper::new(|_| Some(Box::new(Slow) as Box<dyn Panel>), t);
+        k.set(1, 40, t);
+        k.step(t);
+        k.set(1, 41, t);
+        assert!(k.wait(t).unwrap() >= ms(130), "80 ms of writing and 50 ms of rest");
     }
 
     #[test]
