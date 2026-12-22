@@ -80,3 +80,4 @@ desktop.ini
 
 # local publishing denylist
 .ship-denylist
+.ship-allowlist

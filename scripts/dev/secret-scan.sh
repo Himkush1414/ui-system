@@ -8,6 +8,12 @@
 # formats, and the personal patterns listed in the gitignored .ship-denylist
 # (one case-insensitive literal per line). Matches are reported by rule and
 # file only; the matched text is never printed.
+#
+# .ship-allowlist (gitignored too): lines of "<file><TAB><cell>". In that one
+# tab-separated file, a cell that is exactly that text (capitals aside) is not
+# held against a personal pattern. Nothing else is let through: not a longer or
+# shorter word, not another file, never a token, a key or a forbidden path.
+# scripts/test/secret-scan.sh proves it.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"; cd "$root"
 mode="${1:---staged}"
@@ -27,7 +33,7 @@ fi
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   case "$f" in
-    .env|.env.*|*/.env|.ship-denylist|reference/*|*/reference/*|*.mp4|*.mov|*.mkv|*.avi|*.pem|*.pfx|*.p12|*.p8|*.key|*.pvk|*.snk|*.jks|*.keystore|*.cer|*.crt|*.der|*.minisign|*.log|*.dmp|*.mdmp|*.jsonl|*.db|*.sqlite*|*.reg|*.bak|*.pdf|*.docx|*.xlsx|*.msix|*.msixbundle|*.appx|*MONETIZATION*|*PRICING*|private/*|secrets/*)
+    .env|.env.*|*/.env|.ship-denylist|.ship-allowlist|reference/*|*/reference/*|*.mp4|*.mov|*.mkv|*.avi|*.pem|*.pfx|*.p12|*.p8|*.key|*.pvk|*.snk|*.jks|*.keystore|*.cer|*.crt|*.der|*.minisign|*.log|*.dmp|*.mdmp|*.jsonl|*.db|*.sqlite*|*.reg|*.bak|*.pdf|*.docx|*.xlsx|*.msix|*.msixbundle|*.appx|*MONETIZATION*|*PRICING*|private/*|secrets/*)
       [[ "$f" == ".env.example" ]] || report "forbidden path: $f" ;;
   esac
 done <<< "$files"
@@ -49,6 +55,16 @@ if [[ -f .ship-denylist ]]; then
   while IFS= read -r l; do l="${l%$'\r'}"; [[ -n "$l" && "${l:0:1}" != "#" ]] && deny+=("$l"); done < .ship-denylist
 fi
 
+# The text of a file without the cells allowed there.
+unlisted() { # unlisted FILE BODY
+  if [[ ! -f .ship-allowlist || "$1" != *.tsv ]]; then printf '%s\n' "$2"; return; fi
+  awk -F'\t' -v file="$1" '
+    NR == FNR { sub(/\r$/, ""); if ($1 == file && NF == 2 && $2 != "") ok[tolower($2)] = 1; next }
+    { line = ""
+      for (i = 1; i <= NF; i++) { c = $i; if (i == 1) sub(/^\+/, "", c); line = line "\t" ((tolower(c) in ok) ? "" : $i) }
+      print line }' .ship-allowlist - <<< "$2"
+}
+
 while IFS= read -r f; do
   [[ -z "$f" || ! -e "$f" ]] && continue
   # skip binaries
@@ -59,6 +75,7 @@ while IFS= read -r f; do
   for r in "${!rules[@]}"; do
     if grep -qE -- "${rules[$r]}" <<< "$body"; then report "$r pattern in $f"; fi
   done
+  if (( ${#deny[@]} )); then body="$(unlisted "$f" "$body")"; fi
   for d in "${deny[@]}"; do
     if grep -qiF -- "$d" <<< "$body"; then report "personal-data rule #$(( $(printf '%s\n' "${deny[@]}" | grep -nxF -- "$d" | head -1 | cut -d: -f1) )) in $f"; fi
     if grep -qiF -- "$d" <<< "$f"; then report "personal-data rule in file name $f"; fi

@@ -135,7 +135,12 @@ pass in COMPLETION.md is done.
 - [ ] Reserve the name (kept for three months), then copy the product identity
       into `packaging/store/identity.json`.
 - [x] Weather: MET Norway instead of Open-Meteo (its free service is for non-commercial use).
-- [ ] Before a release: a contact (web page or e-mail for the product) in the weather's User-Agent, as MET's terms ask, and decide about a small caching proxy if many people use it.
+- [ ] **PLACEHOLDER, blocks every release: the weather contact.** MET Norway's terms
+      ask for a way to reach the maker. Put a web page or an e-mail address of the
+      product (not a private one) in `app/src-tauri/data/weather-contact.txt`.
+      `node scripts/release/checklist.mjs` refuses until then, and `release.sh`
+      asks it before it builds or publishes.
+- [ ] Weather: decide about a small caching proxy if many people use it.
 - [ ] Upload the package, texts, pictures; answer the age questionnaire; paste
       the certification notes and the four reasons above.
 - [ ] Test the package on an own PC or in Windows Sandbox first (list below).

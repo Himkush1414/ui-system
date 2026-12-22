@@ -6,8 +6,8 @@
 // The file is in https://download.geonames.org/export/dump/cities15000.zip:
 // GeoNames, CC BY 4.0. Changed by us: fewer columns, two decimals, places that
 // no longer exist left out, other names only for large cities and only in
-// Latin letters, and cities whose names the secret scan would stop (two, in
-// December 2026; the scan stays as strict as it is). Biggest city first, so the first match is the likely one.
+// Latin letters, and any line the secret scan would stop (none, with the cells
+// in .ship-allowlist). Biggest city first, so the first match is the likely one.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -15,7 +15,13 @@ const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const rows = readFileSync(process.argv[2], "utf8").split("\n").filter(Boolean).map((l) => l.split("\t"));
 const list = new URL("../../.ship-denylist", import.meta.url);
 const stopped = (existsSync(list) ? readFileSync(list, "utf8") : "").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.toLowerCase());
-const passes = (l) => !stopped.some((d) => l.toLowerCase().includes(d));
+const ours = "app/src-tauri/data/cities.tsv";
+const allow = new URL("../../.ship-allowlist", import.meta.url);
+const cells = new Set((existsSync(allow) ? readFileSync(allow, "utf8") : "").split(/\r?\n/).map((l) => l.split("\t")).filter((c) => c.length === 2 && c[0] === ours && c[1]).map((c) => c[1].toLowerCase()));
+const passes = (l) => {
+  const rest = l.toLowerCase().split("\t").filter((c) => !cells.has(c)).join("\t");
+  return !stopped.some((d) => rest.includes(d));
+};
 const zones = [];
 const zone = (z) => (zones.includes(z) ? zones.indexOf(z) : zones.push(z) - 1);
 const lines = rows

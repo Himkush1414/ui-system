@@ -19,6 +19,13 @@ demo content), then `python3 scripts/readme/make-images.py <shots folder>`.
 Design notes: [DESIGN_SPEC.md](DESIGN_SPEC.md) · decisions:
 [DECISIONS.md](DECISIONS.md) · safety: [SAFETY.md](SAFETY.md).
 
+## Before a release
+
+    node scripts/release/checklist.mjs
+
+It refuses while anything is open. Now: the weather contact is still a
+placeholder ([STORE-READINESS.md](STORE-READINESS.md), "Only the owner can do").
+
 ## The Microsoft Store flavour
 
     node scripts/store/build.mjs            # release build, package, read back

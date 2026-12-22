@@ -41,7 +41,7 @@ The rest of the notch (outline, springs, shadow, pages, icons, settings) is our 
 
 | Service | Used for | Terms |
 |---|---|---|
-| MET Norway Locationforecast 2.0 (api.met.no) | The notch's weather, only when switched on and only for the picked city | Data NLOD 2.0 and CC BY 4.0: **commercial use allowed**, with credit ("Data from MET Norway", on the page). Their terms: a User-Agent that says who asks (ours: product and version; a contact is to be added before a release), at most 4 decimals (ours: 2), keep answers until `Expires`, then `If-Modified-Since`, under 20 requests a second for the whole product. They ask phone and web apps to go through a caching proxy; desktop apps are not mentioned, so many users may need one: the address is one constant in `weather.rs`. No promise of service. Not their other brand name, not their logo |
+| MET Norway Locationforecast 2.0 (api.met.no) | The notch's weather, only when switched on and only for the picked city | Data NLOD 2.0 and CC BY 4.0: **commercial use allowed**, with credit ("Data from MET Norway", on the page). Their terms: a User-Agent that says who asks (ours: product and version; the contact is still a placeholder, and no release is made before it is filled in: `scripts/release/checklist.mjs`), at most 4 decimals (ours: 2), keep answers until `Expires`, then `If-Modified-Since`, under 20 requests a second for the whole product. They ask phone and web apps to go through a caching proxy; desktop apps are not mentioned, so many users may need one: the address is one constant in `weather.rs`. No promise of service. Not their other brand name, not their logo |
 
 Open-Meteo was used before (Dec 2026): its free service is for non-commercial use only.
 
@@ -49,4 +49,4 @@ Open-Meteo was used before (Dec 2026): its free service is for non-commercial us
 
 | Data | From | Licence and changes |
 |---|---|---|
-| `app/src-tauri/data/cities.tsv` | GeoNames, cities15000 (geonames.org) | CC BY 4.0. Changed: fewer columns, two decimals, vanished places left out (and two cities whose names the secret scan stops), other names only for large cities. Made by `scripts/dev/cities.mjs` |
+| `app/src-tauri/data/cities.tsv` | GeoNames, cities15000 (geonames.org) | CC BY 4.0. Changed: fewer columns, two decimals, vanished places left out, other names only for large cities. Made by `scripts/dev/cities.mjs` |

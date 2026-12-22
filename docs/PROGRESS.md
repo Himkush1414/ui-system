@@ -37,8 +37,10 @@ owner at the PC.
   quick buttons), opened when the notch was not used for 2.5 minutes (1 to 10,
   or off, in the notch's settings, "When it shows"). Weather: MET Norway, licence
   allows commercial use; the city is picked from a list in the app (GeoNames).
-  Owed: one real answer from the service (tests use invented ones), and the
-  owner's word on a contact in the User-Agent before a release.
+  Owed: one real answer from the service (tests use invented ones). The
+  contact MET asks for is a PLACEHOLDER (`app/src-tauri/data/weather-contact.txt`)
+  that only the owner can fill in; `scripts/release/checklist.mjs` blocks every
+  release until then.
 * 5 DONE: the song's picture, blurred, fills the music tile. Several players:
   dots under it, a drag or two fingers sideways change the player; the pick is
   kept until that player closes, or another starts while it is silent. All

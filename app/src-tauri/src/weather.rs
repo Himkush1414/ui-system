@@ -16,8 +16,17 @@ use std::time::{Duration, Instant};
 
 const HOST: &str = "api.met.no";
 const PATH: &str = "/weatherapi/locationforecast/2.0/compact";
-/// Their terms want a name they can recognise, not a browser's.
-const AGENT: &str = concat!("DreamUI/", env!("CARGO_PKG_VERSION"));
+/// A web page or an address of the product, never a private one: the owner fills
+/// it in before a release (scripts/release/checklist.mjs refuses until then).
+static CONTACT: &str = include_str!("../data/weather-contact.txt");
+
+/// Their terms want a name they can recognise, not a browser's, and a way to
+/// reach whoever makes it. Nothing about the person who uses it.
+fn agent(contact: &str) -> String {
+    let name = concat!("DreamUI/", env!("CARGO_PKG_VERSION"));
+    let c = contact.trim();
+    if c.is_empty() || c.starts_with("PLACEHOLDER") || c.contains(char::is_whitespace) || !c.is_ascii() { name.into() } else { format!("{name} {c}") }
+}
 const MOST: usize = 512 * 1024;
 /// Never asked more often, whatever the answer says; and an old answer is
 /// better than none for a while when they cannot be reached.
@@ -149,7 +158,7 @@ fn fetch(path: String) -> Result<Vec<Step>, String> {
         return Ok(k.steps.clone());
     }
     let since = kept.as_ref().and_then(|k| k.modified.as_ref()).map(|m| format!("If-Modified-Since: {m}\r\n")).unwrap_or_default();
-    let reply = crate::http::ask(AGENT, HOST, &path, &since, MOST);
+    let reply = crate::http::ask(&agent(CONTACT), HOST, &path, &since, MOST);
     let problem = match reply {
         Some(r) if r.status == 304 || r.status == 200 || r.status == 203 => {
             let new = if r.status == 304 { kept.as_ref().map(|k| k.steps.clone()).unwrap_or_default() } else { serde_json::from_str(&r.body).map(|v| steps(&v)).unwrap_or_default() };
@@ -217,6 +226,15 @@ mod tests {
         assert!(names("x").is_empty() && names("").is_empty() && names("qqqqzz").is_empty());
         let c = &find("lisbon", 1)[0];
         assert_eq!((c.tz.as_str(), c.lat, c.lon), ("Europe/Lisbon", 38.73, -9.15));
+    }
+
+    #[test]
+    fn the_contact_goes_out_only_when_it_is_filled_in() {
+        let name = format!("DreamUI/{}", env!("CARGO_PKG_VERSION"));
+        assert_eq!(agent("PLACEHOLDER-FILL-IN-BEFORE-RELEASE\r\n"), name);
+        assert_eq!(agent(""), name);
+        assert_eq!(agent("a b\r\nX-Other: 1"), name, "never a second header");
+        assert_eq!(agent("https://example.org/dream\n"), format!("{name} https://example.org/dream"));
     }
 
     #[test]

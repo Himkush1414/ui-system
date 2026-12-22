@@ -13,6 +13,12 @@ root="$(git rev-parse --show-toplevel)"; cd "$root"
 REPO_SLUG="Himkush1414/ui-system"
 version="$(python3 -c 'import json; print(json.load(open("app/src-tauri/tauri.conf.json"))["version"])')"
 name="UISystem-${version}-x64"
+
+# Nothing is published while the checklist is open.
+if ! scripts/dev/win.sh 'node scripts/release/checklist.mjs; exit $LASTEXITCODE'; then
+  [[ "${1:-}" == "--no-publish" ]] || { echo "release: stopped" >&2; exit 1; }
+  echo "release: built for trying out only"
+fi
 out="release-out"; stage="$out/$name"
 
 scripts/dev/win.sh -C app 'npx tauri build 2>&1 | Select-String -Pattern "error|warning: unused|Finished|Built" | Select-Object -First 20; exit $LASTEXITCODE'

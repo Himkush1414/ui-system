@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checklist } from "../release/checklist.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const debug = process.argv.includes("--debug");
@@ -21,6 +22,8 @@ const fail = (m) => {
   console.error(`store: ${m}`);
   process.exit(1);
 };
+
+for (const t of checklist()) console.warn(`store: NOT FOR UPLOAD YET: ${t}`);
 
 const env = { ...process.env, VITE_FLAVOUR: "store", CARGO_TARGET_DIR: target };
 const profile = debug ? [] : ["--release"];
