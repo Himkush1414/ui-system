@@ -133,6 +133,10 @@ export const DEFAULTS = {
      *  that zone is (physical px). */
     revealMs: 400,
     zonePx: 8,
+    /** "Hide" on Home: away until the cursor rests at the top centre for `show`
+     *  ms, and away again `leave` ms after it has gone. Off after a recovery
+     *  (config.rs, pin_notch). */
+    away: { on: false, show: 150, leave: 600 },
     /** The closed notch's time and date. */
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */

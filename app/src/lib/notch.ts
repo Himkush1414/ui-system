@@ -258,11 +258,15 @@ export type NotchFacts = {
   message: false | "badge" | "message";
   /** "Now and then": out for a moment. */
   peek: boolean;
+  /** Hidden by the button on Home, until it is shown again. */
+  away?: boolean;
 };
 
 export function stateFor(f: NotchFacts): NotchState {
   if (f.fullscreen) return "hidden";
   if (f.open) return "open";
+  // "Hide": only the cursor at the edge, a file, or the shortcut bring it.
+  if (f.away && !f.called) return "hidden";
   if (f.message) return f.message;
   if (f.called) return "closed";
   if (f.idle === "always") return "closed";

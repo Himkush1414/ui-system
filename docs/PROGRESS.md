@@ -44,6 +44,11 @@ owner likes stays as it is; new looks are added beside it.
   Every movement is one CSS transform of a layer; nothing of it exists while the
   notch is closed. Found on the way: a notch type unknown to this version left the
   notch empty; it is "Attached" now.
+* P4-B DONE: Hide and Show on Home (and in the notch's settings, with both times).
+  Hidden: no window region at all, so clicks go through; the top centre brings it
+  after 150 ms, it goes 600 ms after the cursor; a dragged file opens the shelf;
+  never over a full-screen app. Remembered; after Ctrl+Alt+Shift+R, a hang or a
+  crash it is pinned and visible (`config.rs`, `pin_notch`).
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

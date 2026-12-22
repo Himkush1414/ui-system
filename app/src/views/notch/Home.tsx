@@ -16,15 +16,40 @@ import { Scenes } from "./Scenes";
 import { QuickButton } from "./Setup";
 import { AppIcon, RoundButton, ring, soft, softer } from "./ui";
 
-type Props = { n: Settings["notch"]; media: MediaState | null; onTab: (t: NotchTile) => void; onSetup: (section: string, label?: string) => void; focus: boolean; onFocus: (on: boolean) => void };
+type Props = { n: Settings["notch"]; media: MediaState | null; onTab: (t: NotchTile) => void; onSetup: (section: string, label?: string) => void; focus: boolean; onFocus: (on: boolean) => void; onAway: (on: boolean) => void };
 
 /** The classic Home, or a scene until someone taps it. */
 export function HomePage(p: Props) {
   const [plain, setPlain] = useState(false);
-  return p.n.home.scene === "classic" || plain ? <Classic {...p} /> : <Scenes n={p.n} media={p.media} onAway={() => setPlain(true)} />;
+  return (
+    <div className="relative size-full">
+      {p.n.home.scene === "classic" || plain ? (
+        <Classic {...p} />
+      ) : (
+        <>
+          <Scenes n={p.n} media={p.media} onAway={() => setPlain(true)} />
+          <AwayButton away={p.n.away.on} onAway={p.onAway} over />
+        </>
+      )}
+    </div>
+  );
 }
 
-function Classic({ n, media, onTab, onSetup, focus, onFocus }: Props) {
+/** Sends the notch away until the cursor comes to the top centre, or keeps it. */
+function AwayButton({ away, onAway, over }: { away: boolean; onAway: (on: boolean) => void; /** In the corner of a scene. */ over?: boolean }) {
+  return (
+    <button
+      type="button"
+      title={away ? "Keep the notch on the screen" : "Hide the notch. The cursor at the top centre of the screen brings it back"}
+      onClick={() => onAway(!away)}
+      className={`flex h-[24px] shrink-0 items-center gap-[5px] rounded-full pl-[8px] pr-[10px] text-[11px] font-medium transition-[opacity,transform,background] duration-150 active:scale-[.95] ${ring} ${over ? "absolute bottom-[9px] right-[9px] bg-[color-mix(in_srgb,var(--n-pupil)_72%,transparent)] opacity-90 hover:opacity-100" : `${soft} ${softer}`}`}
+    >
+      <Icon name={away ? "eye" : "eye-off"} size={13} /> {away ? "Show" : "Hide"}
+    </button>
+  );
+}
+
+function Classic({ n, media, onTab, onSetup, focus, onFocus, onAway }: Props) {
   const now = useClock(false);
   const live = useLive();
   const mine = quickList(n.quick).slice(0, 5);
@@ -40,7 +65,10 @@ function Classic({ n, media, onTab, onSetup, focus, onFocus }: Props) {
             </span>
             {half && <span className="text-[17px] font-semibold opacity-70">{half}</span>}
           </div>
-          <div className="mt-[6px] truncate pl-[3px] text-[13.5px] font-medium opacity-80">{dateText(now, "long")}</div>
+          <div className="mt-[6px] flex h-[24px] items-center gap-[12px] pl-[3px]">
+            <span className="truncate text-[13.5px] font-medium opacity-80">{dateText(now, "long")}</span>
+            <AwayButton away={n.away.on} onAway={onAway} />
+          </div>
         </div>
         {n.tiles.includes("weather") && <Outside n={n} onOpen={() => onTab("weather")} onPick={() => onSetup("weather", "City")} />}
       </div>

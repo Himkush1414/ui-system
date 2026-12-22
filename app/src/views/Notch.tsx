@@ -11,7 +11,7 @@ import { pageFor,
   type Move, type NotchFacts, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
-import { a11yGlass, useLive, type Settings } from "../lib/settings";
+import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
 import { Backdrop, gradientOf } from "./notch/Backdrop";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
@@ -109,7 +109,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
-  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: message ? (phase === "message" ? "message" : "badge") : false, peek };
+  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open, message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on };
   // What it should be now, and what is on the screen: the second follows as
   // soon as the window has room for it (lib/notch.ts, stage).
   const wanted = stateFor(facts);
@@ -395,12 +395,13 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // ------------------------------------------------------------- the cursor
   // Hidden: the top centre is watched natively, away from any page (edges.rs).
   const watching = watchesEdge(state, facts);
+  const revealMs = n.away.on ? n.away.show : n.revealMs;
   useEffect(() => {
     if (!watching) return;
     const half = closed.w / 2 + closed.s;
-    void ipc.edgeWatch("notch", [left + closed.cx - half, 0, 2 * half, 2], n.revealMs, true, "top", n.zonePx);
+    void ipc.edgeWatch("notch", [left + closed.cx - half, 0, 2 * half, 2], revealMs, true, "top", n.zonePx);
     return () => void ipc.edgeWatch("notch", null);
-  }, [watching, left, closed.cx, closed.w, closed.s, n.revealMs, n.zonePx]);
+  }, [watching, left, closed.cx, closed.w, closed.s, revealMs, n.zonePx]);
 
   // Files dragged up to it, or just near it: it opens on the drop zone, also
   // when it is hidden. Without a hook: edges.rs only looks for the picture
@@ -445,6 +446,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const shapeRef = useRef(shape);
   shapeRef.current = shape;
   const out = called || open;
+  const leaveMs = n.away.on ? n.away.leave : open ? 320 : 160;
   useEffect(() => {
     if (!out) return;
     let away = 0;
@@ -466,7 +468,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       }
       there = 0;
       away += every;
-      if (away >= (open ? 320 : 160)) {
+      if (away >= leaveMs) {
         setOpen(false);
         setCalled(false);
       }
@@ -475,7 +477,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       clearInterval(t);
       resting.current = false;
     };
-  }, [out, open, n.hoverMs, openUp]);
+  }, [out, open, n.hoverMs, leaveMs, openUp]);
 
   const close = useCallback(() => {
     holding.current = false;
@@ -483,6 +485,18 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     setOpen(false);
     setCalled(false);
   }, []);
+  // "Hide" and "Show" on Home. Hidden at once, though the cursor is still where
+  // the button was: until it has gone, moving over what slides away is no call.
+  const leaving = useRef(0);
+  const { away: wasAway } = n;
+  const setAway = useCallback(
+    (on: boolean) => {
+      if (on) leaving.current = Date.now();
+      void setOverride(["notch"], on ? { away: { ...wasAway, on } } : { away: { ...wasAway, on }, idle: "always" });
+      if (on) close();
+    },
+    [wasAway, close],
+  );
   const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on) }), [light, reduce, close]);
 
   // The open pages stay on the page until they have faded.
@@ -516,7 +530,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
         data-ink={light ? "dark" : "light"}
         className="fixed inset-0 select-none overflow-hidden"
         style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419" }}
-        onPointerMove={() => !called && state !== "hidden" && setCalled(true)}
+        onPointerMove={() => !called && state !== "hidden" && Date.now() - leaving.current > 800 && setCalled(true)}
         onPointerDown={() => (pressed.current = true)}
         onPointerUp={() => (pressed.current = false)}
         onPointerCancel={() => (pressed.current = false)}
@@ -564,7 +578,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             {pages && (
               <div style={{ width: win.openW / win.k, height: win.openH / win.k, zoom: win.k }}>
                 <Guard name="notch pages" again>
-                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} />
+                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} />
                 </Guard>
               </div>
             )}

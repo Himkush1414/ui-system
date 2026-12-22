@@ -37,6 +37,8 @@ export type PagesProps = {
   focus: boolean;
   onFocus: (on: boolean) => void;
   over: boolean;
+  /** "Hide" and "Show" on Home. */
+  onAway: (on: boolean) => void;
 };
 
 /** A page that fails says so; the notch and its other pages go on. */
@@ -159,7 +161,7 @@ function Leaves(p: PagesProps) {
   const panel = (
       <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe>
-        {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} />}
+        {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} />}
         {tab === "search" && <SearchPage />}
         {tab === "calendar" && <CalendarPage />}

@@ -507,6 +507,15 @@ function WhenSection({ n }: SectionProps) {
       <Row label="At rest" hint={IDLE[n.idle]}>
         <Pick label="At rest" value={n.idle} options={[["smart", "Smart"], ["always", "Always"], ["sometimes", "Now and then"], ["hover", "On call"]]} onChange={(v) => set(["idle"], v)} />
       </Row>
+      <Row label="Keep it hidden" hint={n.away.on ? "Away until the cursor comes to the top centre, or a file is dragged there." : "The same as Hide on Home. After Ctrl+Alt+Shift+R it is always back."}>
+        <Switch label="Keep it hidden" on={n.away.on} onChange={(v) => set(["away", "on"], v)} />
+      </Row>
+      <Row label="It comes after" hint={`${(n.away.show / 1000).toFixed(2)} s at the top centre.`} off={!n.away.on}>
+        <Line label="It comes after" min={50} max={1000} step={50} value={n.away.show} onChange={(v) => set(["away", "show"], v)} />
+      </Row>
+      <Row label="It goes after" hint={`${(n.away.leave / 1000).toFixed(2)} s without the cursor.`} off={!n.away.on}>
+        <Line label="It goes after" min={200} max={2000} step={50} value={n.away.leave} onChange={(v) => set(["away", "leave"], v)} />
+      </Row>
       <Row label="Wait before it opens" hint={`${(n.hoverMs / 1000).toFixed(2)} s with the cursor on it. A click opens it at once.`}>
         <Line label="Wait before it opens" min={80} max={1000} step={20} value={n.hoverMs} onChange={(v) => set(["hoverMs"], v)} />
       </Row>

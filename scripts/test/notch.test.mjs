@@ -10,11 +10,12 @@ import { NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, 
 const idles = ["smart", "always", "sometimes", "hover"];
 let n = 0;
 for (const idle of idles)
-  for (let bits = 0; bits < 64; bits++) {
-    const f = { idle, covered: !!(bits & 1), fullscreen: !!(bits & 2), called: !!(bits & 4), open: !!(bits & 8), message: bits & 16 ? "message" : false, peek: !!(bits & 32) };
+  for (let bits = 0; bits < 128; bits++) {
+    const f = { idle, covered: !!(bits & 1), fullscreen: !!(bits & 2), called: !!(bits & 4), open: !!(bits & 8), message: bits & 16 ? "message" : false, peek: !!(bits & 32), away: !!(bits & 64) };
     const s = stateFor(f);
     if (f.fullscreen) assert.equal(s, "hidden", "never over a full-screen app");
     else if (f.open) assert.equal(s, "open");
+    else if (f.away && !f.called) assert.equal(s, "hidden", "sent away: only a call brings it");
     else if (f.message) assert.equal(s, "message");
     else if (f.called) assert.equal(s, "closed", "called: always there");
     else assert.equal(s, { always: "closed", smart: f.covered ? "hidden" : "closed", sometimes: f.peek ? "closed" : "hidden", hover: "hidden" }[idle]);

@@ -49,6 +49,17 @@ pub fn merge(base: &mut Value, patch: &Value) {
     }
 }
 
+/// "Hide" on the notch's Home, taken back. True: it was on.
+fn pin_notch(v: &mut Value) -> bool {
+    match v.pointer_mut("/overrides/notch/away/on") {
+        Some(on) if *on != Value::Bool(false) => {
+            *on = Value::Bool(false);
+            true
+        }
+        _ => false,
+    }
+}
+
 impl Config {
     pub fn load() -> Self {
         let mut v = defaults();
@@ -72,6 +83,16 @@ impl Config {
                     uis_restore::log::line("app", &format!("config.json unreadable ({e}); using defaults, kept a copy"));
                     let _ = std::fs::copy(&path, path.with_file_name("config.corrupt.json"));
                 }
+            }
+        }
+        // After the emergency shortcut, a hang or a crash the notch is always
+        // there and to be seen, whatever it was set to: nobody gets stuck with
+        // one that hides.
+        let rescued = std::fs::read(crate::safety::suspended_marker()).is_ok_and(|why| why != b"off") || std::env::args().any(|a| a == "--after-crash");
+        if rescued && pin_notch(&mut v) {
+            uis_restore::log::line("app", "the notch was set to hide: shown again after the recovery");
+            if let Ok(b) = serde_json::to_vec_pretty(&v) {
+                let _ = uis_restore::paths::write_atomic(&path, &b);
             }
         }
         Self { value: RwLock::new(v) }
@@ -201,6 +222,18 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_hidden_notch_is_pinned_again_and_nothing_else_changes() {
+        let mut a = json!({ "overrides": { "notch": { "away": { "on": true, "show": 150 }, "size": 1 } } });
+        assert!(pin_notch(&mut a));
+        assert_eq!(a, json!({ "overrides": { "notch": { "away": { "on": false, "show": 150 }, "size": 1 } } }));
+        assert!(!pin_notch(&mut a));
+        for mut other in [json!({}), json!({ "overrides": null }), json!({ "overrides": { "notch": { "away": 3 } } })] {
+            let before = other.clone();
+            assert!(!pin_notch(&mut other) && other == before);
+        }
+    }
+
     #[test]
     fn merge_deep_and_delete() {
         let mut a = json!({"a": {"b": 1, "c": 2}, "d": 3});
