@@ -135,7 +135,8 @@ export function Field({ value, onChange, onEnter, placeholder, label, icon, area
 }
 
 /** A thin line with a round knob; drag, wheel or arrow keys. */
-export function LineSlider({ value, onChange, label, accent }: { value: number; onChange: (v: number) => void; label: string; accent?: boolean }) {
+/** `wheel` false: it changes only by pressing it or by its keys. */
+export function LineSlider({ value, onChange, label, accent, wheel = true }: { value: number; onChange: (v: number) => void; label: string; accent?: boolean; wheel?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const v = Math.min(1, Math.max(0, value));
   const at = (x: number) => {
@@ -151,14 +152,15 @@ export function LineSlider({ value, onChange, label, accent }: { value: number; 
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(v * 100)}
-      data-wheel
+      data-wheel={wheel || undefined}
       className={`relative h-[20px] min-w-0 flex-1 rounded-full ${ring}`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         at(e.clientX);
       }}
-      onPointerMove={(e) => e.buttons & 1 && at(e.clientX)}
-      onWheel={(e) => onChange(Math.min(1, Math.max(0, v + (e.deltaY < 0 ? 0.02 : -0.02))))}
+      // Only a press that began here: not a drag that passes over it.
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && at(e.clientX)}
+      onWheel={(e) => wheel && onChange(Math.min(1, Math.max(0, v + (e.deltaY < 0 ? 0.02 : -0.02))))}
       onKeyDown={(e) => {
         const d = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[e.key];
         if (d) onChange(Math.min(1, Math.max(0, v + d)));

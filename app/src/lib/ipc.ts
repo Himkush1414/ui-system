@@ -21,6 +21,9 @@ export type Pin = { key: string; name: string; target: string; icon: string };
 export type PackInfo = { id: string; builtin: boolean; dir: string; theme: Record<string, unknown> };
 export type ViewMonitor = { index: number; id: string; primary: boolean; scale: number; width: number; height: number };
 export type PowerState = { hasBattery: boolean; percent: number | null; charging: boolean; pluggedIn: boolean; saver: boolean; secondsLeft: number | null };
+/** One display's brightness. percent null: it cannot be read or changed by apps.
+ *  refused: it took a value but did not keep it (HDR, its own settings). */
+export type Brightness = { display: string; percent: number | null; refused: boolean };
 export type AudioState = { available: boolean; level: number; muted: boolean; device: string };
 export type NetState = {
   wifiPresent: boolean; wifiOn: boolean | null; wifiConnected: boolean; ssid: string | null; signal: number;
@@ -150,7 +153,9 @@ export const ipc = {
     invoke("glass_style", { tint, stroke, blur, panel, edge, reflection, shadow }),
   glassItems: (items: { x: number; y: number; w: number; h: number; r: number }[], look: GlassLook, haze: [number, number, number, number, number, number, number] | null, prefix?: string) =>
     invoke("glass_items", { items, look, haze, prefix }),
-  brightness: () => invoke<number | null>("brightness_get"),
+  /** Read only. */
+  brightness: () => invoke<Brightness | null>("brightness_get"),
+  /** Only ever because the person moved a slider; the answer is `brightness-changed`. */
   brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
   glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),

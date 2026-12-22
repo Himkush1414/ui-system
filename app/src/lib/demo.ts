@@ -190,7 +190,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
           { ssid: "Guest", signal: 38, secure: false, connected: false, saved: false },
         ];
       case "brightness_get":
-        return 70;
+        return { display: "1", percent: q.get("dim") === "0" ? null : 70, refused: false };
       case "media_state":
         return q.get("song") === "0"
           ? { title: null, artist: null, playing: false, app: null, art: null, position: 0, duration: 0, at: 0, canNext: false, canPrevious: false, canSeek: false, rate: 1 }

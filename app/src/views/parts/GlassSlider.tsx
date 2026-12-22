@@ -2,7 +2,7 @@
 // inside the track. Pointer-captured drag, wheel and arrow keys.
 import { useRef, type ReactNode } from "react";
 
-export function GlassSlider(props: { value: number; onChange: (v: number) => void; icon?: ReactNode; dark: boolean; label: string; height?: number }) {
+export function GlassSlider(props: { value: number; onChange: (v: number) => void; icon?: ReactNode; dark: boolean; label: string; height?: number; /** false: it changes only by pressing it or by its keys. */ wheel?: boolean }) {
   const h = props.height ?? 24;
   const track = useRef<HTMLDivElement>(null);
   const v = Math.max(0, Math.min(1, props.value));
@@ -26,8 +26,9 @@ export function GlassSlider(props: { value: number; onChange: (v: number) => voi
         e.currentTarget.setPointerCapture(e.pointerId);
         set(e.clientX);
       }}
-      onPointerMove={(e) => e.buttons & 1 && set(e.clientX)}
-      onWheel={(e) => props.onChange(Math.max(0, Math.min(1, v + (e.deltaY < 0 ? 0.02 : -0.02))))}
+      // Only a press that began here: not a drag that passes over it.
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && set(e.clientX)}
+      onWheel={(e) => props.wheel !== false && props.onChange(Math.max(0, Math.min(1, v + (e.deltaY < 0 ? 0.02 : -0.02))))}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight" || e.key === "ArrowUp") props.onChange(Math.min(1, v + 0.05));
         if (e.key === "ArrowLeft" || e.key === "ArrowDown") props.onChange(Math.max(0, v - 0.05));

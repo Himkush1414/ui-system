@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ipc, type Notices, type PowerState, type UiTimer } from "../../lib/ipc";
 import { age, span } from "../../lib/notch";
-import { useAudio, useClock, useNet, volumeWaves, wifiBars } from "../../lib/shellHooks";
+import { useAudio, useBrightness, useClock, useNet, volumeWaves, wifiBars } from "../../lib/shellHooks";
 import { useDesktops } from "../parts/DesktopStrip";
 import { Icon, type IconName } from "../parts/Icon";
 import { BatteryPill, Wifi } from "../parts/StatusIcons";
@@ -262,10 +262,10 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
   const audio = useAudio();
   const net = useNet();
   const [level, setLevel] = useState<number | null>(null);
-  const [bright, setBright] = useState<number | null>(null);
+  const bright = useBrightness();
+  const percent = bright.state?.percent ?? null;
   const [error, setError] = useState<string | null>(null);
   const { close } = useHost();
-  useEffect(() => void ipc.brightness().then(setBright).catch(() => {}), []);
   useEffect(() => setLevel(null), [audio]);
   const volume = level ?? audio?.level ?? 0;
   const waves = audio ? volumeWaves(audio) : 0;
@@ -297,20 +297,17 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
         <div>
           <div className="mb-[2px] flex justify-between text-[12px]">
             <span className="opacity-80">Brightness</span>
-            <span className="tabular-nums">{bright === null ? "Not adjustable here" : `${bright} %`}</span>
+            <span className="tabular-nums">{bright.state === undefined ? "" : percent === null ? "This display does not allow it" : bright.state?.refused ? "The display did not keep it" : `${Math.round(bright.value * 100)} %`}</span>
           </div>
-          <div className={`flex items-center gap-[7px] ${bright === null ? "pointer-events-none opacity-35" : ""}`}>
+          <div className={`flex items-center gap-[7px] ${percent === null ? "opacity-35" : ""}`} inert={percent === null}>
             <span className="flex size-[28px] items-center justify-center">
               <Icon name="brightness" size={18} />
             </span>
             <LineSlider
               label="Brightness"
-              value={(bright ?? 0) / 100}
-              onChange={(v) => {
-                const p = Math.round(v * 100);
-                setBright(p);
-                void ipc.brightnessSet(p).catch(() => {});
-              }}
+              value={bright.value}
+              onChange={bright.set}
+              wheel={false}
             />
           </div>
         </div>

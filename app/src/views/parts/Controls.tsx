@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, type GlassLook, type MediaState, type PrivacyState } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
-import { useAudio, useNet, volumeWaves } from "../../lib/shellHooks";
+import { useAudio, useBrightness, useNet, volumeWaves } from "../../lib/shellHooks";
 import { a11yGlassPage, DEFAULTS, useLive } from "../../lib/settings";
 import { GlassSlider } from "./GlassSlider";
 import { glassIcon } from "./Panels";
@@ -190,41 +190,17 @@ export function NowPlaying() {
   );
 }
 
-function useBrightness(): [number | null, (v: number) => void] {
-  const [b, setB] = useState<number | null | undefined>(undefined);
-  const pending = useRef<number | null>(null);
-  const busy = useRef(false);
-  useEffect(() => {
-    ipc.brightness().then((v) => setB(v ?? null)).catch(() => setB(null));
-  }, []);
-  // The monitor answers slowly: send the latest value, one call at a time.
-  const set = (v: number) => {
-    setB(v * 100);
-    pending.current = Math.round(v * 100);
-    if (busy.current) return;
-    busy.current = true;
-    const next = () => {
-      const p = pending.current;
-      pending.current = null;
-      if (p === null) return void (busy.current = false);
-      ipc.brightnessSet(p).catch(() => {}).finally(next);
-    };
-    next();
-  };
-  return [b === undefined ? null : b, set];
-}
-
 export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () => void }) {
   const live = useLive();
   const net = useNet();
   const audio = useAudio();
-  const [bright, setBright] = useBrightness();
+  const bright = useBrightness();
   const [editing, setEditing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const cfg = live?.settings.topbar.controls ?? DEFAULTS.topbar.controls;
   const ids = cfg.items.filter((id) => BY_ID.has(id));
   const save = (patch: Partial<typeof cfg>) => ipc.setConfig({ overrides: { topbar: { controls: patch } } });
-  const shown = ids.filter((id) => (id !== "wifi" || net?.wifiPresent) && (id !== "bluetooth" || net?.bluetoothPresent) && (id !== "brightness" || bright !== null || editing));
+  const shown = ids.filter((id) => (id !== "wifi" || net?.wifiPresent) && (id !== "bluetooth" || net?.bluetoothPresent) && (id !== "brightness" || bright.state?.percent != null || editing));
 
   const move = (from: string, to: string) => {
     if (from === to) return;
@@ -267,12 +243,12 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
           </div>
         ) : null;
       case "brightness":
-        return bright !== null ? (
+        return bright.state?.percent != null ? (
           <div className="w-full" onClick={(e) => e.stopPropagation()}>
-            <GlassSlider dark={dark} label="Display brightness" value={bright / 100} onChange={setBright} icon={<Sun size={15} />} />
+            <GlassSlider dark={dark} label="Display brightness" value={bright.value} onChange={bright.set} wheel={false} icon={<Sun size={15} />} />
           </div>
         ) : (
-          <span className="text-[11px] opacity-60">Brightness: not offered by this display</span>
+          <span className="text-[11px] opacity-60">Brightness: this display does not let apps change it</span>
         );
       default:
         return (

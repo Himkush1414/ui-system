@@ -1,6 +1,6 @@
 // Shared hooks for shell views (top bar, dock, island).
 import { useEffect, useRef, useState } from "react";
-import { ipc, on, onOwn, type AudioState, type Foreground, type NetState, type PowerState, type PrivacyState, type RunningApp, type ViewMonitor } from "./ipc";
+import { ipc, on, onOwn, type AudioState, type Brightness, type Foreground, type NetState, type PowerState, type PrivacyState, type RunningApp, type ViewMonitor } from "./ipc";
 
 export function useMonitor(): ViewMonitor | null {
   const [m, setM] = useState<ViewMonitor | null>(null);
@@ -97,6 +97,56 @@ export function useAudio(): AudioState | null {
     return () => void un.then((f) => f());
   }, []);
   return a;
+}
+
+/** A slider's own value while it moves: answers that are still on their way
+ *  would pull it back. A moment after the last move the real one counts again. */
+export function useHeld(real: number, send: (v: number) => void, ms = 500): [number, (v: number) => void] {
+  const [own, setOwn] = useState<number | null>(null);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [
+    own ?? real,
+    (v) => {
+      setOwn(v);
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setOwn(null), ms);
+      send(v);
+    },
+  ];
+}
+
+/** Never darker than this (brightness.rs `LEAST`). */
+const LEAST = 10;
+/** The brightness of the display this window is on. Displays do not tell when
+ *  it changes elsewhere (their buttons, the keyboard), so it is read again now
+ *  and then while a slider is on screen. Looking never changes it. */
+export function useBrightness(): { state: Brightness | null | undefined; value: number; set: (v: number) => void } {
+  const [state, setState] = useState<Brightness | null | undefined>(undefined);
+  const display = useRef("");
+  const moved = useRef(-Infinity);
+  useEffect(() => {
+    let gone = false;
+    const look = () =>
+      ipc.brightness().then((b) => {
+        if (gone || performance.now() - moved.current < 2500) return;
+        display.current = b?.display ?? "";
+        setState(b);
+      }, () => gone || setState(null));
+    void look();
+    const t = window.setInterval(() => document.visibilityState === "visible" && void look(), 5000);
+    const un = on<Brightness>("brightness-changed", (b) => b.display === display.current && setState(b));
+    return () => {
+      gone = true;
+      clearInterval(t);
+      void un.then((f) => f());
+    };
+  }, []);
+  const [value, set] = useHeld((state?.percent ?? 0) / 100, (v) => {
+    moved.current = performance.now();
+    void ipc.brightnessSet(Math.round(v * 100)).catch(() => {});
+  }, 2500);
+  return { state, value, set: (v) => state?.percent != null && set(Math.max(LEAST / 100, v)) };
 }
 
 /** 0..3 waves for a volume level, like the system tray icon. */
