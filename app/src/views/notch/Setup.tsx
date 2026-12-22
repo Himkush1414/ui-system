@@ -258,14 +258,14 @@ export function QuickButton({ q, live, focus, onFocus, small, onRemove }: { q: Q
   const text = sure ? q.sure! : error ? "Not possible" : q.label;
   if (small)
     return (
-      <button type="button" aria-label={text} title={text} aria-pressed={lit || undefined} onClick={() => void go()} className={`flex h-[30px] shrink-0 items-center justify-center gap-[6px] rounded-full transition-colors ${sure ? "bg-[#d63a30] px-[11px] text-white" : `w-[30px] ${lit ? "bg-[var(--uis-accent)] text-white" : `${soft} ${softer}`}`} ${ring}`}>
+      <button type="button" aria-label={text} title={text} aria-pressed={lit || undefined} onClick={() => void go()} className={`flex h-[30px] shrink-0 items-center justify-center gap-[6px] rounded-full transition-colors ${sure ? "bg-[#d63a30] px-[11px] text-white" : `w-[30px] ${lit ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`} ${ring}`}>
         <Icon name={q.icon} size={16} fill={lit} />
         {sure && <span className="text-[11.5px] font-medium">{q.sure}</span>}
       </button>
     );
   return (
     <span className="group relative flex min-w-0">
-      <button type="button" aria-label={text} title={text} aria-pressed={lit || undefined} onClick={() => void go()} className={`flex h-[72px] w-full min-w-0 flex-col justify-between rounded-[14px] p-[9px] text-left transition-[background,transform] duration-150 active:scale-[.97] ${ring} ${sure ? "bg-[#d63a30] text-white" : lit ? "bg-[var(--uis-accent)] text-white" : `${soft} ${softer}`}`}>
+      <button type="button" aria-label={text} title={text} aria-pressed={lit || undefined} onClick={() => void go()} className={`flex h-[72px] w-full min-w-0 flex-col justify-between rounded-[14px] p-[9px] text-left transition-[background,transform] duration-150 active:scale-[.97] ${ring} ${sure ? "bg-[#d63a30] text-white" : lit ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}>
         <Icon name={q.icon} size={19} fill={lit} />
         <span className="line-clamp-2 w-full text-[11.5px] font-medium leading-[1.2]">{text}</span>
       </button>

@@ -143,8 +143,10 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     looked.current = true;
   }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, reduce]);
   const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
-  const fromArt = useArtAccent(media?.art, under0, n.paint.art);
-  const accentNow = ((!open || tab === "music" || tab === "home") && fromArt) || hex(readable(accent, under0));
+  // Readable on the glass and on the slightly lighter (or darker) tiles on it.
+  const tile = mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
+  const fromArt = useArtAccent(media?.art, tile, n.paint.art);
+  const accentNow = ((!open || tab === "music" || tab === "home") && fromArt) || hex(readable(accent, tile));
 
   // ------------------------------------------------------------------ motion
   const contents = useRef<HTMLDivElement>(null);
@@ -495,6 +497,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   return (
     <Host.Provider value={host}>
       <div
+        data-ink={light ? "dark" : "light"}
         className="fixed inset-0 select-none overflow-hidden"
         style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419" }}
         onPointerMove={() => !called && state !== "hidden" && setCalled(true)}

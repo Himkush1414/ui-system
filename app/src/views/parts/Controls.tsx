@@ -274,7 +274,7 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
           const c = BY_ID.get(id)!;
           return (
             <Piece key={id} c={c} editing={editing} onRemove={() => save({ items: ids.filter((i) => i !== id) })} onClick={() => click(c)} drag={dragProps(id)}>
-              {on(c) ? <span className="flex size-[34px] items-center justify-center rounded-full text-white" style={{ background: "var(--uis-accent)" }}>{render(c)}</span> : render(c)}
+              {on(c) ? <span className="flex size-[34px] items-center justify-center rounded-full text-white" style={{ background: "var(--uis-accent-fill)" }}>{render(c)}</span> : render(c)}
             </Piece>
           );
         })}

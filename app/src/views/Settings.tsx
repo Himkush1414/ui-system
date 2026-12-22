@@ -7,7 +7,7 @@
 // or resetting never loses the pack itself.
 
 import { Icon } from "./parts/Icon";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
@@ -393,7 +393,7 @@ export default function Settings() {
                 aria-current={sel ? "page" : undefined}
                 title={rail ? p.label : undefined}
                 className={`flex h-[32px] shrink-0 items-center rounded-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${rail ? "justify-center" : "gap-[9px] px-[8px]"}`}
-                style={{ background: sel ? "var(--uis-accent)" : undefined, color: sel ? "#fff" : undefined }}
+                style={{ background: sel ? "var(--uis-accent-fill)" : undefined, color: sel ? "#fff" : undefined }}
               >
                 <PageTile id={p.id} color={p.color} size={20} />
                 {!rail && <span className="truncate font-medium">{p.label}</span>}
@@ -704,7 +704,7 @@ function SearchResults({ q, results, t, pageLabel, onPick }: { q: string; result
               key={`${h.page}-${h.label}-${i}`}
               type="button"
               onClick={() => onPick(h)}
-              className="flex min-w-0 items-center gap-[10px] px-[14px] py-[9px] text-left outline-none focus-visible:bg-[var(--uis-accent)] focus-visible:text-white"
+              className="flex min-w-0 items-center gap-[10px] px-[14px] py-[9px] text-left outline-none focus-visible:bg-[var(--uis-accent-fill)] focus-visible:text-white"
               style={{ borderTop: i ? `1px solid ${t.divider}` : undefined }}
             >
               <PageTile id={h.page} color={PAGE_COLORS[h.page] ?? "#8E8E93"} size={22} />
@@ -771,7 +771,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
   const turningOn = MODULES.filter((x) => isOn(chosen, x.id));
   const toggle = (id: ModuleId, v: boolean) => setChosen((m) => ({ ...m, [id]: { ...(m[id] ?? {}), enabled: v } }));
   const btn = "h-[32px] rounded-[9px] px-[16px] text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1 disabled:opacity-50";
-  const accentBtn = { background: "var(--uis-accent)", color: "#fff", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.2)" };
+  const accentBtn = { background: "var(--uis-accent-fill)", color: "#fff", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.2)" };
   return (
     <div
       role="dialog"
@@ -1382,7 +1382,7 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
       <div className="relative aspect-[16/9] w-full" style={{ background: t.field }}>
         {img && <img src={img} alt="" draggable={false} className="h-full w-full object-cover" />}
         {active && (
-          <span className="absolute right-[8px] top-[8px] rounded-full px-[8px] py-[2px] text-[11px] font-semibold text-white" style={{ background: "var(--uis-accent)" }}>
+          <span className="absolute right-[8px] top-[8px] rounded-full px-[8px] py-[2px] text-[11px] font-semibold text-white" style={{ background: "var(--uis-accent-fill)" }}>
             In use
           </span>
         )}
@@ -2217,7 +2217,7 @@ function DropPreview({ s, dark }: { s: S; dark: boolean }) {
         <div className="mt-[8px] h-[16px] rounded-full" style={{ background: "rgba(255,255,255,.25)" }}>
           <div className="h-full w-[62%] rounded-full bg-white" />
         </div>
-        <div className="mt-[8px] rounded-[var(--r)] px-[6px] py-[4px] text-[11px]" style={{ ["--r" as string]: `${Math.max(4, dd.radius - 6)}px`, background: "var(--uis-accent)" }}>
+        <div className="mt-[8px] rounded-[var(--r)] px-[6px] py-[4px] text-[11px]" style={{ ["--r" as string]: `${Math.max(4, dd.radius - 6)}px`, background: "var(--uis-accent-fill)" }}>
           Headphones
         </div>
       </div>
@@ -2250,7 +2250,7 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         <Row label="Size" t={t}>
           <Segmented t={t} value={sizeName} options={SIZES.map(([n]) => [n, n] as [string, string])} onChange={(v) => set("size", SIZES.find((x) => x[0] === v)![1])} />
         </Row>
-        <Row label="" t={t}>
+        <Row label="" name="Exact size" t={t}>
           <Slider t={t} min={0.8} max={1.3} step={0.01} value={dd.size} onChange={(v) => set("size", v)} ends={["Smaller", "Larger"]} />
         </Row>
         <Row label="Controls style" hint="The four-circles panel floats with no box either way." t={t}>
@@ -2362,12 +2362,17 @@ function Card({ children, t }: { children: ReactNode; t: Theme }) {
   );
 }
 
-function Row({ label, hint, children, t, disabled }: { label: string; hint?: string; children?: ReactNode; t: Theme; disabled?: boolean }) {
+/** What a row is about, for the control in it: a screen reader says it. */
+const RowName = createContext<string | undefined>(undefined);
+
+function Row({ label, name, hint, children, t, disabled }: { label: string; name?: string; hint?: string; children?: ReactNode; t: Theme; disabled?: boolean }) {
   return (
+    <RowName.Provider value={label || name}>
     <div
       data-row={label}
+      inert={disabled}
       className="mx-[16px] flex min-h-[48px] flex-wrap items-center gap-x-[16px] gap-y-[6px] py-[8px]"
-      style={{ borderColor: t.divider, opacity: disabled ? 0.45 : 1, pointerEvents: disabled ? "none" : undefined }}
+      style={{ borderColor: t.divider, opacity: disabled ? 0.45 : 1 }}
     >
       <div className="min-w-0 flex-[1_1_160px]">
         <div className="font-medium">{label}</div>
@@ -2379,6 +2384,7 @@ function Row({ label, hint, children, t, disabled }: { label: string; hint?: str
       </div>
       {children}
     </div>
+    </RowName.Provider>
   );
 }
 
@@ -2392,12 +2398,13 @@ function LinkButton({ children, onClick, t }: { children: ReactNode; onClick: ()
 
 function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
   const shapes = document.documentElement.dataset.shapes === "on";
+  const row = useContext(RowName);
   return (
     <button
       type="button"
       role="switch"
       aria-checked={value}
-      aria-label={label}
+      aria-label={label ?? row}
       onClick={() => onChange(!value)}
       className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
       style={{ background: value ? "var(--uis-accent)" : "rgba(127,127,135,.35)" }}
@@ -2414,12 +2421,14 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: bool
 }
 
 function Segmented<T extends string>({ value, options, onChange, t }: { value: T; options: [T, string][]; onChange: (v: T) => void; t: Theme }) {
+  const row = useContext(RowName);
   return (
-    <div className="flex min-w-0 max-w-full rounded-[9px] p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+    <div role="group" aria-label={row} className="flex min-w-0 max-w-full rounded-[9px] p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
       {options.map(([v, label]) => (
         <button
           key={v}
           type="button"
+          aria-pressed={v === value}
           onClick={() => onChange(v)}
           className="h-[24px] min-w-0 truncate rounded-[7px] px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
           style={v === value ? { background: t.selected, boxShadow: `inset 0 1px 0 ${t.edge}, 0 1px 3px rgba(0,0,0,.2)` } : { color: t.secondary }}
@@ -2434,6 +2443,7 @@ function Segmented<T extends string>({ value, options, onChange, t }: { value: T
 /** A slider that moves smoothly and saves at most every 80 ms, plus on release. */
 function Slider(props: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; ends?: [string, string]; big?: boolean; t: Theme }) {
   const [v, setV] = useState(props.value);
+  const row = useContext(RowName);
   const dragging = useRef(false);
   const last = useRef(0);
   const timer = useRef(0);
@@ -2454,6 +2464,7 @@ function Slider(props: { value: number; min: number; max: number; step: number; 
       {props.ends && <span className={props.big ? "text-[10px]" : ""}>{props.ends[0]}</span>}
       <input
         type="range"
+        aria-label={row}
         min={props.min}
         max={props.max}
         step={props.step}

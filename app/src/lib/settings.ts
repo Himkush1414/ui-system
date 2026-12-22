@@ -4,6 +4,7 @@ import { NO_CITY, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
+import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockStyle } from "./dock";
 import type { NotchStyle, ClockLook, EyesKind, NotchIdle, NotchSize, NotchTile } from "./notch";
 
@@ -290,6 +291,9 @@ export function useLive(): Live | null {
 export function applyCssVars(s: Settings) {
   const r = document.documentElement.style;
   r.setProperty("--uis-accent", s.appearance.accent);
+  // Behind white words: the same colour, only as much darker as they need.
+  const c = rgb(s.appearance.accent);
+  r.setProperty("--uis-accent-fill", c ? hex(readable(c, [255, 255, 255])) : s.appearance.accent);
   r.setProperty("--uis-text-scale", String(s.appearance.textScale));
   r.setProperty("--uis-speed", String(s.animations.reduceMotion ? 0 : 1 / s.animations.speed));
   const dark = s.appearance.mode === "dark" || (s.appearance.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);

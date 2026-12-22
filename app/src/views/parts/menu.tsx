@@ -119,7 +119,7 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
           <div
             key={i}
             className={`mx-[5px] flex h-[24px] items-center gap-6 rounded-[var(--uis-row-r,6px)] px-[9px] ${r.disabled ? (dark ? "text-white/35" : "text-black/35") : ""}`}
-            style={{ background: active ? "var(--uis-accent)" : undefined, color: active ? "#fff" : undefined }}
+            style={{ background: active ? "var(--uis-accent-fill)" : undefined, color: active ? "#fff" : undefined }}
             onMouseEnter={() => setHi(i)}
             onClick={() => r.action && !r.disabled && onRun(r.action)}
           >

@@ -126,6 +126,22 @@ pub fn create(app: &AppHandle, kind: &str, m: &Monitor) -> tauri::Result<Webview
     if let Some(h) = hwnd(&w) {
         make_bare(h, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
     }
+    // Debug builds only: what Windows tells of a drag (no names), for file-drag.ps1.
+    #[cfg(debug_assertions)]
+    {
+        let label = label.clone();
+        w.on_window_event(move |e| {
+            if let tauri::WindowEvent::DragDrop(d) = e {
+                let what = match d {
+                    tauri::DragDropEvent::Enter { paths, .. } => format!("enter, {} file(s)", paths.len()),
+                    tauri::DragDropEvent::Drop { paths, .. } => format!("drop, {} file(s)", paths.len()),
+                    tauri::DragDropEvent::Leave => "leave".into(),
+                    _ => return,
+                };
+                uis_restore::log::line("app", &format!("dev {label}: drag {what}"));
+            }
+        });
+    }
     Ok(w)
 }
 

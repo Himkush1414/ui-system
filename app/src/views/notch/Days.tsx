@@ -44,7 +44,7 @@ export function CalendarPage() {
           {!items.length && <p className="pt-[8px] text-[12px] opacity-65">No reminders{day && !same(day, now) ? " on this day" : ""}.</p>}
           {items.map((r) => (
             <div key={r.id} className="group flex items-center gap-[8px] py-[3px]">
-              <button type="button" aria-label={r.done ? `Not done: ${r.text}` : `Done: ${r.text}`} onClick={() => save(list.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))} className={`flex size-[17px] shrink-0 items-center justify-center rounded-full border-[1.6px] ${ring} ${r.done ? "border-transparent bg-[var(--uis-accent)] text-white" : "border-current opacity-70 hover:opacity-100"}`}>
+              <button type="button" aria-label={r.done ? `Not done: ${r.text}` : `Done: ${r.text}`} onClick={() => save(list.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))} className={`flex size-[17px] shrink-0 items-center justify-center rounded-full border-[1.6px] ${ring} ${r.done ? "border-transparent bg-[var(--uis-accent-fill)] text-white" : "border-current opacity-70 hover:opacity-100"}`}>
                 {r.done && <Icon name="check" size={11} fill />}
               </button>
               <span className={`min-w-0 flex-1 truncate text-[12.5px] ${r.done ? "line-through opacity-55" : ""}`}>{r.text}</span>
@@ -107,7 +107,7 @@ function Month({ month, now, day, marks, onPick }: { month: Date; now: Date; day
             aria-current={today ? "date" : undefined}
             aria-pressed={!!picked}
             onClick={() => onPick(d)}
-            className={`relative mx-auto flex h-[20px] w-[24px] items-center justify-center rounded-full ${ring} ${today ? "bg-[var(--uis-accent)] font-semibold text-white" : picked ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : softer} ${d.getMonth() !== month.getMonth() && !today ? "opacity-45" : ""}`}
+            className={`relative mx-auto flex h-[20px] w-[24px] items-center justify-center rounded-full ${ring} ${today ? "bg-[var(--uis-accent-fill)] font-semibold text-white" : picked ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : softer} ${d.getMonth() !== month.getMonth() && !today ? "opacity-60" : ""}`}
           >
             {d.getDate()}
             {marked.has(d.toDateString()) && <span className="absolute bottom-[1px] size-[3px] rounded-full bg-current" />}

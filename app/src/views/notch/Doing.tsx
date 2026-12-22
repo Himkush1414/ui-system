@@ -46,7 +46,7 @@ export function TimersPage({ timers, focus, onFocus }: { timers: UiTimer[]; focu
             if (!focus) start(25, "Focus");
             onFocus(!focus);
           }}
-          className={`flex h-[44px] items-center gap-[10px] rounded-[13px] px-[12px] text-left ${ring} ${focus ? "bg-[var(--uis-accent)] text-white" : `${soft} ${softer}`}`}
+          className={`flex h-[44px] items-center gap-[10px] rounded-[13px] px-[12px] text-left ${ring} ${focus ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}
         >
           <Icon name="focus" size={19} />
           <span className="min-w-0 leading-[1.25]">
@@ -96,7 +96,7 @@ function Big({ icon, label, title, on, onClick, disabled, away }: { icon: IconNa
       title={away ? `${title ?? label}: opens Windows' settings` : title}
       disabled={disabled}
       onClick={onClick}
-      className={`relative flex min-h-0 min-w-0 flex-col justify-between rounded-[14px] p-[10px] text-left transition-[background,transform] duration-150 active:scale-[.97] disabled:opacity-40 ${ring} ${on ? "bg-[var(--uis-accent)] text-white" : `${soft} ${softer}`}`}
+      className={`relative flex min-h-0 min-w-0 flex-col justify-between rounded-[14px] p-[10px] text-left transition-[background,transform] duration-150 active:scale-[.97] disabled:opacity-40 ${ring} ${on ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}
     >
       <Icon name={icon} size={20} fill={on} />
       {away && (
@@ -343,12 +343,12 @@ function Small({ icon, label, onClick }: { icon: IconName; label: string; onClic
 /** A real switch, with a small door to its list of networks or devices. */
 function Radio({ label, note, icon, on, disabled, onClick, onMore }: { label: string; note: string; icon: React.ReactNode; on: boolean; disabled?: boolean; onClick: () => void; onMore: () => void }) {
   return (
-    <span className={`col-span-2 flex min-w-0 overflow-hidden rounded-[14px] transition-colors duration-200 ${on ? "bg-[var(--uis-accent)] text-white" : soft} ${disabled ? "opacity-40" : ""}`}>
+    <span className={`col-span-2 flex min-w-0 overflow-hidden rounded-[14px] transition-colors duration-200 ${on ? "bg-[var(--uis-accent-fill)] text-white" : soft} ${disabled ? "opacity-40" : ""}`}>
       <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick} className={`flex min-w-0 flex-1 items-center gap-[9px] rounded-[14px] pl-[11px] text-left ${ring}`}>
         {icon}
         <span className="min-w-0 leading-[1.25]">
           <span className="block truncate text-[12px] font-medium">{label}</span>
-          <span className="block truncate text-[11px] opacity-85">{note}</span>
+          <span className={`block truncate text-[11px] ${on ? "" : "opacity-85"}`}>{note}</span>
         </span>
       </button>
       <button type="button" aria-label={`${label} settings`} onClick={onMore} className={`flex w-[26px] items-center justify-center border-l border-[color-mix(in_srgb,currentColor_18%,transparent)] ${ring}`}>

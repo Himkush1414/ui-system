@@ -178,7 +178,7 @@ export default function Launcher() {
                     onMouseMove={() => setSel(i)}
                     onClick={() => void open(r)}
                     className="flex h-[44px] cursor-default items-center gap-[11px] rounded-[10px] px-[10px]"
-                    style={{ background: i === sel ? "var(--uis-accent)" : undefined, color: i === sel ? "#fff" : undefined }}
+                    style={{ background: i === sel ? "var(--uis-accent-fill)" : undefined, color: i === sel ? "#fff" : undefined }}
                   >
                     <ResultIcon r={r} src={r.kind === "app" ? icons[r.target!] : undefined} />
                     <span className="min-w-0 flex-1">

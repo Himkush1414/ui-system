@@ -4,12 +4,13 @@
 // (app/src/lib/demo.ts). For checking designs and movement quickly; the
 // README's pictures come from the app itself (shots.ps1).
 //
-//   node scripts/readme/web-shots.mjs --out <folder> [--build] [--size 1000x420]
+//   node scripts/readme/web-shots.mjs --out <folder> [--build] [--dist <folder>] [--size 1000x420]
 //     [--scale 1] [--modes dark,light] [--view showcase] [--wait 900]
 //     [--then "<script>" | --then-file <file>] [--times 0,100,200] name~query name~query ...
 //
 // --then runs in the page's notch before the picture; --times takes several
-// pictures, that many ms after it. (Windows' node, for Edge.)
+// pictures, that many ms after it. --dist: the built pages, if not app/dist.
+// (Windows' node, for Edge.)
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,13 +38,14 @@ const thenFile = opt("then-file", "");
 const then = thenFile ? readFileSync(thenFile, "utf8") : opt("then", "");
 const times = opt("times", "0").split(",").map(Number);
 const vite = join(app, "node_modules/vite/bin/vite.js");
-if (flag("build")) execFileSync(process.execPath, [vite, "build", "--logLevel", "error"], { cwd: app, stdio: "inherit" });
+const dist = resolve(opt("dist", join(app, "dist")));
+if (flag("build")) execFileSync(process.execPath, [vite, "build", "--logLevel", "error", "--outDir", dist, "--emptyOutDir"], { cwd: app, stdio: "inherit" });
 const edge = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles].map((d) => join(d ?? "", "Microsoft/Edge/Application/msedge.exe")).find(existsSync);
 if (!edge) throw new Error("Edge is not installed");
 mkdirSync(out, { recursive: true });
 const own = mkdtempSync(join(tmpdir(), "dream-shots-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const server = spawn(process.execPath, [vite, "preview", "--port", "4179", "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdio: "ignore" });
+const server = spawn(process.execPath, [vite, "preview", "--outDir", dist, "--port", "4179", "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdio: "ignore" });
 const browser = spawn(edge, ["--headless=new", "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--disable-sync", `--user-data-dir=${own}`, "--remote-debugging-port=0", `--window-size=${w},${h}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 
 let failed = false;

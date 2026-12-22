@@ -77,7 +77,7 @@ function Calendar({ dark }: { dark: boolean }) {
         {cells.map((d, i) => (
           <div key={i} className="flex h-[24px] items-center justify-center">
             {d && (
-              <span className="flex size-[22px] items-center justify-center rounded-full" style={isToday(d) ? { background: "var(--uis-accent)", color: "#fff", fontWeight: 700 } : undefined}>
+              <span className="flex size-[22px] items-center justify-center rounded-full" style={isToday(d) ? { background: "var(--uis-accent-fill)", color: "#fff", fontWeight: 700 } : undefined}>
                 {d}
               </span>
             )}

@@ -156,10 +156,11 @@ fn run() {
     RUNNING.store(false, Ordering::SeqCst);
 }
 
-/// Is something being dragged with Windows' own drag and drop? Its picture
-/// under the cursor is a window of this class while it goes on. Files dragged
-/// from Explorer and most apps have one; it is only looked for while a button
-/// is held inside a zone. No hook, and what is dragged is not known here.
+/// Is something being dragged with Windows' own drag and drop? Two signs, and
+/// either will do: its picture under the cursor is a window of this class, and
+/// a drag without a picture has a cursor of its own (`drag_cursor`). Only looked
+/// for while a button is held inside a zone. No hook, and what is dragged is
+/// not known here.
 fn dragging() -> bool {
     use windows::core::w;
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
@@ -170,7 +171,38 @@ fn dragging() -> bool {
         }
         at = Some(h);
     }
-    false
+    cursor().is_some_and(|(module, id)| drag_cursor(&module, id))
+}
+
+/// Where the cursor on the screen comes from: a program file and a number in it.
+fn cursor() -> Option<(String, u16)> {
+    use windows::Win32::Graphics::Gdi::DeleteObject;
+    use windows::Win32::UI::WindowsAndMessaging::{CURSORINFO, GetCursorInfo, GetIconInfoExW, HICON, ICONINFOEXW};
+    let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+    let mut i = ICONINFOEXW { cbSize: size_of::<ICONINFOEXW>() as u32, ..Default::default() };
+    unsafe {
+        GetCursorInfo(&mut c).ok()?;
+        if !GetIconInfoExW(HICON(c.hCursor.0), &mut i).as_bool() {
+            return None;
+        }
+        // Copies made for us.
+        let _ = DeleteObject(i.hbmMask.into());
+        let _ = DeleteObject(i.hbmColor.into());
+    }
+    let name = &i.szModName;
+    Some((String::from_utf16_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(name.len())]), i.wResID))
+}
+
+/// "Not here" over what takes no drop; the drag library's own (move, copy,
+/// link) over what does. A moved window or a held scroll bar has neither.
+fn drag_cursor(module: &str, id: u16) -> bool {
+    const NOT_HERE: u16 = 32648; // IDC_NO
+    let file = module.rsplit(['\\', '/']).next().unwrap_or_default().to_ascii_lowercase();
+    match file.trim_end_matches(".dll") {
+        "user32" => id == NOT_HERE,
+        "ole32" | "combase" => (1..=6).contains(&id),
+        _ => false,
+    }
 }
 
 /// Is any mouse button down (a drag or a press in progress)?
@@ -181,8 +213,19 @@ fn buttons_held() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{strip_rect, zone};
+    use super::{drag_cursor, strip_rect, zone};
     const MON: [i32; 4] = [0, 0, 2880, 1620];
+
+    #[test]
+    fn only_the_cursors_of_a_drag_count() {
+        for (m, id) in [("USER32", 32648), (r"C:\Windows\System32\ole32.dll", 3), ("OLE32.dll", 1), ("ole32", 6)] {
+            assert!(drag_cursor(m, id), "{m} {id}");
+        }
+        // The arrow, the text beam, sizing arrows, the hand; a picture an app made.
+        for (m, id) in [("USER32", 32512), ("USER32", 32513), ("USER32", 32642), ("USER32", 32649), ("ole32.dll", 40), ("", 0), ("browser.dll", 3), ("notole32.dll", 3)] {
+            assert!(!drag_cursor(m, id), "{m} {id}");
+        }
+    }
 
     #[test]
     fn zones_are_physical_px_from_the_edge_and_skip_corners() {

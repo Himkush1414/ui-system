@@ -80,7 +80,7 @@ function Panel({ title, page, dark, onClose, children }: { title: string; page: 
           void ipc.settingsJump(page, "");
           onClose();
         }}
-        className={`mx-[5px] flex h-[26px] w-[calc(100%-10px)] items-center rounded-[var(--uis-row-r,6px)] px-[9px] text-left hover:bg-[var(--uis-accent)] hover:text-white ${ring}`}
+        className={`mx-[5px] flex h-[26px] w-[calc(100%-10px)] items-center rounded-[var(--uis-row-r,6px)] px-[9px] text-left hover:bg-[var(--uis-accent-fill)] hover:text-white ${ring}`}
       >
         All {title.toLowerCase()} settings…
       </button>

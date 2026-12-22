@@ -32,7 +32,7 @@ export function RoundButton({ icon, children, label, onClick, disabled, size = 3
       aria-pressed={on}
       disabled={disabled}
       onClick={onClick}
-      className={`flex shrink-0 items-center justify-center rounded-full transition-[background,opacity,transform] duration-150 active:scale-[.92] disabled:opacity-30 ${ring} ${solid ? "bg-[var(--uis-accent)] text-white" : softer} ${on ? "text-[var(--n-accent)]" : ""}`}
+      className={`flex shrink-0 items-center justify-center rounded-full transition-[background,opacity,transform] duration-150 active:scale-[.92] disabled:opacity-30 ${ring} ${solid ? "bg-[var(--uis-accent-fill)] text-white" : softer} ${on ? "text-[var(--n-accent)]" : ""}`}
       style={{ width: size, height: size }}
     >
       {icon ? <Icon name={icon} size={iconSize ?? Math.round(size * 0.56)} fill={fill ?? on} /> : children}
@@ -50,7 +50,7 @@ export function Chip({ children, on, onClick, label }: { children: ReactNode; on
 
 export function Solid({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`shrink-0 rounded-full bg-[var(--uis-accent)] px-[14px] py-[6px] text-[12.5px] font-semibold text-white transition-transform active:scale-[.97] disabled:opacity-40 ${ring}`}>
+    <button type="button" disabled={disabled} onClick={onClick} className={`shrink-0 rounded-full bg-[var(--uis-accent-fill)] px-[14px] py-[6px] text-[12.5px] font-semibold text-white transition-transform active:scale-[.97] disabled:opacity-40 ${ring}`}>
       {children}
     </button>
   );
