@@ -10,8 +10,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings } from "../lib/settings";
-import { useIcon, useIconFit } from "../lib/icons";
-import { TIP_MAX_W, geometry, type DockMark } from "../lib/dock";
+import { useIcon, useIconFit, type IconFit } from "../lib/icons";
+import { IconArt } from "./parts/IconArt";
+import { TIP_MAX_W, geometry, plainIcons, type DockMark, type IconLook } from "../lib/dock";
 import { TrashIcon } from "./parts/TrashIcon";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
@@ -144,6 +145,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const H = horizontal ? g.zoneH : mon.height;
   const mainLen = horizontal ? mon.width : mon.height;
 
+  /** The icons that are there from the start arrive one after another. */
+  const born = useRef(performance.now());
   const itemEls = useRef<(HTMLDivElement | null)[]>([]);
   const dotEls = useRef<(HTMLDivElement | null)[]>([]);
   const glassEl = useRef<HTMLDivElement>(null);
@@ -1081,6 +1084,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             onClick={(e) => click(it, e.currentTarget)}
             even={settings.dock.evenIcons}
             scale={settings.dock.appScale[it.key] ?? 1}
+            icons={settings.dock.icons}
+            delay={performance.now() - born.current < 1500 ? Math.min(i * 28, 420) : 0}
+            reduce={settings.animations.reduceMotion}
           />
         ),
       )}
@@ -1103,17 +1109,27 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   );
 }
 
+const AS_IS: IconFit = { k: 1, dx: 0, dy: 0 };
+/** Our own picture fills its tile. */
+const LOGO_FIT: IconFit = { k: 1, dx: 0, dy: 0, solid: true };
+
 function DockIcon(props: {
   item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; mark: DockMark; markSize: number; markLight: boolean; markLong: number; upright: boolean; dark: boolean; origin: string; onClick: (e: React.MouseEvent<HTMLElement>) => void;
   /** Even out icon margins; per-app size. */
   even: boolean; scale: number;
+  icons: IconLook; delay: number; reduce: boolean;
 }) {
   const { item, size } = props;
   const src = useIcon(item.kind === "app" ? item.icon : null);
-  const fit = useIconFit(props.even ? src : null);
+  const look = props.icons;
+  const plain = plainIcons(look);
+  const measured = useIconFit(props.even || !plain ? src : null);
+  const fit = props.even || look.shape !== "own" || look.look === "glass" ? measured : AS_IS;
   const k = fit.k * props.scale;
+  // Decided when it arrives: a later change must not play it again.
+  const [delay] = useState(props.delay);
   return (
     <>
       <div
@@ -1127,7 +1143,19 @@ function DockIcon(props: {
           props.onContextMenu(e.currentTarget);
         }}
       >
-        {item.kind === "trash" ? (
+        {!plain || look.appear !== "none" ? (
+          <IconArt
+            src={item.kind === "uis" ? LOGO_TILE : src}
+            node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
+            size={size}
+            fit={item.kind === "uis" ? LOGO_FIT : fit}
+            scale={props.scale}
+            icons={look}
+            dark={props.dark}
+            delay={delay}
+            reduce={props.reduce}
+          />
+        ) : item.kind === "trash" ? (
           <TrashIcon size={size} full={props.trashFull} />
         ) : item.kind === "uis" ? (
           <img src={LOGO_TILE} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />

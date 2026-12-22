@@ -135,6 +135,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
   to { stroke-dashoffset: var(--round); }
 }
 @keyframes uis-notch-pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes uis-dock-rise { from { transform: translateY(70%); opacity: 0; } }
+@keyframes uis-dock-pop { from { transform: scale(.4); opacity: 0; } }
+@keyframes uis-dock-fade { from { opacity: 0; } }
 @keyframes uis-notch-in { from { opacity: 0; } }
 @keyframes uis-notch-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
 @keyframes uis-notch-roll { from { transform: translateX(0); } to { transform: translateX(-25%); } }

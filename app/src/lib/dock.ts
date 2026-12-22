@@ -14,6 +14,26 @@ export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
 ];
 export type DockMark = "dot" | "line";
 
+/** How the icons themselves look. All "own": exactly as Windows gives them. */
+export type IconShape = "own" | "rounded" | "squircle" | "circle" | "leaf";
+export type IconLook = { look: "own" | "soft" | "vivid" | "mono" | "tint" | "glass"; shape: IconShape; depth: "own" | "flat" | "lifted" | "glow"; appear: "none" | "rise" | "pop" | "fade" };
+export const ICON_LOOKS: [IconLook["look"], string][] = [["own", "Original"], ["soft", "Soft"], ["vivid", "Vivid"], ["mono", "Mono"], ["tint", "Accent"], ["glass", "Glass"]];
+export const ICON_SHAPES: [IconShape, string][] = [["own", "Original"], ["rounded", "Rounded"], ["squircle", "Smooth"], ["circle", "Round"], ["leaf", "Leaf"]];
+export const ICON_DEPTHS: [IconLook["depth"], string][] = [["own", "Original"], ["flat", "Flat"], ["lifted", "Lifted"], ["glow", "Glow"]];
+export const ICON_APPEAR: [IconLook["appear"], string][] = [["none", "At once"], ["rise", "Rise"], ["pop", "Pop"], ["fade", "Fade"]];
+/** Nothing chosen (the way they appear aside): drawn the way they always were. */
+export const plainIcons = (i: IconLook) => i.look === "own" && i.shape === "own" && i.depth === "own";
+/** A smooth square: |x|^5 + |y|^5 = 1, as an SVG path of `size` px. */
+export function superellipse(size: number, n = 5): string {
+  const h = size / 2;
+  const at = Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * 2 * Math.PI;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    return `${(h + h * Math.sign(c) * Math.abs(c) ** (2 / n)).toFixed(2)} ${(h + h * Math.sign(s) * Math.abs(s) ** (2 / n)).toFixed(2)}`;
+  });
+  return `M${at.join("L")}Z`;
+}
+
 export type Geo = {
   s: number; pitchGap: number; pad: number; padBottom: number; dockH: number; margin: number;
   radius: number; M: number; reach: number; zoneH: number; hoverH: number; sepW: number; tipH: number;

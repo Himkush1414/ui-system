@@ -21,7 +21,8 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
-import { DOCK_STYLES, type DockMark, type DockStyle } from "../lib/dock";
+import { DOCK_STYLES, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
+import { IconArt, SAMPLES } from "./parts/IconArt";
 import { NOTCH_STYLES, styleOf, PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
@@ -1455,6 +1456,24 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
       </div>
       <Tip t={t}>Right-click an empty part of the dock for its quick settings, or an icon for its own.</Tip>
       <Advanced t={t}>
+      <SectionTitle t={t}>Icons</SectionTitle>
+      <Card t={t}>
+        <span aria-hidden className="mx-[16px] mb-[8px] mt-[14px] flex h-[74px] items-center justify-center gap-[14px] rounded-[10px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)" }}>
+          {SAMPLES.map((x, i) => <IconArt key={`${i}${d.icons.appear}`} src={x.src} fit={x.fit} size={46} scale={1} icons={d.icons} dark={dark} delay={i * 60} reduce={s.animations.reduceMotion} />)}
+        </span>
+        <Row label="Colours" t={t}>
+          <Segmented t={t} value={d.icons.look} options={ICON_LOOKS} onChange={(v) => set(["icons", "look"], v)} />
+        </Row>
+        <Row label="Shape" hint="Icons without a tile of their own get one." t={t}>
+          <Segmented t={t} value={d.icons.shape} options={ICON_SHAPES} onChange={(v) => set(["icons", "shape"], v)} />
+        </Row>
+        <Row label="Icon shadow" t={t}>
+          <Segmented t={t} value={d.icons.depth} options={ICON_DEPTHS} onChange={(v) => set(["icons", "depth"], v)} />
+        </Row>
+        <Row label="How icons arrive" hint="When the dock starts, and when an app opens." t={t}>
+          <Segmented t={t} value={d.icons.appear} options={ICON_APPEAR} onChange={(v) => set(["icons", "appear"], v)} />
+        </Row>
+      </Card>
       <SectionTitle t={t}>Glass</SectionTitle>
       <Card t={t}>
         <Row label="Glass" t={t}>

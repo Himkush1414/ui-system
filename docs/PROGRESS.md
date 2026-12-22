@@ -61,6 +61,10 @@ owner likes stays as it is; new looks are added beside it.
   moves queued up and the oldest was written next. Now the first goes out at once
   and then only the newest (100 ms apart; laptop panels 50 ms). A monitor's own
   delay over its cable (often 50 to 200 ms) cannot be removed by any app.
+* P7 DONE: how dock icons look (Dock page, Advanced, Icons): colours (Original, Soft,
+  Vivid, Mono, Accent, Glass), shape (Original, Rounded, Smooth, Round, Leaf), shadow
+  (Original, Flat, Lifted, Glow) and arrival (At once, Rise, Pop, Fade). All
+  "Original": drawn by the same code as before.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

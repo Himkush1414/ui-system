@@ -31,9 +31,14 @@ export function useIcon(source: string | null | undefined): string | null {
  * the picture once and return how much to scale and shift it so every icon's
  * visible part fills the same share of its tile. Cached per picture.
  */
-const FIT = new Map<string, { k: number; dx: number; dy: number }>();
+export type IconFit = {
+  k: number; dx: number; dy: number;
+  /** A tile of its own: opaque nearly to its corners. */
+  solid?: boolean;
+};
+const FIT = new Map<string, IconFit>();
 const FIT_TARGET = 0.92;
-export function iconFit(url: string): Promise<{ k: number; dx: number; dy: number }> {
+export function iconFit(url: string): Promise<IconFit> {
   const hit = FIT.get(url);
   if (hit) return Promise.resolve(hit);
   return new Promise((done) => {
@@ -64,7 +69,9 @@ export function iconFit(url: string): Promise<{ k: number; dx: number; dy: numbe
       const content = Math.max(x1 - x0 + 1, y1 - y0 + 1) / n;
       const k = Math.max(0.78, Math.min(1.4, FIT_TARGET / content));
       // Centre the visible part (in tile fractions, after scaling).
-      const f = { k, dx: (0.5 - (x0 + x1 + 1) / 2 / n) * k, dy: (0.5 - (y0 + y1 + 1) / 2 / n) * k };
+      const inset = Math.round(content * n * 0.16);
+      const solid = content > 0.6 && [[x0 + inset, y0 + inset], [x1 - inset, y0 + inset], [x0 + inset, y1 - inset], [x1 - inset, y1 - inset]].every(([x, y]) => a[(y * n + x) * 4 + 3] > 220);
+      const f = { solid, k, dx: (0.5 - (x0 + x1 + 1) / 2 / n) * k, dy: (0.5 - (y0 + y1 + 1) / 2 / n) * k };
       FIT.set(url, f);
       done(f);
     };
@@ -76,7 +83,7 @@ export function iconFit(url: string): Promise<{ k: number; dx: number; dy: numbe
   });
 }
 
-export function useIconFit(url: string | null): { k: number; dx: number; dy: number } {
+export function useIconFit(url: string | null): IconFit {
   const [f, setF] = useState(() => (url && FIT.get(url)) || { k: 1, dx: 0, dy: 0 });
   useEffect(() => {
     let alive = true;

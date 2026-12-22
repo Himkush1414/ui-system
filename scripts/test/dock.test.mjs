@@ -1,7 +1,7 @@
 // The dock's measures (lib/dock.ts): the marks under open apps have room at
 // every icon size, magnification and Windows scaling, in every style.
 import assert from "node:assert/strict";
-import { DOCK_STYLES, geometry, markRoom } from "../../app/src/lib/dock.ts";
+import { plainIcons, superellipse, DOCK_STYLES, geometry, markRoom } from "../../app/src/lib/dock.ts";
 
 const dock = { style: "glass", position: "bottom", iconSizeVh: 6, magnification: { enabled: true, scale: 1.33, range: 1.7 }, showRunningDots: true, radius: 0.4, gap: 0.3, padding: 0.27, edgeMarginVh: 0.85, bounce: true };
 const whole = (v, dpr) => Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6;
@@ -34,4 +34,10 @@ for (const dpr of [1, 1.25, 1.5, 1.75, 2])
 assert.ok(markRoom(38, 1).at - markRoom(38, 1).size / 2 >= 5);
 // Without marks the dock keeps its old, slimmer foot.
 assert.equal(geometry({ dock: { ...dock, showRunningDots: false } }, { width: 1920, height: 1080 }, 10, 1).padBottom, 13);
+for (const [w, hash] of [[46, 0], [128, 0]]) {
+  const p = superellipse(w);
+  const xy = [...p.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(xy.length === 72 && xy.flat().every((v) => v >= hash && v <= w), "the smooth square stays inside its icon");
+}
+assert.ok(plainIcons({ look: "own", shape: "own", depth: "own", appear: "rise" }) && !plainIcons({ look: "own", shape: "leaf", depth: "own", appear: "none" }));
 console.log(`dock: ${n} docks, marks clear of the edge and the icons PASS`);

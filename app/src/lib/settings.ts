@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
-import type { DockMark, DockStyle } from "./dock";
+import type { DockMark, DockStyle, IconLook } from "./dock";
 import { styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { BackId } from "./backgrounds";
 
@@ -55,6 +55,8 @@ export const DEFAULTS = {
     evenIcons: true,
     /** Per-app icon size, by dock key: 0.7-1.3 (1 = as the others). */
     appScale: {} as Record<string, number>,
+    /** Colours, shape, shadow and arrival of the icons (lib/dock.ts). */
+    icons: { look: "own", shape: "own", depth: "own", appear: "none" } as IconLook,
     radius: 0.4,
     gap: 0.3,
     padding: 0.27,
