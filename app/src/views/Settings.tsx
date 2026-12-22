@@ -19,10 +19,10 @@ import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type
 import { PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
-import { search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
+import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
-import { LIMITS, PRESETS as NOTCH_SIZES, TILES, pathOf, shapeFor, windowSize, type DateLook, type NotchLayout, type NotchSize } from "../lib/notch";
-import { GRADIENTS, hex, rgb, wantsWhite, type Rgb } from "../lib/colour";
+import { PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
+import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
@@ -57,7 +57,7 @@ const KEYWORDS: Record<Page, string> = {
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
-  notch: "notch island pill clock date seconds song music now playing volume brightness timers alerts notifications desktops eyes brows face mascot floating attached hover always size width height gradient colour waves glow clipboard history snippets weather screen time reminders calendar notes shelf tiles pages",
+  notch: "notch island pill floating attached type size control gear clock song music timers calendar clipboard weather notes shelf eyes",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
   corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
@@ -181,6 +181,7 @@ export default function Settings() {
     const un = on<[string, string]>("open-setting", ([page, label]) => {
       const hit = settingsIndex().find((h) => h.page === page && h.label === label);
       if (hit) jumpRef.current(hit);
+      else if (!label && PAGES.some((p) => p.id === page)) setPage(page as Page);
     });
     return () => void un.then((f) => f());
   }, []);
@@ -298,6 +299,7 @@ export default function Settings() {
   // A search result: open its page, bring the row into view and light it up.
   const jump = (jumpRef.current = (h: Hit) => {
     setQuery("");
+    if (h.page.startsWith("notch:")) return void openSetting(h.page, h.label);
     go(h.page as Page);
     setTimeout(() => {
       const els = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
@@ -314,7 +316,7 @@ export default function Settings() {
   const t: Theme = more ? { ...(dark ? DARK : LIGHT), secondary: dark ? "rgba(255,255,255,.86)" : "rgba(0,0,0,.82)", divider: dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.2)" } : dark ? DARK : LIGHT;
   const q = query.trim().toLowerCase();
   const pages = q ? PAGES.filter((p) => `${p.label} ${KEYWORDS[p.id]}`.toLowerCase().includes(q)) : PAGES;
-  const pageLabel = (id: string) => PAGES.find((p) => p.id === id)?.label ?? id;
+  const pageLabel = pageName;
   const results = q ? searchIndex(settingsIndex(), q, pageLabel).slice(0, 40) : [];
 
   return (
@@ -1183,11 +1185,12 @@ function Shortcuts({ t }: { t: Theme }) {
 }
 
 /** The notch as it is set, with its own parts, on a small piece of screen. */
-function NotchPreview({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
+function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"]; t: Theme; dark: boolean }) {
   const n = s.notch;
-  const [open, setOpen] = useState(false);
+  // Open; closed while the cursor is on it.
+  const [open, setOpen] = useState(true);
   const [need, setNeed] = useState(0);
-  const [wide, setWide] = useState(560);
+  const [wide, setWide] = useState(150);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current;
@@ -1196,13 +1199,13 @@ function NotchPreview({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const layout: NotchLayout = { style: n.style, size: n.sizes[n.style], fit: n.fit, curves: n.curves, need, scale: devicePixelRatio };
+  const layout: NotchLayout = { style, size: n.sizes[style], fit: n.fit, curves: n.curves, need, scale: devicePixelRatio };
   // A stretch of an ordinary screen, never cut at the largest open size.
   const room = { width: 1920, height: 1080 };
   const win = windowSize(layout, room);
   const [closed, page] = [shapeFor("closed", layout, room), shapeFor("open", layout, room)];
   const shape = open ? page : closed;
-  const zoom = Math.min(1, (wide - 8) / win.w);
+  const zoom = Math.min(1, (wide + 26) / win.w);
   const isDark = n.look === "dark" || dark;
   const under = ground(n, isDark, open);
   const white = wantsWhite(under);
@@ -1213,8 +1216,8 @@ function NotchPreview({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
   const clip = { clipPath: `path("${pathOf(shape)}")`, transition: "clip-path 260ms cubic-bezier(.2,.9,.3,1.05)" };
   const bar = (x: number, y: number, w: number, h: number, r: number, o: number) => <span key={`${x},${y}`} className="absolute block" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: "currentColor", opacity: o }} />;
   return (
-    <div ref={box} className="relative overflow-hidden rounded-[14px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, height: win.h * zoom - 20 }}>
-      <div role="img" aria-label={`Preview of the notch, ${open ? "open" : "closed"}`} inert className="absolute left-1/2 top-0" style={{ width: win.w, height: win.h, zoom, translate: "-50%", color: white ? "#fff" : "rgba(0,0,0,.88)", ["--n-accent" as string]: "var(--uis-accent)" }}>
+    <div ref={box} onPointerEnter={() => setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden rounded-[9px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, height: win.h * zoom + 6 }}>
+      <div aria-hidden inert className="absolute left-1/2 top-0" style={{ width: win.w, height: win.h, zoom, translate: "-50%", color: white ? "#fff" : "rgba(0,0,0,.88)", ["--n-accent" as string]: "var(--uis-accent)" }}>
         <div className="absolute inset-0" style={{ filter: `drop-shadow(0 6px 14px rgba(0,0,0,${0.45 * n.shadow}))` }}>
           <div className="absolute inset-0" style={{ ...clip, background: `rgba(${tint.map(Math.round).join(",")},${alpha})` }}>
             <div className="absolute" style={{ left: shape.cx - shape.w / 2 - shape.s, top: shape.y, width: shape.w + 2 * shape.s, height: shape.h }}>
@@ -1236,9 +1239,6 @@ function NotchPreview({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
             </div>
           </div>
         </div>
-      </div>
-      <div className="absolute bottom-[10px] left-[12px]">
-        <Segmented t={t} value={open ? "open" : "closed"} options={[["closed", "Closed"], ["open", "Open"]]} onChange={(v) => setOpen(v === "open")} />
       </div>
     </div>
   );
@@ -1274,310 +1274,48 @@ function Colour({ value, own, label, onChange, t }: { value: string; own?: strin
   );
 }
 
-/** A line of text, saved when it is left or with Enter. */
-function TextField({ value, placeholder, label, onChange, t }: { value: string; placeholder: string; label: string; onChange: (v: string) => void; t: Theme }) {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  const save = () => v.trim() !== value && onChange(v.trim());
-  return (
-    <input
-      type="text"
-      aria-label={label}
-      value={v}
-      placeholder={placeholder}
-      onChange={(e) => setV(e.target.value)}
-      onBlur={save}
-      onKeyDown={(e) => e.key === "Enter" && save()}
-      className="h-[28px] w-[200px] select-text rounded-[8px] px-[10px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-      style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}
-    />
-  );
-}
+const NOTCH_TYPES: { id: S["notch"]["style"]; label: string; hint: string }[] = [
+  { id: "attached", label: "Attached", hint: "Hangs from the screen edge and flows into it." },
+  { id: "floating", label: "Floating", hint: "A pill just below the screen edge." },
+];
 
+/** The notch's basics. Everything else is in the notch itself, behind its gear
+ *  (views/notch/Setup.tsx). */
 function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
-  const s = live.settings;
-  const n = s.notch;
-  const set = (k: string[], v: unknown) => setOverride(["notch", ...k], v);
-  const reading = live.config.general.readNotifications === true;
-  const [asking, setAsking] = useState(false);
+  const n = live.settings.notch;
   const on = isOn(live.config.modules, "notch");
   const size = n.sizes[n.style];
   const preset = NOTCH_SIZES.find((p) => (Object.keys(p.size) as (keyof NotchSize)[]).every((k) => p.size[k] === size[k]));
-  const px = (k: keyof NotchSize) => (
-    <Slider t={t} min={LIMITS[k][0]} max={LIMITS[k][1]} step={2} value={size[k]} onChange={(v) => set(["sizes", n.style, k], v)} ends={[String(LIMITS[k][0]), String(LIMITS[k][1])]} />
-  );
-  const own = hex(n.look === "dark" || dark ? [14, 14, 18] : [246, 246, 249]);
-  const changed = !!(live.config.overrides as { notch?: unknown } | null)?.notch;
   return (
     <>
       <Header title="Notch" t={t}>
-        A small clock at the top centre. Rest the cursor on it and it opens into your song, search, calendar, clipboard and more.
+        A small clock at the top centre that opens into your song, search, calendar, clipboard and more.
       </Header>
       <Card t={t}>
         <Row label="Use the notch" hint="Off by default. Your taskbar is never touched by it." t={t}>
           <Toggle label="Use the notch" value={on} onChange={(v) => void ipc.setConfig({ modules: { notch: { enabled: v } } })} />
         </Row>
       </Card>
-      <div className="mt-[14px]">
-        <NotchPreview s={s} t={t} dark={dark} />
+      <SectionTitle t={t}>Type</SectionTitle>
+      <div role="radiogroup" aria-label="Notch type" className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
+        {NOTCH_TYPES.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="rounded-[13px] p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+            <NotchPreview s={live.settings} style={x.id} t={t} dark={dark} />
+            <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
+            <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
+          </button>
+        ))}
       </div>
-      <SectionTitle t={t}>Shape and size</SectionTitle>
       <Card t={t}>
-        <Row label="Shape" hint={n.style === "attached" ? "Hangs from the screen edge and flows into it." : "A pill just below the screen edge."} t={t}>
-          <Segmented t={t} value={n.style} options={[["attached", "Attached"], ["floating", "Floating"]]} onChange={(v) => set(["style"], v)} />
-        </Row>
-        <Row label="Notch size" hint={preset ? "Each shape keeps its own sizes." : "Your own sizes. Each shape keeps its own."} t={t}>
-          <Segmented t={t} value={preset?.id ?? ""} options={NOTCH_SIZES.map((p): [string, string] => [p.id, p.label])} onChange={(v) => set(["sizes", n.style], NOTCH_SIZES.find((p) => p.id === v)!.size)} />
-        </Row>
-        <Row label="Closed width" hint={`${size.w} px. Never narrower than what it shows.`} t={t}>
-          {px("w")}
-        </Row>
-        <Row label="Closed height" hint={`${size.h} px`} t={t}>
-          {px("h")}
-        </Row>
-        <Row label="Open width" hint={`${size.openW} px`} t={t}>
-          {px("openW")}
-        </Row>
-        <Row label="Open height" hint={`${size.openH} px`} t={t}>
-          {px("openH")}
-        </Row>
-        <Row label="Text and icons grow with the notch" t={t}>
-          <Toggle label="Text and icons grow with the notch" value={n.fit} onChange={(v) => set(["fit"], v)} />
-        </Row>
-        <Row label="Curves" hint="How round its corners are." t={t}>
-          <Slider t={t} min={0.3} max={1.4} step={0.05} value={n.curves} onChange={(v) => set(["curves"], v)} ends={["Tight", "Round"]} />
+        <Row label="Notch size" hint={preset ? undefined : "Your own size, set in the notch."} t={t}>
+          <Segmented t={t} value={preset?.id ?? ""} options={NOTCH_SIZES.map((p): [string, string] => [p.id, p.label])} onChange={(v) => setOverride(["notch", "sizes", n.style], NOTCH_SIZES.find((p) => p.id === v)!.size)} />
         </Row>
       </Card>
-      <SectionTitle t={t}>When it shows</SectionTitle>
+      <SectionTitle t={t}>How to control it</SectionTitle>
       <Card t={t}>
-        <Row label="At rest" hint={NOTCH_IDLE[n.idle]} t={t}>
-          <Segmented t={t} value={n.idle} options={[["smart", "Smart"], ["always", "Always"], ["sometimes", "Now and then"], ["hover", "On call"]]} onChange={(v) => set(["idle"], v)} />
-        </Row>
-        {n.idle === "always" && (
-          <p role="note" className="mx-[16px] mb-[10px] rounded-[9px] px-[12px] py-[8px] text-[12px] leading-[1.4]" style={{ background: t.field, borderColor: "transparent" }}>
-            It then covers the middle of title bars and browser tabs of maximized windows. Clicks beside it still reach them; clicks on it do not.
-          </p>
-        )}
-        <Row label="Wait before it opens" hint={`${(n.hoverMs / 1000).toFixed(2)} s with the cursor on it. A click opens it at once.`} t={t}>
-          <Slider t={t} min={80} max={1000} step={20} value={n.hoverMs} onChange={(v) => set(["hoverMs"], v)} ends={["Soon", "1 s"]} />
-        </Row>
-        <Row label="Wait before a hidden notch comes out" hint={`${(n.revealMs / 1000).toFixed(2)} s with the cursor at the top centre and no button held.`} t={t}>
-          <Slider t={t} min={150} max={1500} step={50} value={n.revealMs} onChange={(v) => set(["revealMs"], v)} ends={["Soon", "1.5 s"]} />
-        </Row>
-        <Row label="Depth of that zone" hint={`${n.zonePx} px from the top, at any scaling.`} t={t}>
-          <Slider t={t} min={5} max={10} step={1} value={n.zonePx} onChange={(v) => set(["zonePx"], v)} ends={["5 px", "10 px"]} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>Time and date</SectionTitle>
-      <Card t={t}>
-        <Row label="Hours" t={t}>
-          <Segmented t={t} value={n.clock.hours} options={[["auto", "As Windows"], ["12", "12 h"], ["24", "24 h"]]} onChange={(v) => set(["clock", "hours"], v)} />
-        </Row>
-        <Row label="Date" hint={NOTCH_DATE[n.clock.date]} t={t}>
-          <Segmented t={t} value={n.clock.date} options={[["none", "None"], ["short", "Short"], ["weekday", "Weekday"], ["long", "Long"], ["numeric", "Numbers"]]} onChange={(v) => set(["clock", "date"], v)} />
-        </Row>
-        <Row label="Seconds" t={t}>
-          <Toggle label="Seconds" value={n.clock.seconds} onChange={(v) => set(["clock", "seconds"], v)} />
-        </Row>
-        <Row label="Moving bars while something plays" hint="They rest after a few seconds, so an idle notch costs nothing." t={t}>
-          <Toggle label="Moving bars while something plays" value={n.songSign} onChange={(v) => set(["songSign"], v)} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>The face</SectionTitle>
-      <Card t={t}>
-        <Row label="Eyes beside the time" hint="They blink and glance around." t={t}>
-          <Toggle label="Eyes beside the time" value={n.face.on} onChange={(v) => set(["face", "on"], v)} />
-        </Row>
-        <Row label="Eyebrows" t={t} disabled={!n.face.on}>
-          <Toggle label="Eyebrows" value={n.face.brows} onChange={(v) => set(["face", "brows"], v)} />
-        </Row>
-        <Row label="Moods" hint="Surprised by a message, happy with music, sleepy at night and while you focus." t={t} disabled={!n.face.on}>
-          <Toggle label="Moods" value={n.face.moods} onChange={(v) => set(["face", "moods"], v)} />
-        </Row>
-        <Row label="Follow the cursor" hint="Looks where the cursor is, a few times a second." t={t} disabled={!n.face.on}>
-          <Toggle label="Follow the cursor" value={n.face.follow} onChange={(v) => set(["face", "follow"], v)} />
-        </Row>
-        <Row label="Face size" t={t} disabled={!n.face.on}>
-          <Slider t={t} min={0.7} max={1.3} step={0.05} value={n.face.size} onChange={(v) => set(["face", "size"], v)} ends={["Small", "Large"]} />
-        </Row>
-        <Row label="Face colour" t={t} disabled={!n.face.on}>
-          <Colour t={t} label="Face colour" value={n.face.color} own={n.look === "dark" || dark ? "#ffffff" : "#1a1a1e"} onChange={(v) => set(["face", "color"], v)} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>Colour and glass</SectionTitle>
-      <Card t={t}>
-        <Row label="Look" hint={n.look === "dark" ? "Dark in Light mode too." : "Follows Light and Dark."} t={t}>
-          <Segmented t={t} value={n.look} options={[["dark", "Dark"], ["auto", "Automatic"]]} onChange={(v) => set(["look"], v)} />
-        </Row>
-        <Row label="Material" t={t}>
-          <Segmented t={t} value={n.paint.solid ? "solid" : "glass"} options={[["glass", "Glass"], ["solid", "Solid"]]} onChange={(v) => set(["paint", "solid"], v === "solid")} />
-        </Row>
-        <Row label="Colour while closed" t={t}>
-          <Colour t={t} label="Colour while closed" value={n.paint.closed} own={own} onChange={(v) => set(["paint", "closed"], v)} />
-        </Row>
-        <Row label="Colour while open" t={t}>
-          <Colour t={t} label="Colour while open" value={n.paint.open} own={own} onChange={(v) => set(["paint", "open"], v)} />
-        </Row>
-        <Row label="Gradient" hint="Text turns dark or white, whichever reads better on it." t={t}>
-          <span className="flex flex-wrap items-center gap-[7px]" role="radiogroup" aria-label="Gradient">
-            {[{ id: "none", label: "No gradient", from: "", to: "" }, ...GRADIENTS, { id: "custom", label: "Your own", from: n.paint.from, to: n.paint.to }].map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                role="radio"
-                aria-checked={n.paint.gradient === g.id}
-                aria-label={g.label}
-                title={g.label}
-                onClick={() => set(["paint", "gradient"], g.id)}
-                className="flex size-[24px] items-center justify-center rounded-full text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-                style={{ background: g.from ? `linear-gradient(115deg, ${g.from}, ${g.to})` : t.field, color: g.from ? "#fff" : t.secondary, boxShadow: n.paint.gradient === g.id ? `0 0 0 2px ${t.card}, 0 0 0 4px var(--uis-accent)` : `inset 0 0 0 1px ${t.divider}` }}
-              >
-                {g.id === "none" ? "×" : g.id === "custom" ? "+" : ""}
-              </button>
-            ))}
-          </span>
-        </Row>
-        {n.paint.gradient === "custom" && (
-          <Row label="Your gradient" hint="From the left to the right." t={t}>
-            <Colour t={t} label="Gradient, left colour" value={n.paint.from} onChange={(v) => set(["paint", "from"], v)} />
-            <Colour t={t} label="Gradient, right colour" value={n.paint.to} onChange={(v) => set(["paint", "to"], v)} />
-          </Row>
-        )}
-        <Row label="Gradient while closed too" t={t} disabled={n.paint.gradient === "none"}>
-          <Toggle label="Gradient while closed too" value={n.paint.gradientClosed} onChange={(v) => set(["paint", "gradientClosed"], v)} />
-        </Row>
-        <Row label="Highlights from the song's picture" t={t}>
-          <Toggle label="Highlights from the song's picture" value={n.paint.art} onChange={(v) => set(["paint", "art"], v)} />
-        </Row>
-        <Row label="Tint" t={t} disabled={n.paint.solid}>
-          <Slider t={t} min={0.4} max={1} step={0.02} value={n.tint} onChange={(v) => set(["tint"], v)} ends={["Clear", "Dense"]} />
-        </Row>
-        <Row label="Blur" t={t} disabled={n.paint.solid}>
-          <Slider t={t} min={0} max={24} step={1} value={n.blur} onChange={(v) => set(["blur"], v)} ends={["Clear", "Frosted"]} />
-        </Row>
-        <Row label="Edge light" t={t}>
-          <Slider t={t} min={0} max={1} step={0.05} value={n.edge} onChange={(v) => set(["edge"], v)} ends={["None", "Bright"]} />
-        </Row>
-        <Row label="Shadow" t={t}>
-          <Slider t={t} min={0} max={1} step={0.05} value={n.shadow} onChange={(v) => set(["shadow"], v)} ends={["None", "Deep"]} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>Movement</SectionTitle>
-      <Card t={t}>
-        <Row label="Opening speed" t={t}>
-          <Slider t={t} min={0.6} max={1.6} step={0.05} value={n.speed} onChange={(v) => set(["speed"], v)} ends={["Calm", "Quick"]} />
-        </Row>
-        <Row label="Moving background" hint={NOTCH_MOTION[n.motion.kind]} t={t}>
-          <Segmented t={t} value={n.motion.kind} options={[["none", "None"], ["waves", "Waves"], ["flow", "Flow"], ["glow", "Glow"], ["beat", "Music"]]} onChange={(v) => set(["motion", "kind"], v)} />
-        </Row>
-        <Row label="Background speed" t={t} disabled={n.motion.kind === "none"}>
-          <Slider t={t} min={0.4} max={2} step={0.1} value={n.motion.speed} onChange={(v) => set(["motion", "speed"], v)} ends={["Calm", "Lively"]} />
-        </Row>
-        <Row label="Background strength" t={t} disabled={n.motion.kind === "none"}>
-          <Slider t={t} min={0.15} max={1} step={0.05} value={n.motion.strength} onChange={(v) => set(["motion", "strength"], v)} ends={["Faint", "Strong"]} />
-        </Row>
-        <Row label="Background colours" t={t} disabled={n.motion.kind === "none"}>
-          <span className="flex gap-[8px]">
-            {n.motion.colors.map((c, i) => (
-              <Colour key={i} t={t} label={`Background colour ${i + 1}`} value={c} onChange={(v) => set(["motion", "colors"], n.motion.colors.map((x, j) => (j === i ? v : x)))} />
-            ))}
-          </span>
-        </Row>
-        <Row label="Background while closed too" hint="Moves there only while the cursor is on it or something plays." t={t} disabled={n.motion.kind === "none"}>
-          <Toggle label="Background while closed too" value={n.motion.closed} onChange={(v) => set(["motion", "closed"], v)} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>Pages in the open notch</SectionTitle>
-      <Card t={t}>
-        <OrderList t={t} ids={n.tiles} all={TILES} onChange={(v) => v.length && set(["tiles"], v)} />
-      </Card>
-      <SectionTitle t={t}>Clipboard history</SectionTitle>
-      <Card t={t}>
-        <Row label="Keep a clipboard history" hint="Text, pictures and files you copy. In memory only, never logged or sent. What password managers mark as private is never recorded. Switching this off forgets all but your snippets." t={t}>
-          <Toggle label="Keep a clipboard history" value={n.clipboard.on} onChange={(v) => set(["clipboard", "on"], v)} />
-        </Row>
-        <Row label="Copies to keep" hint={`The last ${n.clipboard.keep}, besides pinned ones and your snippets.`} t={t} disabled={!n.clipboard.on}>
-          <Slider t={t} min={5} max={50} step={1} value={n.clipboard.keep} onChange={(v) => set(["clipboard", "keep"], v)} ends={["5", "50"]} />
-        </Row>
-        <Row label="Largest copy to keep" hint={`${n.clipboard.maxMb} MB. Larger ones are left out.`} t={t} disabled={!n.clipboard.on}>
-          <Slider t={t} min={1} max={20} step={1} value={n.clipboard.maxMb} onChange={(v) => set(["clipboard", "maxMb"], v)} ends={["1 MB", "20 MB"]} />
-        </Row>
-        <Row label="Clear when the PC locks" hint="Pinned copies and snippets stay." t={t} disabled={!n.clipboard.on}>
-          <Toggle label="Clear when the PC locks" value={n.clipboard.clearOnLock} onChange={(v) => set(["clipboard", "clearOnLock"], v)} />
-        </Row>
-        <Row label="Keep the history across restarts" hint="Saved on this PC, encrypted for your Windows account. Turning this off deletes that file." t={t} disabled={!n.clipboard.on}>
-          <Toggle label="Keep the history across restarts" value={n.clipboard.remember} onChange={(v) => set(["clipboard", "remember"], v)} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>Weather and screen time</SectionTitle>
-      <Card t={t}>
-        <Row label="Weather" hint="Asks open-meteo.com about the place you type, only while its page is open. Your location is never read." t={t}>
-          <Toggle label="Weather" value={n.weather.on} onChange={(v) => set(["weather", "on"], v)} />
-        </Row>
-        <Row label="Place" t={t} disabled={!n.weather.on}>
-          <TextField t={t} label="Place" placeholder="City or town" value={n.weather.place} onChange={(v) => set(["weather", "place"], v)} />
-        </Row>
-        <Row label="Temperature" t={t} disabled={!n.weather.on}>
-          <Segmented t={t} value={n.weather.units} options={[["auto", "By region"], ["c", "°C"], ["f", "°F"]]} onChange={(v) => set(["weather", "units"], v)} />
-        </Row>
-        <Row label="Count screen time" hint="Names of apps and minutes only, for seven days, on this PC. Switching it off deletes them." t={t}>
-          <Toggle label="Count screen time" value={n.screentime.on} onChange={(v) => set(["screentime", "on"], v)} />
-        </Row>
-      </Card>
-      <SectionTitle t={t}>Messages</SectionTitle>
-      <Card t={t}>
-        <Row label="A new song" t={t}>
-          <Toggle label="A new song" value={n.messages.song} onChange={(v) => set(["messages", "song"], v)} />
-        </Row>
-        <Row label="A timer that is over" t={t}>
-          <Toggle label="A timer that is over" value={n.messages.timer} onChange={(v) => set(["messages", "timer"], v)} />
-        </Row>
-        <Row label="Battery low, or charging" t={t}>
-          <Toggle label="Battery low, or charging" value={n.messages.battery} onChange={(v) => set(["messages", "battery"], v)} />
-        </Row>
-        <Row label="Notifications of your apps" hint={reading ? "Shown in the notch as they arrive. Turning this off forgets them at once." : "Off. Nothing is read until you allow it."} t={t}>
-          <Toggle
-            label="Notifications of your apps"
-            value={reading}
-            onChange={(v) => {
-              if (v) setAsking(true);
-              else void ipc.setConfig({ general: { readNotifications: false } });
-            }}
-          />
-        </Row>
-        <Row label="Show the app's name only" hint="No titles and no text, in the message and in the list." t={t} disabled={!reading}>
-          <Toggle label="Show the app's name only" value={n.messages.nameOnly} onChange={(v) => set(["messages", "nameOnly"], v)} />
-        </Row>
-        {asking && (
-          <div role="alertdialog" aria-label="Let the notch show your notifications?" className="mx-[16px] mb-[12px] rounded-[12px] p-[14px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
-            <div className="font-semibold">Let the notch show your notifications?</div>
-            <ul className="mt-[8px] list-disc space-y-[5px] pl-[18px] text-[12.5px] leading-[1.45]">
-              <li>{APP_NAME} will read the notifications Windows holds: the app, the title and the text. That can include private messages, and anyone who sees your screen can see them.</li>
-              <li>They stay in memory. They are never saved, logged or sent anywhere, and are forgotten when you turn this off.</li>
-              <li>Apps you muted in Windows stay muted, and Do Not Disturb is respected.</li>
-              <li>Windows' own notifications go on as before. You can also refuse this in Windows' privacy settings.</li>
-            </ul>
-            <div className="mt-[12px] flex justify-end gap-[8px]">
-              <Button t={t} onClick={() => setAsking(false)}>
-                Not now
-              </Button>
-              <Button
-                t={t}
-                onClick={() => {
-                  setAsking(false);
-                  void ipc.setConfig({ general: { readNotifications: true } });
-                }}
-              >
-                Allow
-              </Button>
-            </div>
-          </div>
-        )}
-      </Card>
-      <Card t={t}>
-        <Row label="Put the notch back as designed" hint="Only its look and options. Notes, reminders, snippets and shelf stay." t={t}>
-          <Button t={t} disabled={!changed} onClick={() => void ipc.setConfig({ overrides: { notch: null } })}>
-            Reset
+        <Row label="Rest the cursor on it, or click it, to open it" hint="The wheel over its icons turns the pages; moving away or Esc closes it. All other settings are behind the gear in the open notch." t={t}>
+          <Button t={t} disabled={!on} onClick={() => void openSetting("notch:quick", "Quick actions")}>
+            Show me
           </Button>
         </Row>
       </Card>
@@ -1585,21 +1323,6 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
   );
 }
 
-const NOTCH_DATE: Record<DateLook, string> = { none: "Only the time.", short: "Mon 7 Dec", weekday: "Monday", long: "Monday 7 December", numeric: "7/12" };
-const NOTCH_MOTION: Record<S["notch"]["motion"]["kind"], string> = {
-  none: "The glass alone.",
-  waves: "Soft waves along the lower edge.",
-  flow: "Colours that drift into each other.",
-  glow: "A light that breathes.",
-  beat: "Moves with how loud the music is. Nothing is recorded.",
-};
-
-const NOTCH_IDLE: Record<S["notch"]["idle"], string> = {
-  smart: "On the empty desktop. It steps aside when a window reaches it.",
-  always: "Over windows too.",
-  sometimes: "Hidden, but comes out for a moment with news and every quarter of an hour.",
-  hover: "Hidden until the cursor rests at the top centre.",
-};
 
 function PacksPage({ live, t }: { live: Live; t: Theme }) {
   const hasOverrides = Object.keys(live.config.overrides ?? {}).length > 0;

@@ -130,6 +130,8 @@ export const DEFAULTS = {
     /** A small sign beside the time while something plays. */
     songSign: false,
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
+    /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
+    quick: ["snip", "screensaver", "desktop", "off"] as string[],
     /** What may bring out a message, and "Notifications: the app's name only". */
     messages: { song: true, timer: true, battery: true, notices: true, nameOnly: false },
     /** Colours: "" keeps the look's own. Solid leaves no glass. */

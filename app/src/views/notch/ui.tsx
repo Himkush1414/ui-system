@@ -243,3 +243,13 @@ export function useDragOut() {
   });
   return { start, error };
 }
+
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  const shapes = document.documentElement.dataset.shapes === "on";
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} className={`relative h-[20px] w-[34px] shrink-0 rounded-full transition-colors duration-150 disabled:opacity-40 ${ring} ${on ? "bg-[var(--uis-accent)]" : "bg-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
+      {shapes && <span aria-hidden className={`absolute top-1/2 -translate-y-1/2 text-[8.5px] font-bold leading-none text-white ${on ? "left-[7px]" : "right-[6px]"}`}>{on ? "I" : "O"}</span>}
+      <span className="absolute left-[2px] top-[2px] size-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.35)] transition-transform duration-150" style={{ transform: on ? "translateX(14px)" : undefined }} />
+    </button>
+  );
+}

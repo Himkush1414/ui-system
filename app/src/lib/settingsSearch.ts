@@ -1,9 +1,11 @@
 // UI's settings as search results (Settings' search and the launcher): every
 // row and section of every page, read from the Settings source itself, plus
 // every module card.
-import { MODULES } from "./modules";
+import { MODULES, isActive } from "./modules";
 import { buildIndex, search, type Hit } from "./searchIndex";
 import settingsSource from "../views/Settings.tsx?raw";
+import notchSource from "../views/notch/Setup.tsx?raw";
+import { ipc } from "./ipc";
 
 export { search, type Hit };
 
@@ -18,6 +20,19 @@ export function settingsIndex(): Hit[] {
   INDEX ??= [
     ...MODULES.filter((m) => m.built).map((m): Hit => ({ page: "home", label: m.name, hint: m.summary, kind: "module" })),
     ...buildIndex(settingsSource),
+    ...buildIndex(notchSource),
   ];
   return INDEX;
+}
+
+/** The name of a page a hit is on. "notch:look" is inside the notch itself. */
+export const pageName = (id: string) => PAGE_NAMES[id.split(":")[0]] ?? id;
+
+/** Open a found setting where it lives: in Settings, or in the notch. With
+ *  the notch away, Settings shows where to switch it on. */
+export async function openSetting(page: string, label: string) {
+  if (!page.startsWith("notch:")) return ipc.settingsJump(page, label);
+  const [config, safety] = await Promise.all([ipc.config(), ipc.safety()]);
+  if (isActive(config.modules, "notch") && !safety.suspended) return ipc.broadcast("notch-setting", [page.slice(6), label]);
+  return ipc.settingsJump("notch", "Use the notch");
 }

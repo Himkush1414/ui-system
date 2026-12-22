@@ -130,6 +130,8 @@ export const ipc = {
   launcherApps: () => invoke<{ name: string; target: string }[]>("launcher_apps"),
   launcherState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("launcher_state"),
   launcherHide: () => invoke("launcher_hide"),
+  /** The notch's own quick actions (quick.rs); a name off its list is refused. */
+  quickDo: (name: "desktop" | "overview" | "screensaver" | "restore") => invoke("quick_do", { name }),
   settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),
   /** Quick notes (one plain-text note) and the system monitor. */
   /** Update check: reads only GitHub releases; nothing is downloaded. */

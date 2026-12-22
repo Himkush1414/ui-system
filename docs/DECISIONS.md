@@ -260,6 +260,12 @@ bottom of each section.
 * **D-096 · The notch draws nothing bigger than its window has room for.** Its
   region was asked for and forgotten, so a late answer left an open page in a
   closed notch. Now the page asks, waits, then draws (`stage` in lib/notch.ts).
+* **D-097 · The notch's settings are in the notch.** Settings keeps on or off, the
+  type, the size and how to control it; the other rows are in views/notch/Setup.tsx
+  behind the gear, and search opens them there. Quick actions are ids from one
+  fixed list (`lib/quick.ts`); anything else in the settings is dropped, and Rust
+  knows only its own four names (`quick.rs`). No commands, no paths. A test
+  checks that every option can still be set from one of the two places.
 
 ## Window animations
 

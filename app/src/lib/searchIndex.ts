@@ -24,6 +24,12 @@ const PAGE_FNS: Record<string, string> = {
   Updates: "general",
   Profiles: "general",
 };
+/** Sections of the notch's own settings (views/notch/Setup.tsx). */
+const NOTCH_FNS: Record<string, string> = {
+  QuickSection: "notch:quick", EyesSection: "notch:eyes", LookSection: "notch:look", MotionSection: "notch:motion", SizeSection: "notch:size", WhenSection: "notch:when",
+  ClockSection: "notch:clock", PagesSection: "notch:pages", ClipSection: "notch:clip", WeatherSection: "notch:weather", MessagesSection: "notch:messages", ResetSection: "notch:reset",
+};
+Object.assign(PAGE_FNS, NOTCH_FNS);
 
 /** Every quoted string in `s` (", ' or the fixed start of a `template`). */
 function strings(s: string): string[] {
@@ -75,6 +81,7 @@ export function buildIndex(source: string): Hit[] {
       hits.push({ page, label: m[1].trim(), hint: "", kind: "section" });
     }
   });
+  for (const m of source.matchAll(/^ {2}\{ id: "(\w+)", label: "([^"]+)", icon: "[\w-]+", view: /gm)) hits.push({ page: `notch:${m[1]}`, label: m[2], hint: "", kind: "section" });
   return hits;
 }
 

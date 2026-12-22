@@ -59,7 +59,7 @@ export function rankLauncher(
     .filter((x) => x.s > 0)
     .sort((x, y) => y.s - x.s)
     .slice(0, LIMIT.setting)
-    .map(({ h }): Result => ({ kind: "setting", title: h.label, sub: `Dream UI · ${h.kind === "module" ? "Module" : pageNames[h.page] ?? h.page}`, key: `ui:${h.page}:${h.label}`, group: "Dream UI settings", page: h.page }));
+    .map(({ h }): Result => ({ kind: "setting", title: h.label, sub: `Dream UI · ${h.kind === "module" ? "Module" : pageNames[h.page.split(":")[0]] ?? h.page}`, key: `ui:${h.page}:${h.label}`, group: "Dream UI settings", page: h.page }));
   const win = windows
     .map((w) => ({ w, s: Math.max(score(w.name, q), has(`${w.name} ${w.words}`) ? 20 : 0) }))
     .filter((x) => x.s > 0)

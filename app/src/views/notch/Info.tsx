@@ -6,7 +6,7 @@ import { ipc, type SysDetail, type Weather } from "../../lib/ipc";
 import { rankLauncher, type Result } from "../../lib/launcherRank";
 import { age, dateText } from "../../lib/notch";
 import { setOverride, type Settings } from "../../lib/settings";
-import { PAGE_NAMES, settingsIndex } from "../../lib/settingsSearch";
+import { PAGE_NAMES, openSetting, settingsIndex } from "../../lib/settingsSearch";
 import { useClock } from "../../lib/shellHooks";
 import { WINDOWS_SETTINGS } from "../../lib/winSettings";
 import { Icon, type IconName } from "../parts/Icon";
@@ -40,8 +40,9 @@ export function SearchPage() {
     }
     if (r.kind === "app") await ipc.launch(r.target!).catch(() => {});
     else if (r.kind === "windows") await ipc.openSettingsPage(r.target!).catch(() => {});
-    else await ipc.settingsJump(r.page!, r.title);
-    close();
+    else await openSetting(r.page!, r.title);
+    // A setting of the notch shows right here.
+    if (!r.page?.startsWith("notch:")) close();
   };
   const row = `flex h-[34px] min-w-0 items-center gap-[10px] rounded-[10px] px-[9px] text-left ${ring} ${softer}`;
   const icon: Record<Result["kind"], IconName> = { sum: "calculator", app: "app", setting: "controls", windows: "settings" };

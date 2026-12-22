@@ -5,7 +5,7 @@ import { calc, formatNumber } from "../lib/calc";
 import { fileUrl, ipc, on } from "../lib/ipc";
 import { rankLauncher, type Result } from "../lib/launcherRank";
 import { applyCssVars, useLive } from "../lib/settings";
-import { PAGE_NAMES, settingsIndex } from "../lib/settingsSearch";
+import { PAGE_NAMES, openSetting, settingsIndex } from "../lib/settingsSearch";
 import { WINDOWS_SETTINGS } from "../lib/winSettings";
 
 /** The search launcher (Spotlight-style). Opens from its hotkey over the
@@ -95,7 +95,7 @@ export default function Launcher() {
     await ipc.launcherHide();
     if (r.kind === "app") await ipc.launch(r.target!).catch(() => {});
     else if (r.kind === "windows") await ipc.openSettingsPage(r.target!).catch(() => {});
-    else if (r.kind === "setting") await ipc.settingsJump(r.page!, r.title);
+    else if (r.kind === "setting") await openSetting(r.page!, r.title);
   };
 
   const dark = document.documentElement.dataset.theme === "dark";

@@ -10,14 +10,20 @@ import { CalendarPage, NotesPage } from "./Days";
 import { AlertsPage, ControlsPage, DesktopsPage, TimersPage, ToolsPage } from "./Doing";
 import { ScreenTimePage, SearchPage, SystemPage, WeatherPage } from "./Info";
 import { MusicPage } from "./Music";
+import { SetupPage, type SetupTarget } from "./Setup";
 import { ClipboardPage, LaunchPage, ShelfPage, useShelfDrop } from "./Things";
 import { Chip, Empty, ring, useHost } from "./ui";
+
+/** A page of the notch, or its own settings behind the gear. */
+export type NotchTab = NotchTile | "setup";
 
 export type PagesProps = {
   n: Settings["notch"];
   tiles: NotchTile[];
-  tab: NotchTile;
-  onTab: (t: NotchTile) => void;
+  tab: NotchTab;
+  onTab: (t: NotchTab) => void;
+  setup: SetupTarget | null;
+  onSetup: (section: string, label?: string) => void;
   media: MediaState | null;
   timers: UiTimer[];
   notices: Notices;
@@ -57,7 +63,7 @@ export function Pages(p: PagesProps) {
   const { tiles, tab, onTab } = p;
   const { reduce } = useHost();
   const [way, setWay] = useState(0);
-  const at = tiles.indexOf(tab);
+  const at = tiles.indexOf(tab as NotchTile);
   const go = useCallback(
     (i: number) => {
       if (i < 0 || i >= tiles.length || i === at) return;
@@ -83,6 +89,9 @@ export function Pages(p: PagesProps) {
     t.sum = 0;
     t.free = e.timeStamp + REST_MS;
   };
+  // The page the gear goes back to.
+  const before = useRef<NotchTile | null>(null);
+  if (tab !== "setup") before.current = tab;
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Braces: scrollIntoView may answer with a promise, which is no clean-up.
@@ -129,11 +138,12 @@ export function Pages(p: PagesProps) {
             );
           })}
         </div>
-        <button type="button" aria-label="Notch settings" title="Notch settings" onClick={() => void ipc.settingsJump("notch", "Shape")} className={`ml-[2px] flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] opacity-60 transition-opacity hover:opacity-95 ${ring}`}>
-          <Icon name="settings" size={18} />
+        <button type="button" aria-label="Notch settings" title="Notch settings" aria-pressed={tab === "setup"} onClick={() => onTab(tab === "setup" ? (before.current ?? tiles[0]) : "setup")} className={`relative ml-[2px] flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] transition-opacity ${tab === "setup" ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring}`}>
+          <Icon name="settings" size={18} fill={tab === "setup"} />
+          {tab === "setup" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
         </button>
       </div>
-      <div key={tab} role="tabpanel" aria-label={TILES[TILES.findIndex((x) => x.id === tab)]?.label} className="min-h-0 flex-1 pt-[8px]" style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
+      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : TILES.find((x) => x.id === tab)?.label} className="min-h-0 flex-1 pt-[8px]" style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe>
         {tab === "music" && <MusicPage media={p.media} />}
         {tab === "search" && <SearchPage />}
@@ -148,7 +158,8 @@ export function Pages(p: PagesProps) {
         {tab === "launch" && <LaunchPage />}
         {tab === "tools" && <ToolsPage focus={p.focus} onFocus={p.onFocus} />}
         {tab === "desktops" && <DesktopsPage />}
-        {tab === "alerts" && <AlertsPage notices={p.notices} history={p.history} nameOnly={p.n.messages.nameOnly} onClearHistory={p.onClearHistory} />}
+        {tab === "alerts" && <AlertsPage notices={p.notices} history={p.history} nameOnly={p.n.messages.nameOnly} onClearHistory={p.onClearHistory} onSetup={p.onSetup} />}
+        {tab === "setup" && <SetupPage n={p.n} focus={p.focus} onFocus={p.onFocus} target={p.setup} />}
         {tab === "controls" && <ControlsPage power={p.power} />}
         </Safe>
       </div>

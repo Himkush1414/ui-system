@@ -177,7 +177,7 @@ export function DesktopsPage() {
 
 // ----------------------------------------------------------- notifications
 
-export function AlertsPage({ notices, history, nameOnly, onClearHistory }: { notices: Notices; history: Message[]; nameOnly: boolean; onClearHistory: () => void }) {
+export function AlertsPage({ notices, history, nameOnly, onClearHistory, onSetup }: { notices: Notices; history: Message[]; nameOnly: boolean; onClearHistory: () => void; onSetup: (section: string, label?: string) => void }) {
   const now = useClock(false).getTime();
   const { close } = useHost();
   const count = notices.items.length + history.length;
@@ -241,7 +241,7 @@ export function AlertsPage({ notices, history, nameOnly, onClearHistory }: { not
         {ask && (
           <div className="flex items-center justify-between gap-[12px] rounded-[14px] px-[12px] py-[9px] text-[12.5px]">
             <span className="opacity-80">{notices.access === "off" ? "Notifications of your apps can show here too, if you allow it." : notices.access === "denied" ? "Windows does not allow reading notifications. Its privacy settings can change that." : "This Windows does not let apps read notifications. Our own messages still show."}</span>
-            {notices.access === "off" && <Solid onClick={() => void ipc.settingsJump("notch", "Notifications of your apps")}>Settings</Solid>}
+            {notices.access === "off" && <Solid onClick={() => onSetup("messages", "Notifications of your apps")}>Settings</Solid>}
             {notices.access === "denied" && <Solid onClick={() => void ipc.openSettingsPage("ms-settings:privacy-notifications")}>Open</Solid>}
           </div>
         )}

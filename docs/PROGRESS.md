@@ -24,6 +24,8 @@ owner at the PC.
   window inside the web view's callback: a deadlock. Live tests: `self-click.ps1`
   (3 clicks, 40 at once, a second start) and `-Stuck` (the freeze on purpose:
   ended after 8 s, all Off, logged).
+* 2 a DONE: the notch's settings moved into the notch (D-097), with quick
+  actions. The Settings page is one screen: on or off, type, size, a hint.
 
 ## Session 2026-12-21 (work order of 12 items)
 

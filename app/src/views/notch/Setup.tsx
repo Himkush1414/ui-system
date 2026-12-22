@@ -1,0 +1,685 @@
+// The notch's settings, inside the notch itself: a list of short sections and
+// the rows of one of them. The Settings app keeps only on or off, the type and
+// the size. Search (Settings, the launcher, the notch) finds every row here:
+// the index is read from this file (lib/searchIndex.ts), so the labels are
+// written out in the rows.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { GRADIENTS, hex, rgb } from "../../lib/colour";
+import { ipc, on } from "../../lib/ipc";
+import { isOn, type ModuleId } from "../../lib/modules";
+import { LIMITS, TILES, type DateLook, type NotchSize, type NotchTile } from "../../lib/notch";
+import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib/quick";
+import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
+import { APP_NAME } from "../../lib/brand";
+import { Icon, type IconName } from "../parts/Icon";
+import { Chip, Field, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
+
+type N = Settings["notch"];
+type SectionProps = { n: N; live: Live; focus: boolean; onFocus: (on: boolean) => void };
+const set = (k: string[], v: unknown) => void setOverride(["notch", ...k], v);
+
+const SECTIONS: { id: string; label: string; icon: IconName; view: (p: SectionProps) => ReactNode }[] = [
+  { id: "quick", label: "Quick actions", icon: "bolt", view: (p) => <QuickSection {...p} /> },
+  { id: "eyes", label: "Eyes", icon: "smile", view: (p) => <EyesSection {...p} /> },
+  { id: "look", label: "Colour and glass", icon: "appearance", view: (p) => <LookSection {...p} /> },
+  { id: "motion", label: "Movement", icon: "motion", view: (p) => <MotionSection {...p} /> },
+  { id: "size", label: "Exact size", icon: "zoom", view: (p) => <SizeSection {...p} /> },
+  { id: "when", label: "When it shows", icon: "cursor", view: (p) => <WhenSection {...p} /> },
+  { id: "clock", label: "Time and date", icon: "clock", view: (p) => <ClockSection {...p} /> },
+  { id: "pages", label: "Pages", icon: "tiles", view: (p) => <PagesSection {...p} /> },
+  { id: "clip", label: "Clipboard", icon: "clipboard", view: (p) => <ClipSection {...p} /> },
+  { id: "weather", label: "Weather, screen time", icon: "weather", view: (p) => <WeatherSection {...p} /> },
+  { id: "messages", label: "Messages", icon: "alerts", view: (p) => <MessagesSection {...p} /> },
+  { id: "reset", label: "Reset", icon: "refresh", view: (p) => <ResetSection {...p} /> },
+];
+
+/** A row to show and light up: from a search, or a page that needs it. */
+export type SetupTarget = { section: string; label?: string; at: number };
+
+export function SetupPage({ n, focus, onFocus, target }: { n: N; focus: boolean; onFocus: (on: boolean) => void; target: SetupTarget | null }) {
+  const live = useLive();
+  const { reduce } = useHost();
+  const [at, setAt] = useState(target?.section ?? "quick");
+  const rows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!target) return;
+    setAt(target.section);
+    const t = window.setTimeout(() => {
+      const el = [...(rows.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].find((e) => e.dataset.row === target.label);
+      if (!el) return;
+      el.scrollIntoView({ block: "center" });
+      el.classList.remove("uis-flash");
+      void el.offsetWidth;
+      el.classList.add("uis-flash");
+    }, 140);
+    return () => clearTimeout(t);
+  }, [target]);
+  useEffect(() => rows.current?.scrollTo({ top: 0 }), [at]);
+  if (!live) return null;
+  const s = SECTIONS.find((x) => x.id === at) ?? SECTIONS[0];
+  return (
+    <div className="grid h-full grid-cols-[158px_minmax(0,1fr)] gap-[12px]">
+      <div
+        role="tablist"
+        aria-label="Notch settings"
+        aria-orientation="vertical"
+        className="uis-scroll flex min-h-0 flex-col gap-[1px] overflow-y-auto"
+        onKeyDown={(e) => {
+          const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+          const next = d && SECTIONS[SECTIONS.indexOf(s) + d];
+          if (!next) return;
+          e.preventDefault();
+          setAt(next.id);
+          e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[SECTIONS.indexOf(next)]?.focus();
+        }}
+      >
+        {SECTIONS.map((x) => (
+          <button key={x.id} type="button" role="tab" aria-selected={x === s} tabIndex={x === s ? 0 : -1} onClick={() => setAt(x.id)} className={`flex h-[29px] shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] text-left text-[12.5px] ${ring} ${x === s ? "bg-[color-mix(in_srgb,currentColor_16%,transparent)] font-semibold" : `opacity-75 ${softer}`}`}>
+            <Icon name={x.icon} size={16} fill={x === s} />
+            <span className="truncate">{x.label}</span>
+          </button>
+        ))}
+      </div>
+      <div ref={rows} key={s.id} role="tabpanel" aria-label={s.label} className="uis-scroll min-h-0 overflow-y-auto pr-[2px]" style={reduce ? undefined : { animation: "uis-notch-page 160ms ease both" }}>
+        {s.view({ n, live, focus, onFocus })}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------- parts
+
+function Row({ label, hint, children, off }: { label: string; hint?: string; children?: ReactNode; off?: boolean }) {
+  return (
+    <div data-row={label} inert={off} className={`flex min-h-[38px] flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] border-b border-[color-mix(in_srgb,currentColor_9%,transparent)] px-[4px] py-[6px] transition-opacity last:border-0 ${off ? "opacity-40" : ""}`}>
+      <span className="min-w-0 flex-[1_1_130px]">
+        <span className="block text-[12.5px] font-medium">{label}</span>
+        {hint && <span className="block text-[11px] leading-[1.35] opacity-70">{hint}</span>}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function Pick<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  return (
+    <span role="radiogroup" aria-label={label} className={`flex max-w-full flex-wrap rounded-[11px] p-[2px] ${soft}`}>
+      {options.map(([v, name]) => (
+        <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)} className={`h-[22px] rounded-[9px] px-[9px] text-[11.5px] font-medium ${ring} ${v === value ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : "opacity-70 hover:opacity-100"}`}>
+          {name}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Saves at most every 80 ms while it is dragged; `late`: only when let go
+ *  (a slider that would move away from under the cursor). */
+function Line({ value, min, max, step, onChange, label, late }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; late?: boolean }) {
+  const [v, setV] = useState(value);
+  const last = useRef(0);
+  const timer = useRef(0);
+  const down = useRef(false);
+  useEffect(() => {
+    if (!down.current) setV(value);
+  }, [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const save = (x: number) => {
+    last.current = performance.now();
+    onChange(x);
+  };
+  const move = (f: number) => {
+    const x = Number((Math.round((min + f * (max - min)) / step) * step).toFixed(3));
+    setV(x);
+    clearTimeout(timer.current);
+    if (late && down.current) return;
+    const since = performance.now() - last.current;
+    if (!late && since > 80) save(x);
+    else timer.current = window.setTimeout(() => save(x), late ? 250 : 80 - since);
+  };
+  const shown = useRef(v);
+  shown.current = v;
+  return (
+    <span
+      className="flex w-[150px] shrink-0"
+      onPointerDownCapture={() => (down.current = true)}
+      onPointerUp={() => {
+        down.current = false;
+        clearTimeout(timer.current);
+        if (shown.current !== value) save(shown.current);
+      }}
+      onPointerCancel={() => (down.current = false)}
+    >
+      <LineSlider label={label} accent value={(v - min) / (max - min)} onChange={move} />
+    </span>
+  );
+}
+
+const SWATCHES = ["#0e0e12", "#1f2a44", "#3b1f9e", "#0b5a6b", "#1f5a3a", "#7a2a4a", "#8a3b1f", "#f6f6f9", "#ff8fa8", "#ffc46b", "#7fe0b0", "#7cc4ff"];
+/** Colours to tap, or one's own mixed below them. Windows' own colour window
+ *  would open outside the notch and close it. "" is the look's own colour. */
+function ColourPick({ value, onChange, label, own }: { value: string; onChange: (v: string) => void; label: string; own?: boolean }) {
+  const [mixing, setMixing] = useState(false);
+  const [h, s, l] = toHsl(rgb(value) ?? [125, 92, 245]);
+  const dot = (c: string) => (
+    <button key={c} type="button" role="radio" aria-checked={value.toLowerCase() === c} aria-label={`${label}: ${c || "as designed"}`} title={c || "As designed"} onClick={() => onChange(c)} className={`flex size-[19px] items-center justify-center rounded-full text-[11px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.55)] ${ring}`} style={{ background: c || undefined, outline: value.toLowerCase() === c ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
+      {c ? "" : <Icon name="refresh" size={11} />}
+    </button>
+  );
+  return (
+    <span className="flex max-w-full flex-col items-end gap-[6px]">
+      <span role="radiogroup" aria-label={label} className="flex flex-wrap justify-end gap-[7px] py-[3px]">
+        {own && dot("")}
+        {SWATCHES.map(dot)}
+        <button type="button" aria-expanded={mixing} aria-label={`${label}: mix your own`} title="Mix your own" onClick={() => setMixing((m) => !m)} className={`flex size-[19px] items-center justify-center rounded-full ${ring}`} style={{ background: "conic-gradient(#ff5f6d,#ffc371,#8be78b,#5fd3ff,#9b7bff,#ff5f6d)" }}>
+          {value && !SWATCHES.includes(value.toLowerCase()) && <span className="size-[9px] rounded-full shadow-[0_0_0_1.5px_#fff]" style={{ background: value }} />}
+        </button>
+      </span>
+      {mixing && (
+        <span className="grid grid-cols-[auto_auto] items-center gap-x-[9px] text-[11px]">
+          <span className="opacity-75">Hue</span>
+          <Line label={`${label}, hue`} min={0} max={359} step={1} value={h} onChange={(v) => onChange(hex(fromHsl(v, Math.max(s, 0.25), Math.min(0.85, Math.max(0.12, l)))))} />
+          <span className="opacity-75">Strength</span>
+          <Line label={`${label}, strength`} min={0} max={1} step={0.02} value={s} onChange={(v) => onChange(hex(fromHsl(h, v, l)))} />
+          <span className="opacity-75">Light</span>
+          <Line label={`${label}, light`} min={0.04} max={0.96} step={0.02} value={l} onChange={(v) => onChange(hex(fromHsl(h, s, v)))} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function toHsl([r, g, b]: [number, number, number]): [number, number, number] {
+  const [x, y, z] = [r / 255, g / 255, b / 255];
+  const [hi, lo] = [Math.max(x, y, z), Math.min(x, y, z)];
+  const l = (hi + lo) / 2;
+  const d = hi - lo;
+  if (!d) return [0, 0, l];
+  const h = hi === x ? ((y - z) / d + 6) % 6 : hi === y ? (z - x) / d + 2 : (x - y) / d + 4;
+  return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+}
+function fromHsl(h: number, s: number, l: number): [number, number, number] {
+  const a = s * Math.min(l, 1 - l);
+  const f = (k: number) => {
+    const m = (k + h / 30) % 12;
+    return 255 * (l - a * Math.max(-1, Math.min(m - 3, 9 - m, 1)));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+// ------------------------------------------------------------ quick actions
+
+/** Does one of the fixed list. What ends something asks first: a second tap. */
+export function QuickButton({ q, live, focus, onFocus, small, onRemove }: { q: Quick; live: Live; focus: boolean; onFocus: (on: boolean) => void; small?: boolean; onRemove?: () => void }) {
+  const { close } = useHost();
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState(false);
+  const [muted, setMuted] = useState<boolean | null>(null);
+  const way = q.way;
+  const mic = "notch" in way && way.notch === "mic";
+  useEffect(() => {
+    if (mic) void ipc.mic().then(setMuted).catch(() => {});
+  }, [mic]);
+  useEffect(() => {
+    if (!sure && !error) return;
+    const t = window.setTimeout(() => {
+      setSure(false);
+      setError(false);
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [sure, error]);
+  const lit = "module" in way ? isOn(live.config.modules, way.module as ModuleId) : "notch" in way && (way.notch === "focus" ? focus : mic && !!muted);
+  const go = async () => {
+    if (q.sure && !sure) return setSure(true);
+    setSure(false);
+    try {
+      if ("module" in way) await ipc.setConfig({ modules: { [way.module]: { enabled: !lit } } });
+      else if ("page" in way) {
+        close();
+        await ipc.settingsJump(way.page, "");
+      } else if ("sys" in way) {
+        // Keys go to the window behind once the notch is out of the way.
+        close();
+        await ipc.action(way.sys);
+      } else if ("own" in way) {
+        close();
+        await ipc.quickDo(way.own);
+      } else if (way.notch === "off") await ipc.setEnabled(false);
+      else if (way.notch === "focus") onFocus(!focus);
+      else if (way.notch === "play") await ipc.mediaDo("play-pause");
+      else setMuted(await ipc.micMute(!muted));
+    } catch {
+      setError(true);
+    }
+  };
+  const text = sure ? q.sure! : error ? "Not possible" : q.label;
+  if (small)
+    return (
+      <button type="button" aria-label={text} title={text} aria-pressed={lit || undefined} onClick={() => void go()} className={`flex h-[30px] shrink-0 items-center justify-center gap-[6px] rounded-full transition-colors ${sure ? "bg-[#d63a30] px-[11px] text-white" : `w-[30px] ${lit ? "bg-[var(--uis-accent)] text-white" : `${soft} ${softer}`}`} ${ring}`}>
+        <Icon name={q.icon} size={16} fill={lit} />
+        {sure && <span className="text-[11.5px] font-medium">{q.sure}</span>}
+      </button>
+    );
+  return (
+    <span className="group relative flex min-w-0">
+      <button type="button" aria-label={text} title={text} aria-pressed={lit || undefined} onClick={() => void go()} className={`flex h-[72px] w-full min-w-0 flex-col justify-between rounded-[14px] p-[9px] text-left transition-[background,transform] duration-150 active:scale-[.97] ${ring} ${sure ? "bg-[#d63a30] text-white" : lit ? "bg-[var(--uis-accent)] text-white" : `${soft} ${softer}`}`}>
+        <Icon name={q.icon} size={19} fill={lit} />
+        <span className="line-clamp-2 w-full text-[11.5px] font-medium leading-[1.2]">{text}</span>
+      </button>
+      {onRemove && (
+        <span className={`absolute right-[2px] top-[2px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${sure || lit ? "text-white" : ""}`}>
+          <RoundButton icon="close" label={`Take away: ${q.label}`} size={22} iconSize={11} onClick={onRemove} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function QuickSection({ n, live, focus, onFocus }: SectionProps) {
+  const [adding, setAdding] = useState(false);
+  const mine = quickList(n.quick);
+  const save = (list: Quick[]) => set(["quick"], list.map((q) => q.id));
+  if (adding)
+    return (
+      <div>
+        <div className="flex h-[30px] items-center gap-[4px]">
+          <RoundButton icon="left" label="Back" size={26} iconSize={14} onClick={() => setAdding(false)} />
+          <span className="text-[12.5px] font-semibold">Choose what the button does</span>
+        </div>
+        {QUICK_GROUPS.map((g) => {
+          const list = QUICK.filter((q) => q.group === g && !mine.includes(q));
+          return list.length ? (
+            <div key={g}>
+              <div className="px-[4px] pb-[4px] pt-[8px] text-[11px] font-semibold opacity-70">{g}</div>
+              <div className="grid grid-cols-2 gap-[4px]">
+                {list.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => {
+                      save([...mine, q]);
+                      setAdding(false);
+                    }}
+                    className={`flex h-[30px] min-w-0 items-center gap-[8px] rounded-[9px] px-[9px] text-left text-[12px] ${soft} ${softer} ${ring}`}
+                  >
+                    <Icon name={q.icon} size={15} />
+                    <span className="truncate">{q.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null;
+        })}
+      </div>
+    );
+  return (
+    <div data-row="Quick actions" className="grid grid-cols-4 gap-[8px]">
+      {mine.map((q) => (
+        <QuickButton key={q.id} q={q} live={live} focus={focus} onFocus={onFocus} onRemove={() => save(mine.filter((x) => x !== q))} />
+      ))}
+      {Array.from({ length: QUICK_MAX - mine.length }, (_, i) => (
+        <button key={i} type="button" aria-label="Add a button" title="Add a button" onClick={() => setAdding(true)} className={`flex h-[72px] items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[color-mix(in_srgb,currentColor_26%,transparent)] opacity-70 transition-opacity hover:opacity-100 ${ring}`}>
+          <Icon name="plus" size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- sections
+
+function EyesSection({ n }: SectionProps) {
+  const off = !n.face.on;
+  return (
+    <>
+      <Row label="Eyes beside the time" hint="They blink and glance around.">
+        <Switch label="Eyes beside the time" on={n.face.on} onChange={(v) => set(["face", "on"], v)} />
+      </Row>
+      <Row label="Eyebrows" off={off}>
+        <Switch label="Eyebrows" on={n.face.brows} onChange={(v) => set(["face", "brows"], v)} />
+      </Row>
+      <Row label="Moods" hint="Surprised by a message, happy with music, sleepy at night and while you focus." off={off}>
+        <Switch label="Moods" on={n.face.moods} onChange={(v) => set(["face", "moods"], v)} />
+      </Row>
+      <Row label="Follow the cursor" hint="Looks where the cursor is, a few times a second." off={off}>
+        <Switch label="Follow the cursor" on={n.face.follow} onChange={(v) => set(["face", "follow"], v)} />
+      </Row>
+      <Row label="Face size" off={off}>
+        <Line label="Face size" min={0.7} max={1.3} step={0.05} value={n.face.size} onChange={(v) => set(["face", "size"], v)} />
+      </Row>
+      <Row label="Face colour" off={off}>
+        <ColourPick own label="Face colour" value={n.face.color} onChange={(v) => set(["face", "color"], v)} />
+      </Row>
+    </>
+  );
+}
+
+function LookSection({ n }: SectionProps) {
+  const gradients = [{ id: "none", label: "No gradient", from: "", to: "" }, ...GRADIENTS, { id: "custom", label: "Your own", from: n.paint.from, to: n.paint.to }];
+  return (
+    <>
+      <Row label="Look" hint={n.look === "dark" ? "Dark in Light mode too." : "Follows Light and Dark."}>
+        <Pick label="Look" value={n.look} options={[["dark", "Dark"], ["auto", "Automatic"]]} onChange={(v) => set(["look"], v)} />
+      </Row>
+      <Row label="Material">
+        <Pick label="Material" value={n.paint.solid ? "solid" : "glass"} options={[["glass", "Glass"], ["solid", "Solid"]]} onChange={(v) => set(["paint", "solid"], v === "solid")} />
+      </Row>
+      <Row label="Tint" off={n.paint.solid}>
+        <Line label="Tint" min={0.4} max={1} step={0.02} value={n.tint} onChange={(v) => set(["tint"], v)} />
+      </Row>
+      <Row label="Blur" off={n.paint.solid}>
+        <Line label="Blur" min={0} max={24} step={1} value={n.blur} onChange={(v) => set(["blur"], v)} />
+      </Row>
+      <Row label="Gradient" hint="Text turns dark or white, whichever reads better on it.">
+        <span className="flex gap-[7px]" role="radiogroup" aria-label="Gradient">
+          {gradients.map((g) => (
+            <button key={g.id} type="button" role="radio" aria-checked={n.paint.gradient === g.id} aria-label={g.label} title={g.label} onClick={() => set(["paint", "gradient"], g.id)} className={`flex size-[21px] items-center justify-center rounded-full shadow-[inset_0_0_0_1px_rgba(128,128,128,.55)] ${ring}`} style={{ background: g.from ? `linear-gradient(115deg, ${g.from}, ${g.to})` : undefined, outline: n.paint.gradient === g.id ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
+              {(g.id === "none" || g.id === "custom") && <Icon name={g.id === "none" ? "close" : "edit"} size={11} />}
+            </button>
+          ))}
+        </span>
+      </Row>
+      {n.paint.gradient === "custom" && (
+        <>
+          <Row label="Your gradient, left">
+            <ColourPick label="Gradient, left colour" value={n.paint.from} onChange={(v) => set(["paint", "from"], v)} />
+          </Row>
+          <Row label="Your gradient, right">
+            <ColourPick label="Gradient, right colour" value={n.paint.to} onChange={(v) => set(["paint", "to"], v)} />
+          </Row>
+        </>
+      )}
+      <Row label="Gradient while closed too" off={n.paint.gradient === "none"}>
+        <Switch label="Gradient while closed too" on={n.paint.gradientClosed} onChange={(v) => set(["paint", "gradientClosed"], v)} />
+      </Row>
+      <Row label="Colour while closed">
+        <ColourPick own label="Colour while closed" value={n.paint.closed} onChange={(v) => set(["paint", "closed"], v)} />
+      </Row>
+      <Row label="Colour while open">
+        <ColourPick own label="Colour while open" value={n.paint.open} onChange={(v) => set(["paint", "open"], v)} />
+      </Row>
+      <Row label="Highlights from the song's picture">
+        <Switch label="Highlights from the song's picture" on={n.paint.art} onChange={(v) => set(["paint", "art"], v)} />
+      </Row>
+      <Row label="Edge light">
+        <Line label="Edge light" min={0} max={1} step={0.05} value={n.edge} onChange={(v) => set(["edge"], v)} />
+      </Row>
+      <Row label="Shadow">
+        <Line label="Shadow" min={0} max={1} step={0.05} value={n.shadow} onChange={(v) => set(["shadow"], v)} />
+      </Row>
+    </>
+  );
+}
+
+const MOTION: Record<N["motion"]["kind"], string> = {
+  none: "The glass alone.",
+  waves: "Soft waves along the lower edge.",
+  flow: "Colours that drift into each other.",
+  glow: "A light that breathes.",
+  beat: "Moves with how loud the music is. Nothing is recorded.",
+};
+function MotionSection({ n }: SectionProps) {
+  const off = n.motion.kind === "none";
+  return (
+    <>
+      <Row label="Opening speed">
+        <Line label="Opening speed" min={0.6} max={1.6} step={0.05} value={n.speed} onChange={(v) => set(["speed"], v)} />
+      </Row>
+      <Row label="Moving background" hint={MOTION[n.motion.kind]}>
+        <Pick label="Moving background" value={n.motion.kind} options={[["none", "None"], ["waves", "Waves"], ["flow", "Flow"], ["glow", "Glow"], ["beat", "Music"]]} onChange={(v) => set(["motion", "kind"], v)} />
+      </Row>
+      <Row label="Background speed" off={off}>
+        <Line label="Background speed" min={0.4} max={2} step={0.1} value={n.motion.speed} onChange={(v) => set(["motion", "speed"], v)} />
+      </Row>
+      <Row label="Background strength" off={off}>
+        <Line label="Background strength" min={0.15} max={1} step={0.05} value={n.motion.strength} onChange={(v) => set(["motion", "strength"], v)} />
+      </Row>
+      <Row label="Background colours" off={off}>
+        <span className="flex flex-col items-end">
+          {n.motion.colors.map((c, i) => (
+            <ColourPick key={i} label={`Background colour ${i + 1}`} value={c} onChange={(v) => set(["motion", "colors"], n.motion.colors.map((x, j) => (j === i ? v : x)))} />
+          ))}
+        </span>
+      </Row>
+      <Row label="Background while closed too" hint="Moves there only while the cursor is on it or something plays." off={off}>
+        <Switch label="Background while closed too" on={n.motion.closed} onChange={(v) => set(["motion", "closed"], v)} />
+      </Row>
+    </>
+  );
+}
+
+function SizeSection({ n }: SectionProps) {
+  const size = n.sizes[n.style];
+  const px = (k: keyof NotchSize, label: string) => <Line late label={label} min={LIMITS[k][0]} max={LIMITS[k][1]} step={2} value={size[k]} onChange={(v) => set(["sizes", n.style, k], v)} />;
+  return (
+    <>
+      <Row label="Closed width" hint={`${size.w} px. Never narrower than what it shows.`}>{px("w", "Closed width")}</Row>
+      <Row label="Closed height" hint={`${size.h} px`}>{px("h", "Closed height")}</Row>
+      <Row label="Open width" hint={`${size.openW} px`}>{px("openW", "Open width")}</Row>
+      <Row label="Open height" hint={`${size.openH} px`}>{px("openH", "Open height")}</Row>
+      <Row label="Text and icons grow with the notch">
+        <Switch label="Text and icons grow with the notch" on={n.fit} onChange={(v) => set(["fit"], v)} />
+      </Row>
+      <Row label="Curves" hint="How round its corners are.">
+        <Line label="Curves" min={0.3} max={1.4} step={0.05} value={n.curves} onChange={(v) => set(["curves"], v)} />
+      </Row>
+    </>
+  );
+}
+
+const IDLE: Record<N["idle"], string> = {
+  smart: "On the empty desktop. It steps aside when a window reaches it.",
+  always: "Over windows too. It then covers the middle of title bars and browser tabs of maximized windows.",
+  sometimes: "Hidden, but comes out for a moment with news and every quarter of an hour.",
+  hover: "Hidden until the cursor rests at the top centre.",
+};
+function WhenSection({ n }: SectionProps) {
+  return (
+    <>
+      <Row label="At rest" hint={IDLE[n.idle]}>
+        <Pick label="At rest" value={n.idle} options={[["smart", "Smart"], ["always", "Always"], ["sometimes", "Now and then"], ["hover", "On call"]]} onChange={(v) => set(["idle"], v)} />
+      </Row>
+      <Row label="Wait before it opens" hint={`${(n.hoverMs / 1000).toFixed(2)} s with the cursor on it. A click opens it at once.`}>
+        <Line label="Wait before it opens" min={80} max={1000} step={20} value={n.hoverMs} onChange={(v) => set(["hoverMs"], v)} />
+      </Row>
+      <Row label="Wait before a hidden notch comes out" hint={`${(n.revealMs / 1000).toFixed(2)} s with the cursor at the top centre and no button held.`}>
+        <Line label="Wait before a hidden notch comes out" min={150} max={1500} step={50} value={n.revealMs} onChange={(v) => set(["revealMs"], v)} />
+      </Row>
+      <Row label="Depth of that zone" hint={`${n.zonePx} px from the top, at any scaling.`}>
+        <Line label="Depth of that zone" min={5} max={10} step={1} value={n.zonePx} onChange={(v) => set(["zonePx"], v)} />
+      </Row>
+    </>
+  );
+}
+
+const DATES: Record<DateLook, string> = { none: "Only the time.", short: "Mon 7 Dec", weekday: "Monday", long: "Monday 7 December", numeric: "7/12" };
+function ClockSection({ n }: SectionProps) {
+  return (
+    <>
+      <Row label="Hours">
+        <Pick label="Hours" value={n.clock.hours} options={[["auto", "As Windows"], ["12", "12 h"], ["24", "24 h"]]} onChange={(v) => set(["clock", "hours"], v)} />
+      </Row>
+      <Row label="Date" hint={DATES[n.clock.date]}>
+        <Pick label="Date" value={n.clock.date} options={[["none", "None"], ["short", "Short"], ["weekday", "Weekday"], ["long", "Long"], ["numeric", "Numbers"]]} onChange={(v) => set(["clock", "date"], v)} />
+      </Row>
+      <Row label="Seconds">
+        <Switch label="Seconds" on={n.clock.seconds} onChange={(v) => set(["clock", "seconds"], v)} />
+      </Row>
+      <Row label="Moving bars while something plays" hint="They rest after a few seconds, so an idle notch costs nothing.">
+        <Switch label="Moving bars while something plays" on={n.songSign} onChange={(v) => set(["songSign"], v)} />
+      </Row>
+    </>
+  );
+}
+
+function PagesSection({ n }: SectionProps) {
+  const shown = n.tiles.filter((id) => TILES.some((t) => t.id === id));
+  const save = (ids: NotchTile[]) => ids.length && set(["tiles"], ids);
+  const move = (i: number, d: number) => {
+    const next = [...shown];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    save(next);
+  };
+  return (
+    <div data-row="Pages in the open notch">
+      {[...shown, ...TILES.map((t) => t.id).filter((id) => !shown.includes(id))].map((id) => {
+        const t = TILES.find((x) => x.id === id)!;
+        const i = shown.indexOf(id);
+        return (
+          <div key={id} className={`flex h-[34px] items-center gap-[9px] border-b border-[color-mix(in_srgb,currentColor_9%,transparent)] px-[4px] last:border-0 ${i < 0 ? "opacity-65" : ""}`}>
+            <Icon name={t.icon} size={16} />
+            <span className="min-w-0 flex-1 truncate text-[12.5px]">{t.label}</span>
+            {i >= 0 && (
+              <>
+                <RoundButton icon="up" label={`Move ${t.label} up`} size={24} iconSize={12} disabled={i === 0} onClick={() => move(i, -1)} />
+                <RoundButton icon="down" label={`Move ${t.label} down`} size={24} iconSize={12} disabled={i === shown.length - 1} onClick={() => move(i, 1)} />
+              </>
+            )}
+            <Switch label={t.label} on={i >= 0} disabled={i >= 0 && shown.length === 1} onChange={(v) => save(v ? [...shown, id] : shown.filter((x) => x !== id))} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ClipSection({ n }: SectionProps) {
+  const off = !n.clipboard.on;
+  return (
+    <>
+      <Row label="Keep a clipboard history" hint="Text, pictures and files you copy. In memory only, never logged or sent. What password managers mark as private is never recorded. Switching this off forgets all but your snippets.">
+        <Switch label="Keep a clipboard history" on={n.clipboard.on} onChange={(v) => set(["clipboard", "on"], v)} />
+      </Row>
+      <Row label="Copies to keep" hint={`The last ${n.clipboard.keep}, besides pinned ones and your snippets.`} off={off}>
+        <Line label="Copies to keep" min={5} max={50} step={1} value={n.clipboard.keep} onChange={(v) => set(["clipboard", "keep"], v)} />
+      </Row>
+      <Row label="Largest copy to keep" hint={`${n.clipboard.maxMb} MB. Larger ones are left out.`} off={off}>
+        <Line label="Largest copy to keep" min={1} max={20} step={1} value={n.clipboard.maxMb} onChange={(v) => set(["clipboard", "maxMb"], v)} />
+      </Row>
+      <Row label="Clear when the PC locks" hint="Pinned copies and snippets stay." off={off}>
+        <Switch label="Clear when the PC locks" on={n.clipboard.clearOnLock} onChange={(v) => set(["clipboard", "clearOnLock"], v)} />
+      </Row>
+      <Row label="Keep the history across restarts" hint="Saved on this PC, encrypted for your Windows account. Turning this off deletes that file." off={off}>
+        <Switch label="Keep the history across restarts" on={n.clipboard.remember} onChange={(v) => set(["clipboard", "remember"], v)} />
+      </Row>
+    </>
+  );
+}
+
+function WeatherSection({ n }: SectionProps) {
+  const [place, setPlace] = useState(n.weather.place);
+  useEffect(() => setPlace(n.weather.place), [n.weather.place]);
+  const save = () => place.trim() !== n.weather.place && set(["weather", "place"], place.trim());
+  return (
+    <>
+      <Row label="Weather" hint="Asks open-meteo.com about the place you type, only while its page is open. Your location is never read.">
+        <Switch label="Weather" on={n.weather.on} onChange={(v) => set(["weather", "on"], v)} />
+      </Row>
+      <Row label="Place" off={!n.weather.on}>
+        <span className="flex w-[210px]" onBlur={save}>
+          <Field label="Place" placeholder="City or town" icon="globe" value={place} onChange={setPlace} onEnter={save} />
+        </span>
+      </Row>
+      <Row label="Temperature" off={!n.weather.on}>
+        <Pick label="Temperature" value={n.weather.units} options={[["auto", "By region"], ["c", "°C"], ["f", "°F"]]} onChange={(v) => set(["weather", "units"], v)} />
+      </Row>
+      <Row label="Count screen time" hint="Names of apps and minutes only, for seven days, on this PC. Switching it off deletes them.">
+        <Switch label="Count screen time" on={n.screentime.on} onChange={(v) => set(["screentime", "on"], v)} />
+      </Row>
+    </>
+  );
+}
+
+function MessagesSection({ n, live }: SectionProps) {
+  const reading = live.config.general.readNotifications === true;
+  const [asking, setAsking] = useState(false);
+  if (asking)
+    return (
+      <div role="alertdialog" aria-label="Let the notch show your notifications?" className="px-[4px] text-[12px] leading-[1.45]">
+        <div className="sticky top-0 flex items-center justify-between gap-[8px]">
+          <span className="text-[13px] font-semibold">Let the notch show your notifications?</span>
+          <div className="flex shrink-0 items-center gap-[8px]">
+            <Chip onClick={() => setAsking(false)}>Not now</Chip>
+            <Solid
+              onClick={() => {
+                setAsking(false);
+                void ipc.setConfig({ general: { readNotifications: true } });
+              }}
+            >
+              Allow
+            </Solid>
+          </div>
+        </div>
+        <ul className="mt-[6px] list-disc space-y-[4px] pl-[17px]">
+          <li>{APP_NAME} will read the notifications Windows holds: the app, the title and the text. That can include private messages, and anyone who sees your screen can see them.</li>
+          <li>They stay in memory. They are never saved, logged or sent anywhere, and are forgotten when you turn this off.</li>
+          <li>Apps you muted in Windows stay muted, and Do Not Disturb is respected.</li>
+          <li>Windows' own notifications go on as before. You can also refuse this in Windows' privacy settings.</li>
+        </ul>
+      </div>
+    );
+  return (
+    <>
+      <Row label="A new song">
+        <Switch label="A new song" on={n.messages.song} onChange={(v) => set(["messages", "song"], v)} />
+      </Row>
+      <Row label="A timer that is over">
+        <Switch label="A timer that is over" on={n.messages.timer} onChange={(v) => set(["messages", "timer"], v)} />
+      </Row>
+      <Row label="Battery low, or charging">
+        <Switch label="Battery low, or charging" on={n.messages.battery} onChange={(v) => set(["messages", "battery"], v)} />
+      </Row>
+      <Row label="Notifications of your apps" hint={reading ? "Shown in the notch as they arrive. Turning this off forgets them at once." : "Off. Nothing is read until you allow it."}>
+        <Switch label="Notifications of your apps" on={reading} onChange={(v) => (v ? setAsking(true) : void ipc.setConfig({ general: { readNotifications: false } }))} />
+      </Row>
+      <Row label="A message when one arrives" hint="Off: they are only in the list." off={!reading}>
+        <Switch label="A message when one arrives" on={n.messages.notices} onChange={(v) => set(["messages", "notices"], v)} />
+      </Row>
+      <Row label="Show the app's name only" hint="No titles and no text, in the message and in the list." off={!reading}>
+        <Switch label="Show the app's name only" on={n.messages.nameOnly} onChange={(v) => set(["messages", "nameOnly"], v)} />
+      </Row>
+    </>
+  );
+}
+
+function ResetSection({ live }: SectionProps) {
+  const [sure, setSure] = useState(false);
+  const changed = !!(live.config.overrides as { notch?: unknown } | null)?.notch;
+  return (
+    <Row label="Put the notch back as designed" hint="Only its look and options. Notes, reminders, snippets and shelf stay.">
+      {sure ? (
+        <span className="flex gap-[6px]">
+          <Chip onClick={() => setSure(false)}>Keep</Chip>
+          <Solid
+            onClick={() => {
+              setSure(false);
+              void ipc.setConfig({ overrides: { notch: null } });
+            }}
+          >
+            Reset
+          </Solid>
+        </span>
+      ) : (
+        <Solid disabled={!changed} onClick={() => setSure(true)}>
+          Reset…
+        </Solid>
+      )}
+    </Row>
+  );
+}
+
+/** Asked for from elsewhere (a search result, another page): show that row. */
+export function useSetupTarget(onAsk: () => void): [SetupTarget | null, (section: string, label?: string) => void] {
+  const [target, setTarget] = useState<SetupTarget | null>(null);
+  const ask = useRef(onAsk);
+  ask.current = onAsk;
+  const show = useCallback((section: string, label?: string) => {
+    setTarget({ section, label, at: Date.now() });
+    ask.current();
+  }, []);
+  useEffect(() => {
+    const un = on<[string, string]>("notch-setting", ([section, label]) => show(section, label));
+    return () => void un.then((f) => f());
+  }, [show]);
+  return [target, show];
+}

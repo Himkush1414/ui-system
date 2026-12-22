@@ -6,12 +6,12 @@
 //
 //   node scripts/readme/web-shots.mjs --out <folder> [--build] [--size 1000x420]
 //     [--scale 1] [--modes dark,light] [--view showcase] [--wait 900]
-//     [--then "<script>"] [--times 0,100,200] name~query name~query ...
+//     [--then "<script>" | --then-file <file>] [--times 0,100,200] name~query name~query ...
 //
 // --then runs in the page's notch before the picture; --times takes several
 // pictures, that many ms after it. (Windows' node, for Edge.)
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +33,8 @@ const modes = opt("modes", "dark").split(",");
 const view = opt("view", "showcase");
 const preset = opt("preset", "mac-top-bar");
 const wait = Number(opt("wait", 900));
-const then = opt("then", "");
+const thenFile = opt("then-file", "");
+const then = thenFile ? readFileSync(thenFile, "utf8") : opt("then", "");
 const times = opt("times", "0").split(",").map(Number);
 const vite = join(app, "node_modules/vite/bin/vite.js");
 if (flag("build")) execFileSync(process.execPath, [vite, "build", "--logLevel", "error"], { cwd: app, stdio: "inherit" });

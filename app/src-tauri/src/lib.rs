@@ -12,6 +12,7 @@ pub mod dockcover;
 pub mod edges;
 pub mod profiles;
 pub mod pulse;
+pub mod quick;
 pub mod glass;
 pub mod notch;
 pub mod notices;
@@ -483,6 +484,7 @@ pub fn run() {
             updates::update_check,
             updates::update_state,
             updates::update_open_release,
+            quick::quick_do,
             notes::notes_write,
             system::usage::sys_usage,
             launcher::launcher_state,

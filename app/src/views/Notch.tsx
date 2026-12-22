@@ -17,7 +17,8 @@ import { Backdrop, gradientOf } from "./notch/Backdrop";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
 import { useArtAccent } from "./notch/Music";
-import { Pages, useShelfDrop } from "./notch/Pages";
+import { Pages, useShelfDrop, type NotchTab } from "./notch/Pages";
+import { useSetupTarget } from "./notch/Setup";
 import { Host, useKept } from "./notch/ui";
 
 export default function Notch() {
@@ -58,6 +59,9 @@ function useNotices(): Notices {
   return n;
 }
 
+/** How long it stays open for a cursor that has not come yet. */
+const VISIT_MS = 12_000;
+
 const demo = new URLSearchParams(DEMO ? location.search : "");
 
 /** The colour under the text: what someone picked, or the look's own. */
@@ -86,7 +90,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const [called, setCalled] = useState(false);
   const [open, setOpen] = useState(demo.get("notch") === "open");
   const [peek, setPeek] = useState(false);
-  const [tab, setTab] = useState<NotchTile>((demo.get("tab") as NotchTile | null) ?? "music");
+  const [tab, setTab] = useState<NotchTab>((demo.get("tab") as NotchTab | null) ?? "music");
   const [queue, setQueue] = useState<Message[]>([]);
   const [phase, setPhase] = useState<"badge" | "message" | "after">("badge");
   const [history, setHistory] = useState<Message[]>([]);
@@ -225,14 +229,16 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       on<string>("dev-notch", (arg) => {
         const [what, page] = arg.split(":");
         held.current = what === "open" || what === "closed";
-        if (page) setTab(page as NotchTile);
+        if (page) setTab(page as NotchTab);
         setCalled(what === "closed");
         setOpen(what === "open");
         if (what === "say") say({ kind: "notice", title: "Test message", text: "Made by our own test", tab: "alerts" }, false);
       }),
       // The shortcut (docs/FEATURES.md, Keyboard shortcuts).
       on<number>("notch-toggle", (monitor) => {
-        if (monitor === mon.index) setOpen((o) => !o);
+        if (monitor !== mon.index) return;
+        visit.current = Date.now();
+        setOpen((o) => !o);
       }),
     ];
     return () => {
@@ -367,6 +373,19 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // under the cursor, so where the cursor is is asked, not taken from
   // pointer events. Only while the cursor has called it.
   const pressed = useRef(false);
+  /** Opened from elsewhere (the shortcut, a search result) at this time, and
+   *  the cursor has not been on it since: it waits for it a while. */
+  const visit = useRef(0);
+  const [setup, askSetup] = useSetupTarget(() => {
+    void ipc.cursor().then((c) => {
+      // Of several monitors, the one the cursor is on.
+      if (!c || c[0] < -left || c[0] > mon.width - left || c[1] < -1 || c[1] > mon.height) return;
+      visit.current = Date.now();
+      setTab("setup");
+      setCalled(true);
+      setOpen(true);
+    });
+  });
   /** Someone types in it, or drags something out of or over it. */
   const holding = useRef(false);
   const shapeRef = useRef(shape);
@@ -382,7 +401,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       const c = await ipc.cursor();
       const on = !!c && under(shapeRef.current, c[0], c[1], open ? 10 : 4);
       resting.current = on;
-      if (on || pressed.current || holding.current) {
+      if (on) visit.current = 0;
+      const waits = open && visit.current > 0 && Date.now() - visit.current < VISIT_MS;
+      if (on || waits || pressed.current || holding.current) {
         away = 0;
         there += every;
         if (!open && there >= n.hoverMs) setOpen(true);
@@ -418,7 +439,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [open]);
 
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
-  const page = tiles.includes(tab) ? tab : tiles[0];
+  const page: NotchTab = tab === "setup" || tiles.includes(tab) ? tab : tiles[0];
   const lastMessage = useRef<Message | null>(null);
   if (message) lastMessage.current = message;
   const fade = (on: boolean, wait: number) => ({
@@ -486,7 +507,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           <div style={{ ...box("open"), ...fade(state === "open", 120) }}>
             {pages && (
               <div style={{ width: win.openW / win.k, height: win.openH / win.k, zoom: win.k }}>
-                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} />
+                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} />
               </div>
             )}
           </div>
