@@ -347,7 +347,7 @@ function EyesSection({ n }: SectionProps) {
       <Row label="Eyes beside the time" hint="They blink and glance around.">
         <Switch label="Eyes beside the time" on={n.face.on} onChange={(v) => set(["face", "on"], v)} />
       </Row>
-      <div role="radiogroup" aria-label="Eyes" className="grid grid-cols-6 gap-[6px] py-[6px]">
+      <div role="radiogroup" aria-label="Eyes" className="grid grid-cols-5 gap-[6px] py-[6px]">
         {EYES.map((e) => {
           const on = n.face.kind === e.id;
           return (
@@ -358,7 +358,7 @@ function EyesSection({ n }: SectionProps) {
           );
         })}
       </div>
-      <Row label="Headphones with music" hint="They put them on and nod with the beat. Only how loud it is gets read, never the sound." off={off}>
+      <Row label="Headphones with music" hint="They put them on, nod with the beat and listen. Only how loud it is gets read, never the sound." off={off}>
         <Switch label="Headphones with music" on={n.face.music} onChange={(v) => set(["face", "music"], v)} />
       </Row>
       <Row label="Eyebrows" off={off || !BROWED.includes(n.face.kind)}>

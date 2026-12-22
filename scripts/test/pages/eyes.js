@@ -29,7 +29,7 @@ const section = async (label) => {
 };
 await section("Eyes");
 const kinds = [...doc.querySelectorAll('[role="radiogroup"][aria-label="Eyes"] [role="radio"]')].map((b) => b.textContent.trim());
-if (kinds.length < 6) bad.push(`only ${kinds.length} designs`);
+if (kinds.length < 10) bad.push(`only ${kinds.length} designs`);
 const pick = (i) => doc.querySelectorAll('[role="radiogroup"][aria-label="Eyes"] [role="radio"]')[i]?.click();
 for (const wait of [60, 16, 0]) {
   for (let i = 0; i < kinds.length; i++) {

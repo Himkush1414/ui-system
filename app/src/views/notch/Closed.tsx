@@ -27,8 +27,9 @@ export type Mood = "calm" | "sleepy" | "surprised" | "happy";
 /** Our own little fellow: two eyes and their brows, plain shapes. He blinks,
  *  glances around, and shows how things are. Every pose is a transform, so
  *  Windows' compositor eases it and nothing is laid out again. */
-export function Face({ height, mood, look, brows, color, lively }: { height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean }) {
-  const [blink, setBlink] = useState(false);
+export function Face({ height, mood, look, brows, color, lively, shut }: { height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; /** Listening with its eyes closed. */ shut?: boolean }) {
+  const [blinks, setBlink] = useState(false);
+  const blink = blinks || !!shut;
   const [glance, setGlance] = useState<[number, number] | null>(null);
   useEffect(() => {
     if (!lively) return;

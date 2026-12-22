@@ -28,6 +28,16 @@ owner likes stays as it is; new looks are added beside it.
   tells a rain CHANCE for the Nordic countries only; elsewhere the page shows the
   expected amount and when it starts, never an invented percentage. The owner's own
   places go into their local settings, not here (needs the app Off).
+* P3 DONE: Cat, Smiley and Glasses drawn anew; Owl, Ghost, Pixel and Ninja added
+  (Normal, Wide and Robot untouched); headphones of their own for each; with music
+  they close their eyes, hold a headphone, let notes rise, and nod in three ways.
+  `beat.rs` finds the tempo from the output level alone and nods ON the next beat.
+  Made-up songs (72 to 174 a minute, 19 of them): 18 with 98 to 100 % of the nods
+  within 70 ms of a beat; one (slow, loud half beats, much noise) also nods on the
+  half beat. It needs about 4 s to settle. Not measured with real music: songs
+  without a clear beat, or changing tempo, will be followed less well.
+  The time that goes for a moment on a new song is meant: the app's icon (half a
+  second), then the title (4 s), then the time again.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

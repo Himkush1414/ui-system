@@ -10,9 +10,9 @@ export type NotchTile =
   | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
 /** The eyes to choose from. "normal" are the ones it always had. */
-export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses";
+export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "owl" | "ghost" | "pixel" | "ninja";
 export const EYES: { id: EyesKind; label: string }[] = [
-  { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" },
+  { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" }, { id: "owl", label: "Owl" }, { id: "ghost", label: "Ghost" }, { id: "pixel", label: "Pixel" }, { id: "ninja", label: "Ninja" },
 ];
 /** badge: the closed notch with an app's small icon, before and after a message. */
 export type NotchState = "hidden" | "closed" | "badge" | "message" | "open";
