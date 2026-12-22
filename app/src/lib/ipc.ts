@@ -1,4 +1,5 @@
 // Typed bridge to the Rust side.
+import type { Curve } from "./motion";
 import type { City, Report } from "./weather";
 import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -157,7 +158,10 @@ export const ipc = {
   /** Only ever because the person moved a slider; the answer is `brightness-changed`. */
   brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
-  glassSlide: (dx: number, dy: number, ms: number, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, panel, from }),
+  /** `curve`: the same as the page's own transition (lib/motion.ts). */
+  glassSlide: (dx: number, dy: number, ms: number, curve: Curve, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, curve, panel, from }),
+  /** All the glass of this window appears (`to` 1) or goes (0), with its page. */
+  glassFade: (to: 0 | 1, ms: number, dy: number, curve: Curve) => invoke("glass_fade", { to, ms, dy, curve }),
   /** Report a rest of `delayMs` in a screen-edge strip (edges.rs): `edge-hit` / `edge-left` with `id`. */
   /** `edge` + `px`: the strip is `px` physical pixels deep from that screen edge (any scaling) and stays out of the corners. */
   edgeWatch: (id: string, rect: [number, number, number, number] | null, delayMs = 0, freeHands = false, edge?: "top" | "bottom" | "left" | "right", px?: number, drags = false) =>
@@ -232,7 +236,8 @@ export const ipc = {
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),
   popupTake: () => invoke<PopupOpen | null>("popup_take"),
   popupShow: (x: number, y: number, w: number, h: number, dark: boolean, activate = true) => invoke("popup_show", { x, y, w, h, dark, activate }),
-  popupClose: (kind: string, opener: string) => invoke("popup_close", { kind, opener }),
+  /** The opener hears it at once; the window goes `after` ms, when it has faded. */
+  popupClose: (kind: string, opener: string, after = 0) => invoke("popup_close", { kind, opener, after }),
   /** Window overview (overview.rs): open it on this window's monitor. */
   overviewOpen: () => invoke("overview_open"),
   overviewTake: () => invoke<{ hwnd: number; rect: [number, number, number, number] }[] | null>("overview_take"),

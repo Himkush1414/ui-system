@@ -561,6 +561,7 @@ pub fn run() {
             glass::glass_style,
             glass::glass_items,
             glass::glass_slide,
+            glass::glass_fade,
             glass::glass_track,
             edges::edge_watch,
             corners::corners_set,

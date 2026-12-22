@@ -88,7 +88,7 @@ owner likes stays as it is; new looks are added beside it.
 * Q3 DONE, tested in every type: the edge of the closed notch glows as far as the song
   has played, in the cover's colour; nothing without a song, gone 2 s after a pause;
   "Wave" gives the player's line flowing colours; Edge glow / Wave / Off.
-* PARKED, not merged: branch `change/parked-q0-shared-motion-…`: Q0's shared movement values
+* PARKED, not merged: the open pull request "PARKED: Q0 shared movement values": Q0's shared movement values
   for dock, top bar, menus and panels, with tests. Its glass part (`glass_fade`) was
   never tried in the real app: do that first. On it too, as `docs/parked/`: the ready
   fix for the Hot Corners page. CAUSE FOUND: choices are saved, but with the Hot

@@ -65,9 +65,7 @@ export const ROW = 42;
 export const DOTS = 14;
 const TALLER = ROW + DOTS;
 
-/** Springs, rad/s and damping (docs/NOTCH_SPEC.md, 1.4). */
-export const OPENING = { w: 22.9, z: 0.82 };
-export const CLOSING = { w: 30, z: 1 };
+export { CLOSING, OPENING } from "./motion.ts";
 
 /** A message: the app's small icon, the words, the icon again, then as before.
  *  And how often "Now and then" shows itself (ms). */

@@ -2,6 +2,7 @@
 // sized to the content and sits on the system acrylic backdrop (Windows 11);
 // it closes when it loses focus, on Escape, or after an item runs.
 
+import { MOTION, POP_SHIFT, css, timed } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
@@ -184,12 +185,38 @@ export default function Popup() {
     if (live) applyCssVars(live.settings);
   }, [live?.settings]);
 
+  const moves = useRef({ speed: 1, reduceMotion: false });
+  if (live) moves.current = live.settings.animations;
+  /** Not out yet: "waits" until its window is there, then it appears. */
+  const phase = useRef<"shut" | "waits" | "open" | "leaves">("shut");
+  const fadeT = useRef(0);
   const close = useCallback(() => {
     const cur = openRef.current;
-    if (!cur) return;
-    setP(null);
-    setConfirm(null);
-    ipc.popupClose(cur.kind, cur.opener);
+    if (!cur || phase.current === "leaves") return;
+    const ms = phase.current === "open" ? timed(MOTION.gone, moves.current) : 0;
+    const gone = () => {
+      phase.current = "shut";
+      setP(null);
+      setConfirm(null);
+    };
+    // Its opener knows at once; the panel and its glass fade together.
+    ipc.popupClose(cur.kind, cur.opener, ms ? ms + 20 : 0);
+    if (!ms) return gone();
+    phase.current = "leaves";
+    ipc.glassFade(0, ms, POP_SHIFT, MOTION.gone.curve);
+    box.current?.animate({ opacity: 0, transform: `translateY(${POP_SHIFT}px)` }, { duration: ms, easing: css(MOTION.gone.curve), fill: "forwards" });
+    fadeT.current = window.setTimeout(gone, ms + 25);
+  }, []);
+  /** Its window is up: panel and glass come in together, from nothing. */
+  const enter = useCallback(() => {
+    if (phase.current !== "waits") return;
+    phase.current = "open";
+    const el = box.current;
+    const ms = timed(MOTION.pop, moves.current);
+    ipc.glassFade(1, ms, 0, MOTION.pop.curve);
+    if (!el) return;
+    el.style.opacity = "1";
+    if (ms) el.animate({ opacity: [0, 1], transform: [`translateY(${POP_SHIFT}px)`, "none"] }, { duration: ms, easing: css(MOTION.pop.curve) });
   }, []);
 
   useEffect(() => {
@@ -208,6 +235,16 @@ export default function Popup() {
         }
       }
       setConfirm(null);
+      if (phase.current === "leaves") {
+        window.clearTimeout(fadeT.current);
+        for (const a of box.current?.getAnimations() ?? []) a.cancel();
+        phase.current = "shut";
+      }
+      if (phase.current === "shut") {
+        phase.current = "waits";
+        ipc.glassFade(0, 0, POP_SHIFT, MOTION.pop.curve);
+        if (box.current) box.current.style.opacity = "0";
+      }
       setP(o);
     };
     // The event carries the request; popup_take also clears it, and catches a
@@ -243,10 +280,11 @@ export default function Popup() {
 
   // Measure, then place the window next to the opener; follow later size
   // changes (content that loads asynchronously, a menu that grows).
+  const shown = useCallback(() => (requestAnimationFrame(enter), void window.setTimeout(enter, 60)), [enter]);
   const place = useCallback(() => {
     const cur = openRef.current;
     const el = box.current;
-    if (!cur || !el) return;
+    if (!cur || !el || phase.current === "leaves") return;
     const dd = ddRef.current;
     const gap = dd.gap;
     const [ax, ay, aw, ah] = cur.anchor;
@@ -262,7 +300,7 @@ export default function Popup() {
       const h = Math.ceil(rr.height);
       const x = Math.min(ax + aw, mw - gap) - (w - 30);
       const y = ay + ah + gap - 30;
-      return void ipc.popupShow(x, y, w, h, dark);
+      return void ipc.popupShow(x, y, w, h, dark).then(shown, shown);
     }
     // A glass box: measured without its shadow margin.
     const inner = el.firstElementChild as HTMLElement | null;
@@ -292,8 +330,8 @@ export default function Popup() {
     x = Math.max(gap, Math.min(mw - w - gap, x));
     y = Math.max(gap, Math.min(mh - h - gap, y));
     // Out on its own (right edge): shown without taking the keyboard.
-    ipc.popupShow(x - BOX_PAD, y - BOX_PAD, w + 2 * BOX_PAD, h + 2 * BOX_PAD, dark, cur.kind !== "notification-center");
-  }, []);
+    ipc.popupShow(x - BOX_PAD, y - BOX_PAD, w + 2 * BOX_PAD, h + 2 * BOX_PAD, dark, cur.kind !== "notification-center").then(shown, shown);
+  }, [shown]);
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
   const dd = live?.settings.topbar.dropdown ?? DEFAULTS.topbar.dropdown;
@@ -341,7 +379,7 @@ export default function Popup() {
     <div
       ref={box}
       className={`absolute left-0 top-0 select-none ${dark ? "text-white/90" : "text-black/85"}`}
-      style={{ width: "max-content", padding: floating ? 0 : BOX_PAD, fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1) }}
+      style={{ width: "max-content", opacity: phase.current === "waits" ? 0 : 1, padding: floating ? 0 : BOX_PAD, fontSize: 13.5 * (live?.settings.appearance.textScale ?? 1) }}
       onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
       {floating && p.kind === "control-center" ? (

@@ -10,7 +10,9 @@
 use crate::{monitors, shell};
 use serde::Serialize;
 use serde_json::Value;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -152,6 +154,8 @@ pub fn popup_show(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, dark: b
     let m = monitors::by_index(shell::monitor_index(window.label()).ok_or("not a popup")?).ok_or("monitor gone")?;
     let hw = shell::hwnd(&window).ok_or("no hwnd")?;
     let s = m.scale;
+    // One that was fading out stays.
+    SHOWN.fetch_add(1, Ordering::SeqCst);
     set_dark(&window, dark);
     unsafe {
         SetWindowPos(
@@ -179,11 +183,34 @@ pub struct PopupClosed {
     pub kind: String,
 }
 
+/// Counts every time a popup is placed: one that is shown again while it fades
+/// out must not be hidden.
+static SHOWN: AtomicU64 = AtomicU64::new(0);
+
+/// On a thread of its own: the main thread never waits.
+fn hide_later(h: HWND, after: u64) {
+    let (h, seen) = (h.0 as isize, SHOWN.load(Ordering::SeqCst));
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(after));
+        if SHOWN.load(Ordering::SeqCst) == seen {
+            unsafe {
+                let _ = ShowWindow(HWND(h as *mut _), SW_HIDE);
+            }
+        }
+    });
+}
+
+/// The opener hears it at once. The window goes `after` ms (it fades out first).
 #[tauri::command]
-pub fn popup_close(app: AppHandle, window: WebviewWindow, kind: String, opener: String) {
+pub fn popup_close(app: AppHandle, window: WebviewWindow, kind: String, opener: String, after: Option<u64>) {
     if let Some(h) = shell::hwnd(&window) {
-        unsafe {
-            let _ = ShowWindow(h, SW_HIDE);
+        let after = after.unwrap_or(0).min(1000);
+        if after == 0 {
+            unsafe {
+                let _ = ShowWindow(h, SW_HIDE);
+            }
+        } else {
+            hide_later(h, after);
         }
     }
     let _ = app.emit_to(tauri::EventTarget::webview_window(&opener), "popup-closed", PopupClosed { kind });

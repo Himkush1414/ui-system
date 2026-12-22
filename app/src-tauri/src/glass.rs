@@ -368,10 +368,52 @@ pub async fn glass_style(
     Ok(())
 }
 
-/// Slide the whole glass by (dx, dy) CSS px over `ms` (smart hide), with the
-/// same ease-in-out curve as the page's CSS (`cubic-bezier(.4,0,.2,1)`).
+/// A CSS cubic-bezier. The x of both points has to be within 0 and 1.
+fn easing(c: &Compositor, [x1, y1, x2, y2]: [f32; 4]) -> windows::core::Result<CubicBezierEasingFunction> {
+    c.CreateCubicBezierEasingFunction(Vector2 { x: x1.clamp(0.0, 1.0), y: y1 }, Vector2 { x: x2.clamp(0.0, 1.0), y: y2 })
+}
+
+/// All the glass of a window appears (`to` 1, coming from `dy` CSS px away) or
+/// goes (`to` 0), together with its page. From where it is now; at once with
+/// `ms` 0.
 #[tauri::command]
-pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64, panel: Option<String>, from: Option<[f64; 2]>) -> Result<(), String> {
+pub async fn glass_fade(window: tauri::WebviewWindow, to: f32, ms: f64, dy: f64, curve: [f32; 4]) -> Result<(), String> {
+    let h = hwnd_of(&window)?;
+    let dy = (dy * scale_of(&window)) as f32;
+    let to = to.clamp(0.0, 1.0);
+    run(move |st| {
+        let done = (|| -> windows::core::Result<()> {
+            let (c, top) = st.host(h)?;
+            let (opacity, offset) = (HSTRING::from("Opacity"), HSTRING::from("Offset"));
+            let there = Vector3 { x: 0.0, y: if to > 0.0 { 0.0 } else { dy }, z: 0.0 };
+            if ms <= 0.0 {
+                top.StopAnimation(&opacity)?;
+                top.StopAnimation(&offset)?;
+                top.SetOpacity(to)?;
+                return top.SetOffset(there);
+            }
+            let ease = easing(&c, curve)?;
+            let length = TimeSpan { duration: (ms.min(2000.0) * 10_000.0) as i64 };
+            let a = c.CreateScalarKeyFrameAnimation()?;
+            a.InsertKeyFrameWithEasingFunction(1.0, to, &ease)?;
+            a.SetDuration(length)?;
+            top.StartAnimation(&opacity, &a)?;
+            let b = c.CreateVector3KeyFrameAnimation()?;
+            b.InsertKeyFrameWithEasingFunction(1.0, there, &ease)?;
+            b.SetDuration(length)?;
+            top.StartAnimation(&offset, &b)
+        })();
+        if let Err(e) = done {
+            uis_restore::log::line("app", &format!("glass fade: {e}"));
+        }
+    });
+    Ok(())
+}
+
+/// Slide the whole glass by (dx, dy) CSS px over `ms` (smart hide), with the
+/// same curve as the page's CSS (lib/motion.ts).
+#[tauri::command]
+pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64, curve: [f32; 4], panel: Option<String>, from: Option<[f64; 2]>) -> Result<(), String> {
     let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
     let s = scale_of(&window);
@@ -393,7 +435,7 @@ pub async fn glass_slide(window: tauri::WebviewWindow, dx: f64, dy: f64, ms: f64
                     g.root.SetOffset(f)?;
                     a.InsertKeyFrame(0.0, f)?;
                 }
-                let ease = compositor.CreateCubicBezierEasingFunction(Vector2 { x: 0.4, y: 0.0 }, Vector2 { x: 0.2, y: 1.0 })?;
+                let ease = easing(&compositor, curve)?;
                 a.InsertKeyFrameWithEasingFunction(1.0, to, &ease)?;
                 a.SetDuration(TimeSpan { duration: (ms * 10_000.0) as i64 })?;
                 g.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
