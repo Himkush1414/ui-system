@@ -2,7 +2,7 @@
 # check.sh: everything a change must pass before it is merged. Never touches
 # Windows' state. Lanes at once: the pages (typecheck, npm test), Rust (clippy,
 # then tests: they share one build folder), the secret scan's own test, and
-# names and contrast on every page (a11y.mjs).
+# the pages themselves (pages.mjs).
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"
 out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
@@ -17,13 +17,13 @@ lane_rust() { win 'cargo clippy --workspace --all-targets --quiet -- -D warnings
 lane_pages >"$out/pages" 2>&1 & a=$!
 lane_rust >"$out/rust" 2>&1 & b=$!
 scripts/test/secret-scan.sh >"$out/scan" 2>&1 & c=$!
-lane_a11y() { win 'node scripts/test/a11y.mjs'; }
-lane_a11y >"$out/a11y" 2>&1 & d=$!
+lane_screen() { win 'node scripts/test/pages.mjs'; }
+lane_screen >"$out/screen" 2>&1 & d=$!
 fail=0
 wait $a || { fail=1; echo "check: pages FAILED"; tail -40 "$out/pages"; }
 wait $b || { fail=1; echo "check: rust FAILED"; grep -vE '^(running|\.+$|$)' "$out/rust" | tail -60; }
 wait $c || { fail=1; echo "check: secret scan test FAILED"; tail -20 "$out/scan"; }
-wait $d || { fail=1; echo "check: a11y FAILED"; tail -30 "$out/a11y"; }
+wait $d || { fail=1; echo "check: pages on the screen FAILED"; tail -40 "$out/screen"; }
 (( fail )) && exit 1
-echo "check: $(grep -E '^npm test' "$out/pages"); cargo: $(grep -oE '[0-9]+ passed' "$out/rust" | awk '{s+=$1} END {print s+0}') tests, clippy clean; $(tail -1 "$out/a11y" | tr -d '\r')"
+echo "check: $(grep -E '^npm test' "$out/pages"); cargo: $(grep -oE '[0-9]+ passed' "$out/rust" | awk '{s+=$1} END {print s+0}') tests, clippy clean; $(tail -1 "$out/screen" | tr -d '\r')"
 echo "$tree" > "$passed"

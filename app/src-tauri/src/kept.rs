@@ -126,7 +126,7 @@ fn content_type(path: &std::path::Path) -> Option<String> {
 
 /// Pictures that were pasted onto the shelf: they have no file of their own,
 /// so they get one here, for as long as they are on the shelf.
-fn pasted() -> PathBuf {
+pub fn pasted() -> PathBuf {
     uis_restore::paths::local_dir().join("shelf")
 }
 

@@ -55,7 +55,7 @@ export function MusicPage({ media, eyes, art }: { media: MediaState | null; eyes
   const many = (media.players?.length ?? 0) > 1;
   return (
     <div className="flex h-full flex-col gap-[5px]">
-    <div ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden rounded-[22px] px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
+    <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden rounded-[22px] px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
       <ArtGlow art={media.art} />
       <div className="flex min-h-0 flex-1 items-center gap-[18px]">
         <Art media={media} />

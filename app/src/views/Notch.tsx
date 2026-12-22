@@ -123,6 +123,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [wanted, wantedKey, again]);
   const { state, shape } = scene.shown;
   const closed = shapeFor("closed", layout, room);
+  const opened = shapeFor("open", layout, room);
 
   // -------------------------------------------------------------- its window
   const left = Math.round(((mon.width - win.w) / 2) * mon.scale) / mon.scale;
@@ -407,10 +408,20 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const takes = tiles.includes("shelf") && !fullscreen;
   useEffect(() => {
     if (!takes) return;
-    const half = closed.w / 2 + closed.s + 70;
-    void ipc.edgeWatch("notch-drag", [left + closed.cx - half, 0, 2 * half, Math.max(closed.y, 0) + closed.h + 26], 40, false, undefined, undefined, true);
+    // Open already: all of it counts.
+    const near = open ? opened : closed;
+    const half = near.w / 2 + near.s + (open ? 0 : 70);
+    void ipc.edgeWatch("notch-drag", [left + near.cx - half, 0, 2 * half, Math.max(near.y, 0) + near.h + (open ? 0 : 26)], 40, false, undefined, undefined, true);
     return () => void ipc.edgeWatch("notch-drag", null);
-  }, [takes, left, closed.cx, closed.w, closed.s, closed.y, closed.h]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [takes, open, left, closed.cx, closed.w, closed.s, closed.y, closed.h, opened.cx, opened.w, opened.y, opened.h]);
+  // The place it opens to takes the drop from the first moment, whatever the
+  // notch is still doing (drops.rs).
+  useEffect(() => {
+    if (!takes) return;
+    void ipc.dropArea([left + opened.cx - opened.w / 2, 0, opened.w, opened.y + opened.h]);
+    return () => void ipc.dropArea(null);
+  }, [takes, left, opened.cx, opened.w, opened.y, opened.h]);
 
   // Resting on it opens it; leaving it lets go. The window's region changes
   // under the cursor, so where the cursor is is asked, not taken from

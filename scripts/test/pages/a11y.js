@@ -70,7 +70,8 @@ function look(page) {
       if (b[3] > 0) layers.push(b);
       if (b[3] === 1) break;
     }
-    if (picture) { skipped++; continue; }
+    // On a picture, or on the tile made of one (data-picture).
+    if (picture || el.closest("[data-picture]")) { skipped++; continue; }
     if (fade < 0.35) continue;
     let bg = GROUND;
     for (const b of layers.reverse()) bg = over(b, b[3], bg);

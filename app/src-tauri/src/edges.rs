@@ -148,6 +148,9 @@ fn run() {
         }
         if let Some(app) = crate::hub::app() {
             for (label, ev, id) in events {
+                if ev == "edge-hit" && id == "notch-drag" {
+                    crate::drops::begin(app, &label);
+                }
                 // Only that window (`emit` on a window reaches every window).
                 let _ = app.emit_to(tauri::EventTarget::webview_window(&label), ev, id);
             }
@@ -161,7 +164,11 @@ fn run() {
 /// a drag without a picture has a cursor of its own (`drag_cursor`). Only looked
 /// for while a button is held inside a zone. No hook, and what is dragged is
 /// not known here.
-fn dragging() -> bool {
+pub fn dragging() -> bool {
+    // Something dragged out of the notch itself is not coming in.
+    if crate::drag::out() {
+        return false;
+    }
     use windows::core::w;
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
     let mut at = None;
@@ -206,7 +213,7 @@ fn drag_cursor(module: &str, id: u16) -> bool {
 }
 
 /// Is any mouse button down (a drag or a press in progress)?
-fn buttons_held() -> bool {
+pub fn buttons_held() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
     [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } as u16 & 0x8000 != 0)
 }

@@ -150,6 +150,7 @@ function demoSet(patch: unknown) {
   queueMicrotask(() => demoEmit("config-changed", config()));
   return config();
 }
+const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
 Object.assign(window, { uisDemo: { emit: demoEmit, set: demoSet, calls } });
 
@@ -266,11 +267,15 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "launcher_apps":
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
       case "kept_read":
-        return demoKept(String(args.name)) ?? null;
+        return kept.get(String(args.name)) ?? demoKept(String(args.name)) ?? null;
+      case "kept_write":
+        kept.set(String(args.name), args.value);
+        queueMicrotask(() => demoEmit("kept-changed", args.name));
+        return null;
       case "clip_state":
         return { on: demoNotch().clipboard?.on !== false, paused: false, items: q.get("empty") ? [] : DEMO_CLIPS.map((c) => ({ ...c, at: Date.now() - c.at * 60_000, files: c.kind === "files" ? ["demo:photos", "demo:notes", "demo:mail"] : [], thumb: c.kind === "image" ? DEMO_ART : null, width: 64, height: 64 })) };
       case "files_info":
-        return (args.paths as string[]).map((path, i) => ({ path, name: ["Lake at dawn.jpg", "Packing list.txt", "Evening song.mp3", "Holiday"][i] ?? "File", size: 1_400_000, folder: i === 3, kind: null }));
+        return (args.paths as string[]).map((path, i) => ({ path, name: (path.startsWith("demo:") && ["Lake at dawn.jpg", "Packing list.txt", "Evening song.mp3", "Holiday"][i]) || path.split("\\").pop(), size: 1_400_000, folder: path.startsWith("demo:") && i === 3, kind: null }));
       case "recent_files":
         return ["Packing list.txt", "Lake at dawn.jpg", "Budget.xlsx", "Route.pdf", "Evening song.mp3", "Garden plan.docx", "Letter.txt", "Trail map.png"].map((name, i) => ({ name, path: ["demo:notes", "demo:photos", "demo:calculator", "demo:files"][i % 4], at: Date.now() - (i * i * 47 + 3) * 60_000 }));
       case "weather_get":

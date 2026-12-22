@@ -4,7 +4,7 @@
 // (app/src/lib/demo.ts). For checking designs and movement quickly; the
 // README's pictures come from the app itself (shots.ps1).
 //
-//   node scripts/readme/web-shots.mjs --out <folder> [--build] [--dist <folder>] [--size 1000x420]
+//   node scripts/readme/web-shots.mjs --out <folder> [--build] [--dist <folder>] [--port 4179] [--size 1000x420]
 //     [--scale 1] [--modes dark,light] [--view showcase] [--wait 900]
 //     [--then "<script>" | --then-file <file>] [--times 0,100,200] name~query name~query ...
 //
@@ -34,6 +34,8 @@ const modes = opt("modes", "dark").split(",");
 const view = opt("view", "showcase");
 const preset = opt("preset", "mac-top-bar");
 const wait = Number(opt("wait", 900));
+const port = opt("port", "4179");
+const served = flag("served");
 const thenFile = opt("then-file", "");
 const then = thenFile ? readFileSync(thenFile, "utf8") : opt("then", "");
 const times = opt("times", "0").split(",").map(Number);
@@ -45,7 +47,8 @@ if (!edge) throw new Error("Edge is not installed");
 mkdirSync(out, { recursive: true });
 const own = mkdtempSync(join(tmpdir(), "dream-shots-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const server = spawn(process.execPath, [vite, "preview", "--outDir", dist, "--port", "4179", "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdio: "ignore" });
+// --served: the caller has the pages on that port already.
+const server = served ? null : spawn(process.execPath, [vite, "preview", "--outDir", dist, "--port", port, "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdio: "ignore" });
 const browser = spawn(edge, ["--headless=new", "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--disable-sync", `--user-data-dir=${own}`, "--remote-debugging-port=0", `--window-size=${w},${h}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 
 let failed = false;
@@ -87,11 +90,11 @@ try {
     source: `window.__TAURI_INTERNALS__ ??= { metadata: { currentWindow: { label: "settings" }, currentWebview: { label: "settings", windowLabel: "settings" } }, transformCallback: () => 0, convertFileSrc: (p) => p, invoke: async (c) => (c === "plugin:app|version" ? "0.0.0" : null) }; window.__TAURI_EVENT_PLUGIN_INTERNALS__ ??= { unregisterListener() {} };`,
   });
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile: false });
-  for (let i = 0; i < 40; i++) if (await fetch("http://127.0.0.1:4179/").then(() => true, () => sleep(150))) break;
+  for (let i = 0; i < 40; i++) if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => sleep(150))) break;
   for (const mode of modes)
     for (const scene of args) {
       const [name, query = ""] = scene.split(/~(.*)/s);
-      await send("Page.navigate", { url: `http://127.0.0.1:4179/index.html?view=${view}&demo=1&scene=desktop&mode=${mode}&w=${w}&h=${h}&preset=${preset}${query}` });
+      await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html?view=${view}&demo=1&scene=desktop&mode=${mode}&w=${w}&h=${h}&preset=${preset}${query}` });
       // The page has drawn something (the notch's own page, if there is one).
       const drawn = `new Promise((ok) => { const t0 = Date.now(); const look = () => { const f = document.querySelector('iframe[title="notch"]'); const d = f ? f.contentDocument : ${/[?&]notch=/.test(query) ? "null" : "document"}; if (d?.querySelector("#root > *") || Date.now() - t0 > 10000) ok(!!d?.querySelector("#root > *")); else setTimeout(look, 50); }; look(); })`;
       if (!(await send("Runtime.evaluate", { expression: drawn, awaitPromise: true, returnByValue: true })).result.value) console.log(`  ${name}: nothing drawn after 10 s`);
@@ -112,7 +115,7 @@ try {
   console.log(`  ${args.length * modes.length * times.length} pictures in ${out}`);
   await send("Browser.close").catch(() => {});
 } finally {
-  server.kill();
+  server?.kill();
   await sleep(500);
   browser.kill();
   await sleep(400);

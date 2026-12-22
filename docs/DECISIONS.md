@@ -281,6 +281,17 @@ bottom of each section.
   (Windows forbids it); only files are taken by a drop, text goes in with Paste
   or Add text; Windows 11's own tray at the top edge while dragging may cover the
   notch and can only be switched off by the person, in Windows' settings.
+* **D-100 · What is dropped on the notch is taken by a window of our own.** The
+  notch's page lies in windows of the web view, partly of another process, and
+  drops on them never reached us. So while something is dragged near the notch,
+  and only then, an invisible window of ours lies over the place the notch opens
+  to: one ordinary drop target of Windows (`drops.rs`). It goes 0.2 s after the
+  button is let go, so it takes no click, and it reserves no space. It takes
+  files; files that exist only inside an app (an attachment, a picture of a web
+  page), which get a copy in our own folder with the mark Windows gives
+  downloads; pictures; text. It never answers "moved", which would tell the
+  other app to delete its own. What Windows does not allow: apps that run as
+  administrator cannot drop on us, whatever we do.
 
 ## Window animations
 

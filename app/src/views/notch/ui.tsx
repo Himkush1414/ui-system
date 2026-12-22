@@ -120,7 +120,7 @@ export function Field({ value, onChange, onEnter, placeholder, label, icon, area
       }
     },
   };
-  const look = `min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-current placeholder:opacity-60 select-text`;
+  const look = `min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-current placeholder:opacity-70 select-text`;
   if (area) return <textarea {...props} className={`uis-scroll size-full resize-none leading-[1.5] ${look}`} />;
   return (
     <div className={`flex h-[34px] min-w-0 flex-1 items-center gap-[8px] rounded-[11px] px-[11px] focus-within:ring-2 focus-within:ring-[var(--uis-accent)] ${soft}`}>
@@ -175,7 +175,7 @@ export function LineSlider({ value, onChange, label, accent, wheel = true }: { v
 
 /** A list the person keeps (kept.rs): read once, shared by every monitor's
  *  notch, saved shortly after a change. */
-export function useKept<T>(name: KeptName, empty: T, valid: (v: unknown) => v is T): [T, (v: T) => void, boolean] {
+export function useKept<T>(name: KeptName, empty: T, valid: (v: unknown) => v is T): [T, (v: T, atOnce?: boolean) => void, boolean] {
   const [value, setValue] = useState<T>(empty);
   const [ready, setReady] = useState(false);
   const own = useRef(0);
@@ -204,11 +204,13 @@ export function useKept<T>(name: KeptName, empty: T, valid: (v: unknown) => v is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, flush]);
   const save = useCallback(
-    (v: T) => {
+    (v: T, atOnce = false) => {
       setValue(v);
       latest.current = v;
       clearTimeout(own.current);
-      own.current = window.setTimeout(flush, 350);
+      // Typing is written a moment later; a drop at once: other parts show it too.
+      if (atOnce) flush();
+      else own.current = window.setTimeout(flush, 350);
     },
     [flush],
   );

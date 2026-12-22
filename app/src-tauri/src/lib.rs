@@ -18,6 +18,7 @@ pub mod notch;
 pub mod notices;
 pub mod clip;
 pub mod drag;
+pub mod drops;
 pub mod http;
 pub mod kept;
 pub mod picture;
@@ -535,6 +536,7 @@ pub fn run() {
             clip::clip_do,
             clip::clip_add,
             drag::drag_out,
+            drops::drop_area,
             kept::kept_read,
             kept::kept_write,
             kept::recent_files,

@@ -41,7 +41,7 @@ arrive.
 | Microsoft Store flavour | **75 %** (+75) | Name and identity from Partner Center, pictures, an install on a clean PC, the certification kit. Taskbar replacement and the mouse hook are out of it |
 | Icons and vectors | **85 %** (+25) | Vector logo |
 | Licences and notices | **90 %** (+5) | The logo's rights, the name search (owner) |
-| Accessibility | **55 %** | Contrast measured, every control named, all pages by keyboard, checked by a test |
+| Accessibility | **75 %** | All pages by keyboard, checked by a test (names and contrast are) |
 | Performance gates | **40 %** (+5) | Measured by hand; dock and top bar never; only the build folder's size is watched |
 | Release | **25 %** (+10) | The weather contact (blocks every release), signing, an installer run by anyone but us |
 
@@ -53,7 +53,7 @@ exists averages about 77 %.
 1. The notch takes a dropped file (found 22 Dec), with the live test that proves it.
 2. Live look at what was only seen in pictures: three notch types, three dock
    styles, both quick settings, brightness (`styles-live.ps1`, `file-drag.ps1`).
-3. Contrast and names of every control, by a test that fails the build.
+3. ~~Contrast and names of every control, by a test that fails the build.~~ Done: `scripts/test/pages.mjs`.
 4. Signed updates for the direct flavour.
 5. Keyboard shortcuts page.
 6. The real taskbar test, with the owner's yes. Unlocks about 8 % on six modules.

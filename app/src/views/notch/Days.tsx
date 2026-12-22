@@ -47,7 +47,7 @@ export function CalendarPage() {
               <button type="button" aria-label={r.done ? `Not done: ${r.text}` : `Done: ${r.text}`} onClick={() => save(list.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))} className={`flex size-[17px] shrink-0 items-center justify-center rounded-full border-[1.6px] ${ring} ${r.done ? "border-transparent bg-[var(--uis-accent-fill)] text-white" : "border-current opacity-70 hover:opacity-100"}`}>
                 {r.done && <Icon name="check" size={11} fill />}
               </button>
-              <span className={`min-w-0 flex-1 truncate text-[12.5px] ${r.done ? "line-through opacity-55" : ""}`}>{r.text}</span>
+              <span className={`min-w-0 flex-1 truncate text-[12.5px] ${r.done ? "line-through opacity-65" : ""}`}>{r.text}</span>
               <span className={`text-[11.5px] tabular-nums ${!r.done && r.at < now.getTime() ? "text-[var(--n-accent)]" : "opacity-70"}`}>{when(r.at)}</span>
               <RoundButton icon="close" label={`Delete: ${r.text}`} size={20} iconSize={12} onClick={() => save(list.filter((x) => x.id !== r.id))} />
             </div>
@@ -107,7 +107,7 @@ function Month({ month, now, day, marks, onPick }: { month: Date; now: Date; day
             aria-current={today ? "date" : undefined}
             aria-pressed={!!picked}
             onClick={() => onPick(d)}
-            className={`relative mx-auto flex h-[20px] w-[24px] items-center justify-center rounded-full ${ring} ${today ? "bg-[var(--uis-accent-fill)] font-semibold text-white" : picked ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : softer} ${d.getMonth() !== month.getMonth() && !today ? "opacity-60" : ""}`}
+            className={`relative mx-auto flex h-[20px] w-[24px] items-center justify-center rounded-full ${ring} ${today ? "bg-[var(--uis-accent-fill)] font-semibold text-white" : picked ? "bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : softer} ${d.getMonth() !== month.getMonth() && !today ? "opacity-65" : ""}`}
           >
             {d.getDate()}
             {marked.has(d.toDateString()) && <span className="absolute bottom-[1px] size-[3px] rounded-full bg-current" />}

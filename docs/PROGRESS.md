@@ -13,42 +13,17 @@ owner likes stays as it is; new looks are added beside it.
 * P0-A DONE: the blank notch (BUGS.md, first line), with a guard around every
   view. The demo pages are a test bench now: settings really change in them and
   a test can send any event (`window.uisDemo`).
+* P0-B DONE in code: a drop window of our own (D-100). One real Windows drag from
+  another program was taken (`drop-window.ps1`); its second round (a drag without
+  a picture) and the whole way with the app (`file-drag.ps1`) are owed: the owner
+  was using the app and the PC.
+* The parked PR #190 is finished: names and contrast of all pages, a drag is also
+  noticed by its cursor. `scripts/test/pages.mjs` runs all page tests (20 s),
+  `npm test` runs side by side (15 s).
+* OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
+  `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
+  quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.
 
-
-## PAUSED by the owner, 22 December 2026, about 13:10
-
-Everything Off (through our own emergency restore), no process of ours running,
-`Windows state: normal`. The owner had been using the app themselves
-from 12:43; their settings were left as they set them.
-
-* MERGED today, last ones: #185 one list of Windows features (`target\debug` 3.4
-  GB after a full rebuild, was 19.6), #186 volume and network, #187 release
-  checklist (blocked by the weather contact placeholder), city list, exact-cell
-  exceptions for the secret scan, #188 Store switch, #189 completion audit.
-* PARKED, not merged: PR #190, branch
-  `change/parked-a11y-and-file-drag-20261222073724`:
-  1. Names and contrast of every page (`scripts/test/a11y.mjs`, a new lane in
-     `check.sh`): passes with 1876 controls, but the full `check.sh` has not run
-     with it, and its own build folder (`--dist`) was only tried by hand. Seen in
-     the pictures: a light notch look was asked for (`notch.look:auto`) but the
-     notch stayed dark, so light notch text is NOT covered yet; one dark
-     calendar picture came out without its content (taken too early, or a bug).
-  2. A drag is noticed by its cursor too (`edges.rs`): live, opened in 50 to 67
-     ms. In one of three live runs with it, a press that dragged nothing also
-     opened the notch, cause unknown (the PC may have been in use).
-  3. Live tests `file-drag.ps1`, `styles-live.ps1` (this one never run yet).
-* OPEN BUG: a file dropped on the open notch does not arrive. The same drag into
-  an ordinary window works; Windows finds a registered target under the cursor,
-  but the app hears nothing. Next step: the same drop on the Settings window, to
-  know whether it is only the notch or every window. If need be, a drop window of
-  our own over the notch while a drag goes on.
-* NOT DONE from the live check: notch hover, new notch types, new dock styles,
-  brightness from the notch, quick settings.
-* NEXT, in this order: the drop bug, the rest of the live check, finish and merge
-  #190, then the punch list in COMPLETION.md. Store build: the switch is
-  merged and its pages were checked, but the whole package was not built again
-  after the last change of its check.
-* PR #170 (old brightness draft) can be closed: #184 replaced it.
 
 ## Session 2026-12-22 (feedback from real use, 10 parts)
 

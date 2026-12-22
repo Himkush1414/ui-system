@@ -1,0 +1,71 @@
+// The real pages, tested in Edge without a window (nothing appears on the
+// screen, the app does not run, the demo's invented data only). Built once,
+// then side by side. Run by scripts/dev/check.sh.
+//
+//   node scripts/test/pages.mjs [name ...]      (Windows' node, for Edge)
+//
+// names, contrast   each control has a name, each text enough contrast, on
+//                   every page of Settings and the notch, dark and light
+//                   (pages/a11y.js)
+// eyes, drop, ...   pages/<name>.js: what someone does there, and its result
+import { execFile } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const shots = fileURLToPath(new URL("../readme/web-shots.mjs", import.meta.url));
+const file = (name) => fileURLToPath(new URL(`pages/${name}.js`, import.meta.url));
+const run = promisify(execFile);
+const seen = (r) => (r.seen < 40 ? [`only ${r.seen} controls seen`] : r.problems);
+const RUNS = {
+  settings: { view: "settings", size: "900x800", modes: "dark,light", script: "a11y", scenes: ["settings~"], bad: seen },
+  notch: { size: "1000x420", modes: "dark,light", script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen },
+  eyes: { size: "1000x420", script: "eyes", scenes: ["eyes~&notch=open"], bad: (r) => r.bad },
+  drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
+};
+
+const wanted = process.argv.slice(2);
+const todo = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.includes(n));
+const out = mkdtempSync(join(tmpdir(), "dream-pages-"));
+const dist = join(out, "dist");
+const server = createServer();
+let [bad, done, controls] = [0, 0, 0];
+const fail = (name, what) => (bad++, console.log(`  FAIL ${name}: ${what}`));
+try {
+  const app = fileURLToPath(new URL("../../app/", import.meta.url));
+  await run(process.execPath, [join(app, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "error", "--outDir", dist, "--emptyOutDir"], { cwd: app });
+  // The built pages, for this PC only.
+  const kinds = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".json": "application/json" };
+  server.on("request", (q, r) => {
+    const name = normalize(decodeURIComponent(new URL(q.url, "http://x").pathname)).replace(/^[\\/]+/, "") || "index.html";
+    if (name.includes("..") || !existsSync(join(dist, name))) return r.writeHead(404).end();
+    r.writeHead(200, { "content-type": kinds[extname(name)] ?? "application/octet-stream" }).end(readFileSync(join(dist, name)));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const { port } = server.address();
+  const one = async ([name, t]) => {
+    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
+    const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
+    const lines = r.stdout.split(/\r?\n/);
+    for (const l of lines.filter((l) => /^ {2}ERROR|nothing drawn/.test(l))) fail(name, l.trim());
+    const answers = lines.filter((l) => /^ {3}\S+ \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf("{"))));
+    const modes = (t.modes ?? "dark").split(",");
+    if (answers.length !== modes.length * t.scenes.length) fail(name, "the page did not answer");
+    answers.forEach((a, k) => {
+      done++;
+      controls += a.seen ?? 0;
+      for (const p of t.bad(a)) fail(`${name}, ${modes[Math.floor(k / t.scenes.length)]}`, p);
+    });
+  };
+  // Three browsers at a time: more would only slow each other down.
+  const queue = [...todo];
+  await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
+} finally {
+  server.close();
+  rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+}
+console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${todo.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls)`);
+process.exit(bad ? 1 : 0);

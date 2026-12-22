@@ -6,6 +6,7 @@
 //! Rover1218, MIT licence (THIRD_PARTY_NOTICES.txt).
 
 use crate::clip::{self, What};
+use std::sync::atomic::{AtomicBool, Ordering};
 use windows::core::{implement, BOOL, HRESULT};
 use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, S_OK};
 use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
@@ -89,6 +90,12 @@ fn held() -> bool {
     }
 }
 
+static OUT: AtomicBool = AtomicBool::new(false);
+/// Is it we who drag something now?
+pub fn out() -> bool {
+    OUT.load(Ordering::SeqCst)
+}
+
 /// Runs until the drop or Esc. "copy", "move" or "none".
 fn drag(what: &What, moves: bool) -> windows::core::Result<&'static str> {
     if !held() {
@@ -100,7 +107,9 @@ fn drag(what: &What, moves: bool) -> windows::core::Result<&'static str> {
             let source: IDropSource = Source.into();
             let allowed = DROPEFFECT(DROPEFFECT_COPY.0 | if moves { DROPEFFECT_MOVE.0 } else { 0 });
             let mut effect = DROPEFFECT(0);
+            OUT.store(true, Ordering::SeqCst);
             let r = DoDragDrop(&o, &source, allowed, &mut effect);
+            OUT.store(false, Ordering::SeqCst);
             r.ok()?;
             Ok(if r != DRAGDROP_S_DROP || effect.0 == 0 {
                 "none"

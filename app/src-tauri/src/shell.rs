@@ -58,6 +58,7 @@ pub fn close_all(app: &AppHandle) {
             crate::overview::forget(&label);
             crate::saver::forget();
             crate::dockcover::forget(&label);
+            crate::drops::forget(&label);
             crate::notch::forget(&w);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());
@@ -86,6 +87,7 @@ pub fn ensure(app: &AppHandle) {
             && mons.iter().any(|m| label == format!("popup-{}", m.index) || label == format!("float-{}", m.index));
         if is_shell && !wanted.contains(&label) && !wanted_popup {
             crate::dockcover::forget(&label);
+            crate::drops::forget(&label);
             crate::notch::forget(&w);
             crate::glass::forget(&w);
             crate::edges::forget(w.label());

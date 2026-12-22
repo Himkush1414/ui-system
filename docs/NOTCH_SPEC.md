@@ -156,7 +156,7 @@ ours stands. *Improved* means it is there and does more.
 | Widgets: weather, drives, timer presets | done, spread over Weather, System and Timers |
 | Wallpapers: online picture categories, daily | not planned: changes a Windows setting and fetches pictures (D-086) |
 | Tools: screenshot area or screen, converter | done with 12 tools; no file converter |
-| File shelf: drop, drag all, copy or move | done; files stay where they are |
+| File shelf: drop, drag all, copy or move | done; also takes attachments, pictures and text; files stay where they are (D-100) |
 | Task manager: graphs, app list, end task | done, without ending tasks (D-086) |
 | Screen time | done, off until switched on |
 | Clipboard: cards, filters, search, pause, pin, delete | improved: own snippets, drag into any app, private copies left out |

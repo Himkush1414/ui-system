@@ -328,15 +328,20 @@ export function useShelfDrop(enabled: boolean, onOver: (over: boolean) => void) 
       back.current.hold(v);
       back.current.onOver(v);
     };
-    // What Windows tells a window about files dragged over it.
+    const got = (files: string[], text?: string | null) => {
+      over(false);
+      const [now, save] = latest.current;
+      const more: Held[] = [...files, ...(text ? [{ text, at: Date.now() }] : [])];
+      if (more.length) save(putOn(now, more), true);
+    };
     const uns = [
+      // The notch's own drop target (drops.rs), there while something is dragged near.
+      onOwn<boolean>("drop-over", over),
+      onOwn<{ files: string[]; text: string | null }>("drop-got", (g) => got(g.files, g.text)),
+      // And what the web view tells, should a drop reach it.
       onOwn<{ paths: string[] }>("tauri://drag-enter", (e) => e.paths?.length && over(true)),
       onOwn("tauri://drag-leave", () => over(false)),
-      onOwn<{ paths: string[] }>("tauri://drag-drop", (e) => {
-        over(false);
-        const [now, save] = latest.current;
-        if (e.paths?.length) save(putOn(now, e.paths));
-      }),
+      onOwn<{ paths: string[] }>("tauri://drag-drop", (e) => got(e.paths ?? [])),
     ];
     return () => uns.forEach((u) => void u.then((f) => f()));
   }, [enabled]);

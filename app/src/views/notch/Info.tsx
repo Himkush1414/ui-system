@@ -59,13 +59,13 @@ export function SearchPage() {
               <button key={r.key} type="button" onClick={() => void open(r)} className={row}>
                 {r.kind === "app" ? <AppIcon source={r.target!} size={22} /> : <span className="flex w-[22px] justify-center opacity-80"><Icon name={icon[r.kind]} size={18} /></span>}
                 <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{r.title}</span>
-                <span className="shrink-0 truncate text-[11px] opacity-60">{r.kind === "sum" && copied ? "Copied" : (r.sub ?? "")}</span>
+                <span className="shrink-0 truncate text-[11px] opacity-70">{r.kind === "sum" && copied ? "Copied" : (r.sub ?? "")}</span>
               </button>
             ))}
           </div>
         )}
         {files.length > 0 && (
-          <div className="flex h-[22px] items-center justify-between px-[4px] text-[11.5px] opacity-75">
+          <div className="flex h-[22px] items-center justify-between px-[4px] text-[11.5px] opacity-100">
             <span>{q ? "Files" : "Recent"}</span>
             {!q && <Chip onClick={() => setRecent([])}>Hide</Chip>}
           </div>
@@ -75,7 +75,7 @@ export function SearchPage() {
             <button key={f.path} type="button" onClick={() => openFile(f.path)} className={row}>
               <AppIcon source={f.path} size={22} />
               <span className="min-w-0 flex-1 truncate text-[12.5px]">{f.name}</span>
-              <span className="shrink-0 text-[11px] tabular-nums opacity-60">{age(f.at, now)}</span>
+              <span className="shrink-0 text-[11px] tabular-nums opacity-70">{age(f.at, now)}</span>
             </button>
           ))}
         </div>
@@ -207,7 +207,7 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
             </span>
           </div>
         </div>
-        <button type="button" onClick={() => void ipc.launch("https://www.met.no/en")} className={`self-start rounded text-[10.5px] opacity-60 hover:opacity-90 ${ring}`}>
+        <button type="button" onClick={() => void ipc.launch("https://www.met.no/en")} className={`self-start rounded text-[10.5px] opacity-70 hover:opacity-100 ${ring}`}>
           Data from MET Norway
         </button>
       </div>
