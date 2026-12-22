@@ -550,6 +550,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               awake={called}
               playing={!!media?.playing}
               bars={n.songSign}
+              media={media}
               still={still || !small}
               reduce={reduce}
               badge={state === "badge" ? message : null}

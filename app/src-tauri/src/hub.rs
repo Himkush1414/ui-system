@@ -382,6 +382,9 @@ fn react(what: &str, r: Reason, on: bool) {
     let now_away = a.any();
     drop(a);
     crate::wallpaper::rest();
+    if let Some(app) = app() {
+        let _ = app.emit("away-changed", now_away);
+    }
     log::line("app", &format!("session: {what}{}", if now_away { " (away)" } else { " (back)" }));
     if on {
         crate::grab::cancel();

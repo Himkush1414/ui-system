@@ -49,6 +49,10 @@ owner likes stays as it is; new looks are added beside it.
   after 150 ms, it goes 600 ms after the cursor; a dragged file opens the shelf;
   never over a full-screen app. Remembered; after Ctrl+Alt+Shift+R, a hang or a
   crash it is pinned and visible (`config.rs`, `pin_notch`).
+* P4-C DONE: a quiet line under the closed notch's time shows how much of the song
+  has played (on "Bead" its ring); line, dots or soft glow, or off. One step a
+  second, eased by CSS; no timer while paused, hidden, locked or asleep. A stream,
+  or a player that tells no position, has no line. Tint: the album art's colour.
 * OWED live, when the app is Off and the PC rests: `file-drag.ps1`,
   `styles-live.ps1` (notch types, dock styles, brightness), `notch-live.ps1`,
   quick settings, `exit-paths.ps1 -Burst hang`, the whole Store package build.

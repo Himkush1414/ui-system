@@ -2,13 +2,14 @@
 // icon before and after a message; and the message itself.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Settings } from "../../lib/settings";
-import { ipc } from "../../lib/ipc";
+import { ipc, type MediaState } from "../../lib/ipc";
 import { clock, dateText, styleOf, type NotchTile } from "../../lib/notch";
 import { useClock } from "../../lib/shellHooks";
 import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
 import { Buddy } from "./Buddy";
 import { DateMark, TimeMark } from "./Clocks";
+import { SongLine, SongRing, hasLine, songKey } from "./SongLine";
 
 export type Message = {
   id: number;
@@ -112,7 +113,7 @@ function useCursorLook(on: boolean, cx: number): [number, number] {
   return look;
 }
 
-export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, height, onNeed, onOpen }: {
+export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, media, still, reduce, badge, height, onNeed, onOpen }: {
   k: number;
   n: Settings["notch"];
   cx: number;
@@ -121,6 +122,8 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   playing: boolean;
   /** Three moving bars while it plays. */
   bars: boolean;
+  /** For the line that shows how much of the song has played. */
+  media?: MediaState | null;
   /** Not seen, or saving power: nothing moves by itself. */
   still: boolean;
   reduce: boolean;
@@ -135,11 +138,14 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const look2 = styleOf(n.style).closed;
   const time = clock(now, n.clock);
   const date = dateText(now, n.clock.date);
+  const song = hasLine(n, media) ? { key: songKey(media), media, look: n.songLine.style, still, reduce } : null;
+  // A tall clock makes room for the line under it; text has room already.
+  const lift = song && look2 !== "bead" && look2 !== "chip" && !["text", "minimal"].includes(n.clock.face) ? 4 * k : 0;
   // On the pill inside "Deck" there is a little less room.
-  const room = look2 === "chip" ? height - 8 * k : height;
+  const room = look2 === "chip" ? height - 8 * k : height - lift;
   const timeMark = <TimeMark look={n.clock} now={now} k={k} height={room} />;
   const dateColor = n.clock.color === "accent" ? "var(--n-accent)" : n.clock.color || undefined;
-  const dateMark = (style?: React.CSSProperties) => <DateMark look={n.clock} now={now} date={date} k={k} height={height} color={dateColor} style={style} />;
+  const dateMark = (style?: React.CSSProperties) => <DateMark look={n.clock} now={now} date={date} k={k} height={height - lift} color={dateColor} style={style} />;
   // The shape is never narrower than what it holds.
   useLayoutEffect(() => {
     const el = inner.current;
@@ -159,9 +165,9 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
           </span>
         )}
       </span>
-      <span ref={inner} className="flex shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
+      <span ref={inner} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ paddingBottom: lift, gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
         {look2 !== "line" ? (
-          <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? (h) => <Buddy kind={n.face.kind} music={n.face.music && playing} height={h * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} /> : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
+          <NewClosed ring={song && <SongRing {...song} key={song.key} />} look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? (h) => <Buddy kind={n.face.kind} music={n.face.music && playing} height={h * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} /> : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
         ) : (
           <>
         {n.face.on && <Buddy kind={n.face.kind} music={n.face.music && playing} height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
@@ -170,19 +176,20 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
         {bars && playing && <Bars k={k} moving={!still && !reduce} />}
           </>
         )}
+        {song && look2 !== "bead" && <SongLine {...song} key={song.key} k={k} low={look2 === "chip"} />}
       </span>
     </button>
   );
 }
 
 /** The closed contents of the newer types (lib/notch.ts, NOTCH_STYLES). */
-function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: { look: "spread" | "chip" | "bead"; time: ReactNode; date: (style?: React.CSSProperties) => ReactNode; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
+function NewClosed({ ring, look, time, date, now, k, height, playing, buddy, bars }: { /** Bead: how much of the song has played. */ ring: ReactNode; look: "spread" | "chip" | "bead"; time: ReactNode; date: (style?: React.CSSProperties) => ReactNode; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
   if (look === "bead") {
     const [h, m] = [((now.getHours() % 12) + now.getMinutes() / 60) * 30, now.getMinutes() * 6];
     return (
       <span className="relative flex items-center justify-center" style={{ width: height * 0.8, height: height * 0.8 }}>
         <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 size-full" fill="none" strokeLinecap="round">
-          <circle cx={12} cy={12} r={10.6} stroke={playing ? "var(--n-accent)" : "currentColor"} strokeOpacity={playing ? 1 : 0.35} strokeWidth={1.6} />
+          {ring ?? <circle cx={12} cy={12} r={10.6} stroke={playing ? "var(--n-accent)" : "currentColor"} strokeOpacity={playing ? 1 : 0.35} strokeWidth={1.6} />}
           {buddy && <circle cx={12} cy={1.4} r={1.4} fill="currentColor" transform={`rotate(${m} 12 12)`} />}
           {!buddy && (
             <>

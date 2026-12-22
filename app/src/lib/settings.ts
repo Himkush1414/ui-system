@@ -143,6 +143,8 @@ export const DEFAULTS = {
     face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
     /** A small sign beside the time while something plays. */
     songSign: false,
+    /** How much of the song has played, under the time (views/notch/SongLine). */
+    songLine: { on: true, style: "line" as "line" | "dotted" | "glow" },
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
     quick: ["snip", "screensaver", "desktop", "off"] as string[],

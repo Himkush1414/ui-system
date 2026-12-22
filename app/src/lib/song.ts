@@ -9,6 +9,10 @@ export function songAt(m: Pick<MediaState, "position" | "duration" | "at" | "pla
   return m.duration > 0 ? Math.min(m.duration, Math.max(0, at)) : Math.max(0, at);
 }
 
+/** Does the player really say how long it is, and where it is? Streams give no
+ *  length or an endless one, and some give a length but never a position. */
+export const lengthKnown = (m: Pick<MediaState, "position" | "duration" | "at">): boolean => m.duration > 1000 && m.duration < 12 * 3_600_000 && (m.at > 0 || m.position > 0);
+
 /** What is shown runs by itself and only drifts towards the player's word, so
  *  a late or rounded report never makes it jump. A real seek (more than 1.5 s
  *  away) is followed at once. */

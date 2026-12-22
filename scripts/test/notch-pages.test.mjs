@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { nextScene } from "../../app/src/lib/scenes.ts";
 import { GRADIENTS, contrast, hex, lively, readable, rgb, wantsWhite } from "../../app/src/lib/colour.ts";
 import { parseReminder, week } from "../../app/src/lib/remind.ts";
-import { WAVE, songAt, steady, wavePath } from "../../app/src/lib/song.ts";
+import { WAVE, lengthKnown, songAt, steady, wavePath } from "../../app/src/lib/song.ts";
 
 // ---- the song
 const m = { position: 10_000, duration: 200_000, at: 1_000_000, playing: true, rate: 1 };
@@ -13,6 +13,9 @@ assert.equal(songAt({ ...m, rate: 1.5 }, 1_010_000), 25_000, "faster playback");
 assert.equal(songAt({ ...m, playing: false }, 1_005_000), 10_000);
 assert.equal(songAt(m, 9_000_000), 200_000, "never past its end");
 assert.equal(songAt({ ...m, duration: 0 }, 1_005_000), 15_000, "a live stream has no end");
+assert.ok(lengthKnown(m));
+assert.ok(lengthKnown({ ...m, at: 0 }), "a position without a time still counts");
+for (const odd of [{ duration: 0 }, { duration: 400 }, { duration: 9e12 }, { at: 0, position: 0 }]) assert.ok(!lengthKnown({ ...m, ...odd }), `no line for ${JSON.stringify(odd)}`);
 // Reports that come late and rounded to whole seconds: the line stays smooth.
 let shown = null;
 let most = 0;
