@@ -63,6 +63,10 @@ Read this file at the start of every session. These rules apply to all work.
 * Chrome, Brave and Terminal are never closed or touched. Tests use Notepad and
   generated data, in bursts of 2 minutes at most, then Off and
   `scripts/safety-check.ps1`.
+* The one exception to "nothing is deleted" (owner, 22 Dec 2026): `target\debug`,
+  and nothing else, may be deleted, and only when D: has less than 10 GB free.
+  First check that it is the real folder (no junction), ignored by git and only
+  build output. In every other case, ask. `scripts/check-disk.ps1` tells.
 * Nothing is deleted. Every setting is backed up before it changes and restored
   on every way out.
 * Stop when D: has less than 5 GB free.

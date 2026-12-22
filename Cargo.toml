@@ -20,6 +20,101 @@ too_many_arguments = "allow"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
+# The ONE list of Windows features, for every program here. Cargo keeps a full
+# copy of this library (300 to 600 MB with what is built on it) for every
+# different list it meets, and never removes one. With a list per program, and
+# builds of one program or of all, target\debug grew to 19.6 GB (22 Dec 2026).
+# So: never a `features` line for `windows` anywhere else (scripts/test/
+# cargo.test.mjs checks it), and new entries several at a time, not one by one.
+[workspace.dependencies.windows]
+version = "0.101.0"
+features = [
+  "ApplicationModel",
+  "ApplicationModel_Activation",
+  "Devices_Enumeration",
+  "Devices_Radios",
+  "Foundation",
+  "Foundation_Collections",
+  "Foundation_Numerics",
+  "Graphics",
+  "Graphics_Imaging",
+  "Media",
+  "Media_Control",
+  "Media_Core",
+  "Media_Editing",
+  "Media_MediaProperties",
+  "Media_Playback",
+  "Media_Transcoding",
+  "Storage",
+  "Storage_Search",
+  "Storage_Streams",
+  "System",
+  "System_UserProfile",
+  "UI",
+  "UI_Composition",
+  "UI_Composition_Desktop",
+  "UI_Notifications",
+  "UI_Notifications_Management",
+  "Win32_Devices_Display",
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_Foundation",
+  "Win32_Graphics_Direct2D",
+  "Win32_Graphics_Direct2D_Common",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Direct3D_Fxc",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Imaging",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_NetworkManagement_WiFi",
+  "Win32_Networking_WinHttp",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_Security_Cryptography",
+  "Win32_Storage_EnhancedStorage",
+  "Win32_Storage_FileSystem",
+  "Win32_Storage_Packaging_Appx",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Com_Urlmon",
+  "Win32_System_Console",
+  "Win32_System_DataExchange",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Performance",
+  "Win32_System_Power",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Shutdown",
+  "Win32_System_StationsAndDesktops",
+  "Win32_System_SystemInformation",
+  "Win32_System_SystemServices",
+  "Win32_System_Threading",
+  "Win32_System_Time",
+  "Win32_System_Variant",
+  "Win32_System_WinRT",
+  "Win32_System_WinRT_Composition",
+  "Win32_System_WinRT_Graphics_Direct2D",
+  "Win32_System_Wmi",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+]
+
 # Dev builds: line numbers only (enough for panic traces), and no debug info
 # for dependencies. Full debug info once grew target\debug to 29 GB and
 # filled the disk (2026-12-20).
@@ -27,6 +122,10 @@ serde_json = "1.0.157"
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+debug = false
+
+# The same for build scripts and macros, which only run while building.
+[profile.dev.build-override]
 debug = false
 
 [profile.release]
