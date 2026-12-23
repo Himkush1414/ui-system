@@ -37,6 +37,18 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
 * Home DONE: profile (`me.rs`, `%APPDATA%\UISystem\profile.json`, only on this PC), About with
   "Made by" (the name comes from the git-ignored `.maker` at build time: `vite.config.ts`), setup and the emergency keys. The module cards are
   on their own page, Features; Presets are on General and in the first setup.
+* General, memory and storage DONE (`footprint.rs`): the web view says which page each of its
+  processes draws, so a part's memory is its page process ("approx."); the total is the
+  private memory of our own processes. Clear caches: the web view's disk cache (by its own
+  call) and icon pictures nobody shows. Caps (A5): web cache 80 MB, icons 20 MB, looked at
+  a minute after a start; logs already rotate at 512 KB. Not ours to clear: an old
+  `%LOCALAPPDATA%\UISystem\cache\wallpaper` (12 MB, 17 Dec); no code makes it, so it stays.
+* In-app updates BUILT, off until there is a key (`updater.rs`, `http::download`,
+  `scripts/release/sign.py`, `make-key.sh`): always user-started; signed manifest (ECDSA
+  P-256, Windows' own crypto), newer versions only, size and hash, then files are renamed
+  aside and put back if a step fails. Tested against a made-up GitHub on this PC with a key
+  that lives in the test's memory. OWED BY THE OWNER: run `make-key.sh` once (the key stays
+  outside the repository), then releases are signed with `UIS_UPDATE_KEY=<path>`.
 * Two headless browsers taking pictures at the same time: the second gets no answer.
   Take pictures one browser at a time (`web-shots.mjs`).
 

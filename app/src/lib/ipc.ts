@@ -85,6 +85,10 @@ export type Config = {
   modules?: import("./modules").Modules;
 };
 
+export type Footprint = { pages: Record<string, number>; shared: number; memory: number; disk: Record<string, number>; diskTotal: number };
+
+export type UpdateProgress = { stage: "" | "downloading" | "checking" | "ready" | "failed"; done: number; size: number; version: string; error: string | null };
+
 export type Me = { name: string; picture: string };
 
 export const ipc = {
@@ -144,6 +148,10 @@ export const ipc = {
   wallpaperRemove: (id: string) => invoke("wallpaper_remove", { id }),
   updateCheck: () => invoke<UpdateState>("update_check"),
   updateState: () => invoke<UpdateState>("update_state"),
+  updateProgress: () => invoke<UpdateProgress>("update_progress"),
+  updateDownload: () => invoke("update_download"),
+  updateStop: () => invoke("update_stop"),
+  updateFinish: () => invoke("update_finish"),
   updateOpenRelease: () => invoke("update_open_release"),
   notesRead: () => invoke<string>("notes_read"),
   notesWrite: (text: string) => invoke("notes_write", { text }),
@@ -197,6 +205,10 @@ export const ipc = {
   /** Drag a clipboard item or files out into any app; answers when dropped. */
   dragOut: (what: { clip?: number; paths?: string[]; text?: string; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, text: what.text ?? null, moves: !!what.moves }),
   /** What the notch's pages keep (kept.rs). */
+  /** What the app takes: memory by page, disk space by kind (footprint.rs). */
+  footprint: () => invoke<Footprint>("footprint"),
+  /** Bytes that are free now. */
+  clearCaches: () => invoke<number>("caches_clear"),
   /** The profile on Settings > Home: on this PC only. */
   me: () => invoke<Me>("me_read"),
   setMe: (me: Me) => invoke<Me>("me_write", { me }),
@@ -272,4 +284,4 @@ window.addEventListener("unhandledrejection", (e) => void ipc.log(`rejection: ${
 
 export type WallVideo = { id: string; name: string; width: number; height: number; seconds: number; fps: number; bytes: number; lighter: boolean; still?: string | null };
 export type WallpaperState = { on: boolean; videos: WallVideo[]; problem: string | null; resting: boolean; lock: boolean; colours: Record<string, string[]>; kinds: string[] };
-export type UpdateState = { current: string; latest: string | null; newer: boolean; url: string | null; error: string | null; checkedAt: number };
+export type UpdateState = { current: string; latest: string | null; newer: boolean; canDownload: boolean; url: string | null; error: string | null; checkedAt: number };

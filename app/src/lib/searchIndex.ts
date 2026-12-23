@@ -26,6 +26,7 @@ const PAGE_FNS: Record<string, string> = {
   KeyboardShortcuts: "general",
   Shortcuts: "general",
   Updates: "general",
+  Storage: "general",
   Profiles: "general",
 };
 /** Sections of the notch's own settings (views/notch/Setup.tsx). */

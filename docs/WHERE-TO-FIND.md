@@ -33,6 +33,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: #202 |
 | N3 | Every settings page opens at the first click | Gear > any page | #192, #202 |
 | Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Hot Corners | #211 |
+| Q4 | Updates: Check for updates, the banner "New version ... available. Download?", progress, "Restart to finish", and a badge. The Download button appears once the owner has made the update key | Settings > General; the banner also on Home | #216 |
+| Q3 | Memory and disk space by part, with an exact total; Clear caches | Settings > General, "Memory and storage" | #216 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

@@ -43,7 +43,7 @@ assert.equal(first("increase contrast").label, "Increase contrast", "exact label
 
 // Each flavour finds only what it has; between them nothing is lost.
 const has = (store, q) => search(buildIndex(forFlavour(src, store)), q).map((h) => h.label);
-for (const q of ["Replace the Windows taskbar with the Dock", "Check for updates", "Grab the desktop"]) {
+for (const q of ["Replace the Windows taskbar with the Dock", "Check for updates by itself", "Grab the desktop"]) {
   assert.ok(has(false, q).length, `direct: "${q}" is gone`);
   assert.equal(has(true, q).filter((l) => l.startsWith(q)).length, 0, `Store: "${q}" is offered`);
 }

@@ -31,6 +31,10 @@ png = "0.18.1"
 base64 = "0.23.1"
 windows-core = "0.101.0"
 windows-future = "0.101.0"
+# The versions Tauri's web view itself uses (footprint.rs asks it which page
+# each of its processes draws).
+webview2-com = "0.39.1"
+webview-core = { package = "windows-core", version = "0.62" }
 
 # Its features: one list for all, in the workspace's Cargo.toml.
 [dependencies.windows]

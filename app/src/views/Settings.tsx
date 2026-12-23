@@ -15,7 +15,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { probe } from "../lib/frameProbe";
 import { STORE } from "../lib/flavour";
-import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Me, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
+import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Footprint, type Me, type UpdateProgress, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
@@ -59,7 +59,7 @@ const FRAME_RADIUS = 24; // the video (DESIGN_SPEC §7)
 const KEYWORDS: Record<Page, string> = {
   home: "home profile name picture photo about made by setup emergency restore",
   features: "features modules on off taskbar " + MODULES.map((m) => `${m.name} ${m.summary}`).join(" ").toLowerCase(),
-  general: "presets full mac top bar only dock only windows extras minimal custom replace on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
+  general: "memory ram storage disk space cache clear presets full mac top bar only dock only windows extras minimal custom replace on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
@@ -120,6 +120,7 @@ export default function Settings() {
   const live = useLive();
   const safety = useSafety();
   const [page, setPage] = useState<Page>("home");
+  const update = useUpdate();
   // "Run setup again" from Home (or `--dev-page setup`).
   const [firstRun, setFirstRun] = useState<false | Step>(false);
   // The latest "open this search result" (set below, used by --dev-page jump:).
@@ -397,11 +398,12 @@ export default function Settings() {
                 aria-label={p.label}
                 aria-current={sel ? "page" : undefined}
                 title={rail ? p.label : undefined}
-                className={`flex h-[32px] shrink-0 items-center rounded-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${rail ? "justify-center" : "gap-[9px] px-[8px]"}`}
+                className={`relative flex h-[32px] shrink-0 items-center rounded-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${rail ? "justify-center" : "gap-[9px] px-[8px]"}`}
                 style={{ background: sel ? "var(--uis-accent-fill)" : undefined, color: sel ? "#fff" : undefined }}
               >
                 <PageTile id={p.id} color={p.color} size={20} />
-                {!rail && <span className="truncate font-medium">{p.label}</span>}
+                {!rail && <span className="min-w-0 flex-1 truncate font-medium">{p.label}</span>}
+                {p.id === "general" && update.st?.newer && <span role="img" aria-label="Update available" className={`shrink-0 rounded-full bg-[#ff3b30] ${rail ? "absolute right-[2px] top-[2px] size-[8px]" : "flex h-[16px] min-w-[16px] items-center justify-center px-[4px] text-[10.5px] font-semibold text-white"}`}>{rail ? "" : "1"}</span>}
               </button>
             );
           })}
@@ -420,6 +422,7 @@ export default function Settings() {
         <div ref={scroller} className={`uis-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[28px] ${narrow ? "px-[18px]" : "px-[28px]"}`}>
           {q && <SearchResults q={query.trim()} results={results} t={t} pageLabel={pageLabel} onPick={jump} />}
           <div hidden={Boolean(q)}>
+          {(page === "home" || page === "general") && <UpdateBanner st={update.st} now={update.now} t={t} />}
           {page === "home" && <PowerCard safety={safety} t={t} />}
           <div className={page === "home" ? "mt-[22px]" : ""}>
             {page === "home" && <HomePage live={live} t={t} go={go} onSetup={() => setFirstRun("welcome")} />}
@@ -1146,14 +1149,73 @@ function Profiles({ t }: { t: Theme }) {
 
 /** Updates: a check of GitHub releases only. Nothing is downloaded or
  *  installed; a newer version shows a link to its release page. */
-function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boolean) => void; t: Theme }) {
+/** What is known about a newer version, and how far its download is. */
+function useUpdate(): { st: UpdateState | null; now: UpdateProgress | null; setSt: (s: UpdateState) => void } {
   const [st, setSt] = useState<UpdateState | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState<UpdateProgress | null>(null);
   useEffect(() => {
-    void ipc.updateState().then(setSt);
-    const off = on<UpdateState>("update-state", setSt);
-    return () => void off.then((f) => f());
+    if (STORE) return;
+    void ipc.updateState().then(setSt).catch(() => {});
+    void ipc.updateProgress().then(setNow).catch(() => {});
+    const off = [on<UpdateState>("update-state", setSt), on<UpdateProgress>("update-progress", setNow)];
+    return () => off.forEach((o) => void o.then((f) => f()));
   }, []);
+  return { st, now, setSt };
+}
+
+/** "New version available. Download?", its progress, "Restart to finish".
+ *  Nothing is downloaded or installed until a button here is pressed. */
+function UpdateBanner({ st, now, t }: { st: UpdateState | null; now: UpdateProgress | null; t: Theme }) {
+  const [err, setErr] = useState("");
+  if (STORE || !st?.newer) return null;
+  const stage = now?.version === st.latest || now?.stage === "failed" ? now?.stage : "";
+  const share = now?.size ? now.done / now.size : 0;
+  const run = (f: Promise<unknown>) => (setErr(""), void f.catch((e) => setErr(String(e))));
+  const text =
+    stage === "downloading" ? `Downloading ${st.latest}${now?.size ? `, ${Math.round(share * 100)} %` : ""}`
+    : stage === "checking" ? "Checking the signature and the files"
+    : stage === "ready" ? `Version ${st.latest} is ready. Restart to finish.`
+    : `New version ${st.latest} available. Download?`;
+  const why = err || (stage === "failed" ? now?.error : stage === "ready" ? "Windows comes back for a moment, then the new version opens. Your settings stay." : stage ? "This version keeps working." : st.canDownload ? "Signed by this app's maker and checked before anything changes." : "This copy opens the release page; it does not install anything itself.");
+  return (
+    <section role="status" aria-live="polite" aria-label="Update" className="mb-[14px] overflow-hidden rounded-[12px]" style={{ background: t.card, boxShadow: "inset 0 0 0 1px var(--uis-accent)" }}>
+      <div className="flex flex-wrap items-center gap-[12px] px-[16px] py-[12px]">
+        <PageTile id="about" color="#0A84FF" size={30} />
+        <div className="min-w-[200px] flex-1">
+          <div className="font-semibold tabular-nums">{text}</div>
+          <div className="mt-[1px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>{why}</div>
+        </div>
+        {stage === "downloading" || stage === "checking" ? (
+          <Button t={t} disabled={stage === "checking"} onClick={() => run(ipc.updateStop())}>Stop</Button>
+        ) : stage === "ready" ? (
+          <AccentButton onClick={() => run(ipc.updateFinish())}>Restart to finish</AccentButton>
+        ) : (
+          <>
+            {st.url && <LinkButton t={t} onClick={() => run(ipc.updateOpenRelease())}>What is new</LinkButton>}
+            {st.canDownload && <AccentButton onClick={() => run(ipc.updateDownload())}>{stage === "failed" ? "Try again" : "Download"}</AccentButton>}
+          </>
+        )}
+      </div>
+      {(stage === "downloading" || stage === "checking") && (
+        <div role="progressbar" aria-label="Download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} className="h-[3px]" style={{ background: t.field }}>
+          <div className="h-full origin-left transition-transform duration-150 ease-linear" style={{ background: "var(--uis-accent)", transform: `scaleX(${share})` }} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AccentButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="h-[28px] shrink-0 rounded-[8px] px-[14px] text-[12.5px] font-semibold text-white outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1" style={{ background: "var(--uis-accent-fill)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3)" }}>
+      {children}
+    </button>
+  );
+}
+
+function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boolean) => void; t: Theme }) {
+  const { st, setSt } = useUpdate();
+  const [busy, setBusy] = useState(false);
   const check = async () => {
     setBusy(true);
     try {
@@ -1162,39 +1224,102 @@ function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boo
       setBusy(false);
     }
   };
-  const result = busy
-    ? "Checking…"
-    : !st || !st.checkedAt
-      ? null
-      : st.error
-        ? st.error
-        : st.newer
-          ? `Version ${st.latest} is available.`
-          : "You have the newest version.";
+  const result = busy ? "Checking…" : !st?.checkedAt ? "" : st.error ? st.error : st.newer ? `Version ${st.latest} is available, see the top of this page.` : "You have the newest version.";
   return (
     <>
       <SectionTitle t={t}>Updates</SectionTitle>
       <Card t={t}>
-        <Row label="Check for updates" hint={`Once a day ${APP_NAME} asks GitHub for its newest release. Nothing about you or this PC is sent, and nothing is downloaded or installed.`} t={t}>
+        <Row label="Check for updates by itself" hint={`Once a day ${APP_NAME} asks GitHub for its newest release. Nothing about you or this PC is sent, and nothing is downloaded until you press Download.`} t={t}>
           <Toggle value={enabled} onChange={onToggle} />
         </Row>
-        <Row label={`Version ${st?.current ?? ""}`} hint="Checking now asks GitHub once, even when the switch is off." t={t}>
+        <Row label={`Version ${st?.current ?? ""}`} hint={result || "Checking now asks GitHub once, even when the switch is off."} t={t}>
           <LinkButton t={t} onClick={() => void check()}>
-            Check now
+            Check for updates
           </LinkButton>
         </Row>
-        {result && (
-          <div className="mx-[16px] flex flex-wrap items-center gap-[10px] py-[8px] text-[12px]" role="status" aria-live="polite">
-            <span className="min-w-0 flex-1" style={{ color: t.secondary }}>
-              {result}
-            </span>
-            {!busy && st?.newer && st.url && (
-              <LinkButton t={t} onClick={() => void ipc.updateOpenRelease()}>
-                Open the release page
-              </LinkButton>
-            )}
+      </Card>
+    </>
+  );
+}
+
+const inMB = (b: number) => (b < 100_000 ? "under 0.1 MB" : b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : `${(b / (1 << 20)).toFixed(b < 10 << 20 ? 1 : 0)} MB`);
+
+/** What the app takes, part by part. Asked only while this page is seen. */
+function Storage({ live, t }: { live: Live; t: Theme }) {
+  const [f, setF] = useState<Footprint | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    const look = () => document.visibilityState === "visible" && ipc.footprint().then((x) => gone || setF(x)).catch(() => {});
+    void look();
+    const timer = setInterval(look, 5000);
+    return () => ((gone = true), clearInterval(timer));
+  }, []);
+  const m = live.config.modules;
+  const page = (...ids: string[]) => ids.reduce((a, id) => a + (f?.pages[id] ?? 0), 0);
+  const disk = (...ids: string[]) => ids.reduce((a, id) => a + (f?.disk[id] ?? 0), 0);
+  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "saver", "wallpaper", "settings"];
+  const more = f ? Object.keys(f.pages).filter((k) => !named.includes(k)).reduce((a, k) => a + f.pages[k], 0) : 0;
+  const off = (id: ModuleId, memory: number) => (memory ? inMB(memory) : isActive(m, id) ? "in the shared part" : "off");
+  // Name, memory, disk space, and what is behind it.
+  const rows: [string, string, string, string][] = f
+    ? [
+        ["Notch", off("notch", page("notch")), inMB(disk("notch")), "Its page; your notes, reminders and links."],
+        ["Dock", off("dock", page("dock")), inMB(disk("icons")), "Its page; pictures of app icons."],
+        ["Top bar and its panels", off("topBar", page("topbar", "popup")), "none", "The bar, and the panels kept ready."],
+        ["Search and window overview", page("launcher", "overview") ? inMB(page("launcher", "overview")) : "closed", "none", "Only while they are open."],
+        ["Live wallpaper", off("wallpaper", page("wallpaper")), inMB(disk("videos")), "Copies of the videos you added."],
+        ["Voice assistant", "none", "none", "Not part of the app yet."],
+        ["These Settings", inMB(page("settings")), "none", "Gone when you close them."],
+        ["Shared by all", inMB(f.shared + more), inMB(disk("app", "web", "webCache", "logs", "yours", "other")), "The program, graphics, Windows' web view and its cache, logs."],
+      ]
+    : [];
+  const clear = async () => {
+    setBusy(true);
+    try {
+      setNote(`${inMB(await ipc.clearCaches())} freed.`);
+      setF(await ipc.footprint());
+    } catch (e) {
+      setNote(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const cell = "w-[104px] shrink-0 text-right tabular-nums";
+  return (
+    <>
+      <SectionTitle t={t}>Memory and storage</SectionTitle>
+      <Card t={t}>
+        <div role="table" aria-label="Memory and storage" className="px-[16px] py-[6px] text-[12.5px]">
+          <div role="row" className="flex items-center gap-[10px] py-[7px] text-[11.5px]" style={{ color: t.secondary }}>
+            <span role="columnheader" className="min-w-0 flex-1">Part</span>
+            <span role="columnheader" className={cell}>Memory, approx.</span>
+            <span role="columnheader" className={cell}>Disk space</span>
           </div>
-        )}
+          {!f && <div className="py-[14px]" style={{ color: t.secondary }}>Measuring…</div>}
+          {rows.map(([name, memory, space, what]) => (
+            <div key={name} role="row" data-part={name} className="flex items-center gap-[10px] py-[7px]" style={{ borderTop: `1px solid ${t.divider}` }}>
+              <span role="cell" className="min-w-0 flex-1">
+                <span className="block font-medium">{name}</span>
+                <span className="block text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{what}</span>
+              </span>
+              <span role="cell" className={cell}>{memory}</span>
+              <span role="cell" className={cell}>{space}</span>
+            </div>
+          ))}
+          {f && (
+            <div role="row" data-part="total" className="flex items-center gap-[10px] py-[9px] font-semibold" style={{ borderTop: `1px solid ${t.divider}` }}>
+              <span role="cell" className="min-w-0 flex-1">Overall total <span className="font-normal" style={{ color: t.secondary }}>(exact)</span></span>
+              <span role="cell" className={cell}>{inMB(f.memory)}</span>
+              <span role="cell" className={cell}>{inMB(f.diskTotal)}</span>
+            </div>
+          )}
+        </div>
+        <Row label="Clear caches" hint="Copies the app can make again. Your settings, notes, clipboard and videos stay. Large caches are also emptied on their own." t={t}>
+          {note && <span role="status" className="text-[12px]" style={{ color: t.secondary }}>{note}</span>}
+          <Button t={t} disabled={busy || !f} onClick={() => void clear()}>{busy ? "Clearing…" : f ? `Clear ${inMB(disk("webCache", "icons"))}` : "Clear"}</Button>
+        </Row>
       </Card>
     </>
   );
@@ -1248,6 +1373,7 @@ function GeneralPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean })
           <Updates enabled={g.checkUpdates === true} onToggle={(v) => setGeneral("checkUpdates", v)} t={t} />
         </>
       )}
+      <Storage live={live} t={t} />
       <Card t={t}>
         <Row label="Emergency restore" hint={`Works from anywhere, even if ${APP_NAME} stops responding.`} t={t}>
           <Keys of="Ctrl Alt Shift R" t={t} />

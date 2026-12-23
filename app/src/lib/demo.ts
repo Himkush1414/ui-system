@@ -12,6 +12,7 @@ const q = new URLSearchParams(location.search);
 const W = Number(q.get("w") ?? 1600);
 const H = Number(q.get("h") ?? 1000);
 const FRAME = q.get("frame") ?? "";
+let cleared = false;
 let me: { name: string; picture: string } | undefined;
 const MODE = q.get("mode") ?? "dark";
 const PRESET = (q.get("preset") ?? "full-mac") as PresetId;
@@ -270,6 +271,22 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       }
       case "launcher_apps":
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
+      case "footprint": {
+        const MB = 1 << 20;
+        const disk = { app: 14 * MB, icons: MB, web: 47 * MB, webCache: cleared ? 0 : 61 * MB, logs: MB / 2, videos: 120 * MB, notch: MB / 10, yours: MB / 20, other: 0 };
+        const pages = { "topbar": 12 * MB, dock: 15 * MB, notch: 18 * MB, settings: 41 * MB };
+        return { pages, shared: 60 * MB, memory: 146 * MB, disk, diskTotal: Object.values(disk).reduce((a, b) => a + b) };
+      }
+      case "caches_clear":
+        cleared = true;
+        return 61 << 20;
+      case "update_state":
+      case "update_check": {
+        const newer = q.get("update") === "1";
+        return { current: "0.1.0", latest: newer ? "0.2.0" : "0.1.0", newer, canDownload: q.get("manual") === null, url: "demo:release", error: null, checkedAt: newer || cmd === "update_check" ? 1 : 0 };
+      }
+      case "update_progress":
+        return { stage: "", done: 0, size: 0, version: "", error: null };
       case "me_read":
         return (me ??= { name: q.get("me") ?? "", picture: "" });
       case "me_write":
