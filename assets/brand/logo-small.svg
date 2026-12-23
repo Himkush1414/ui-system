@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48">
+<defs>
+<linearGradient id="s" x1=".35" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#0a1c38"/><stop offset=".3" stop-color="#2c4a78"/><stop offset=".6" stop-color="#b4c8e8"/></linearGradient>
+<linearGradient id="c"><stop offset="0" stop-color="#5f8fd6"/><stop offset=".6" stop-color="#e2edff"/><stop offset="1" stop-color="#a9c6f2"/></linearGradient>
+<linearGradient id="w1" x2=".6" y2="1"><stop offset="0" stop-color="#0f2850"/><stop offset=".75" stop-color="#4a6fa8"/></linearGradient>
+<linearGradient id="w2" x2=".5" y2="1"><stop offset="0" stop-color="#06152f"/><stop offset="1" stop-color="#274a7f"/></linearGradient>
+<linearGradient id="w3" x2=".5" y2="1"><stop offset="0" stop-color="#020917"/><stop offset="1" stop-color="#0d2549"/></linearGradient>
+<linearGradient id="r" x2="1" y2="1"><stop offset="0" stop-color="#7ea4dd"/><stop offset=".5" stop-color="#dfeaff"/><stop offset="1" stop-color="#5b86c6"/></linearGradient>
+<clipPath id="t"><rect width="64" height="64" rx="14.2"/></clipPath></defs>
+<g clip-path="url(#t)"><rect width="64" height="64" fill="url(#s)"/><path d="M-2 33C10 23 22 24 34 33S52 41 66 28V66H-2Z" fill="url(#w1)"/><path d="M-2 33C10 23 22 24 34 33S52 41 66 28" fill="none" stroke="url(#c)" stroke-width="1.60" stroke-opacity="0.95"/><path d="M-2 42C12 32 24 36 36 45S56 50 66 40V66H-2Z" fill="url(#w2)"/><path d="M-2 42C12 32 24 36 36 45S56 50 66 40" fill="none" stroke="url(#c)" stroke-width="1.60" stroke-opacity="0.9"/><path d="M-2 56C14 45 26 48 40 55S58 60 66 55V66H-2Z" fill="url(#w3)"/><path d="M-2 56C14 45 26 48 40 55S58 60 66 55" fill="none" stroke="url(#c)" stroke-width="1.60" stroke-opacity="0.75"/></g>
+<rect x="0.6666666666666666" y="0.6666666666666666" width="62.666666666666664" height="62.666666666666664" rx="13.533333333333333" fill="none" stroke="url(#r)" stroke-width="1.33" stroke-opacity=".62"/>
+<g clip-path="url(#t)"><path d="M15.666666666666668 0Q18.666666666666668 0 18.666666666666668 3V4.8Q18.666666666666668 8.0 21.866666666666667 8.0H42.133333333333326Q45.33333333333333 8.0 45.33333333333333 4.8V3Q45.33333333333333 0 48.33333333333333 0Z" fill="#01040c"/></g>
+</svg>

@@ -12,7 +12,7 @@ import { DockQuick, TopBarQuick } from "./parts/QuickSettings";
 import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
 import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
-import { APP_NAME, LOGO_TILE } from "../lib/brand";
+import { APP_NAME, LOGO } from "../lib/brand";
 
 export const CONFIRM = {
   restart: { title: "Restart now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Restart" },
@@ -409,7 +409,7 @@ function Confirm({ what, dark, onCancel, onOk }: { what: keyof typeof CONFIRM; d
   useEffect(() => void ok.current?.focus(), []);
   return (
     <div className="flex w-[326px] flex-col items-center px-[22px] pb-[18px] pt-[22px] text-center">
-      <img src={LOGO_TILE} width={56} height={56} alt="" draggable={false} />
+      <img src={LOGO} width={56} height={56} alt="" draggable={false} />
       <div className="mt-[12px] text-[14px] font-bold">{c.title}</div>
       <div className={`mt-[4px] text-[12px] leading-[1.35] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{c.body}</div>
       <div className="mt-[16px] flex w-full gap-[8px]">

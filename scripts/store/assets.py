@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""Store and package pictures from the logo: uv run --with pillow scripts/store/assets.py
+"""Store and package pictures from the logo: uv run --with pillow --with resvg-py python scripts/store/assets.py
 
-Every size is made straight from the 1024 px master, never from another size.
-Small ones get a touch of sharpening, as the edges soften when shrunk 20 times.
+Every size is made straight from the 1024 px master, never from another size;
+the small ones are the small drawing (scripts/brand/make_brand.py).
 """
+import sys
 from pathlib import Path
-from PIL import Image, ImageFilter
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "packaging/store/Assets"
 LISTING = ROOT / "packaging/store/listing"
-master = Image.open(ROOT / "assets/brand/logo-master.png").convert("RGBA")
-master = master.crop(master.getbbox())
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "scripts/brand"))
+from make_brand import icon  # noqa: E402
 
 
 def fit(w, h, part):
     """The logo centred on w x h, taking `part` of the shorter side."""
-    side = min(w, h) * part
-    k = side / max(master.size)
-    size = (max(1, round(master.width * k)), max(1, round(master.height * k)))
-    logo = master.resize(size, Image.LANCZOS)
-    if max(size) < 64:
-        logo = logo.filter(ImageFilter.UnsharpMask(0.6, 60, 0))
+    # The same parity as the picture, so it sits on whole pixels.
+    side = round(min(w, h) * part)
+    side -= (min(w, h) - side) % 2
+    logo = icon(side)
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    out.alpha_composite(logo, ((w - size[0]) // 2, (h - size[1]) // 2))
+    out.alpha_composite(logo, ((w - side) // 2, (h - side) // 2))
     return out
 
 
@@ -42,7 +42,7 @@ for name, (w, h), part in [("StoreLogo", (50, 50), 0.96), ("Square44x44Logo", (4
     save(fit(w * 2, h * 2, part), OUT / f"{name}.png")
     n += 1
 for px in (16, 20, 24, 30, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 256):
-    img = fit(px, px, 0.96)
+    img = fit(px, px, 1)
     for theme in ("", "_altform-unplated", "_altform-lightunplated"):
         save(img, OUT / f"Square44x44Logo.targetsize-{px}{theme}.png")
         n += 1

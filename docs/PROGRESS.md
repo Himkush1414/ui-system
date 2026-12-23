@@ -17,6 +17,11 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   an action turns on what it needs. `pages.mjs corners`: all 11 actions in all 4
   corners; Rust: every action fires once a visit with a pretend pointer.
 
+* Logo: the owner's new picture is in the app, the icons, the tray and the Store tiles.
+  Up to 48 px it is a small drawing, because the picture blurs there. NOT merged until
+  the owner has said yes to that. Shortcuts and the installed app follow with the
+  release install. README header and social preview still have the old logo.
+
 ## Session 2026-12-22, afternoon (after the pause)
 
 Order (kept locally, `reference/work-orders/6-after-the-pause.md`): P0-A blank

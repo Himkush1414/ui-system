@@ -132,6 +132,8 @@ pass in COMPLETION.md is done.
       check and a personal Microsoft account. If the app is sold as a business,
       Microsoft asks for a company account (policy 10.14).
 - [ ] Confirm the rights to the logo and have the name searched (NAMING.md).
+      The logo of 23 December 2026 shows "9:41", a notch and a home line, which people
+      know from Apple: have that looked at too.
 - [ ] Reserve the name (kept for three months), then copy the product identity
       into `packaging/store/identity.json`.
 - [x] Weather: MET Norway instead of Open-Meteo (its free service is for non-commercial use).

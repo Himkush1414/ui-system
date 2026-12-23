@@ -29,7 +29,7 @@ placeholder ([STORE-READINESS.md](STORE-READINESS.md), "Only the owner can do").
 ## The Microsoft Store flavour
 
     node scripts/store/build.mjs            # release build, package, read back
-    uv run --with pillow scripts/store/assets.py   # after the logo changed
+    uv run --with pillow --with resvg-py python scripts/store/assets.py   # after the logo changed
 
 The package lands in `target\store-package\`, unsigned (the Store signs it). It is
 never installed by any script here. Windows' own packaging library checks the

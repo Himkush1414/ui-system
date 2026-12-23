@@ -3,12 +3,11 @@
 // hold a copy that branding.test.mjs compares). Folders, registry keys and
 // process names keep their old "UISystem" names: restore depends on them.
 import { productName } from "../../src-tauri/tauri.conf.json";
-import logoLight from "../../../assets/brand/logo.png?url";
-import logoDark from "../../../assets/brand/logo-dark.png?url";
-import logoTile from "../../../assets/brand/logo-tile.png?url";
+import logo from "../../../assets/brand/logo.png?url";
+import logoSmall from "../../../assets/brand/logo-small.svg?url";
 
 export const APP_NAME: string = productName;
-/** The mark without a background; the second one has its darkest blues lifted for dark surfaces. */
-export const logoFor = (dark: boolean): string => (dark ? logoDark : logoLight);
-/** The mark on its dark tile: the dock and the menus, between other app icons. */
-export const LOGO_TILE: string = logoTile;
+/** The logo, a tile of its own: the same on light and dark. From 50 px up. */
+export const LOGO: string = logo;
+/** Its small drawing, without words: below that they would only blur. */
+export const LOGO_SMALL: string = logoSmall;

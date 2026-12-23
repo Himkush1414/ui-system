@@ -16,7 +16,7 @@ import { TIP_MAX_W, geometry, plainIcons, type DockMark, type IconLook } from ".
 import { TrashIcon } from "./parts/TrashIcon";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
-import { APP_NAME, LOGO_TILE } from "../lib/brand";
+import { APP_NAME, LOGO } from "../lib/brand";
 import type { DockAppMenu } from "./Popup";
 
 type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null };
@@ -1145,7 +1145,7 @@ function DockIcon(props: {
       >
         {!plain || look.appear !== "none" ? (
           <IconArt
-            src={item.kind === "uis" ? LOGO_TILE : src}
+            src={item.kind === "uis" ? LOGO : src}
             node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
             size={size}
             fit={item.kind === "uis" ? LOGO_FIT : fit}
@@ -1158,7 +1158,7 @@ function DockIcon(props: {
         ) : item.kind === "trash" ? (
           <TrashIcon size={size} full={props.trashFull} />
         ) : item.kind === "uis" ? (
-          <img src={LOGO_TILE} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+          <img src={LOGO} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
           <img
             src={src}

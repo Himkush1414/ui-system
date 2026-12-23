@@ -24,29 +24,33 @@ Store, have the registers searched for the countries you sell in.
 
 ## The logo
 
-* `assets/brand/logo-original.png` is the owner's file, unchanged. Everything
-  else is made from it by `scripts/brand/make_brand.py`.
-* **Rights not confirmed.** The owner has not yet confirmed the right to use
-  the logo commercially. The file's own content credentials say it was made
-  with ChatGPT (`gpt-image`, 2026-12-21). OpenAI's terms generally give the
-  user the output, but pictures made by AI alone may get no copyright
-  protection in some countries, and nobody has checked it against existing
-  marks. **To do before a commercial release:** confirm the rights, and
-  consider having a designer redraw the final version.
-* The original already had a transparent background. The cut removes only
-  faint noise and hidden glow colour outside the letters.
-* No SVG in full colour: the blue folds are soft gradients that a trace would
-  flatten. `logo-mono.svg` is a one-colour trace (99.7 % overlap).
-* On dark surfaces and at small sizes the darkest navy is lifted so the left
-  leg of the U stays visible. The shape never changes.
+The logo since 23 December 2026 is the owner's picture: night waves in a rounded
+tile, a notch with a clock, "Dream UI" between the waves.
+
+* The original (1254 x 1254) is kept out of the repository. `scripts/brand/make_brand.py`
+  cuts its tile out along its own rim (1112 x 1104, not stretched, not redrawn) into
+  `logo-master.png` and makes everything else from that.
+* **Small sizes are a drawing.** Below 64 px the words, the clock and the fine waves run
+  together, so up to 48 px the icon is a small drawing of the same tile, notch, waves
+  and light (`drawing` in that script, `logo-small.svg`). Its notch and rim sit on
+  whole pixels at every size.
+* It is a tile, so light and dark use the same file.
+* **Rights not confirmed.** Before a commercial release: confirm the right to use the
+  picture, and have it looked at together with the names. A notch, a clock at "9:41"
+  and a home line are things people know from Apple's own pictures; a Store reviewer or
+  a lawyer may want another time there and no home line.
+* The logo before it (blue folded "UI") is in `assets/brand/previous/ribbon/`, with the
+  script that made it. The README header and the social preview still show it: the
+  README gets its own redesign.
 
 | File | Use |
 |---|---|
-| `logo-master.png` | 1024 px, transparent |
-| `logo.png`, `logo-dark.png` | Settings sidebar and About, light and dark |
-| `logo-tile.png` | Dock and menus |
-| `app/src-tauri/icons/icon.ico` | The app, 16 to 256 px |
+| `logo-master.png` | 1024 px, transparent corners |
+| `logo.png` | 512 px: Settings, About, the welcome, the dock and the menus |
+| `logo-small.svg` | Settings below 50 px |
+| `app/src-tauri/icons/icon.ico` | The app, its windows and shortcuts, 16 to 256 px |
 | `app/src-tauri/icons/tray.png` | Notification area, light and dark |
 | `installer.ico` | Installer |
+| `packaging/store/Assets/` | Store tiles (`scripts/store/assets.py`) |
 | `readme-header-*.svg` | README header, moving and still |
 | `social-preview.png` | 1280 x 640, for the repository's social preview |
