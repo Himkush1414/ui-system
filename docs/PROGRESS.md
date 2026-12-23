@@ -27,6 +27,13 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   Measured: 0.07 ms of sums a frame, 30.3 frames a second, gaps 31 ms (at most 48);
   7 to 12 % of ONE core in a browser without a graphics card (off: 1.6 %). OWED: the
   same in the real app, and a real song.
+* Hide / Show DONE for the dock and the top bar (`dock.away`, `topbar.away`): treated as
+  "a window covers it", so the same slide, edges and click-through are used. The strips are
+  watched by `edges.rs`, which is quiet over full-screen apps; no reserved screen space
+  changes. With the notch on, the top centre (30 to 70 %) stays the notch's. After a crash,
+  the emergency keys and every "On" all three are shown again (`config.rs show_all`).
+* Top bar: layout "Right" is gone (it drew the Windows sign at the right); saved "right" is
+  read as "Full width" in `resolve()`; "Hidden" is now called "Off".
 * Two headless browsers taking pictures at the same time: the second gets no answer.
   Take pictures one browser at a time (`web-shots.mjs`).
 

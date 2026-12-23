@@ -6,7 +6,9 @@
 // follow live. Changes to a pack are stored as `overrides`, so switching packs
 // or resetting never loses the pack itself.
 
-import { Icon } from "./parts/Icon";
+import { Icon, type IconName } from "./parts/Icon";
+import { Glyph } from "./parts/StatusIcons";
+import { useClock } from "../lib/shellHooks";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -422,7 +424,7 @@ export default function Settings() {
             {page === "general" && <GeneralPage live={live} t={t} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} dark={dark} modules={live.config.modules} />}
-            {page === "topbar" && <TopBarPage s={live.settings} t={t} />}
+            {page === "topbar" && <TopBarPage s={live.settings} t={t} dark={dark} />}
             {page === "notch" && <NotchPage live={live} t={t} dark={dark} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
@@ -1487,6 +1489,9 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           <Toggle value={hidesTaskbar(modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
         )}
+        <Row label="Dock on the screen" hint={d.away.on ? "Hidden. Rest the cursor at its screen edge and it comes; it goes when the cursor has left. After Off or Ctrl+Alt+Shift+R it is always back." : "Hide: it slides away, and comes when the cursor rests at its screen edge."} t={t} disabled={!isOn(modules, "dock")}>
+          <Segmented t={t} value={d.away.on ? "hide" : "show"} options={[["show", "Show"], ["hide", "Hide"]]} onChange={(v) => set(["away", "on"], v === "hide")} />
+        </Row>
         <Row label="Position on screen" t={t}>
           <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
         </Row>
@@ -1601,7 +1606,34 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
   );
 }
 
-function TopBarPage({ s, t }: { s: S; t: Theme }) {
+/** The bar as it is set now, small: drawn, with the time of now and no names of
+ *  what is really open. */
+function TopBarPreview({ s, dark }: { s: S; dark: boolean }) {
+  const b = s.topbar;
+  const now = useClock(b.clock.showSeconds);
+  const off = b.mode === "hidden" || b.mode === "island";
+  const day = [b.clock.showWeekday && now.toLocaleDateString(undefined, { weekday: "short" }), b.clock.showDate && `${now.getDate()} ${now.toLocaleDateString(undefined, { month: "short" })}`].filter(Boolean).join(" ");
+  const time = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: b.clock.showSeconds ? "2-digit" : undefined });
+  const signs = b.items.flatMap((i): IconName[] => ({ notifications: ["alerts"], bluetooth: ["bluetooth"], volume: ["volume"], wifi: ["wifi"], battery: ["battery"], controlCenter: ["controls"] } as Partial<Record<string, IconName[]>>)[i] ?? []);
+  return (
+    <div aria-hidden data-preview="topbar" className="relative mb-[12px] h-[64px] overflow-hidden rounded-[12px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)" }}>
+      <div
+        className="absolute inset-x-0 top-0 flex h-[26px] items-center gap-[10px] px-[12px] text-[11.5px] transition-[transform,opacity] duration-300"
+        style={{ color: dark ? "#fff" : "rgba(0,0,0,.86)", background: b.background ? (dark ? "rgba(28,28,30,.5)" : "rgba(246,246,248,.62)") : undefined, transform: b.away.on || off ? "translateY(-20px)" : "none", opacity: off ? 0 : b.away.on ? 0.55 : 1 }}
+      >
+        <Glyph size={13} />
+        {b.showAppName && <span className="font-bold">Notes</span>}
+        {b.mode !== "left" && <span className="flex-1" />}
+        {b.showUiSystem && <Icon name="power" size={13} />}
+        {signs.map((n) => <Icon key={n} name={n} size={13} />)}
+        <span className="whitespace-nowrap font-medium tabular-nums">{day} {time}</span>
+      </div>
+      <span className="absolute bottom-[8px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px]" style={{ color: dark ? "rgba(255,255,255,.8)" : "rgba(0,0,0,.72)" }}>{off ? "Off" : b.away.on ? "Hidden: it comes from the top edge" : ""}</span>
+    </div>
+  );
+}
+
+function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
   const b = s.topbar;
   const set = (k: string[], v: unknown) => setOverride(["topbar", ...k], v);
   const mode = b.mode === "island" ? "hidden" : b.mode;
@@ -1610,12 +1642,16 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
       <Header title="Top Bar" t={t}>
         The bar across the top with the active app, status icons and the clock.
       </Header>
+      <TopBarPreview s={s} dark={dark} />
       <Card t={t}>
+        <Row label="Top bar on the screen" hint={b.away.on ? "Hidden. Rest the cursor at the top edge and it comes (the top centre belongs to the notch); it goes when the cursor has left. After Off or Ctrl+Alt+Shift+R it is always back." : "Hide: it slides away, and comes when the cursor rests at the top edge."} t={t} disabled={mode === "hidden"}>
+          <Segmented t={t} value={b.away.on ? "hide" : "show"} options={[["show", "Show"], ["hide", "Hide"]]} onChange={(v) => set(["away", "on"], v === "hide")} />
+        </Row>
         <Row label="Layout" t={t}>
           <Segmented
             t={t}
             value={mode}
-            options={[["macbook", "Full width"], ["left", "Left"], ["right", "Right"], ["hidden", "Hidden"]]}
+            options={[["macbook", "Full width"], ["left", "Left"], ["hidden", "Off"]]}
             onChange={(v) => set(["mode"], v)}
           />
         </Row>
@@ -1653,8 +1689,11 @@ function TopBarPage({ s, t }: { s: S; t: Theme }) {
         <Row label="Dock reveal delay" hint={`${(s.reveal.dockDelayMs / 1000).toFixed(2)} s at its edge; the top bar comes with it.`} t={t}>
           <Slider t={t} min={0} max={1000} step={25} value={s.reveal.dockDelayMs} onChange={(v) => setOverride(["reveal", "dockDelayMs"], v)} ends={["Now", "1 s"]} />
         </Row>
-        <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s.`} t={t}>
+        <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s, when it came out over a window.`} t={t}>
           <Slider t={t} min={100} max={1500} step={50} value={s.reveal.hideDelayMs} onChange={(v) => setOverride(["reveal", "hideDelayMs"], v)} ends={["Quick", "1.5 s"]} />
+        </Row>
+        <Row label="A hidden bar goes after" hint={`${((b.away.on ? b.away.leave : s.dock.away.leave) / 1000).toFixed(2)} s without the cursor, for the top bar and the dock.`} t={t} disabled={!b.away.on && !s.dock.away.on}>
+          <Slider t={t} min={200} max={2000} step={50} value={b.away.on ? b.away.leave : s.dock.away.leave} onChange={(v) => { void set(["away", "leave"], v); void setOverride(["dock", "away", "leave"], v); }} ends={["Quick", "2 s"]} />
         </Row>
         <Row label="Wait before it comes out" hint={`${(s.reveal.rightEdgeMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.reveal.rightEdge || s.dock.position === "right"}>
           <Slider t={t} min={100} max={1500} step={50} value={s.reveal.rightEdgeMs} onChange={(v) => setOverride(["reveal", "rightEdgeMs"], v)} ends={["Soon", "1.5 s"]} />
@@ -2283,7 +2322,7 @@ function OrderList({ ids, all, onChange, t }: { ids: string[]; all: { id: string
  *  a glass box and floating controls drawn with the current values. */
 function DropPreview({ s, dark }: { s: S; dark: boolean }) {
   const dd = s.topbar.dropdown;
-  const k = 0.82; // preview scale
+  const k = 0.62; // preview scale
   const tint = dark ? `rgba(32,32,36,${dd.opacity})` : `rgba(246,246,248,${Math.min(0.95, dd.opacity + 0.15)})`;
   const glass = (r: number) => ({
     borderRadius: r,
@@ -2293,12 +2332,11 @@ function DropPreview({ s, dark }: { s: S; dark: boolean }) {
   });
   const z = dd.size * k;
   return (
-    <div data-clip className="relative h-[250px] overflow-hidden rounded-[12px]" style={{ background: "linear-gradient(135deg, #2b2d6e 0%, #8a3f7c 45%, #e0905e 100%)" }}>
+    <div data-clip className="relative mb-[12px] h-[124px] overflow-hidden rounded-[12px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#7fa9d6,#c98fb0)" }}>
       {/* shapes, so the blur shows */}
-      <div className="absolute left-[38%] top-[34px] size-[120px] rounded-full" style={{ background: "#ffd166" }} />
-      <div className="absolute right-[60px] top-[44px] size-[64px] rounded-full" style={{ background: "#ef476f" }} />
-      <div className="absolute right-[6%] top-[110px] h-[18px] w-[260px] -rotate-6 rounded-full" style={{ background: "#06d6a0" }} />
-      <div className="absolute right-[24%] top-[40px] h-[150px] w-[10px] rotate-12 rounded-full" style={{ background: "#fff" }} />
+      <div className="absolute left-[34%] top-[30px] size-[70px] rounded-full" style={{ background: "#ffd166" }} />
+      <div className="absolute right-[40px] top-[40px] size-[44px] rounded-full" style={{ background: "#ef476f" }} />
+      <div className="absolute right-[6%] top-[92px] h-[12px] w-[220px] -rotate-6 rounded-full" style={{ background: "#06d6a0" }} />
       {/* the bar */}
       <div className="absolute inset-x-0 top-0 flex h-[22px] items-center justify-end gap-[12px] px-[12px] text-[10.5px] font-semibold text-white" style={{ background: "rgba(0,0,0,.28)" }}>
         <span>◔</span>

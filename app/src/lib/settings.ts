@@ -32,6 +32,7 @@ export const DEFAULTS = {
     /** What the icons stand in (lib/dock.ts). */
     style: "glass" as DockStyle,
     position: "bottom" as "bottom" | "left" | "right",
+    away: { on: false, leave: 600 },
     iconSizeVh: 6.0,
     magnification: { enabled: true, scale: 1.33, range: 1.7 },
     autoHide: false,
@@ -79,6 +80,10 @@ export const DEFAULTS = {
     /** Frosted glass behind the bar on the desktop too (macOS 26: "Show menu bar
      *  background"). Off: transparent over the desktop, glass over windows. */
     background: false,
+    /** "Hide": away until the cursor rests at the screen's edge (`reveal`), and
+     *  away again `leave` ms after it has gone. Remembered; off again after Off
+     *  and after a recovery (config.rs, show_all). The same for the dock. */
+    away: { on: false, leave: 600 },
     /** UI System's own icon (Settings, On/Off) at the right of the top bar. */
     showUiSystem: true,
     items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
@@ -256,6 +261,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
   // "Edge glow" and the looks before it became the aurora.
   if (s.notch.songLine.style !== "wave" && s.notch.songLine.style !== "aurora") s = { ...s, notch: { ...s.notch, songLine: { ...s.notch.songLine, style: "aurora" } } };
+  // The Windows sign is always at the left, so "Right" looks as "Full width" does.
+  if (s.topbar.mode === "right") s = { ...s, topbar: { ...s.topbar, mode: "macbook" } };
   // A module that is off has its settings switched off here: every view follows.
   return { settings: applyModules(s, config.modules), chosen: s, pack };
 }

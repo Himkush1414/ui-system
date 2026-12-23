@@ -42,6 +42,8 @@ const RUNS = {
   "pixels-launcher": { view: "launcher", size: "640x430", scale: 1.5, modes: "dark,light", script: "pixels", scenes: ["launcher~"], bad: (r) => r.bad },
   "pixels-bar": { view: "topbar", size: "1600x900", scale: 1.5, script: "pixels", scenes: ["bar~"], bad: (r) => r.bad },
   corners: { view: "settings", size: "900x800", script: "corners", scenes: ["corners~"], bad: (r) => r.bad },
+  "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
+  "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 
@@ -65,7 +67,7 @@ try {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const { port } = server.address();
   const one = async ([name, t]) => {
-    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
+    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--preset", t.preset ?? "mac-top-bar", "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
     const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
     const lines = r.stdout.split(/\r?\n/);
     for (const l of lines.filter((l) => /^ {2}ERROR|nothing drawn/.test(l))) fail(name, l.trim());

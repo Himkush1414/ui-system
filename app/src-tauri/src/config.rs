@@ -49,15 +49,18 @@ pub fn merge(base: &mut Value, patch: &Value) {
     }
 }
 
-/// "Hide" on the notch's Home, taken back. True: it was on.
-fn pin_notch(v: &mut Value) -> bool {
-    match v.pointer_mut("/overrides/notch/away/on") {
-        Some(on) if *on != Value::Bool(false) => {
+/// "Hide" of the notch, the dock and the top bar, taken back. True: one was on.
+fn show_all(v: &mut Value) -> bool {
+    let mut any = false;
+    for part in ["notch", "dock", "topbar"] {
+        if let Some(on) = v.pointer_mut(&format!("/overrides/{part}/away/on"))
+            && *on != Value::Bool(false)
+        {
             *on = Value::Bool(false);
-            true
+            any = true;
         }
-        _ => false,
     }
+    any
 }
 
 impl Config {
@@ -85,12 +88,12 @@ impl Config {
                 }
             }
         }
-        // After the emergency shortcut, a hang or a crash the notch is always
-        // there and to be seen, whatever it was set to: nobody gets stuck with
-        // one that hides.
+        // After the emergency shortcut, a hang or a crash the notch, the dock and
+        // the top bar are always there and to be seen, whatever they were set
+        // to: nobody gets stuck with one that hides.
         let rescued = std::fs::read(crate::safety::suspended_marker()).is_ok_and(|why| why != b"off") || std::env::args().any(|a| a == "--after-crash");
-        if rescued && pin_notch(&mut v) {
-            uis_restore::log::line("app", "the notch was set to hide: shown again after the recovery");
+        if rescued && show_all(&mut v) {
+            uis_restore::log::line("app", "something was set to hide: shown again after the recovery");
             if let Ok(b) = serde_json::to_vec_pretty(&v) {
                 let _ = uis_restore::paths::write_atomic(&path, &b);
             }
@@ -147,6 +150,16 @@ impl Config {
         self.save(&v)?;
         let _ = app.emit("config-changed", &v);
         Ok(v)
+    }
+
+    /// Turned on again after Off: nothing starts hidden.
+    pub fn show_all(&self) {
+        let mut v = self.value.write().unwrap();
+        if show_all(&mut v) {
+            let snapshot = v.clone();
+            drop(v);
+            let _ = self.save(&snapshot);
+        }
     }
 
     fn save(&self, v: &Value) -> Result<(), String> {
@@ -223,14 +236,17 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
 mod tests {
     use super::*;
     #[test]
-    fn a_hidden_notch_is_pinned_again_and_nothing_else_changes() {
+    fn what_hides_is_shown_again_and_nothing_else_changes() {
         let mut a = json!({ "overrides": { "notch": { "away": { "on": true, "show": 150 }, "size": 1 } } });
-        assert!(pin_notch(&mut a));
+        assert!(show_all(&mut a));
         assert_eq!(a, json!({ "overrides": { "notch": { "away": { "on": false, "show": 150 }, "size": 1 } } }));
-        assert!(!pin_notch(&mut a));
+        assert!(!show_all(&mut a));
+        let mut b = json!({ "overrides": { "dock": { "away": { "on": true, "leave": 900 }, "position": "left" }, "topbar": { "away": { "on": true } } } });
+        assert!(show_all(&mut b));
+        assert_eq!(b, json!({ "overrides": { "dock": { "away": { "on": false, "leave": 900 }, "position": "left" }, "topbar": { "away": { "on": false } } } }));
         for mut other in [json!({}), json!({ "overrides": null }), json!({ "overrides": { "notch": { "away": 3 } } })] {
             let before = other.clone();
-            assert!(!pin_notch(&mut other) && other == before);
+            assert!(!show_all(&mut other) && other == before);
         }
     }
 

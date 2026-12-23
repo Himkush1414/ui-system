@@ -165,7 +165,7 @@ function firstConfig() {
     overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}) },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
-    modules: { ...presetModules(PRESET), ...(q.get("notch") ? { notch: { enabled: true } } : {}) },
+    modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}) },
   };
 }
 

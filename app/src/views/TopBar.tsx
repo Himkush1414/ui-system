@@ -111,6 +111,8 @@ function Watchers({ s, width, height, monIndex }: { s: Settings; width: number; 
   return null;
 }
 
+/** Its strips along the screen's edges (edges.rs). */
+const EDGES = ["top", "top-right", "centre", "bottom"];
 const SLIDE_MS = 300;
 const STRIP_MS = 220;
 
@@ -155,6 +157,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const stripEl = useRef<HTMLDivElement>(null);
   const [stripOpen, setStripOpen] = useState(false);
   const S = useRef({
+    /** A window touches it. */
+    window: false,
+    /** That, or "Hide" is on: it slides away. */
     covered: false,
     hidden: false,
     hideDone: false,
@@ -170,6 +175,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   }).current;
   S.popupOpen = popup.open !== null;
   const r = s.reveal;
+  const away = t.away;
+  const leaveMs = away.on ? away.leave : r.hideDelayMs;
   const ms = Math.round(SLIDE_MS / s.animations.speed);
   const reduce = s.animations.reduceMotion;
   // The quiet middle of the bar, away from its items.
@@ -189,15 +196,19 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   };
   const watchEdges = () => {
     if (!S.covered) {
-      for (const id of ["top", "centre", "bottom"]) ipc.edgeWatch(id, null);
+      for (const id of EDGES) ipc.edgeWatch(id, null);
       return;
     }
     // While covered: the bottom edge brings the bar out with the dock, the top
     // edge brings it out, and resting on at the top centre drops the strip (the
     // cursor resting there makes no pointer events, so this is watched natively).
     const [a, b] = centre();
-    ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
-    ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs, false, "top", r.zonePx);
+    // Hidden by "Hide" it is only the top edge that calls it.
+    ipc.edgeWatch("bottom", away.on ? null : [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
+    // Both hidden: the top centre brings the notch, the rest of the edge the bar.
+    const beside = away.on && s.active.notch;
+    ipc.edgeWatch("top", [0, 0, beside ? width * 0.3 : width, 2], r.topbarDelayMs, false, "top", r.zonePx);
+    ipc.edgeWatch("top-right", beside ? [width * 0.7, 0, width * 0.3, 2] : null, r.topbarDelayMs, false, "top", r.zonePx);
     // With the notch on, the top centre is the notch's (D-080).
     if (s.active.desktopStrip && !s.active.notch) ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
     else ipc.edgeWatch("centre", null);
@@ -227,7 +238,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
    *  "Show top bar background" (macOS 26's "Show menu bar background"). */
   const lastBarGlass = useRef("");
   const barGlass = () => {
-    const on = !S.hidden && (S.covered || t.background);
+    const on = !S.hidden && (S.window || t.background);
     const key = `${on}:${width}:${h}`;
     if (key === lastBarGlass.current) return;
     const first = !lastBarGlass.current;
@@ -236,7 +247,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     ipc.glassSlide(0, on ? 0 : -(h + 8), first || reduce ? 0 : ms, "bar");
   };
   /** The cursor may have left the bar (and strip): check, then let go. */
-  const maybeHide = (delay = r.hideDelayMs) => {
+  const maybeHide = (delay = leaveMs) => {
     clearTimeout(S.hideTimer);
     S.hideTimer = window.setTimeout(async () => {
       S.hideTimer = 0;
@@ -343,14 +354,25 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     watchEdges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.topbarDelayMs, r.desktopsDelayMs, r.dockDelayMs, r.zonePx]);
+  // "Hide" or "Show" was chosen.
+  const awayNow = useRef(away.on);
+  awayNow.current = away.on;
+  useEffect(() => {
+    S.covered = S.window || away.on;
+    if (!S.covered) S.holds.clear();
+    else S.holds.delete("bottom");
+    apply();
+    watchEdges();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [away.on]);
   useEffect(() => {
     apply();
     if (!S.popupOpen) maybeHide();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popup.open]);
   // Latest handlers, for listeners subscribed once.
-  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs });
-  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs };
+  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs, leaveMs });
+  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs, leaveMs };
   // A desktop switched or windows moved while the strip is down: new previews.
   useEffect(() => {
     if (S.stripOpen && performance.now() > S.stripAnimTil) F.current.showThumbs();
@@ -360,8 +382,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   useEffect(() => void F.current.barGlass(), [t.background]);
   useEffect(() => {
     const set = (c: boolean) => {
-      S.covered = c;
-      if (!c) S.holds.clear();
+      S.window = c;
+      S.covered = c || awayNow.current;
+      if (!S.covered) S.holds.clear();
       F.current.apply();
       F.current.barGlass();
       F.current.watchEdges();
@@ -374,7 +397,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       onOwn<string>("edge-hit", (id) => {
         if (id === "right") return; // the Notification Center (below)
         clearTimeout(S.hideTimer);
-        if (id === "top") S.holds.add("top");
+        if (id === "top" || id === "top-right") S.holds.add("top");
         else if (id === "bottom") S.holds.add("bottom");
         else if (id === "centre") {
           S.holds.add("top");
@@ -386,14 +409,15 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         if (id === "right") return;
         if (id === "bottom" && S.dockActive) return; // stays while the dock is out
         if (id === "centre") return;
-        if (id === "top") S.holds.delete("top");
+        if (id === "top" || id === "top-right") S.holds.delete("top");
         if (id === "bottom") S.holds.delete("bottom");
         F.current.maybeHide();
       }),
       on<{ mon: number; revealed: boolean; active: boolean }>("dock-hold", (d) => {
         if (d.mon !== monIndex) return;
-        S.dockActive = d.active;
-        if (d.revealed) {
+        // Hidden by "Hide": it does not come along with the dock.
+        S.dockActive = d.active && !awayNow.current;
+        if (d.revealed && !awayNow.current) {
           clearTimeout(S.hideTimer);
           S.holds.add("bottom");
           F.current.apply();
@@ -421,7 +445,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       clearTimeout(S.centreTimer);
       S.centreTimer = 0;
       if (performance.now() < S.stripAnimTil) return; // the region changing, not the pointer
-      F.current.maybeHide(S.stripOpen ? 250 : F.current.r.hideDelayMs);
+      F.current.maybeHide(S.stripOpen ? 250 : F.current.leaveMs);
     };
     window.addEventListener("pointermove", move);
     document.documentElement.addEventListener("pointerleave", leave);
@@ -436,7 +460,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   }, [monIndex]);
   useEffect(
     () => () => {
-      for (const id of ["top", "centre", "bottom"]) ipc.edgeWatch(id, null);
+      for (const id of EDGES) ipc.edgeWatch(id, null);
     },
     [],
   );
@@ -606,14 +630,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         paddingRight: 14 - 7,
       }}
     >
-      {mode === "right" ? (
-        <>
-          <div className="flex-1" />
-          <div className="flex items-center">{left}</div>
-          <div className="w-2" />
-          <div className="flex items-center">{uis}{usageItem}{right}</div>
-        </>
-      ) : mode === "left" ? (
+      {/* The Windows sign and the app are at the left in every layout. */}
+      {mode === "left" ? (
         <>
           <div className="flex items-center">{left}</div>
           <div className="w-2" />

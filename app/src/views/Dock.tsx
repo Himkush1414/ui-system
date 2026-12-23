@@ -175,7 +175,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     pending: null as { order: string[]; until: number } | null, // order after a drop, until the config catches up
     puff: null as { key: string; start: number } | null,
     suppressClick: false,
-    covered: false, // a window touches the dock's area (from Rust)
+    window: false, // a window touches the dock's area (from Rust)
+    covered: false, // that, or "Hide" is on: it slides away
     revealed: false, // the cursor brought the dock out over that window
     hidden: false, // currently slid away
     hideTimer: 0,
@@ -337,13 +338,16 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, settings.reveal.zonePx, areaKey]);
   const kickRef = useRef<() => void>(() => {});
+  const { on: awayOn, leave: awayLeave } = settings.dock.away;
   useEffect(() => {
     const S = st.current;
     const set = (c: boolean) => {
-      S.covered = c;
-      if (!c) S.revealed = false;
+      S.window = c;
+      S.covered = c || awayOn;
+      if (!S.covered) S.revealed = false;
       applyHidden();
     };
+    set(S.window);
     let heard = false; // the event is newer than the reply if it arrives first
     ipc.dockCovered().then((c) => heard || set(c));
     const un = onOwn<boolean>("dock-covered", (c) => ((heard = true), set(c)));
@@ -360,7 +364,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     return () => {
       for (const u of [un, unHit, unLeft]) void u.then((f) => f());
     };
-  }, [applyHidden]);
+  }, [applyHidden, awayOn]);
   // Hidden and the strip moved (dock resized, settings): watch the new one.
   useEffect(() => {
     const S = st.current;
@@ -774,7 +778,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         if (await cursorInside()) return;
         S.revealed = false;
         applyHidden();
-      }, settings.reveal.hideDelayMs);
+      }, awayOn ? awayLeave : settings.reveal.hideDelayMs);
     };
     const leave = () => {
       if (!S.hovering || S.menu) return;

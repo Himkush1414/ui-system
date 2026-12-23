@@ -123,7 +123,7 @@ The active app, status icons and menus across the top.
 
 * **Status:** Built.
 * **Touches the Windows taskbar:** Never.
-* **Quick style on its card (Shape):** Full width, Left, Right.
+* **Quick style on its card (Shape):** Full width, Left.
 * **Options:**
   * Shape: full width, left or right
   * Height, text size, app name, text shadow, background

@@ -67,7 +67,6 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     options: [
       { id: "macbook", name: "Full width", patch: { topbar: { mode: "macbook" } } },
       { id: "left", name: "Left", patch: { topbar: { mode: "left" } } },
-      { id: "right", name: "Right", patch: { topbar: { mode: "right" } } },
     ],
     // "hidden" is the module being off: show the shape it comes back as.
     current: (s) => (s.topbar.mode === "hidden" || s.topbar.mode === "island" ? "macbook" : s.topbar.mode),

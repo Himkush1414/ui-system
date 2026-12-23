@@ -33,6 +33,9 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: #202 |
 | N3 | Every settings page opens at the first click | Gear > any page | #192, #202 |
 | Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Hot Corners | #211 |
+| Q7, P4-B | Hide or Show the dock: it slides away and comes from its screen edge | Settings > Dock, "Dock on the screen"; or right-click the dock | #214 |
+| Q7, P4-B | Hide or Show the top bar: it comes from the top edge | Settings > Top Bar, "Top bar on the screen"; or right-click the bar | #214 |
+| Q6 | Small live preview strips in place of the big picture; the Windows sign is always at the left | Settings > Top Bar; Settings > Top Right | #214 |
 | | Every keyboard shortcut (new) | Settings > General > Keyboard shortcuts | #206 |
 | | Icons in the search launcher (new) | Switch on Home > Extras > Search launcher, then Alt+Space | #205 |
 | | Types of notch | Settings > Notch | earlier |
