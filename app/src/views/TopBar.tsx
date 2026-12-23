@@ -2,6 +2,7 @@
 // Left: glyph (Start), bold active app name. Right: status items and clock.
 // Every item does the real thing or opens the matching Windows page.
 
+import { MOTION, css, timed } from "../lib/motion";
 import { Icon } from "./parts/Icon";
 import { APP_NAME } from "../lib/brand";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -115,8 +116,6 @@ function Watchers({ s, width, height, monIndex }: { s: Settings; width: number; 
 
 /** Its strips along the screen's edges (edges.rs). */
 const EDGES = ["top", "top-right", "centre", "bottom"];
-const SLIDE_MS = 300;
-const STRIP_MS = 220;
 
 function Bar({ s, width, height, monIndex }: { s: Settings; width: number; height: number; monIndex: number }) {
   const h = barHeight(s, height);
@@ -195,9 +194,10 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   }).current;
   S.popupOpen = popup.open !== null;
   const r = s.reveal;
+  const msOf = (hide: boolean) => Math.round((hide ? MOTION.hide : MOTION.show).ms / s.animations.speed);
+  const curveOf = (hide: boolean) => (hide ? MOTION.hide : MOTION.show).curve;
   const away = t.away;
   const leaveMs = away.on ? away.leave : r.hideDelayMs;
-  const ms = Math.round(SLIDE_MS / s.animations.speed);
   const reduce = s.animations.reduceMotion;
   // The quiet middle of the bar, away from its items.
   const leftEnd = useRef(0);
@@ -241,8 +241,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     clearTimeout(S.slideTimer);
     barGlass();
     const el = barEl.current;
+    const ms = msOf(hide);
     if (el) {
-      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms cubic-bezier(.4,0,.2,1), opacity ${ms}ms ease`;
+      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms ${css(curveOf(hide))}, opacity ${ms}ms ease`;
       if (reduce) el.style.opacity = hide ? "0" : "1";
       else el.style.transform = hide ? `translate3d(0, ${-(h + 8)}px, 0)` : "none";
     }
@@ -264,7 +265,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const first = !lastBarGlass.current;
     lastBarGlass.current = key;
     ipc.glassPlace([0, 0, width, h], 0, "bar");
-    ipc.glassSlide(0, on ? 0 : -(h + 8), first || reduce ? 0 : ms, "bar");
+    ipc.glassSlide(0, on ? 0 : -(h + 8), first || reduce ? 0 : msOf(!on), curveOf(!on), "bar");
   };
   /** The cursor may have left the bar (and strip): check, then let go. */
   const maybeHide = (delay = leaveMs) => {
@@ -295,18 +296,19 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     S.holds.add("hover");
     apply();
     // The drop starts once the cards are on the page (at once if still there).
-    if (stripMounted.current) dropStrip();
+    if (stripMounted.current) dropStrip(true);
     else setStripOpen(true);
   };
   const stripMounted = useRef(false);
   stripMounted.current = stripOpen;
-  const dropStrip = () => {
+  /** `back`: it was still on its way out, and turns round where it is. */
+  const dropStrip = (back = false) => {
     const off = -(strip.h + 6);
-    const dur = reduce ? 0 : Math.round(STRIP_MS / s.animations.speed);
+    const dur = timed(MOTION.show, s.animations);
     // The native glass under the strip drops with it, clipped to the strip's
     // place so it never shows behind the bar on its way down.
     ipc.glassPlace(stripRect, Math.round(strip.cardW * 0.09), "strip", [stripX - 2, stripTop, strip.w + 4, strip.h + 2]);
-    ipc.glassSlide(0, 0, dur, "strip", [0, off]);
+    ipc.glassSlide(0, 0, dur, MOTION.show.curve, "strip", back ? undefined : [0, off]);
     S.stripAnimTil = performance.now() + dur + 30;
     sendHit();
     // Live window previews once the cards are still (DWM draws them in place).
@@ -314,10 +316,12 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     S.thumbTimer = window.setTimeout(() => F.current.showThumbs(), dur + 40);
     const el = stripEl.current;
     if (el) {
-      el.style.transition = "none";
-      el.style.transform = `translate3d(0, ${off}px, 0)`;
-      void el.offsetHeight;
-      el.style.transition = `transform ${dur}ms cubic-bezier(.2,.8,.2,1)`;
+      if (!back) {
+        el.style.transition = "none";
+        el.style.transform = `translate3d(0, ${off}px, 0)`;
+        void el.offsetHeight;
+      }
+      el.style.transition = `transform ${dur}ms ${css(MOTION.show.curve)}`;
       el.style.transform = "none";
     }
   };
@@ -341,11 +345,11 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     window.clearTimeout(S.thumbTimer);
     void ipc.desktopsThumbs([]);
     const off = -(strip.h + 6);
-    const dur = reduce ? 0 : Math.round((STRIP_MS * 0.8) / s.animations.speed);
-    ipc.glassSlide(0, off, dur, "strip");
+    const dur = timed(MOTION.hide, s.animations);
+    ipc.glassSlide(0, off, dur, MOTION.hide.curve, "strip");
     const el = stripEl.current;
     if (el) {
-      el.style.transition = `transform ${dur}ms cubic-bezier(.4,0,.6,1)`;
+      el.style.transition = `transform ${dur}ms ${css(MOTION.hide.curve)}`;
       el.style.transform = `translate3d(0, ${off}px, 0)`;
     }
     window.setTimeout(() => {
@@ -489,7 +493,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const tint = (dark ? s.dock.tintDark : s.dock.tintLight).split(",").map((v) => Number(v.trim()));
     const g = a11yGlass(s, [tint[0], tint[1], tint[2], Math.max(0.35, s.dock.opacity)], dark ? [255, 255, 255, 0.16] : [0, 0, 0, 0.1]);
     ipc.glassStyle(g.tint, g.stroke, s.dock.blur, "strip", s.dock.edge, s.dock.reflection);
-    if (!S.stripOpen) ipc.glassSlide(0, -(strip.h + 6), 0, "strip");
+    if (!S.stripOpen) ipc.glassSlide(0, -(strip.h + 6), 0, MOTION.hide.curve, "strip");
     // Over a window the bar gets frosted glass of its own: dark with white
     // text in Dark mode, light with dark text in Light mode.
     const b = a11yGlass(s, dark ? [28, 28, 30, 0.5] : [246, 246, 248, 0.62], [255, 255, 255, 0]);

@@ -6,7 +6,8 @@
 // headphone. Every movement is a short transform between two poses and then
 // over; no code runs per frame, and nothing at all while it is not seen.
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import { DEMO, ipc, onOwn } from "../../lib/ipc";
+import { DEMO } from "../../lib/ipc";
+import { onBeat, type Beat } from "../../lib/beat";
 import type { EyesKind } from "../../lib/notch";
 import { Guard } from "../parts/Guard";
 import { Face, type Mood } from "./Closed";
@@ -103,8 +104,6 @@ function useListening(on: boolean): Listen {
   return asked && ["shut", "left", "right", "both", "notes"].includes(asked) ? (on || DEMO ? (asked as Listen) : "") : listen;
 }
 
-type Beat = { strength: number; period: number };
-
 /** Moves `el` on every beat; the way it moves changes every eight. */
 function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
   useEffect(() => {
@@ -132,8 +131,7 @@ function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
       });
       el.current?.querySelectorAll<SVGElement>("[data-swing]").forEach((t) => t.animate([{ transform: "none" }, { transform: `rotate(${side * 11 * s}deg)`, offset: 0.35 }, { transform: "none" }], { duration: length, easing: "ease-in-out" }));
     };
-    void ipc.audioBeat(true);
-    const un = onOwn<Beat>("beat", (b) => {
+    const deaf = onBeat((b) => {
       heard = performance.now();
       nod(b);
     });
@@ -142,8 +140,7 @@ function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
     const t = window.setInterval(() => performance.now() - heard > 1800 && nod({ strength: 0.4, period: 600 }), 600);
     return () => {
       clearInterval(t);
-      void ipc.audioBeat(false);
-      void un.then((f) => f());
+      deaf();
     };
   }, [el, on]);
 }

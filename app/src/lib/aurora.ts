@@ -83,6 +83,15 @@ export function hear(h: Heard, peak: number | null, dt: number): void {
   if (span > FLAT && p - was > 0.3 * span) h.kick = max(h.kick, h.alive);
 }
 
+/** The same told by beats: the loudness jumps on each and dies away. `since`: ms
+ *  since the last one; a foretold beat (`period`) comes 90 ms early (beat.rs).
+ *  None for a while: calm. */
+export function drum(h: Heard, strength: number, period: number, since: number, dt: number): void {
+  const t = since - (period > 0 ? 90 : 0);
+  if (t > 2500) h.high = h.low = h.env;
+  hear(h, t < 0 || t > 2500 ? 0.1 : 0.1 + 0.55 * strength * exp(-t / 150), dt);
+}
+
 export type Look = { /** Its own time, in seconds. */ t: number; /** Played, 0 to 1. */ share: number; swell: number; kick: number; tones: Rgb[] };
 
 /** Room for the sums of one frame, kept between frames. */

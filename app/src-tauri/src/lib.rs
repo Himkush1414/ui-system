@@ -174,8 +174,6 @@ pub fn run() {
                 }
                 return;
             }
-            // Debug builds only: every view measures its frame times for the
-            // given milliseconds and writes a summary to ui.log.
             // Debug builds only: the desktop-grab gesture's dry run (my own test
             // window stands in for the desktop; switches are only logged).
             #[cfg(debug_assertions)]
@@ -295,7 +293,7 @@ pub fn run() {
             }
             // Debug builds only: time Settings' frames (logged to ui.log).
             #[cfg(debug_assertions)]
-            if args.iter().any(|a| a == "--dev-frames") {
+            if args.iter().position(|a| a == "--dev-frames").is_some_and(|i| args.get(i + 1).is_none_or(|v| v.parse::<u64>().is_err())) {
                 let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("settings"), "dev-frames", "");
                 return;
             }
@@ -444,6 +442,8 @@ pub fn run() {
                 hub::dev_end_session();
                 return;
             }
+            // Debug builds only: every view measures its frame times for the
+            // given milliseconds and writes a summary to ui.log.
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-frames") {
                 let ms: u64 = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(3000);
@@ -580,6 +580,7 @@ pub fn run() {
             glass::glass_style,
             glass::glass_items,
             glass::glass_slide,
+            glass::glass_fade,
             glass::glass_track,
             edges::edge_watch,
             corners::corners_set,

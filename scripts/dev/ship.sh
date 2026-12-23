@@ -99,6 +99,11 @@ if [[ -n "${RESUME_PR:-}" ]]; then
 else
   git branch -m "$branch" 2>/dev/null || git checkout -q -b "$branch"
 fi
+# Nobody's own name or address goes out with a commit (a merge made by hand has
+# the name git knows on this PC).
+if [[ -n "$remote_main" ]] && git log --format='%ae%n%ce' "HEAD" --not "$remote_main" 2>/dev/null | grep -qvE '@users\.noreply\.github\.com$'; then
+  echo "ship: a commit on this branch has another author than ${AUTHOR_NAME}; nothing was pushed" >&2; exit 6
+fi
 if ! push_out="$(gitauth push -q "$REMOTE_URL" "HEAD:refs/heads/${branch}" 2>&1)"; then
   echo "$push_out" | grep -vE '^remote:( |$)' >&2; echo "ship: push failed" >&2; exit 5
 fi

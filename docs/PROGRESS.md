@@ -17,10 +17,10 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   an action turns on what it needs. `pages.mjs corners`: all 11 actions in all 4
   corners; Rust: every action fires once a visit with a pretend pointer.
 
-* Logo: the owner's new picture is in the app, the icons, the tray and the Store tiles.
-  Up to 48 px it is a small drawing, because the picture blurs there. NOT merged until
-  the owner has said yes to that. Shortcuts and the installed app follow with the
-  release install. README header and social preview still have the old logo.
+* Logo DONE (#212), the owner said yes on 2026-12-23: the new picture from 64 px up, below that
+  a small wave drawing of it, in the program, windows, tray, installer, Store tiles, Settings, Home and
+  About. The old logo is kept in `assets/brand/previous/ribbon`. README header and social preview
+  still have the old one (README is for later, on order).
 * Aurora DONE (`lib/aurora.ts`, `notch/SongLine.tsx`): it replaces Edge glow; saved "edge"
   is read as "aurora". A canvas of 1 px a CSS px on the flat bottom edge only (Bead: its
   lower arc), two curtains, the album's two or three tones, 30 frames a second, the
@@ -102,8 +102,38 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   The window overview had 43 late frames of 246 when it opened (up to 100 ms): the page
   blurred the whole wallpaper itself. Now it is blurred once, 192 px wide, and stretched:
   1 to 4 late, the picture the same to 3 of 255 steps (#222). The same in the real app: OWED.
-* Logo (#212): brought up to date with the new dock, notch and bar; tests pass. Still waits
-  for the owner's yes to the small drawing.
+* A5: size of `target` on 2026-12-23: 8.6 GB (debug 4.0, Store build 3.1, release 1.6). The release
+  profile has thin LTO, one codegen unit, strip and abort; `ui-system.exe` of 17 December is
+  5.6 MB, its watchdog 0.3 MB. A new measurement comes with the next release build.
+* INSTALLED (START 2): the release build runs from `%LOCALAPPDATA%\Programs\UISystem` (10.1 MB; package
+  4.6 MB; `ui-system.exe` 9.9 MB, watchdog 0.4). The desktop and Start shortcuts and the start with
+  Windows point there, no longer to `target\debug`; the old ones and the settings are kept in
+  `reference\before-install-20261223`. The owner's settings were not changed.
+* A1 DONE (#210), checked live in the real app over our own stage (`frames-live.ps1`, 60 Hz): notch
+  (Attached, Mac Notch), dock, top bar, popup and window overview, in and out: 12 movements, 16.7 ms a
+  frame, longest 17.1 ms, no late frame (one of 34 ms in the run before). 96 pictures of a LIGHT notch
+  opening: not one black pixel. One set of movement values, `lib/motion.ts`; a popup fades with its glass.
+* Live, all PASS: `notch-live` (Attached, Mac Notch), `styles-live` (six notch types, eight dock
+  styles). `file-drag` did not run: the owner has something on the shelf. The closed notch at
+  rest: 1.6 to 4.6 % of ONE core with eyes, 0.4 % without; memory 150 to 160 MB (debug build).
+* `--dev-frames <ms>` never reached the pages (an older command of the same name took it): mended.
+  `ship.sh` refuses a commit made under any other name than the project's.
+* Aurora, measured in the real app (`scripts/perf/song-live.ps1`): it cost 20.6 % of ONE core, more than half
+  of that for asking the loudness 15 times a second across the web view. Now it moves on the beats that
+  `beat.rs` already finds for the eyes (2 or 3 messages a second, still only Windows' output meter;
+  `lib/beat.ts`): 14.8 %, with listening eyes 20.8 % instead of 30.5 %; 0.5 to 0.7 % of this PC. What
+  is left is showing 30 pictures a second (a plain fading box costs 7 %). Seen with a real song too.
+* Live, all PASS: `exit-paths` hang (ended 6 s after it stopped answering), keep, watchdog, startup. The test
+  now has settings of its own: with the owner's (the dock off) there was nothing to restore.
+* Builds of 2026-12-23: Store package 5.5 MB, read back, all hashes right (identity still a placeholder);
+  release 4.6 MB, `ui-system.exe` 9.9 MB. Installed again after #224: the newest is what the shortcuts open.
+* Disk: D: had 8.2 GB free, so `target\debug` (ours, made again by the next build) was deleted. Nothing
+  outside this folder.
+* WHERE IT STANDS: the order of 23 December is built, merged and checked live. OWED: `file-drag` when
+  the shelf is empty. Seen in the real app: the Mac x Window Bar (its white signs are hard to read on
+  pure white, for it has no bar behind them, as in the video) and the hello start. Waiting for
+  the owner: the currency
+  widget, `make-key.sh`, the weather contact (`app/src-tauri/data/weather-contact.txt`), names to change.
 
 ## Session 2026-12-22, afternoon (after the pause)
 
@@ -191,7 +221,7 @@ owner likes stays as it is; new looks are added beside it.
 * Q3 DONE, tested in every type: the edge of the closed notch glows as far as the song
   has played, in the cover's colour; nothing without a song, gone 2 s after a pause;
   "Wave" gives the player's line flowing colours; Edge glow / Wave / Off.
-* PARKED, not merged: branch `change/parked-q0-shared-motion-…`: Q0's shared movement values
+* PARKED, not merged: the open pull request "PARKED: Q0 shared movement values": Q0's shared movement values
   for dock, top bar, menus and panels, with tests. Its glass part (`glass_fade`) was
   never tried in the real app: do that first. On it too, as `docs/parked/`: the ready
   fix for the Hot Corners page. CAUSE FOUND: choices are saved, but with the Hot

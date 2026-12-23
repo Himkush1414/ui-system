@@ -1,0 +1,36 @@
+// A panel appears and goes together with its glass, and can turn round at any
+// moment: called back while it fades, it stays; its opener hears it at once.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const bench = doc.defaultView.uisDemo;
+const bad = [];
+const check = (name, ok) => ok || bad.push(name);
+const calls = (c) => bench.calls.filter(([x]) => x === c).map(([, a]) => a);
+const box = () => doc.querySelector("#root > div");
+const seen = () => (box() ? Number(doc.defaultView.getComputedStyle(box()).opacity) : 0);
+const esc = () => doc.defaultView.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+check("open, all of it seen", seen() === 1 && calls("glass_fade").at(-1)?.to === 1);
+check("the glass came with it, from nothing", calls("glass_fade")[0]?.to === 0 && calls("glass_fade")[0]?.ms === 0);
+esc();
+await wait(5);
+const shut = calls("popup_close").at(-1);
+check("closing: told at once, the window later", shut?.after >= 100 && calls("glass_fade").at(-1).to === 0 && calls("glass_fade").at(-1).ms <= shut.after);
+await wait(70);
+check(`on its way out (${seen().toFixed(2)})`, seen() > 0 && seen() < 1);
+bench.emit("popup-open", null);
+await wait(420);
+check("called back while it faded: it stays", !!box() && seen() === 1 && calls("glass_fade").at(-1).to === 1);
+esc();
+esc();
+await wait(5);
+check("closed once, not twice", calls("popup_close").length === 2);
+await wait(320);
+check("gone", !box());
+bench.emit("popup-open", null);
+await wait(400);
+check("and again", seen() === 1);
+bench.set({ overrides: { animations: { reduceMotion: true } } });
+await wait(80);
+esc();
+await wait(20);
+check("reduced motion: gone at once", !box() && calls("popup_close").at(-1).after === 0);
+return { bad };

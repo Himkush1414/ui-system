@@ -2,7 +2,7 @@
 // one row of tiles that someone chooses and arranges (lib/macTiles.ts); every
 // other page is the same as in the other types, between two arrows.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { LOGO_SMALL } from "../../lib/brand";
+import { logoAt } from "../../lib/brand";
 import { PAGE_LIGHT } from "../../lib/backgrounds";
 import { hex, readable, rgb } from "../../lib/colour";
 import { ipc, type MediaState } from "../../lib/ipc";
@@ -59,7 +59,7 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
       <div className="relative flex h-[34px] shrink-0 items-center justify-between gap-[10px]">
         <span className="flex min-w-0 flex-1 items-center gap-[3px]">
           <button type="button" aria-label="Home" title="Home" onClick={() => (onEdit(false), onTab("home"))} className={`-ml-[4px] mr-[8px] flex h-[30px] min-w-0 items-center gap-[9px] rounded-[9px] px-[4px] text-[14.5px] font-semibold ${ring}`}>
-            {home && <img src={LOGO_SMALL} alt="" draggable={false} width={22} height={22} className="rounded-[6px]" />}
+            {home && <img src={logoAt(22)} alt="" draggable={false} width={22} height={22} className="rounded-[6px]" />}
             <span className="truncate">
               {home ? (edit ? "Edit Home" : "Home") : first}
               {!home && more.length > 0 && <span style={{ color: own ? hex(readable(rgb(own)!, dark ? [22, 22, 26] : [246, 246, 249])) : "var(--n-accent)" }}> {more.join(" ")}</span>}

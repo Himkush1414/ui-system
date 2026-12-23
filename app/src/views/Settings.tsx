@@ -32,7 +32,7 @@ import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
-import { APP_NAME, MAKER, LOGO, LOGO_SMALL } from "../lib/brand";
+import { APP_NAME, MAKER, logoAt } from "../lib/brand";
 
 type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "wallpaper" | "motion" | "about";
 
@@ -539,7 +539,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
   if (compact)
     return (
       <div className="mt-[8px] flex h-[40px] shrink-0 items-center gap-[9px] rounded-[10px] px-[8px]" style={{ background: t.card }}>
-        <img src={LOGO_SMALL} width={26} height={26} alt="" draggable={false} />
+        <img src={logoAt(26)} width={26} height={26} alt="" draggable={false} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="text-[12.5px] font-semibold">
             {APP_NAME}
@@ -564,7 +564,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
     );
   return (
     <section className="flex items-center gap-[16px] rounded-[12px] px-[18px] py-[16px]" style={{ background: t.card }}>
-      <img src={LOGO} width={52} height={52} alt="" draggable={false} />
+      <img src={logoAt(52)} width={52} height={52} alt="" draggable={false} />
       <div className="min-w-0 flex-1">
         <div className="text-[17px] font-bold">{APP_NAME} is {safety ? (on ? "On" : "Off") : "…"}</div>
         <div className="mt-[2px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>
@@ -676,7 +676,7 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
       <SectionTitle t={t}>About {APP_NAME}</SectionTitle>
       <Card t={t}>
         <div className="flex items-center gap-[16px] px-[16px] py-[14px]">
-          <img src={LOGO} width={56} height={56} alt="" draggable={false} className="shrink-0" />
+          <img src={logoAt(56)} width={56} height={56} alt="" draggable={false} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-semibold">Made by {MAKER}</div>
             <p className="mt-[2px] text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
@@ -884,7 +884,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
       <div key={step} className="uis-in uis-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-[clamp(16px,5vw,44px)] pb-[24px]">
         {step === "welcome" && (
           <div className="m-auto flex max-w-[460px] flex-col items-center text-center">
-            <img src={LOGO} width={112} height={112} alt="" draggable={false} />
+            <img src={logoAt(112)} width={112} height={112} alt="" draggable={false} />
             <div className="mt-[8px] text-[38px] font-bold leading-none tracking-[-0.03em]">{APP_NAME}</div>
             <p className="mt-[16px] text-[13.5px] leading-[1.5]" style={{ color: t.secondary }}>
               The parts of a Mac desktop you like, on Windows. Every part is its own module: take all of them, a few, or one. Nothing changes until you confirm, and one switch puts Windows back exactly as it was.
@@ -2481,7 +2481,7 @@ function AboutPage({ t }: { t: Theme }) {
   return (
     <>
       <div className="flex flex-col items-center pb-[6px] pt-[8px] text-center">
-        <img src={LOGO} width={88} height={88} alt="" draggable={false} />
+        <img src={logoAt(88)} width={88} height={88} alt="" draggable={false} />
         <div className="mt-[6px] text-[24px] font-bold leading-none tracking-[-0.02em]">{APP_NAME}</div>
         <div className="mt-[6px] text-[12px]" style={{ color: t.secondary }}>
           Version {version}. Made by {MAKER}.

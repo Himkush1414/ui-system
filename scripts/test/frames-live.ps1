@@ -1,0 +1,91 @@
+<#
+  frames-live.ps1: how smoothly the real app moves, over our own stage (debug
+  builds only).
+
+    powershell -ExecutionPolicy Bypass -File scripts\test\frames-live.ps1 [-Bin target\debug] [-WaitSeconds 200]
+
+  Every page times its frames (`--dev-frames`) while the notch opens and closes
+  (Attached and Mac Notch), the dock and the top bar hide and show, a popup
+  opens, and the window overview opens and closes. One line for each: the page
+  that moves, its frames, the usual, 95th and longest time between two, and how
+  many came late (over 1.5 refreshes). The Dock keeps the taskbar and the app
+  runs with --dev-dry-apply. No mouse or keyboard input, no pictures taken.
+  config.json and the Off marker are written back byte for byte. Under 2 minutes.
+#>
+param([string]$Bin = "target\debug", [int]$WaitSeconds = 200)
+$ErrorActionPreference = "Stop"
+$app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$dir = Join-Path $env:APPDATA "UISystem"; $marker = Join-Path $dir "suspended"; $cfg = Join-Path $dir "config.json"
+$log = Join-Path $env:LOCALAPPDATA "UISystem\logs\ui.log"
+if (-not (Test-Path $marker)) { throw "UI is On; turn it Off first" }
+if (@(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { throw "UI is already running" }
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class F {
+  [StructLayout(LayoutKind.Sequential)] struct L { public uint size, time; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref L l);
+  public static uint Idle() { var l = new L(); l.size = 8; GetLastInputInfo(ref l); return (uint)Environment.TickCount - l.time; }
+}
+'@
+$end = [DateTime]::Now.AddSeconds($WaitSeconds)
+while ([F]::Idle() -lt 20000 -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 500 }
+if ([F]::Idle() -lt 20000) { "SKIP (the PC is in use)"; exit 2 }
+function Tell { Start-Process $app -ArgumentList $args -Wait }
+function Patch($json) { Start-Process $app -ArgumentList '--dev-config-patch', ('"' + ($json -replace '"', '\"') + '"') -Wait }
+$all = New-Object System.Collections.ArrayList
+# Time the frames, start the movement, and read what its page wrote.
+function Time($name, $view, [scriptblock]$do) {
+  $from = (Get-Item $log).Length
+  Tell '--dev-frames' '2000'; & $do; Start-Sleep -Milliseconds 2500
+  $fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite'); [void]$fs.Seek($from, 'Begin'); $txt = (New-Object IO.StreamReader($fs)).ReadToEnd(); $fs.Close()
+  # On more than one screen every screen has its page: the one that did worst.
+  $lines = @(($txt -split "`n") | Where-Object { $_ -match "frames $view\d*: n=" })
+  if (-not $lines.Count) { "  FAIL ${name}: no frames from $view"; $script:fails++; return }
+  $worst = $lines | Sort-Object { [int]($_ -replace '^.*over1\.5x=(\d+).*$', '$1') } | Select-Object -Last 1
+  "  {0,-24} {1}" -f $name, ($worst -replace '^.*frames ', '').Trim()
+  [void]$all.Add([int]($worst -replace '^.*over1\.5x=(\d+).*$', '$1'))
+}
+$cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker); $t0 = [DateTime]::Now; $fails = 0
+$c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
+$off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
+foreach ($m in 'notch', 'topBar', 'clock', 'controlCentre', 'windowOverview') { $off[$m] = @{ enabled = $true } }
+$off.dock = @{ enabled = $true; replaceTaskbar = $false }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; messages = @{ song = $false; battery = $false }; mac = @{ hello = $false } } } }
+$p = $null; $stage = $null; $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
+try {
+  $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
+  Start-Sleep -Seconds 3
+  [IO.File]::WriteAllText($cfg, ($start | ConvertTo-Json -Depth 8)); Remove-Item $marker
+  $p = Start-Process $app -ArgumentList '--autostart', '--dev-dry-apply' -PassThru
+  Start-Sleep -Seconds 5
+  Tell '--dev-confirm' 'keep'; Start-Sleep -Milliseconds 700
+  Tell '--dev-uncover' 'on'; Start-Sleep -Milliseconds 1500
+  Time 'at rest' 'notch' { }
+  foreach ($s in 'attached', 'mac') {
+    Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}'); Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 1200
+    Time "notch $s opens" 'notch' { Tell '--dev-notch' 'open:timers' }
+    Time "notch $s closes" 'notch' { Tell '--dev-notch' 'closed' }
+  }
+  Tell '--dev-notch' 'off'
+  foreach ($w in @('dock', 'dock'), @('topbar', 'topbar')) {
+    Time "$($w[0]) hides" $w[1] { Patch ('{"overrides":{"' + $w[0] + '":{"away":true}}}') }
+    Time "$($w[0]) shows" $w[1] { Patch ('{"overrides":{"' + $w[0] + '":{"away":false}}}') }
+  }
+  Time 'popup opens' 'popup' { Start-Process $app -ArgumentList '--dev-popup', '{\"opener\":\"topbar\",\"kind\":\"control-center\",\"anchor\":[1500,0,60,28],\"data\":{}}' -Wait }
+  # Its page is made when it opens for the first time.
+  Tell '--dev-overview'; Start-Sleep -Milliseconds 1500; Tell '--dev-overview' 'close'; Start-Sleep -Milliseconds 900
+  Time 'overview opens' 'overview' { Tell '--dev-overview' }
+  Time 'overview closes' 'overview' { Tell '--dev-overview' 'close' }
+} finally {
+  New-Item -ItemType File -Force -Path $stop | Out-Null
+  if ($p) {
+    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
+    Get-CimInstance Win32_Process -Filter "Name='ui-system-watchdog.exe'" | Where-Object { $_.CommandLine -like "*--parent $($p.Id)*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
+  [IO.File]::WriteAllBytes($cfg, $cfgBytes); [IO.File]::WriteAllBytes($marker, $markerBytes)
+  if ($stage) { [void]$stage.WaitForExit(4000) }
+  Remove-Item -LiteralPath $stop -ErrorAction SilentlyContinue
+  "config.json and the Off marker restored; burst $([int]([DateTime]::Now - $t0).TotalSeconds) s"
+}
+if ($fails) { "frames-live: $fails FAIL"; exit 1 } else { "frames-live: $(($all | Measure-Object -Sum).Sum) late frames in $($all.Count) movements" }

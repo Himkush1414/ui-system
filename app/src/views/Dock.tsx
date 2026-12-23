@@ -7,6 +7,7 @@
 // (hover, the enter/exit ramp, a bounce). React re-renders only when the item
 // list changes.
 
+import { MOTION, css } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings } from "../lib/settings";
@@ -19,7 +20,7 @@ import { DockWidgets } from "./parts/DockWidgets";
 import { usePower } from "../lib/shellHooks";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
-import { APP_NAME, LOGO, LOGO_SMALL } from "../lib/brand";
+import { APP_NAME, logoAt } from "../lib/brand";
 import type { DockAppMenu } from "./Popup";
 
 type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null; /** One window of a browser: whose it is, and whether it is not the first. */ of?: { key: string; name: string }; extra?: boolean };
@@ -46,7 +47,6 @@ const DRAG_START_PX = 4; // §1.9: lift after 4 px of movement
 const SLIDE_TAU_MS = 55; // exponential slide: ≈ 220 ms to settle
 const PUFF_MS = 200;
 /** Smart hide: slide away / back in. */
-const SLIDE_MS = 300;
 
 
 function useMonitor(): ViewMonitor | null {
@@ -363,24 +363,25 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     const off = g.margin + g.dockH + (g.M - 1) * g.s + 12; // fully past the edge
     const [dx, dy] = !hide ? [0, 0] : pos === "bottom" ? [0, off] : pos === "left" ? [-off, 0] : [off, 0];
     const reduce = settings.animations.reduceMotion;
-    const ms = Math.round(SLIDE_MS / settings.animations.speed);
+    const way = hide ? MOTION.hide : MOTION.show;
+    const ms = Math.round(way.ms / settings.animations.speed);
     const el = wrapEl.current;
     if (el) {
-      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms cubic-bezier(.4,0,.2,1)`;
+      el.style.transition = reduce ? `opacity ${ms}ms ease` : `transform ${ms}ms ${css(way.curve)}`;
       if (reduce) el.style.opacity = hide ? "0" : "1";
       else el.style.transform = hide ? `translate3d(${dx}px, ${dy}px, 0)` : "none";
     }
     if (reduce) {
       // No motion: the glass goes when the icons have faded out, and comes back at once.
-      if (!hide) ipc.glassSlide(0, 0, 0);
-    } else ipc.glassSlide(dx, dy, ms);
+      if (!hide) ipc.glassSlide(0, 0, 0, way.curve);
+    } else ipc.glassSlide(dx, dy, ms, way.curve);
     // No tooltip until the dock has arrived.
     S.slideUntil = hide ? 0 : performance.now() + ms;
     if (!hide) S.slideTimer = window.setTimeout(() => kickRef.current(), ms + 10);
     if (hide)
       S.slideTimer = window.setTimeout(() => {
         if (!S.hidden) return;
-        if (reduce) ipc.glassSlide(dx, dy, 0);
+        if (reduce) ipc.glassSlide(dx, dy, 0, way.curve);
         S.hideDone = true;
         lastHit.current = RESEND;
         ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs, false, pos, settings.reveal.zonePx);
@@ -1281,7 +1282,7 @@ function DockIcon(props: {
           <IconArt
             key={turn.wave}
             wait={wait}
-            src={item.kind === "uis" ? (size < 50 ? LOGO_SMALL : LOGO) : src}
+            src={item.kind === "uis" ? logoAt(size) : src}
             node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
             size={size}
             fit={item.kind === "uis" ? LOGO_FIT : fit}
@@ -1294,7 +1295,7 @@ function DockIcon(props: {
         ) : item.kind === "trash" ? (
           <span className="relative block" style={{ transform: tile ? `scale(${ON_TILE})` : undefined }}><TrashIcon size={size} full={props.trashFull} /></span>
         ) : item.kind === "uis" ? (
-          <img src={size < 50 ? LOGO_SMALL : LOGO} width={size} height={size} draggable={false} alt="" style={{ position: "relative", transform: tile ? `scale(${ON_TILE})` : undefined, width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+          <img src={logoAt(size)} width={size} height={size} draggable={false} alt="" style={{ position: "relative", transform: tile ? `scale(${ON_TILE})` : undefined, width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
           <img
             src={src}

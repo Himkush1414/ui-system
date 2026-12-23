@@ -4,6 +4,7 @@
 // the app name under the window the pointer is on, and closes on a click,
 // Esc, or a 1 s rest on empty space.
 
+import { OVERVIEW } from "../lib/motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ipc, onOwn, type RunningApp } from "../lib/ipc";
 import { useIcon } from "../lib/icons";
@@ -15,7 +16,7 @@ type Placed = OvWin & { to: Rect; name: string; icon: string | null };
 
 const isPackaged = (a: RunningApp) => !!a.aumid && (a.aumid.includes("!") || a.aumid.includes("_crx_"));
 /** The flight's spring (rad/s at speed 1): ~97 % there after 0.3 s. */
-const OMEGA = 18;
+const OMEGA = OVERVIEW;
 
 export default function Overview() {
   const live = useLive();

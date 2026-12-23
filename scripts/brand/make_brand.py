@@ -24,7 +24,7 @@ ICONS = ROOT / "app" / "src-tauri" / "icons"
 ORIGINAL = ROOT / "reference" / "logo" / "dream-ui-original.png"
 MASTER = OUT / "logo-master.png"
 """The largest size, in px, that uses the small drawing."""
-SMALL = 48
+SMALL = 63
 
 
 def cut():

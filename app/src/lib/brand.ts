@@ -7,9 +7,8 @@ import logo from "../../../assets/brand/logo.png?url";
 import logoSmall from "../../../assets/brand/logo-small.svg?url";
 
 export const APP_NAME: string = productName;
-/** The logo, a tile of its own: the same on light and dark. From 50 px up. */
-export const LOGO: string = logo;
-/** Its small drawing, without words: below that they would only blur. */
-export const LOGO_SMALL: string = logoSmall;
+/** The logo for a place `px` wide, a tile of its own: the same on light and dark.
+ *  Below 64 px it is the small drawing, without words: the picture would only blur. */
+export const logoAt = (px: number): string => (px < 64 ? logoSmall : logo);
 /** Who made it: from `.maker` while the pages are built (vite.config.ts). */
 export const MAKER: string = import.meta.env.VITE_MAKER;
