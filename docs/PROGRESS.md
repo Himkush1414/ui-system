@@ -51,6 +51,11 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   outside the repository), then releases are signed with `UIS_UPDATE_KEY=<path>`.
 * Two headless browsers taking pictures at the same time: the second gets no answer.
   Take pictures one browser at a time (`web-shots.mjs`).
+* A3 eyes (#217): Smiley, Glasses, Ghost and Ninja drawn anew, the owl gone (saved
+  owls are Normal), six new ones; hands with fingers that are away at rest; nine
+  small skies behind the eyes (15 pictures a second, none while nobody looks);
+  "Activity": the time or the date steps aside for a moment, never both, and is
+  back at once when the cursor comes. The closed notch never changes its size.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

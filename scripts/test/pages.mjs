@@ -47,6 +47,7 @@ const RUNS = {
   me: { view: "settings", size: "1000x760", script: "me", scenes: ["me~"], bad: (r) => r.bad },
   "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
   "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
+  idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 

@@ -10,10 +10,14 @@ export type NotchTile =
   | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
 /** The eyes to choose from. "normal" are the ones it always had. */
-export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "owl" | "ghost" | "pixel" | "ninja";
+export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda";
 export const EYES: { id: EyesKind; label: string }[] = [
-  { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" }, { id: "owl", label: "Owl" }, { id: "ghost", label: "Ghost" }, { id: "pixel", label: "Pixel" }, { id: "ninja", label: "Ninja" },
+  { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" }, { id: "ghost", label: "Ghost" }, { id: "pixel", label: "Pixel" }, { id: "ninja", label: "Ninja" },
+  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" },
 ];
+/** The eyes a saved name means: a design that is gone (the owl) or not known
+ *  yet is "normal". */
+export const eyesOf = (kind: string): EyesKind => EYES.find((e) => e.id === kind)?.id ?? "normal";
 /** badge: the closed notch with an app's small icon, before and after a message. */
 export type NotchState = "hidden" | "closed" | "badge" | "message" | "open";
 

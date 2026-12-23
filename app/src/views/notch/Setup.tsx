@@ -19,6 +19,9 @@ import { APP_NAME } from "../../lib/brand";
 import { Icon, type IconName } from "../parts/Icon";
 import { Chip, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
 import { Buddy } from "./Buddy";
+import { EyesBack } from "./EyesBack";
+import { ACTIVITIES } from "../../lib/idle";
+import { SKY_KINDS } from "../../lib/skies";
 import { Places } from "./Weather";
 
 type N = Settings["notch"];
@@ -362,6 +365,21 @@ function EyesSection({ n }: SectionProps) {
           );
         })}
       </div>
+      <Row label="Sky behind the eyes" hint="A small moving sky. It rests while nobody looks." off={off} />
+      <div role="radiogroup" aria-label="Sky behind the eyes" inert={off} className={`grid grid-cols-5 gap-[6px] pb-[8px] ${off ? "opacity-45" : ""}`}>
+        {SKY_KINDS.map((s) => {
+          const on = n.face.back === s.id;
+          return (
+            <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => set(["face", "back"], s.id)} className={`flex h-[56px] min-w-0 flex-col items-center justify-between rounded-[11px] pb-[5px] pt-[6px] text-[11px] ${ring} ${soft} ${on ? "shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : softer}`}>
+              <span className="relative block h-[28px] w-[64px]">{s.id === "none" ? <span className="absolute left-1/2 top-1/2 h-[1.5px] w-[16px] -translate-x-1/2 rounded-full bg-current opacity-50" /> : <EyesBack kind={s.id} width={64} height={30} moving={!reduce && on} />}</span>
+              <span className="w-full truncate text-center">{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <Row label="Activity" hint="While nobody touches it, the time or the date steps aside for a moment. The cursor brings it back at once.">
+        <Pick label="Activity" value={n.activity} options={ACTIVITIES} onChange={(v) => set(["activity"], v)} />
+      </Row>
       <Row label="Headphones with music" hint="They put them on, nod with the beat and listen. Only how loud it is gets read, never the sound." off={off}>
         <Switch label="Headphones with music" on={n.face.music} onChange={(v) => set(["face", "music"], v)} />
       </Row>

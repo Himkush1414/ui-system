@@ -6,6 +6,7 @@
 // out: never a guess.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ipc, on, type MediaState } from "../../lib/ipc";
+import { useSomeone } from "../../lib/shellHooks";
 import { lengthKnown, songAt, steady } from "../../lib/song";
 import { hear, paint, placeOf, silent, sumsFor } from "../../lib/aurora";
 import { mix, type Rgb } from "../../lib/colour";
@@ -22,9 +23,6 @@ const LINGER_MS = 2000;
 const FRAME_MS = 33;
 /** Calm: only its length changes, once a second. */
 const CALM_MS = 1000;
-/** Nobody has touched the PC for a while: it goes, and looks this often. */
-const LOOK_MS = 10_000;
-const LOOK_AGAIN_MS = 2000;
 
 /** `off`: nobody can see it. `calm`: a glow that stands still ("Reduce motion",
  *  battery saver). */
@@ -33,19 +31,12 @@ export function SongAurora({ media, shape, round, k, tones, off, calm }: { media
   const { cx, y, w, h, r, s } = shape;
   const place = useMemo(() => placeOf({ cx, y, w, h, r, s }, round, k), [cx, y, w, h, r, s, round, k]);
   const [away, setAway] = useState(false);
-  const [idle, setIdle] = useState(false);
   useEffect(() => {
     const un = on<boolean>("away-changed", setAway);
     return () => void un.then((f) => f());
   }, []);
   const seen = media.playing && !off && !away;
-  useEffect(() => {
-    if (!seen) return;
-    const look = () => void ipc.someoneThere().then((there) => setIdle(there === false), () => {});
-    look();
-    const t = window.setInterval(look, idle ? LOOK_AGAIN_MS : LOOK_MS);
-    return () => clearInterval(t);
-  }, [seen, idle]);
+  const idle = !useSomeone(seen);
 
   const kept = useRef({ shown: null as number | null, when: 0, t: Math.random() * 60, heard: silent(), tones: null as Rgb[] | null });
   const wanted = useRef(tones);

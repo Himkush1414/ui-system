@@ -1,13 +1,15 @@
 // The closed notch: the time, the date and the little face; an app's small
 // icon before and after a message; and the message itself.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Settings } from "../../lib/settings";
 import { ipc } from "../../lib/ipc";
 import { clock, dateText, styleOf, type NotchTile } from "../../lib/notch";
-import { useClock } from "../../lib/shellHooks";
+import { useClock, useSomeone } from "../../lib/shellHooks";
+import { lay, next, type Activity, type Box, type Has, type IdleScene, type Move } from "../../lib/idle";
 import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
 import { Buddy } from "./Buddy";
+import { EyesBack } from "./EyesBack";
 import { DateMark, TimeMark } from "./Clocks";
 
 export type Message = {
@@ -112,6 +114,36 @@ function useCursorLook(on: boolean, cx: number): [number, number] {
   return look;
 }
 
+/** The idle scene that is on now, and how many there have been. `rest`: the
+ *  cursor is near, there is a message, or nobody sees it: over at once. */
+function useActivity(level: Activity, rest: boolean, { eyes, date, sides }: Has): [IdleScene, number] {
+  const there = useSomeone(level !== "off" && !rest);
+  const [scene, setScene] = useState<IdleScene>("");
+  const [count, setCount] = useState(0);
+  const last = useRef<IdleScene>("");
+  const quiet = rest || !there;
+  useEffect(() => {
+    if (quiet) return;
+    let t = 0;
+    const plan = () => {
+      const s = next(level, { eyes, date, sides }, last.current);
+      if (!s) return;
+      t = window.setTimeout(() => {
+        last.current = s.scene;
+        setScene(s.scene);
+        setCount((c) => c + 1);
+        t = window.setTimeout(() => (setScene(""), plan()), s.ms);
+      }, s.wait);
+    };
+    plan();
+    return () => {
+      clearTimeout(t);
+      setScene("");
+    };
+  }, [level, quiet, eyes, date, sides]);
+  return [quiet ? "" : scene, count];
+}
+
 export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, height, onNeed, onOpen }: {
   k: number;
   n: Settings["notch"];
@@ -137,9 +169,38 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const date = dateText(now, n.clock.date);
   // On the pill inside "Deck" there is a little less room.
   const room = look2 === "chip" ? height - 8 * k : height;
-  const timeMark = <TimeMark look={n.clock} now={now} k={k} height={room} />;
+  const plain = look2 === "line" || look2 === "spread";
+  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || look2 === "bead", { eyes: n.face.on, date: !!date, sides: plain });
+  // Where each mark goes, from where it is now; nothing is laid out again.
+  const [moves, setMoves] = useState<Record<string, Move>>({});
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!scene || !el) return setMoves({});
+    const boxes = [...el.querySelectorAll<HTMLElement>("[data-mark]")].map((m) => ({ id: m.dataset.mark, x: m.offsetLeft, w: m.offsetWidth }) as Box);
+    const all = lay(scene, boxes, el.offsetWidth, (look2 === "spread" ? 20 : 8) * k);
+    // In a pill of its own the time only goes and comes.
+    setMoves(plain ? all : Object.fromEntries(Object.entries(all).map(([id, m]) => [id, { ...m, dx: 0, scale: 1 }])));
+  }, [scene, k, look2, plain]);
+  const mark = (id: Box["id"], what: ReactNode) => {
+    const m = scene ? moves[id] : undefined;
+    const style: CSSProperties = { transform: m && (m.dx || m.scale !== 1) ? `translateX(${m.dx}px) scale(${m.scale})` : undefined, opacity: m && !m.shown ? 0 : 1, transition: reduce ? undefined : scene ? "transform 620ms cubic-bezier(.3,1.25,.4,1), opacity 320ms ease" : "transform 200ms cubic-bezier(.2,.9,.3,1), opacity 120ms ease" };
+    return <span data-mark={id} className="flex shrink-0 items-center" style={style}>{what}</span>;
+  };
+  const timeMark = mark("time", <TimeMark look={n.clock} now={now} k={k} height={room} />);
+  const buddy = (h: number) => {
+    const size = h * n.face.size;
+    const sky = n.face.back !== "none";
+    const eyes = <Buddy kind={n.face.kind} music={n.face.music && playing} height={size} mood={n.face.moods ? mood : "calm"} look={scene === "left" ? [-0.8, 0] : scene === "right" ? [0.8, 0] : awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} cue={scene ? count : 0} />;
+    return mark("eyes", !sky ? eyes : (
+      // On its own dark sky it is always the light one.
+      <span className="relative isolate flex items-center" style={{ color: "#fff", ["--n-pupil" as string]: "#141419", margin: `0 ${4 * k}px` }}>
+        <EyesBack kind={n.face.back} width={Math.round(size * 1.6 + 22 * k)} height={Math.round(Math.min(room, size * 1.9))} moving={!still && !reduce} />
+        <span className="relative flex">{eyes}</span>
+      </span>
+    ));
+  };
   const dateColor = n.clock.color === "accent" ? "var(--n-accent)" : n.clock.color || undefined;
-  const dateMark = (style?: React.CSSProperties) => <DateMark look={n.clock} now={now} date={date} k={k} height={height} color={dateColor} style={style} />;
+  const dateMark = (style?: React.CSSProperties) => (date ? mark("date", <DateMark look={n.clock} now={now} date={date} k={k} height={height} color={dateColor} style={style} />) : null);
   // The shape is never narrower than what it holds.
   useLayoutEffect(() => {
     const el = inner.current;
@@ -159,12 +220,12 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
           </span>
         )}
       </span>
-      <span ref={inner} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
+      <span ref={inner} data-scene={scene || undefined} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
         {look2 !== "line" ? (
-          <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? (h) => <Buddy kind={n.face.kind} music={n.face.music && playing} height={h * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} /> : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
+          <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? buddy : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
         ) : (
           <>
-        {n.face.on && <Buddy kind={n.face.kind} music={n.face.music && playing} height={19 * k * n.face.size} mood={n.face.moods ? mood : "calm"} look={awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} />}
+        {n.face.on && buddy(19 * k)}
         {timeMark}
         {dateMark()}
         {bars && playing && <Bars k={k} moving={!still && !reduce} />}

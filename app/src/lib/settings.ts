@@ -6,7 +6,9 @@ import { ipc, on, type Config, type PackInfo } from "./ipc";
 import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockStyle, IconLook } from "./dock";
-import { styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
+import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
+import type { SkyId } from "./skies";
+import type { Activity } from "./idle";
 import type { BackId } from "./backgrounds";
 
 export type StatusItem =
@@ -148,7 +150,10 @@ export const DEFAULTS = {
     /** The closed notch's time and date. */
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
-    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
+    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "", /** A small sky behind them (lib/skies.ts). */ back: "none" as SkyId },
+    /** While nobody touches it: the time or the date is gone for a moment, or
+     *  the time moves aside for the eyes (lib/idle.ts). */
+    activity: "normal" as Activity,
     /** A small sign beside the time while something plays. */
     songSign: false,
     /** How much of the song has played: "aurora", soft light along the closed
@@ -259,6 +264,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   // A type this version does not know (an edited file, a newer one's profile).
   const { id } = styleOf(s.notch.style);
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
+  // Eyes that are gone (the owl) or not known here.
+  if (eyesOf(s.notch.face.kind) !== s.notch.face.kind) s = { ...s, notch: { ...s.notch, face: { ...s.notch.face, kind: "normal" } } };
   // "Edge glow" and the looks before it became the aurora.
   if (s.notch.songLine.style !== "wave" && s.notch.songLine.style !== "aurora") s = { ...s, notch: { ...s.notch, songLine: { ...s.notch.songLine, style: "aurora" } } };
   // The Windows sign is always at the left, so "Right" looks as "Full width" does.

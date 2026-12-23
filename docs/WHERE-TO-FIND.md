@@ -35,6 +35,10 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Hot Corners | #211 |
 | Q4 | Updates: Check for updates, the banner "New version ... available. Download?", progress, "Restart to finish", and a badge. The Download button appears once the owner has made the update key | Settings > General; the banner also on Home | #216 |
 | Q3 | Memory and disk space by part, with an exact total; Clear caches | Settings > General, "Memory and storage" | #216 |
+| Q3, A3 | Fifteen kinds of eyes: Smiley, Glasses, Ghost and Ninja are new drawings; Dragon, Visor, Astro, Alien, Fox and Panda came; the Owl went (it is Normal now) | Gear > Eyes | #217 |
+| Q3, A3 | Hands with fingers, only while they do something | They come by themselves | #217 |
+| Q3, A3 | A small moving sky behind the eyes: None and nine more | Gear > Eyes > Sky behind the eyes | #217 |
+| Q3, A3 | The time or the date steps aside for a moment | Gear > Eyes > Activity: Off, Calm, Normal, Lively | #217 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |
