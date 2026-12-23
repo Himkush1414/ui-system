@@ -163,6 +163,19 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   the exe. Seen with the new logo: exe (nine sizes), desktop and Start shortcuts, window icons, Home,
   About, dock. Not looked at: the tray icon in the running app. No icon cache cleared, Explorer not restarted.
   `target\debug` cleaned afterwards (D: was under 10 GB).
+## Session 2026-12-23, evening: organise what exists, then new things
+
+Order (kept locally, `reference/work-orders/14-organise-then-new.md`): A1 to A7, then B
+(shape and motion), then C1 to C4, then D (README, shown to the owner before the push).
+Two of the owner's videos studied (`reference/video-spec-2.md`, local only).
+
+* START DONE: dead zone fixed and covered by `scripts/test/dead-zone.ps1` (#227, #228).
+* A2 DONE: the nine moving skies are backgrounds of the whole notch (Gear > Colour and
+  glass > Moving sky; `notch.paint.back` = "sky:..."; `notch/SkyBack.tsx`). Off by
+  default. A sky someone had behind the eyes is taken over once. 15 pictures a second
+  while the notch is seen, none while hidden, idle or with Reduce motion. Half of the
+  ground's colour lies over it: white text has 4.5:1 or more on the brightest 1 %
+  (`pages.mjs sky`: closed, open and Mac Notch).
 
 ## Session 2026-12-22, afternoon (after the pause)
 

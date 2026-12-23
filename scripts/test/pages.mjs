@@ -55,6 +55,7 @@ const RUNS = {
   ...Object.fromEntries([1, 1.25, 1.5, 2].flatMap((scale) => [["launcher", "680x460"], ["dock", "1600x900"], ["overview", "1600x900"]].map(([view, size]) => [`align-${view}-${scale * 100}`, { view, size, scale, preset: "full-mac", modes: scale === 1.5 ? "light" : "dark", script: "align", scenes: ["align~"], bad: (r) => r.bad }]))),
   overview: { view: "overview", size: "1600x900", script: "overview", scenes: ["overview~"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
+  sky: { size: "1000x420", script: "sky", scenes: ["closed~&notch=closed", "open~&notch=open&tab=weather", "mac~&notch=open&tab=home&cfg=style:mac"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
@@ -90,6 +91,7 @@ try {
     answers.forEach((a, k) => {
       done++;
       controls += a.seen ?? 0;
+      if (a.ms) console.log(`  ${name}: ${a.ms.join(" / ")} ms a picture (median / 95 %)`);
       for (const p of t.bad(a)) fail(`${name}, ${modes[Math.floor(k / t.scenes.length)]}`, p);
     });
   };

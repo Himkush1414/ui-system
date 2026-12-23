@@ -2,7 +2,7 @@
 // line, readable colours, and reminders in plain words. Pure.
 import assert from "node:assert/strict";
 import { nextScene } from "../../app/src/lib/scenes.ts";
-import { BACKS, backColors, backGround, deepen } from "../../app/src/lib/backgrounds.ts";
+import { BACKS, SKIES, backColors, backGround, backOf, deepen, skyOf } from "../../app/src/lib/backgrounds.ts";
 import { GRADIENTS, contrast, hex, lively, readable, rgb, wantsWhite } from "../../app/src/lib/colour.ts";
 import { parseReminder, week } from "../../app/src/lib/remind.ts";
 import { WAVE, lengthKnown, songAt, steady, wavePath } from "../../app/src/lib/song.ts";
@@ -49,12 +49,15 @@ assert.equal(hex([255, 0, 300]), "#ff00ff");
 assert.ok(wantsWhite([10, 10, 30]) && !wantsWhite([240, 230, 200]));
 for (const c of ["#000000", "#7a1f1f", "#1b1bff", "#ffffff", "#808080"])
   for (const on of ["#0e0e12", "#f6f6f9", "#5b3df5"]) assert.ok(contrast(readable(rgb(c), rgb(on)), rgb(on)) >= 4.5, `${c} on ${on}`);
-for (const b of BACKS) for (const c of backColors(b.id, null) ?? []) assert.ok(contrast(c, [255, 255, 255]) >= 5.2, `white text on ${b.id} ${hex(c)}`);
+for (const b of [...BACKS, ...SKIES]) for (const c of backColors(b.id, null) ?? []) assert.ok(contrast(c, [255, 255, 255]) >= 5.2, `white text on ${b.id} ${hex(c)}`);
 for (const c of ["#ffffff", "#ffe600", "#00ffd0", "#ff3b6b", "#123456", "#000000"]) {
   assert.ok(contrast(deepen(rgb(c)), [255, 255, 255]) >= 6.4, `album colour ${c}`);
   for (const d of backColors("album", c)) assert.ok(contrast(d, [255, 255, 255]) >= 6.4 && wantsWhite(backGround(backColors("album", c))), `album from ${c}: ${hex(d)}`);
 }
 assert.equal(backColors("album", null), null, "no song: the notch as it is");
+assert.equal(SKIES.length, 9);
+for (const s of SKIES) assert.ok(skyOf(s.id) && backOf(s.id) === s.id);
+assert.equal(backOf("sky:gone"), "none");
 assert.equal(backColors("nonsense", null), null, "a background this version does not know");
 for (const g of GRADIENTS) for (const c of [g.from, g.to]) assert.ok(contrast(rgb(c), [255, 255, 255]) >= 4.5, `white text on ${g.id} ${c}`);
 const red = lively(Array.from({ length: 400 }, (_, i) => (i % 100 < 30 ? [200, 30, 40, 255] : [128, 128, 128, 255])).flat());

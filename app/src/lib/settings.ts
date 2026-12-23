@@ -10,7 +10,7 @@ import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type N
 import type { SkyId } from "./skies";
 import { BOARDS } from "./macTiles";
 import type { Activity } from "./idle";
-import type { BackId } from "./backgrounds";
+import { skyOf, type BackId } from "./backgrounds";
 
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops" | "search" | "language";
@@ -164,7 +164,7 @@ export const DEFAULTS = {
     /** The closed notch's time and date. */
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
-    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "", /** A small sky behind them (lib/skies.ts). */ back: "none" as SkyId },
+    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "", /** Before the skies became backgrounds of the whole notch (paint.back): read once, below. */ back: "none" as SkyId },
     /** While nobody touches it: the time or the date is gone for a moment, or
      *  the time moves aside for the eyes (lib/idle.ts). */
     activity: "normal" as Activity,
@@ -284,6 +284,13 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
   // Eyes that are gone (the owl) or not known here.
   if (eyesOf(s.notch.face.kind) !== s.notch.face.kind) s = { ...s, notch: { ...s.notch, face: { ...s.notch.face, kind: "normal" } } };
+  // The sky behind the eyes is a background of the whole notch now. What was
+  // chosen for the notch itself since then stays.
+  const [old, chose] = [s.notch.face.back, (config.overrides as { notch?: { paint?: Json } } | undefined)?.notch?.paint];
+  if (s.notch.face.on && old !== "none" && skyOf(`sky:${old}`)) {
+    const sky = `sky:${old}` as BackId;
+    s = { ...s, notch: { ...s.notch, paint: { ...s.notch.paint, back: chose?.back === undefined ? sky : s.notch.paint.back, shut: chose?.shut === undefined ? sky : s.notch.paint.shut } } };
+  }
   // "On the closed notch too" became a choice of its own.
   if (s.notch.paint.gradientClosed && !s.notch.paint.shut) s = { ...s, notch: { ...s.notch, paint: { ...s.notch.paint, shut: "same" } } };
   // "Edge glow" and the looks before it became the aurora.

@@ -637,6 +637,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             art={songColour}
             page={state === "open" ? page : undefined}
             playing={!!media?.playing}
+            seen={!reduce && !still}
             moving={!reduce && !still && (open || called || (n.motion.closed && !!media?.playing))}
           />
           {hasLine(n, media) && (

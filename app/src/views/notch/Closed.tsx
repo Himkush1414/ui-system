@@ -9,7 +9,6 @@ import { lay, next, type Activity, type Box, type Has, type IdleScene, type Move
 import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
 import { Buddy } from "./Buddy";
-import { EyesBack } from "./EyesBack";
 import { DateMark, TimeMark } from "./Clocks";
 import { BatteryRing } from "./Hello";
 
@@ -194,15 +193,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const timeMark = mark("time", <TimeMark look={n.clock} now={now} k={k} height={room} />);
   const buddy = (h: number) => {
     const size = h * n.face.size;
-    const sky = n.face.back !== "none";
-    const eyes = <Buddy kind={n.face.kind} music={n.face.music && playing} height={size} mood={n.face.moods ? mood : "calm"} look={scene === "left" ? [-0.8, 0] : scene === "right" ? [0.8, 0] : awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} cue={scene ? count : 0} />;
-    return mark("eyes", !sky ? eyes : (
-      // On its own dark sky it is always the light one.
-      <span className="relative isolate flex items-center" style={{ color: "#fff", ["--n-pupil" as string]: "#141419", margin: `0 ${4 * k}px` }}>
-        <EyesBack kind={n.face.back} width={Math.round(size * 1.6 + 22 * k)} height={Math.round(Math.min(room, size * 1.9))} moving={!still && !reduce} />
-        <span className="relative flex">{eyes}</span>
-      </span>
-    ));
+    return mark("eyes", <Buddy kind={n.face.kind} music={n.face.music && playing} height={size} mood={n.face.moods ? mood : "calm"} look={scene === "left" ? [-0.8, 0] : scene === "right" ? [0.8, 0] : awake && !n.face.follow ? [0, 0.5] : look} brows={n.face.brows} color={n.face.color} lively={!still && !reduce} cue={scene ? count : 0} />);
   };
   const dateColor = n.clock.color === "accent" ? "var(--n-accent)" : n.clock.color || undefined;
   const dateMark = (style?: React.CSSProperties) => (date ? mark("date", <DateMark look={n.clock} now={now} date={date} k={k} height={height} color={dateColor} style={style} />) : null);

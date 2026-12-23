@@ -6,7 +6,8 @@ import { ipc } from "../../lib/ipc";
 import type { Settings } from "../../lib/settings";
 import { GRADIENTS } from "../../lib/colour";
 import type { NotchStyle } from "../../lib/notch";
-import { BACKS, PAGE_LIGHT, backColors, backPaint } from "../../lib/backgrounds";
+import { PAGE_LIGHT, backColors, backOf, backPaint, skyOf } from "../../lib/backgrounds";
+import { SkyBack } from "./SkyBack";
 import { hex } from "../../lib/colour";
 
 export type Painted = { solid: string | null; gradient: string | null };
@@ -16,7 +17,7 @@ export type Painted = { solid: string | null; gradient: string | null };
 export function paintAt(p: Settings["notch"]["paint"], open: boolean): Settings["notch"]["paint"] {
   if (open || p.shut === "same") return p;
   if (p.shut.startsWith("to:")) return { ...p, back: "none", gradient: p.shut.slice(3) };
-  return { ...p, back: BACKS.find((b) => b.id === p.shut)?.id ?? "none", gradient: "none" };
+  return { ...p, back: backOf(p.shut), gradient: "none" };
 }
 
 /** The gradient someone chose, for this state; null: none. */
@@ -34,7 +35,7 @@ const LIGHT: Partial<Record<NotchStyle, string>> = {
 };
 
 /** The background someone chose; on the closed notch only when asked for. */
-function Back({ n, moving, art, page }: { n: Settings["notch"]; moving: boolean; art: string | null; page?: string }) {
+function Back({ n, moving, seen, art, page }: { n: Settings["notch"]; moving: boolean; seen: boolean; art: string | null; page?: string }) {
   const { back } = n.paint;
   const c = backColors(back, art);
   // The song has ended: its colours fade instead of going out.
@@ -57,6 +58,7 @@ function Back({ n, moving, art, page }: { n: Settings["notch"]; moving: boolean;
           {veil(3, { left: "18%", bottom: "-104%", width: "74%", height: "170%" }, "uis-notch-drift-c", 29)}
         </>
       )}
+      {skyOf(back) && <SkyBack kind={skyOf(back)!} moving={seen} />}
       {back === "stars" && <Stars />}
       {Object.entries(PAGE_LIGHT).map(([id, l]) => (light && id === page ? <div key={id} className="absolute inset-0" style={{ background: `radial-gradient(58% 92% at 100% 100%, ${l}, transparent)`, opacity: 0.17, animation: "uis-notch-in 420ms ease backwards" }} /> : null))}
     </div>
@@ -86,12 +88,14 @@ type BackdropProps = {
   boxes?: { open: Box; closed: Box };
   rate?: number;
   moving: boolean;
+  /** The notch is on the screen and may move: a sky does, closed too. */
+  seen?: boolean;
   playing: boolean;
   /** The song's colour, while one plays. */
   art?: string | null;
   page?: string;
 };
-export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, playing, art = null, page }: BackdropProps) {
+export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, seen = moving, playing, art = null, page }: BackdropProps) {
   const wide = open || soon;
   const lastPage = useRef(page);
   if (page) lastPage.current = page;
@@ -105,7 +109,7 @@ export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, playi
     const transition = big ? (on ? `opacity ${ms(open ? 40 : 170)} linear` : `opacity ${ms(130)} ease ${ms(170)}`) : on ? "none" : `opacity 0ms linear ${ms(180)}`;
     return (
       <div key={big ? "open" : "closed"} data-part={big ? "open" : "closed"} className={`absolute overflow-hidden ${boxes ? "" : "inset-0"}`} style={{ ...(big ? boxes?.open : boxes?.closed), opacity: on ? 1 : 0, transition }}>
-        <Back n={{ ...n, paint: paintAt(n.paint, big) }} moving={moving && on} art={art} page={big ? lastPage.current : undefined} />
+        <Back n={{ ...n, paint: paintAt(n.paint, big) }} moving={moving && on} seen={seen && on} art={art} page={big ? lastPage.current : undefined} />
         {g && <div className="absolute inset-0" style={{ background: `linear-gradient(115deg, ${g.from}, ${g.to})`, opacity: n.paint.solid ? 1 : 0.86 }} />}
         {light && <div className="absolute inset-0" style={{ background: light, opacity: big ? 1 : 0.55 }} />}
         {(big || n.motion.closed) && <Motion n={n} moving={moving && on} playing={playing} />}

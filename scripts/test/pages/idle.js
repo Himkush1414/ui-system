@@ -1,7 +1,7 @@
 // The closed notch while nobody touches it: the time or the date steps aside
 // and comes back, at once when the cursor is there; the notch keeps its size
-// and is never empty. Then every design with every sky, and hands only when
-// they have something to do. Long waits are cut short here.
+// and is never empty. Then every design, and hands only when they have
+// something to do. Long waits are cut short here.
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const w = doc.defaultView;
 const bench = w.uisDemo;
@@ -70,23 +70,6 @@ await pause(900);
 check("it goes on although nobody is there", !scene());
 bench.idle = false;
 await set({ activity: "off" }, 100);
-// Skies: a picture in each, moving, and none for "none".
-const sums = (c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.reduce((a, v, i) => (a * 31 + v * (i % 7)) % 1e9, 0);
-for (const back of ["stars", "galaxy", "milkyway", "falling", "nebula", "aurora", "fireflies", "snow", "bubbles"]) {
-  await set({ face: { back } }, 120);
-  const c = doc.querySelector(`[data-sky="${back}"]`);
-  if (!c) {
-    bad.push(`no ${back}`);
-    continue;
-  }
-  const a = sums(c);
-  check(`${back} is empty`, a > 0);
-  check(`${back} stands still`, await until(() => sums(c) !== a, 900));
-  const [t, s] = [marks().time.box, c.getBoundingClientRect()];
-  check(`${back} is under the time`, s.right - s.width * 0.1 <= t.left + 1);
-}
-await set({ face: { back: "none" } }, 100);
-check("a sky although None", !doc.querySelector("[data-sky]"));
 // At rest there are no hands, in any design.
 w.setTimeout = later;
 w.Math.random = () => 0.99;

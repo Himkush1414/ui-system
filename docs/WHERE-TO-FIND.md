@@ -39,7 +39,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Q5, A4 | Dock types: the Shelf mirrors its icons; new Full width, Tiles and Line | Settings > Dock > Style | #218 |
 | Q3, A3 | Fifteen kinds of eyes: Smiley, Glasses, Ghost and Ninja are new drawings; Dragon, Visor, Astro, Alien, Fox and Panda came; the Owl went (it is Normal now) | Gear > Eyes | #217 |
 | Q3, A3 | Hands with fingers, only while they do something | They come by themselves | #217 |
-| Q3, A3 | A small moving sky behind the eyes: None and nine more | Gear > Eyes > Sky behind the eyes | #217 |
+| Q3, A2 | A moving sky behind the WHOLE notch and all its pages: None and nine more. It was behind the eyes only; what you had chosen moved along | Gear > Colour and glass > Moving sky | #217, #229 |
 | Q3, A3 | The time or the date steps aside for a moment | Gear > Eyes > Activity: Off, Calm, Normal, Lively | #217 |
 | Q4, A4 | A background for the closed notch of its own: black (as before), as open, any background or gradient | Gear > Colour and glass > While it is closed | #218 |
 | Q4, A4 | Side rail, Deck and Bead look better: the minutes run round the Bead's rim, the open page is lit in the accent | Settings > Notch, pick the type | #218 |

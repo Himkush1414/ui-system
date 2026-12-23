@@ -5,7 +5,7 @@
 // written out in the rows.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
-import { BACKS, backColors, backPaint, type BackId } from "../../lib/backgrounds";
+import { BACKS, SKIES, backColors, backPaint, skyOf, type BackId } from "../../lib/backgrounds";
 import { gradientOf } from "./Backdrop";
 import { BOARDS } from "../../lib/macTiles";
 import { NAMES } from "../../lib/names";
@@ -22,9 +22,8 @@ import { APP_NAME } from "../../lib/brand";
 import { Icon, type IconName } from "../parts/Icon";
 import { Chip, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
 import { Buddy } from "./Buddy";
-import { EyesBack } from "./EyesBack";
+import { SkyBack } from "./SkyBack";
 import { ACTIVITIES } from "../../lib/idle";
-import { SKY_KINDS } from "../../lib/skies";
 import { Places } from "./Weather";
 
 type N = Settings["notch"];
@@ -369,18 +368,6 @@ function EyesSection({ n }: SectionProps) {
           );
         })}
       </div>
-      <Row label="Sky behind the eyes" hint="A small moving sky. It rests while nobody looks." off={off} />
-      <div role="radiogroup" aria-label="Sky behind the eyes" inert={off} className={`grid grid-cols-5 gap-[6px] pb-[8px] ${off ? "opacity-45" : ""}`}>
-        {SKY_KINDS.map((s) => {
-          const on = n.face.back === s.id;
-          return (
-            <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => set(["face", "back"], s.id)} className={`flex h-[56px] min-w-0 flex-col items-center justify-between rounded-[11px] pb-[5px] pt-[6px] text-[11px] ${ring} ${soft} ${on ? "shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : softer}`}>
-              <span className="relative block h-[28px] w-[64px]">{s.id === "none" ? <span className="absolute left-1/2 top-1/2 h-[1.5px] w-[16px] -translate-x-1/2 rounded-full bg-current opacity-50" /> : <EyesBack kind={s.id} width={64} height={30} moving={!reduce && on} />}</span>
-              <span className="w-full truncate text-center">{s.label}</span>
-            </button>
-          );
-        })}
-      </div>
       <Row label="Activity" hint="While nobody touches it, the time or the date steps aside for a moment. The cursor brings it back at once.">
         <Pick label="Activity" value={n.activity} options={ACTIVITIES} onChange={(v) => set(["activity"], v)} />
       </Row>
@@ -413,7 +400,7 @@ function swatch(id: BackId): string {
 }
 
 function LookSection({ n }: SectionProps) {
-  const { dark } = useHost();
+  const { dark, reduce } = useHost();
   const g = gradientOf(n.paint, true);
   const openPaint = g ? `linear-gradient(115deg, ${g.from}, ${g.to})` : n.paint.back !== "none" ? swatch(n.paint.back) : dark ? "#0b0b0e" : "#f4f4f7";
   const gradients = [{ id: "none", label: "No gradient", from: "", to: "" }, ...GRADIENTS, { id: "custom", label: "Your own", from: n.paint.from, to: n.paint.to }];
@@ -426,6 +413,20 @@ function LookSection({ n }: SectionProps) {
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
               <span aria-hidden className="block h-[27px] w-full rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id) }} />
               {b.id === "none" && !dark ? "Plain" : b.label}
+            </button>
+          );
+        })}
+      </div>
+      <Row label="Moving sky" hint="Behind every page and the closed notch. It rests while nobody looks." />
+      <div role="radiogroup" aria-label="Moving sky" className="grid grid-cols-5 gap-[6px] pb-[7px]">
+        {[{ id: "none" as BackId, sky: null, label: "None" }, ...SKIES].map((b) => {
+          const on = b.sky ? n.paint.back === b.id : !skyOf(n.paint.back);
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={on} onClick={() => (b.sky || !on) && setOverride(["notch", "paint"], { ...n.paint, back: b.id, shut: b.sky ? "same" : skyOf(n.paint.shut) ? "" : n.paint.shut })} className={`flex flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
+              <span aria-hidden className="relative block h-[27px] w-full overflow-hidden rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]">
+                {b.sky ? <SkyBack kind={b.sky} moving={!reduce && on} veil={0} /> : <span className="absolute left-1/2 top-1/2 h-[1.5px] w-[16px] -translate-x-1/2 rounded-full bg-current opacity-50" />}
+              </span>
+              {b.label}
             </button>
           );
         })}
@@ -466,7 +467,7 @@ function LookSection({ n }: SectionProps) {
       )}
       <Row label="While it is closed" hint="What is behind the time and the date." />
       <div role="radiogroup" aria-label="Background while closed" className="grid grid-cols-6 gap-[6px] pb-[8px]">
-        {[{ id: "none", label: dark ? "Black" : "Plain", paint: dark ? "#0b0b0e" : "#f4f4f7" }, { id: "same", label: "As open", paint: openPaint }, ...BACKS.filter((b) => b.id !== "none").map((b) => ({ id: b.id as string, label: b.label, paint: swatch(b.id) })), ...GRADIENTS.map((g) => ({ id: `to:${g.id}`, label: g.label, paint: `linear-gradient(115deg, ${g.from}, ${g.to})` }))].map((b) => {
+        {[{ id: "none", label: dark ? "Black" : "Plain", paint: dark ? "#0b0b0e" : "#f4f4f7" }, { id: "same", label: "As open", paint: openPaint }, ...[...BACKS.filter((b) => b.id !== "none"), ...(skyOf(n.paint.shut) ? SKIES.filter((x) => x.id === n.paint.shut) : [])].map((b) => ({ id: b.id as string, label: b.label, paint: swatch(b.id) })), ...GRADIENTS.map((g) => ({ id: `to:${g.id}`, label: g.label, paint: `linear-gradient(115deg, ${g.from}, ${g.to})` }))].map((b) => {
           const on = (n.paint.shut || "none") === b.id;
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.label} onClick={() => set(["paint", "shut"], b.id)} className={`flex min-w-0 flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>

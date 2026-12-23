@@ -2,8 +2,11 @@
 // Every colour in them is dark enough for white text by itself, so any mix of
 // them is too (scripts/test/notch-pages.test.mjs).
 import { contrast, hex, mix, rgb, type Rgb } from "./colour.ts";
+import { GROUND, SKY_KINDS, type SkyId } from "./skies.ts";
 
-export type BackId = "none" | "glass" | "graphite" | "aurora" | "album" | "stars" | "lagoon" | "ember" | "plum" | "moss";
+type MovingSky = Exclude<SkyId, "none">;
+/** One of BACKS, or a moving sky (lib/skies.ts). */
+export type BackId = "none" | "glass" | "graphite" | "aurora" | "album" | "stars" | "lagoon" | "ember" | "plum" | "moss" | `sky:${MovingSky}`;
 /** `ground` first, then the lights on it. */
 export const BACKS: { id: BackId; label: string; hint: string; colors: string[] }[] = [
   { id: "none", label: "Black", hint: "The look it comes with.", colors: [] },
@@ -17,6 +20,13 @@ export const BACKS: { id: BackId; label: string; hint: string; colors: string[] 
   { id: "plum", label: "Plum", hint: "Violet and rose.", colors: ["#120a1c", "#54236e", "#6e2350"] },
   { id: "moss", label: "Moss", hint: "A quiet forest.", colors: ["#08120d", "#1f5138", "#3f4f1c"] },
 ];
+
+/** The moving skies to choose from, as backgrounds. */
+export const SKIES = SKY_KINDS.filter((s) => s.id !== "none").map((s) => ({ id: `sky:${s.id}` as BackId, sky: s.id as MovingSky, label: s.label }));
+/** The sky a background is, or null. */
+export const skyOf = (id: string): MovingSky | null => SKIES.find((s) => s.id === id)?.sky ?? null;
+/** The background a saved name means; one this version does not know is none. */
+export const backOf = (id: string): BackId => BACKS.find((b) => b.id === id)?.id ?? SKIES.find((s) => s.id === id)?.id ?? "none";
 
 /** A colour made dark enough for white text, its hue kept. */
 export function deepen(c: Rgb, least = 6.5): Rgb {
@@ -36,6 +46,8 @@ export function backColors(id: BackId, art: string | null): Rgb[] | null {
     const deep = deepen(c);
     return [mix([10, 10, 14], deep, 0.22), deep, mix(deep, [18, 20, 38], 0.45)];
   }
+  const sky = skyOf(id);
+  if (sky) return [rgb(GROUND[sky][1])!, rgb(GROUND[sky][0])!, rgb(GROUND[sky][0])!];
   const b = BACKS.find((x) => x.id === id);
   return b?.colors.length ? b.colors.map((x) => rgb(x)!) : null;
 }
