@@ -26,7 +26,7 @@ export default function Overview() {
   const [wins, setWins] = useState<Placed[] | null>(null);
   const [shown, setShown] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
-  const [wall, setWall] = useState<{ image: string | null; color: string | null } | null>(null);
+  const [wall, setWall] = useState<{ small: HTMLCanvasElement | null; color: string | null } | null>(null);
   const closing = useRef(false);
   const winsRef = useRef<Placed[] | null>(null);
   winsRef.current = wins;
@@ -36,7 +36,9 @@ export default function Overview() {
   // This desktop's wallpaper, for the blurred backdrop.
   const loadWall = useCallback(async () => {
     const [st, walls] = await Promise.all([ipc.desktops().catch(() => null), ipc.desktopsWalls(Math.round(screen.width / 2)).catch(() => [])]);
-    setWall(walls[st?.current ?? 0] ?? walls[0] ?? null);
+    const w = walls[st?.current ?? 0] ?? walls[0] ?? null;
+    const small = w?.image ? await blurred(w.image).catch(() => null) : null;
+    setWall(w && { small, color: w.color });
   }, []);
   useEffect(() => void loadWall(), [loadWall]);
 
@@ -121,8 +123,8 @@ export default function Overview() {
   return (
     <div className="fixed inset-0 select-none overflow-hidden" onMouseMove={onMove} onMouseDown={onDown}>
       {/* Blurred, dimmed wallpaper (the real windows are behind; only their pictures move). */}
-      <div className="absolute inset-0" style={{ opacity: shown ? 1 : 0, transition: fade, background: wall?.color ?? "#1c1c1e" }}>
-        {wall?.image && <img src={wall.image} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ filter: "blur(36px) saturate(1.25)", transform: "scale(1.12)" }} />}
+      <div className="absolute inset-0" style={{ opacity: shown ? 1 : 0, transition: fade, willChange: "opacity", background: wall?.color ?? "#1c1c1e" }}>
+        {wall?.small && <canvas ref={(el) => void (el && show(el, wall.small!))} className="absolute inset-0 h-full w-full object-cover" style={{ transform: "scale(1.12)" }} />}
         <div className="absolute inset-0" style={{ background: "rgba(0,0,0,.28)" }} />
       </div>
       {/* Soft shadows under the pictures (the pictures are drawn above this page), in once they land. */}
@@ -150,6 +152,30 @@ export default function Overview() {
       )}
     </div>
   );
+}
+
+/** The wallpaper blurred once, in a picture a tenth as wide as the screen: when it
+ *  is stretched nobody can tell, and opening costs nothing. (Blurred by the page
+ *  at full size, the first frames of every opening came late.) */
+let last: { src: string; canvas: HTMLCanvasElement } | null = null;
+async function blurred(src: string): Promise<HTMLCanvasElement> {
+  if (last?.src === src) return last.canvas;
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const w = 192;
+  const h = Math.max(1, Math.round((w * img.height) / Math.max(1, img.width)));
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [w, h];
+  const c = canvas.getContext("2d")!;
+  c.filter = "blur(4.3px) saturate(1.25)";
+  c.drawImage(img, 0, 0, w, h);
+  last = { src, canvas };
+  return canvas;
+}
+function show(el: HTMLCanvasElement, from: HTMLCanvasElement) {
+  [el.width, el.height] = [from.width, from.height];
+  el.getContext("2d")?.drawImage(from, 0, 0);
 }
 
 function Label({ w }: { w: Placed }) {
