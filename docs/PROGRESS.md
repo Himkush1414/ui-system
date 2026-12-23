@@ -94,6 +94,10 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   Apple's are listed in STORE-READINESS.md with neutral ones; none renamed.
 * Disk: D: fell to 9.8 GB free, so `target\debug\incremental` (1.6 GB, ours, made again by the next
   build) was deleted on 2026-12-23. Nothing else.
+* A1 (#210, open): the shared movement values are up to date with today's main. In our test
+  browser all page tests pass with them. NOT merged: the order asks for a live check first,
+  and Dream UI is in use. `ship.sh` now refuses a commit made under any other name than the
+  project's.
 
 ## Session 2026-12-22, afternoon (after the pause)
 
