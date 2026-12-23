@@ -135,6 +135,14 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   pure white, for it has no bar behind them, as in the video) and the hello start. Waiting for
   the owner: the currency
   widget, `make-key.sh`, the weather contact (`app/src-tauri/data/weather-contact.txt`), names to change.
+* Pixel pass on the dock, the launcher and the overview, the last three (order of 23 December, evening;
+  `pages/align.js`: 100, 125, 150 and 200 %, 12 runs, light and dark). Mended:
+  dock: at 125 and 150 % every icon lay a quarter or half a pixel off, now both edges and the
+  separator are on whole pixels; our own icon was 8 % larger than the others and, being chosen by its
+  magnified size, the blurred picture; launcher: the search sign, headings, icons and names stand on two lines,
+  the chosen row's corners follow the card's, the shadow no longer ends at the window's edge, the
+  faint words in the empty field can be read, an app's first letter no longer flashes before its
+  picture; overview: the room between windows is the same everywhere (some were 1 px wider).
 
 ## Session 2026-12-22, afternoon (after the pause)
 

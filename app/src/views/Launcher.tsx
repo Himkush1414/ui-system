@@ -103,7 +103,7 @@ export default function Launcher() {
   const text = dark ? "#F5F5F7" : "#1D1D1F";
   const sub = dark ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.55)";
   return (
-    <div className="flex h-screen w-screen items-start justify-center p-[14px]">
+    <div className="flex h-screen w-screen items-start justify-center px-[14px] pb-[30px] pt-[14px]">
       <div
         role="dialog"
         aria-label="Search"
@@ -113,7 +113,7 @@ export default function Launcher() {
           // Nearly solid: a page cannot blur what is behind its window, and
           // text from other windows must never show through.
           background: dark ? "linear-gradient(180deg, rgba(48,48,54,.985), rgba(34,34,38,.985))" : "linear-gradient(180deg, rgba(252,252,254,.985), rgba(242,242,246,.985))",
-          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 1px ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}, 0 16px 40px rgba(0,0,0,.35)`,
+          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 1px ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}, 0 14px 28px -14px rgba(0,0,0,.45), 0 2px 10px rgba(0,0,0,.16)`,
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -131,7 +131,7 @@ export default function Launcher() {
           }
         }}
       >
-        <div className="flex h-[58px] shrink-0 items-center gap-[12px] px-[18px]">
+        <div className="flex h-[58px] shrink-0 items-center gap-[14px] px-[20px]">
           <span style={{ color: sub }}>
             <Icon name="search" size={23} />
           </span>
@@ -144,7 +144,7 @@ export default function Launcher() {
             aria-controls="uis-launch-results"
             aria-activedescendant={results[sel] ? `uis-r-${sel}` : undefined}
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[22px] font-light outline-none placeholder:opacity-45"
+            className="min-w-0 flex-1 bg-transparent text-[22px] font-light outline-none placeholder:text-current placeholder:opacity-55"
             style={{ color: text }}
           />
         </div>
@@ -158,7 +158,7 @@ export default function Launcher() {
             style={{ borderTop: `1px solid ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}` }}
           >
             {results.length === 0 && (
-              <div className="px-[12px] py-[14px] text-[13px]" style={{ color: sub }}>
+              <div className="px-[10px] py-[14px] text-[13px]" style={{ color: sub }}>
                 No results
               </div>
             )}
@@ -167,7 +167,7 @@ export default function Launcher() {
               return (
                 <div key={r.key}>
                   {head && (
-                    <div className="px-[12px] pb-[3px] pt-[9px] text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: sub }}>
+                    <div className="px-[10px] pb-[3px] pt-[9px] text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: sub }}>
                       {head}
                     </div>
                   )}
@@ -178,7 +178,7 @@ export default function Launcher() {
                     aria-selected={i === sel}
                     onMouseMove={() => setSel(i)}
                     onClick={() => void open(r)}
-                    className="flex h-[44px] cursor-default items-center gap-[11px] rounded-[10px] px-[10px]"
+                    className="flex h-[44px] cursor-default items-center gap-[11px] rounded-[14px] px-[10px]"
                     style={{ background: i === sel ? "var(--uis-accent-fill)" : undefined, color: i === sel ? "#fff" : undefined }}
                   >
                     <ResultIcon r={r} src={r.kind === "app" ? icons[r.target!] : undefined} />
@@ -203,12 +203,16 @@ export default function Launcher() {
 
 function ResultIcon({ r, src }: { r: Result; src?: string }) {
   if (src) return <img src={src} width={28} height={28} alt="" draggable={false} className="shrink-0" />;
-  if (r.kind === "sum") return <PageTile id="sum" color="#FF9F0A" size={28} />;
-  if (r.kind === "windows") return <PageTile id="general" color="#8E8E93" size={28} />;
+  // As large as an app's picture looks, which has a little air around it.
+  const tile = (id: string, color: string) => <span className="flex size-[28px] shrink-0 items-center justify-center"><PageTile id={id} color={color} size={26} /></span>;
+  if (r.kind === "sum") return tile("sum", "#FF9F0A");
+  if (r.kind === "windows") return tile("general", "#8E8E93");
+  // Its picture is on the way: a quiet tile, not a letter that flashes up.
+  if (src === undefined && r.kind === "app") return <span aria-hidden className="size-[28px] shrink-0 rounded-[7px] bg-current opacity-10" />;
   // Ours: the tile of the page it is on, as in Settings.
   if (r.kind === "setting") {
     const page = r.page!.split(":")[0];
-    return <PageTile id={page} color={PAGE_COLORS[page] ?? "#5E5CE6"} size={28} />;
+    return tile(page, PAGE_COLORS[page] ?? "#5E5CE6");
   }
   return (
     <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: "#0A84FF" }}>

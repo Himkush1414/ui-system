@@ -7,7 +7,9 @@ export type Rect = [number, number, number, number]; // x, y, w, h
 /** Room kept free: top (for the bar), bottom (for the dock), sides; gaps. */
 export const OV = { top: 0.1, bottom: 0.12, side: 0.06, gap: 36, label: 40 };
 
-export function layoutOverview(wins: Rect[], W: number, H: number): Rect[] {
+export function layoutOverview(wins: Rect[], W: number, H: number, dpr = 1): Rect[] {
+  /** On whole pixels of the screen. */
+  const px = (v: number) => Math.round(v * dpr) / dpr;
   const n = wins.length;
   if (!n) return [];
   const ax = W * OV.side;
@@ -36,13 +38,15 @@ export function layoutOverview(wins: Rect[], W: number, H: number): Rect[] {
   const total = heights.reduce((a, b) => a + b, 0) + (rows.length - 1) * OV.gap + rows.length * OV.label;
   let y = ay + (AH - total) / 2;
   rows.forEach((g, ri) => {
-    const rowW = g.reduce((t, x) => t + x.r[2] * s, 0) + OV.gap * (g.length - 1);
-    let x = ax + (AW - rowW) / 2;
+    // The widths are rounded first: then the room between them is always the same.
+    const gap = px(OV.gap);
+    const rowW = g.reduce((t, x) => t + px(x.r[2] * s), 0) + gap * (g.length - 1);
+    let x = px(ax + (AW - rowW) / 2);
     for (const it of g) {
-      const w = it.r[2] * s;
-      const h = it.r[3] * s;
-      out[it.i] = [Math.round(x), Math.round(y + (heights[ri] - h) / 2), Math.round(w), Math.round(h)];
-      x += w + OV.gap;
+      const w = px(it.r[2] * s);
+      const h = px(it.r[3] * s);
+      out[it.i] = [x, px(y + (heights[ri] - h) / 2), w, h];
+      x += w + gap;
     }
     y += heights[ri] + OV.gap + OV.label;
   });

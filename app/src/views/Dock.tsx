@@ -245,6 +245,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const restLen = useMemo(() => widths.reduce((a, b) => a + b, 0) + items.reduce((t, it, i) => t + gapAfter(it, items[i + 1]), 0) + 2 * g.pad + g.lead, [widths, items, g, gapAfter]);
   const restStart = (mainLen - restLen) / 2;
   const maxSize = g.s * g.M;
+  /** A line of about one pixel: whole ones of the screen. */
+  const thin = Math.max(1, Math.round(dpr)) / dpr;
 
   // Place the window: a strip along the dock edge. The dock never reserves
   // screen space and never moves or resizes other windows; only the top bar does.
@@ -521,6 +523,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       // At rest, edges sit on whole device pixels (crisp); in motion, no snapping.
       const still = S.amount === 0 && S.bounces.size === 0;
       const px = still ? (v: number) => Math.round(v * dpr) / dpr : (v: number) => v;
+      /** The middle of something `long`, so that its edges are on whole pixels. */
+      const mid = (v: number, long: number) => px(v - long / 2) + long / 2;
 
       // Glass: the dock's thickness never changes; magnified icons rise above it.
       const gl = glassEl.current;
@@ -563,12 +567,12 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             }
           }
           if (it.kind === "separator") {
-            const [x, y] = toXY(px(centre), g.margin + g.line.at);
+            const [x, y] = toXY(mid(centre, thin), g.margin + g.line.at);
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
           } else {
             S.cur.set(it.key, centre);
             el.style.opacity = "";
-            const [x, y] = toXY(px(centre), g.margin + g.padBottom + lift);
+            const [x, y] = toXY(mid(centre, len), g.margin + g.padBottom + lift);
             const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
             el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / maxSize})`;
             const dot = dotEls.current[i];
@@ -766,7 +770,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         }
       }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, markAt, dpr, gapAfter, maxSize, tick, sendHit, activeRect, restRect, placeGlass, settings.animations.reduceMotion, settings.animations.speed, settings.dock.window.folderName],
+    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, markAt, dpr, thin, gapAfter, maxSize, tick, sendHit, activeRect, restRect, placeGlass, settings.animations.reduceMotion, settings.animations.speed, settings.dock.window.folderName],
   );
 
   frameRef.current = frame;
@@ -1170,7 +1174,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             ref={(el) => void (itemEls.current[i] = el)}
             className="absolute left-0 top-0"
             style={{
-              [horizontal ? "width" : "height"]: 1,
+              [horizontal ? "width" : "height"]: thin,
               [horizontal ? "height" : "width"]: g.line.long,
               background: dark ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.15)",
               willChange: "transform",
@@ -1181,6 +1185,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             key={it.key}
             item={it}
             size={maxSize}
+            rest={g.s}
             elRef={(el) => void (itemEls.current[i] = el)}
             dotRef={(el) => void (dotEls.current[i] = el)}
             trashFull={trashItems > 0}
@@ -1228,11 +1233,11 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
 }
 
 const AS_IS: IconFit = { k: 1, dx: 0, dy: 0 };
-/** Our own picture fills its tile. */
-const LOGO_FIT: IconFit = { k: 1, dx: 0, dy: 0, solid: true };
+/** Our own picture fills its tile: as large as the other icons are made. */
+const LOGO_FIT: IconFit = { k: 0.92, dx: 0, dy: 0, solid: true };
 
 function DockIcon(props: {
-  item: Item; size: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
+  item: Item; size: number; /** Its size at rest. */ rest: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; mark: DockMark; markColor?: string; markSize: number; markLight: boolean; markLong: number; upright: boolean; dark: boolean; origin: string; onClick: (e: React.MouseEvent<HTMLElement>) => void;
   /** Even out icon margins; per-app size. */
@@ -1282,10 +1287,10 @@ function DockIcon(props: {
           <IconArt
             key={turn.wave}
             wait={wait}
-            src={item.kind === "uis" ? logoAt(size) : src}
+            src={item.kind === "uis" ? logoAt(props.rest) : src}
             node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
             size={size}
-            fit={item.kind === "uis" ? LOGO_FIT : fit}
+            fit={item.kind === "uis" ? (props.even || look.shape !== "own" || look.look === "glass" ? LOGO_FIT : { ...LOGO_FIT, k: 1 }) : fit}
             scale={own}
             icons={look}
             dark={props.dark}
@@ -1295,7 +1300,7 @@ function DockIcon(props: {
         ) : item.kind === "trash" ? (
           <span className="relative block" style={{ transform: tile ? `scale(${ON_TILE})` : undefined }}><TrashIcon size={size} full={props.trashFull} /></span>
         ) : item.kind === "uis" ? (
-          <img src={logoAt(size)} width={size} height={size} draggable={false} alt="" style={{ position: "relative", transform: tile ? `scale(${ON_TILE})` : undefined, width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+          <img src={logoAt(props.rest)} width={size} height={size} draggable={false} alt="" style={{ position: "relative", transform: `scale(${(props.even ? LOGO_FIT.k : 1) * own})`, width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
           <img
             src={src}

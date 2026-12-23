@@ -52,7 +52,7 @@ export default function Overview() {
     const H = mon?.height ?? screen.height;
     const [apps] = await ipc.tracker().catch(() => [[] as RunningApp[]] as const);
     const appOf = (h: number) => apps.find((a) => a.windows.some((w) => w.hwnd === h));
-    const to = layoutOverview(list.map((w) => w.rect), W, H);
+    const to = layoutOverview(list.map((w) => w.rect), W, H, window.devicePixelRatio || 1);
     const placed: Placed[] = list.map((w, i) => {
       const a = appOf(w.hwnd);
       return { ...w, to: to[i], name: a?.name ?? "", icon: a ? (isPackaged(a) ? a.aumid! : (a.exe ?? a.key)) : null };
@@ -144,7 +144,7 @@ export default function Overview() {
       {shown && h && (
         <>
           <div
-            className="pointer-events-none absolute rounded-[12px]"
+            className="pointer-events-none absolute rounded-[13px]"
             style={{ left: h.to[0] - 5, top: h.to[1] - 5, width: h.to[2] + 10, height: h.to[3] + 10, boxShadow: "0 0 0 3px var(--uis-accent, #0A84FF), 0 8px 30px rgba(0,0,0,.35)" }}
           />
           <Label w={h} />

@@ -118,7 +118,8 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
   const units = leadOf(d, battery);
   const each = perS + units / ICON_PART;
   const fit = each > 0 ? Math.floor(avail / each) : 160;
-  const s = Math.round(Math.min(160, fit, Math.max(24, (own ? 0.74 : 1) * (d.iconSizeVh / 100) * mon.height)));
+  // Whole pixels of the screen, so that both edges of an icon are sharp.
+  const s = snap(Math.min(160, fit, Math.max(24, (own ? 0.74 : 1) * (d.iconSizeVh / 100) * mon.height)));
   const pad = own && units ? snap(0.14 * (s / ICON_PART)) : d.padding * s;
   const { size, at: low, room } = markRoom(s, dpr);
   const line = d.style === "line" ? snap(Math.max(2, 0.05 * s)) : 0;
@@ -154,10 +155,10 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
     radius: d.style === "bar" ? 0 : d.style === "shelf" || d.style === "line" ? Math.min(radius, (slab[1] - slab[0]) / 2) : radius,
     reach,
     hoverH,
-    zoneH: Math.ceil(margin + dockH + head),
+    zoneH: Math.ceil((margin + dockH + head) * dpr) / dpr,
     sepW: Math.max(1, 0.45 * s * 2 + 1),
     tipH,
     mark: { size, at },
-    line: d.style === "shelf" ? { long: 0.24 * s, at: (slab[1] - slab[0]) / 2 } : { long: 0.9 * s, at: padBottom + s / 2 },
+    line: d.style === "shelf" ? { long: 0.24 * s, at: (slab[1] - slab[0]) / 2 } : { long: s - 2 * snap(0.05 * s), at: padBottom + s / 2 },
   };
 }

@@ -52,6 +52,7 @@ const RUNS = {
   "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
   "dock-window": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockwindow", scenes: ["dock~&dockcfg=style:window"], bad: (r) => r.bad },
   "bar-window": { view: "topbar", size: "1600x900", script: "barwindow", scenes: ["bar~&barcfg=look:window"], bad: (r) => r.bad },
+  ...Object.fromEntries([1, 1.25, 1.5, 2].flatMap((scale) => [["launcher", "680x460"], ["dock", "1600x900"], ["overview", "1600x900"]].map(([view, size]) => [`align-${view}-${scale * 100}`, { view, size, scale, preset: "full-mac", modes: scale === 1.5 ? "light" : "dark", script: "align", scenes: ["align~"], bad: (r) => r.bad }]))),
   overview: { view: "overview", size: "1600x900", script: "overview", scenes: ["overview~"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },

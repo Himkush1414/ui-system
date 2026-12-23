@@ -72,6 +72,8 @@ const running = [
   { key: "files", aumid: null, exe: "demo:files", name: "Files", windows: [win(12, "Documents")] },
   { key: "music", aumid: null, exe: "demo:music", name: "Music", windows: [win(13, "Music")] },
 ];
+// The overview shows two of each.
+if (q.get("view") === "overview") running.forEach((a, i) => a.windows.push(win(14 + i, a.name)));
 
 const DEMO_CITIES = [
   { name: "Lakeside", region: "", country: "NO", lat: 60, lon: 10, tz: "" },
@@ -335,7 +337,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return { on: true, hotkey: "alt+space", registered: true };
       case "overview_take":
         // Made-up windows, for the overview's own movement.
-        return Array.from({ length: 6 }, (_, i) => ({ hwnd: 9000 + i, rect: [60 + i * 90, 70 + i * 50, W * 0.45, H * 0.5] }));
+        return Array.from({ length: 6 }, (_, i) => ({ hwnd: 11 + i, rect: [60 + i * 90, 70 + i * 50, W * 0.45, H * 0.5] }));
       case "popup_take": {
         const kind = q.get("popup");
         return kind ? { kind, anchor: [W - 120, 0, W - 90, 30], data: kind === "dock-folder" ? { open: {} } : null, opener: "demo", backdrop: false, monitor: [W, H] } : null;
