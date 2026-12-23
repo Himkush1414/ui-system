@@ -4,5 +4,7 @@ fn main() {
     let name = conf.split("\"productName\": \"").nth(1).and_then(|s| s.split('"').next()).expect("productName");
     println!("cargo:rustc-env=APP_NAME={name}");
     println!("cargo:rerun-if-changed=tauri.conf.json");
+    // The exe's own icon: without this a new logo stayed out of it.
+    println!("cargo:rerun-if-changed=icons");
     tauri_build::build()
 }

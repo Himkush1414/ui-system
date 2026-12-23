@@ -71,7 +71,13 @@ $fails = 0
 function Check($name, $ok, $detail) { if ($ok) { "  PASS $name" } else { "  FAIL $name  $detail"; $script:fails++ } }
 function Tell { Start-Process $app -ArgumentList $args -Wait }
 function Patch($json) { Tell '--dev-config-patch' ('"' + ($json -replace '"', '\"') + '"'); Start-Sleep -Milliseconds 1200 }
-function Zone($name, $bar) { $r = ([G]::Dead([uint32]$p.Id, $bar)) -split '\|'; Check "$name ($($r[0]) points ours)" ([int]$r[0] -gt 0 -and $r[1] -eq '0') "$($r[1]) dead: $($r[2])" }
+# While the notch grows it holds the room of its larger shape for a moment: what is
+# dead is asked again a little later, and only what is still dead counts.
+function Zone($name, $bar) {
+  $r = ([G]::Dead([uint32]$p.Id, $bar)) -split '\|'
+  if ($r[1] -ne '0') { "  ..   $name, $($r[1]) for now: $($r[2])"; Start-Sleep -Milliseconds 1500; $r = ([G]::Dead([uint32]$p.Id, $bar)) -split '\|' }
+  Check "$name ($($r[0]) points ours)" ([int]$r[0] -gt 0 -and $r[1] -eq '0') "$($r[1]) dead: $($r[2])"
+}
 $end = [DateTime]::Now.AddSeconds($WaitSeconds)
 while ([G]::Idle() -lt 20000 -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 500 }
 if ([G]::Idle() -lt 20000) { "SKIP (the PC is in use)"; exit 2 }

@@ -42,7 +42,8 @@ const drag = async (id, to, steps = 14) => {
   ev("pointerdown", x);
   for (let k = 1; k <= steps; k++) {
     ev("pointermove", x + ((to - x) * k) / steps);
-    await pause(16);
+    // Looked at when it is drawn: on a busy PC a frame takes longer than 16 ms.
+    for (let f = 0; f < 2; f++) await new Promise((r) => doc.defaultView.requestAnimationFrame(r));
     const now = at().getBoundingClientRect();
     const off = Math.abs(now.left + now.width / 2 - (x + ((to - x) * k) / steps));
     if (off > 3) bad.push(`${id} is ${Math.round(off)} px from the pointer`);

@@ -24,6 +24,19 @@ out="release-out"; stage="$out/$name"
 scripts/dev/win.sh -C app 'npx tauri build 2>&1 | Select-String -Pattern "error|warning: unused|Finished|Built" | Select-Object -First 20; exit $LASTEXITCODE'
 scripts/dev/win.sh 'cargo build --release -p ui-system-watchdog 2>&1 | Select-String -Pattern "error|Finished"; exit $LASTEXITCODE'
 
+# The exe must carry today's icon, every size of it.
+python3 - <<'PY'
+import struct, sys
+ico = open("app/src-tauri/icons/icon.ico", "rb").read()
+exe = open("target/release/ui-system.exe", "rb").read()
+n = struct.unpack_from("<H", ico, 4)[0]
+sizes = [struct.unpack_from("<II", ico, 6 + 16 * i + 8) for i in range(n)]
+missing = [i for i, (size, at) in enumerate(sizes) if ico[at:at + size] not in exe]
+if missing:
+    sys.exit(f"release: {len(missing)} of {n} icon sizes in the exe are not those of icon.ico")
+print(f"icon: all {n} sizes are in the exe PASS")
+PY
+
 # The notices must match what is linked in.
 scripts/dev/win.sh 'node scripts/audit/licences.mjs --check; exit $LASTEXITCODE'
 

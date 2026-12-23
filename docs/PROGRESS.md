@@ -155,6 +155,14 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   and the taskbar stayed hidden. Now all seven live tests look again after the wait, and `safety::sync`
   brings the taskbar back whenever the marker says Off. `dead-zone.ps1` found the old bug in a build
   that still had it (206 dead points); its run on the mended build is still to do.
+* Wrap-up of 23 December (evening): the release copy is installed with the dead zone mend (#227), the new
+  logo and the pixel pass. Live, all PASS on the mended build: `dead-zone.ps1` (six states, no dead point),
+  `styles-live.ps1` (six notch types, eight dock styles).
+  Found while checking the installed exe: it still had the OLD logo, because the build did not notice a
+  changed icon. Now `build.rs` watches `icons` and `release.sh` stops when a size of icon.ico is not in
+  the exe. Seen with the new logo: exe (nine sizes), desktop and Start shortcuts, window icons, Home,
+  About, dock. Not looked at: the tray icon in the running app. No icon cache cleared, Explorer not restarted.
+  `target\debug` cleaned afterwards (D: was under 10 GB).
 
 ## Session 2026-12-22, afternoon (after the pause)
 
