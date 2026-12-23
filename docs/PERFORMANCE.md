@@ -27,6 +27,9 @@ taskbar test, because no release is built before it is approved.
 | Notch closed, idle (2026-12-21, blinking eyes on) | 0.04 to 0.05 % / 0.55 % | 1.1 to 1.5 % | 143 MB |
 | Notch closed, idle (2026-12-21, round 2: date, face, 15 pages) | **0.03 %** / 0.28 % | 0.7 % | 161 MB |
 | Everything a person had on, untouched and still (2026-12-22, 8 s) | **0.05 %** | 1.35 % | 156 MB |
+| Notch closed at rest (2026-12-23, new eyes) | **0.06 to 0.17 %** | 1.6 to 4.6 %, without eyes 0.4 % | 150 to 160 MB |
+| Notch closed, a song plays: aurora (2026-12-23, `song-live.ps1`) | 0.53 % | 14.8 %, before 20.6 % | 176 MB |
+| Notch closed, a song plays: aurora and eyes | 0.74 % | 20.8 %, before 30.5 % | 214 MB |
 | The same in busier stretches (moving, or music with nodding eyes) | 0.1 to 1 % / 5.6 % | 3 to 27 % | 57 to 205 MB |
 | Settings open, idle | 0.14 to 0.27 % / 1.47 % | 3.8 to 7.6 % | 166 to 212 MB |
 

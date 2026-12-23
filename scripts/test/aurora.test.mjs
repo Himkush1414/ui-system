@@ -4,7 +4,7 @@
 //
 //   node scripts/test/aurora.test.mjs
 import assert from "node:assert/strict";
-import { HIGH, hear, paint, placeOf, silent, sumsFor, tonesFor, farApart } from "../../app/src/lib/aurora.ts";
+import { HIGH, drum as beaten, hear, paint, placeOf, silent, sumsFor, tonesFor, farApart } from "../../app/src/lib/aurora.ts";
 import { contrast, livelies } from "../../app/src/lib/colour.ts";
 import { NOTCH_STYLES, PRESETS, flatOf, outline, shapeFor } from "../../app/src/lib/notch.ts";
 
@@ -99,6 +99,19 @@ for (const [name, level] of [["silence", () => 0], ["a steady tone", () => 0.5]]
   const calm = run(level, 15).filter((x) => x.t > 6);
   assert.ok(calm.every((x) => x.kick < 0.05 && x.swell > 0.2 && x.swell < 0.65), `${name}: a calm wave`);
   assert.ok(Math.max(...calm.slice(1).map((x, i) => Math.abs(x.swell - calm[i].swell))) < 0.02, `${name}: steady`);
+}
+
+// The same from beats alone, 120 a minute for 8 s, then none.
+{
+  const h = silent();
+  const all = [];
+  for (let t = 0; t < 14; t += 0.033) {
+    beaten(h, 0.8, 500, t < 8 ? (t % 0.5) * 1000 : (t - 7.5) * 1000, 33);
+    all.push({ t, swell: h.swell, kick: h.kick });
+  }
+  const on = all.filter((x) => x.t > 3 && x.t < 8);
+  assert.ok(spread(on.map((x) => x.swell)) > 0.35 && Math.max(...on.map((x) => x.kick)) > 0.6, 'beats: it swells and ripples');
+  assert.ok(all.filter((x) => x.t > 12).every((x) => x.kick < 0.05 && x.swell > 0.2 && x.swell < 0.65), 'no beats: a calm wave');
 }
 
 // Its tones: the picture's own, two or three, seen on light and dark.

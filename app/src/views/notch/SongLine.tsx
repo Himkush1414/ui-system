@@ -1,14 +1,15 @@
 // How much of the song has played: a small aurora along the flat bottom edge of
 // the closed notch reaches that far (lib/aurora.ts; on "Bead" along its lower
-// arc). It swells with the loudness of what the speakers play and with nothing
-// else of the sound. Painted 30 times a second only while it plays and can be
+// arc). It swells on the beats of what the speakers play (lib/beat.ts: from the
+// output's loudness, nothing else of the sound). Painted 30 times a second only while it plays and can be
 // seen; gone 2 s after a pause. A length the player does not tell leaves it
 // out: never a guess.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ipc, on, type MediaState } from "../../lib/ipc";
+import { on, type MediaState } from "../../lib/ipc";
 import { useSomeone } from "../../lib/shellHooks";
 import { lengthKnown, songAt, steady } from "../../lib/song";
-import { hear, paint, placeOf, silent, sumsFor } from "../../lib/aurora";
+import { onBeat } from "../../lib/beat";
+import { drum, paint, placeOf, silent, sumsFor } from "../../lib/aurora";
 import { mix, type Rgb } from "../../lib/colour";
 import type { NotchShape } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
@@ -44,13 +45,13 @@ export function SongAurora({ media, shape, round, k, tones, off, calm }: { media
   const running = seen && !idle;
   useEffect(() => {
     const el = canvas.current;
-    const g = el?.getContext("2d");
+    const g = el?.getContext("2d", { willReadFrequently: true });
     if (!el || !g || !place || off || away) return;
     const st = kept.current;
     const picture = g.createImageData(place.w, place.h);
     const sums = sumsFor(place);
-    let [frame, busy, live, last] = [0, false, true, performance.now()];
-    let peak: number | null = null;
+    let [live, last] = [true, performance.now()];
+    let [strength, period, beatAt] = [0, 0, -1e9];
     const draw = () => {
       const now = performance.now();
       const dt = Math.min(200, now - last);
@@ -59,13 +60,7 @@ export function SongAurora({ media, shape, round, k, tones, off, calm }: { media
       st.shown = steady(st.shown, songAt(media, clock), st.when ? clock - st.when : 0, media.playing, media.rate || 1);
       st.when = clock;
       if (!calm && media.playing) {
-        // Every second frame is enough: the waves follow it softly.
-        if (frame++ % 2 === 0 && !busy) {
-          busy = true;
-          void ipc.audioPeak().then((v) => (peak = v), () => {}).finally(() => (busy = false));
-        }
-        hear(st.heard, peak, dt);
-        peak = null;
+        drum(st.heard, strength, period, now - beatAt, dt);
         st.t += (dt / 1000) * (0.75 + 0.6 * st.heard.swell);
       }
       // Another picture's colours come softly.
@@ -79,9 +74,11 @@ export function SongAurora({ media, shape, round, k, tones, off, calm }: { media
     };
     draw();
     if (!running) return;
+    const deaf = calm ? null : onBeat((b) => ([strength, period, beatAt] = [b.strength, b.period, performance.now()]));
     const t = window.setInterval(() => live && draw(), calm ? CALM_MS : FRAME_MS);
     return () => {
       live = false;
+      deaf?.();
       clearInterval(t);
     };
   }, [media, place, running, calm, off, away, k]);

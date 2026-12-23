@@ -123,6 +123,11 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   rest: 1.6 to 4.6 % of ONE core with eyes, 0.4 % without; memory 150 to 160 MB (debug build).
 * `--dev-frames <ms>` never reached the pages (an older command of the same name took it): mended.
   `ship.sh` refuses a commit made under any other name than the project's.
+* Aurora, measured in the real app (`scripts/perf/song-live.ps1`): it cost 20.6 % of ONE core, more than half
+  of that for asking the loudness 15 times a second across the web view. Now it moves on the beats that
+  `beat.rs` already finds for the eyes (2 or 3 messages a second, still only Windows' output meter;
+  `lib/beat.ts`): 14.8 %, with listening eyes 20.8 % instead of 30.5 %; 0.5 to 0.7 % of this PC. What
+  is left is showing 30 pictures a second (a plain fading box costs 7 %). Seen with a real song too.
 
 ## Session 2026-12-22, afternoon (after the pause)
 
