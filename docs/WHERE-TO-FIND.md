@@ -56,6 +56,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | A1 | Notch, dock, top bar, pop-ups and overview move alike, and pop-ups fade with their glass | Everywhere | #210 |
 | Logo | The new logo: the picture from 64 px up, a small wave drawing below | The program, tray and shortcuts, Settings (Home, About), the dock, the installer | #212 |
 | Polish | Dock, launcher and window overview, sharp and in line at 100 to 200 % | Everywhere | the polish PR after #212 |
+| Fix | Clicks work again in the middle-left of the screen when the top bar is hidden | Everywhere | the dead zone PR after #226 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

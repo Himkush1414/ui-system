@@ -131,9 +131,11 @@ pub fn unapply(reason: &str) {
 }
 
 /// Follow the modules: only the Dock with "Replace the Windows taskbar" hides it.
+/// Off means Off, however the marker came to be there: the dock goes then, and
+/// the taskbar must not stay hidden without it.
 pub fn sync(app: &AppHandle) {
     let cfg = app.state::<crate::config::Config>();
-    let want = cfg.plan().hide_taskbar;
+    let want = cfg.plan().hide_taskbar && !is_suspended();
     WANT_HIDE.store(want, Ordering::SeqCst);
     if want {
         apply();

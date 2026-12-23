@@ -113,6 +113,8 @@ pub fn ensure(app: &AppHandle) {
 
 pub fn create(app: &AppHandle, kind: &str, m: &Monitor) -> tauri::Result<WebviewWindow> {
     let label = format!("{kind}-{}", m.index);
+    // A new window has no place until its page gives it one.
+    PLACES.lock().unwrap().remove(&label);
     let url = WebviewUrl::App(format!("index.html?view={kind}&monitor={}", m.index).into());
     let w = WebviewWindowBuilder::new(app, &label, url)
         .title(crate::APP_NAME)
@@ -199,20 +201,48 @@ pub fn shell_monitor(window: WebviewWindow) -> Option<ViewMonitor> {
     })
 }
 
+/// Where each window's page last wanted it: `x, y, w, h` in CSS px, or None for
+/// "not on the screen". A full-screen app hides all of them; afterwards only
+/// this decides which come back. (They all came back once: the host window of
+/// a hidden top bar has no place, so it lay over the middle of the screen,
+/// unseen, 800 x 600 as it was made, and took every click there.)
+static PLACES: std::sync::Mutex<std::collections::BTreeMap<String, Option<[f64; 4]>>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// The place a window goes back to; None: it stays hidden (its page wants that,
+/// or has not said anything yet).
+fn place_of(label: &str) -> Option<[f64; 4]> {
+    PLACES.lock().unwrap().get(label).copied().flatten()
+}
+
+/// A full-screen app came to or left the window's monitor.
+pub fn fullscreen_over(window: &WebviewWindow, on: bool) {
+    let to = if on { None } else { place_of(window.label()) };
+    if let Err(e) = put(window, to) {
+        uis_restore::log::line("app", &format!("cannot place {}: {e}", window.label()));
+    }
+}
+
 /// Place the calling window at `x, y, w, h` (CSS px relative to its monitor).
 #[tauri::command]
 pub fn shell_place(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, visible: bool) -> Result<(), String> {
+    let to = visible.then_some([x, y, w, h]);
+    // Written down first: during a full-screen app this is what counts after it.
+    PLACES.lock().unwrap().insert(window.label().to_string(), to);
+    put(&window, to)
+}
+
+fn put(window: &WebviewWindow, to: Option<[f64; 4]>) -> Result<(), String> {
     let m = view_monitor(window.label()).ok_or("monitor gone")?;
-    let hw = hwnd(&window).ok_or("no hwnd")?;
+    let hw = hwnd(window).ok_or("no hwnd")?;
     let s = m.scale;
     unsafe {
-        if !visible || crate::appbar::is_fullscreen(&m.id) {
+        let Some([x, y, w, h]) = to.filter(|_| !crate::appbar::is_fullscreen(&m.id)) else {
             let _ = ShowWindow(hw, SW_HIDE);
             if window.label().starts_with("notch-") {
                 crate::notch::show_shadow(hw.0 as isize, false);
             }
             return Ok(());
-        }
+        };
         SetWindowPos(
             hw,
             Some(HWND_TOPMOST),
@@ -275,4 +305,23 @@ pub fn shell_cursor(window: WebviewWindow) -> Option<[f64; 2]> {
         GetWindowRect(hw, &mut r).ok()?;
     }
     Some([(p.x - r.left) as f64 / m.scale, (p.y - r.top) as f64 / m.scale])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn after_a_full_screen_app_only_what_was_there_comes_back() {
+        let say = |label: &str, to| {
+            PLACES.lock().unwrap().insert(label.to_string(), to);
+        };
+        assert_eq!(place_of("topbar-97"), None, "a window whose page has not placed it stays hidden");
+        say("topbar-97", None);
+        assert_eq!(place_of("topbar-97"), None, "the host of a hidden top bar stays hidden");
+        say("dock-97", Some([0.0, 833.0, 1920.0, 247.0]));
+        assert_eq!(place_of("dock-97"), Some([0.0, 833.0, 1920.0, 247.0]), "the dock comes back to its place");
+        say("dock-97", None);
+        assert_eq!(place_of("dock-97"), None, "hidden during the full-screen app: hidden after it");
+    }
 }

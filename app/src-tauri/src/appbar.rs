@@ -304,15 +304,8 @@ fn apply_fullscreen(monitor: &str, on: bool) {
     for kind in ["topbar", "dock", "notch"] {
         if let Some(w) = app.get_webview_window(&format!("{kind}-{}", m.index)) {
             let _ = w.emit("fullscreen", on);
-            // Direct ShowWindow: tao's show/hide may re-apply its own styles.
-            if let Some(h) = shell::hwnd(&w) {
-                if kind == "notch" {
-                    crate::notch::show_shadow(h.0 as isize, !on);
-                }
-                unsafe {
-                    let _ = ShowWindow(h, if on { SW_HIDE } else { SW_SHOWNOACTIVATE });
-                }
-            }
+            // Afterwards only those that were on the screen come back.
+            shell::fullscreen_over(&w, on);
         }
     }
 }

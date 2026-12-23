@@ -31,6 +31,8 @@ public static class F {
 $end = [DateTime]::Now.AddSeconds($WaitSeconds)
 while ([F]::Idle() -lt 20000 -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 500 }
 if ([F]::Idle() -lt 20000) { "SKIP (the PC is in use)"; exit 2 }
+# Asked again: the owner may have started the app during the wait.
+if (-not (Test-Path $marker) -or @(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { "SKIP (the app was started meanwhile)"; exit 2 }
 function Tell { Start-Process $app -ArgumentList $args -Wait }
 function Patch($json) { Start-Process $app -ArgumentList '--dev-config-patch', ('"' + ($json -replace '"', '\"') + '"') -Wait }
 $all = New-Object System.Collections.ArrayList

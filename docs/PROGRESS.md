@@ -143,6 +143,18 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   the chosen row's corners follow the card's, the shadow no longer ends at the window's edge, the
   faint words in the empty field can be read, an app's first letter no longer flashes before its
   picture; overview: the room between windows is the same everywhere (some were 1 px wider).
+* Dead zone in the middle-left of the screen (23 December, urgent): ours. With the top bar hidden its host
+  window has no place; when a full-screen app or the window overview closed, `appbar.rs` showed all three
+  shell windows again, so that one lay at 208,208, 800 x 600, unseen, and took every click there.
+  Now `shell.rs` remembers where each page wants its window and only that comes back (unit test).
+  New `scripts/test/dead-zone.ps1`: all modules on, a grid over the whole screen, no window of ours may
+  take a click where nothing of ours is seen. NOT YET RUN live, and the fix is not installed yet: both
+  wait until Dream UI is Off.
+* A live test and the owner's own app met on 23 December: the test looked for a running app only before it
+  waited for a quiet PC. It switched the owner's app On and left an "Off" marker behind; the dock closed
+  and the taskbar stayed hidden. Now all seven live tests look again after the wait, and `safety::sync`
+  brings the taskbar back whenever the marker says Off. `dead-zone.ps1` found the old bug in a build
+  that still had it (206 dead points); its run on the mended build is still to do.
 
 ## Session 2026-12-22, afternoon (after the pause)
 
