@@ -124,6 +124,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-scene-breathe { from { transform: scale(.985); } to { transform: scale(1.025); } }
 @keyframes uis-scene-flow { from { transform: none; } to { transform: translateX(-50%); } }
 @keyframes uis-scene-tilt { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg) scale(1.02); } }
+/* The pen of "hello" (views/notch/Hello.tsx). */
+@keyframes uis-notch-write { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
 @keyframes uis-notch-fade { from { opacity: 0; } to { opacity: 1; } }
 /* The drawn sky (views/parts/SkyArt.tsx). */
 .uis-sky-turn { animation: uis-turn 40s linear infinite; }

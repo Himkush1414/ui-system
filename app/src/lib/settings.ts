@@ -8,6 +8,7 @@ import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockStyle, IconLook } from "./dock";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
+import { BOARDS } from "./macTiles";
 import type { Activity } from "./idle";
 import type { BackId } from "./backgrounds";
 
@@ -123,7 +124,12 @@ export const DEFAULTS = {
       side: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       deck: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       bead: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      mac: { w: 104, h: 40, openW: 760, openH: 224 } as NotchSize,
     },
+    /** The cut-out notch alone (lib/names.ts, macNotch): the tiles of its Home,
+     *  hello at the start, what it shows closed while a song plays, and the
+     *  battery's ring beside the time. */
+    mac: { boards: BOARDS, hello: true, closed: "song" as "song" | "time", battery: true },
     /** Text and icons grow and shrink with it. */
     fit: true,
     /** 0 square, 1 as designed, 1.4 very round. */

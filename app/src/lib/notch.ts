@@ -3,6 +3,7 @@
 // outline and the springs are the same as in Rust (notch.rs), which draws the
 // glass; here they cut the page's contents to the moving shape.
 import type { IconName } from "./iconShapes";
+import { NAMES } from "./names.ts";
 
 export type NotchShape = { cx: number; y: number; w: number; h: number; r: number; s: number };
 export type NotchTile =
@@ -18,8 +19,9 @@ export const EYES: { id: EyesKind; label: string }[] = [
 /** The eyes a saved name means: a design that is gone (the owl) or not known
  *  yet is "normal". */
 export const eyesOf = (kind: string): EyesKind => EYES.find((e) => e.id === kind)?.id ?? "normal";
-/** badge: the closed notch with an app's small icon, before and after a message. */
-export type NotchState = "hidden" | "closed" | "badge" | "message" | "open";
+/** badge: the closed notch with an app's small icon, before and after a message.
+ *  greet and hello: once at the start of the cut-out notch (views/notch/Hello.tsx). */
+export type NotchState = "hidden" | "closed" | "badge" | "message" | "open" | "greet" | "hello";
 
 /** The pages of the open notch, in the order they come with. */
 export const TILES: { id: NotchTile; label: string; icon: IconName }[] = [
@@ -82,23 +84,28 @@ export const PEEK_EVERY_MIN = 15;
 
 /** The types of notch. Each is a shape, a way to be closed, and a place for the
  *  icons of its pages; the pages themselves are the same in all of them. */
-export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead";
+export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead" | "mac";
+/** What the cut-out notch shows open: each has a size of its own. */
+export type NotchView = "home" | "page" | "edit";
 export type NotchLook = {
   id: NotchStyle;
   label: string;
   hint: string;
   /** Hangs from the screen's edge, or floats below it. */
   hangs: boolean;
-  /** Along the top, two columns at the side, a dock below, or a title with a
-   *  board of all pages behind it. */
-  icons: "top" | "side" | "below" | "board";
+  /** Along the top, two columns at the side, a dock below, a title with a
+   *  board of all pages behind it, or arrows and a Home of tiles. */
+  icons: "top" | "side" | "below" | "board" | "arrows";
   /** Closed: a line, spread out with the eyes in the middle, the time on a
-   *  chip, or a small round clock. */
-  closed: "line" | "spread" | "chip" | "bead";
+   *  chip, a small round clock, or like a camera's cut-out. */
+  closed: "line" | "spread" | "chip" | "bead" | "camera";
   shoulder: number;
   openR: number;
   /** What its icons need beyond the size someone set (CSS px at size 1). */
   more: [number, number];
+  /** Drawn for sizes of its own: closed height and corner, the open sizes, the
+   *  open shoulder, and "hello" (width, height, corner). */
+  own?: { h: number; r: number; views: Record<NotchView, [number, number]>; shoulder: number; hello: [number, number, number] };
 };
 export const NOTCH_STYLES: NotchLook[] = [
   { id: "attached", label: "Attached", hint: "Hangs from the screen edge and flows into it.", hangs: true, icons: "top", closed: "line", shoulder: SIZE.shoulder, openR: SIZE.open.r, more: [0, 0] },
@@ -106,7 +113,19 @@ export const NOTCH_STYLES: NotchLook[] = [
   { id: "side", label: "Side rail", hint: "Wide shoulders, and its pages down the side.", hangs: true, icons: "side", closed: "spread", shoulder: 22, openR: 24, more: [84, 0] },
   { id: "deck", label: "Deck", hint: "Floats, with its pages in a small dock below.", hangs: false, icons: "below", closed: "chip", shoulder: 0, openR: 34, more: [0, 14] },
   { id: "bead", label: "Bead", hint: "A tiny round clock that opens into a soft card.", hangs: false, icons: "board", closed: "bead", shoulder: 0, openR: 44, more: [0, 6] },
+  // The proportions of a camera's cut-out: a very small curve at the screen's
+  // edge, straight sides, and a corner of about a quarter of its height.
+  { id: "mac", label: NAMES.macNotch, hint: "Cut into the screen edge like a camera, and taller. A Home of your own tiles.", hangs: true, icons: "arrows", closed: "camera", shoulder: 4, openR: 31, more: [0, 0], own: { h: 40, r: 10.8, views: { home: [760, 224], page: [680, 282], edit: [760, 604] }, shoulder: 10, hello: [174, 58, 17] } },
 ];
+/** The three sizes to pick from, for a type. */
+export const presetsOf = (id: NotchStyle): typeof PRESETS =>
+  id === "mac"
+    ? [
+        { id: "compact", label: "Compact", size: { w: 100, h: 34, openW: 660, openH: 210 } },
+        { id: "normal", label: "Normal", size: { w: 104, h: 40, openW: 760, openH: 224 } },
+        { id: "large", label: "Large", size: { w: 124, h: 48, openW: 900, openH: 266 } },
+      ]
+    : PRESETS;
 export const styleOf = (id: NotchStyle): NotchLook => NOTCH_STYLES.find((s) => s.id === id) ?? NOTCH_STYLES[0];
 
 export type NotchLayout = {
@@ -121,6 +140,9 @@ export type NotchLayout = {
   /** Home needs this much more while it has both its buttons and a song (CSS px
    *  at size 1); at most TALLER. */
   extra?: number;
+  /** The cut-out notch: what is open, and the width its first words need. */
+  view?: NotchView;
+  greet?: number;
   /** The monitor's scaling: every edge lies on a whole physical pixel. */
   scale: number;
 };
@@ -133,36 +155,47 @@ const even = (v: number, scale: number) => (2 * Math.round((v * scale) / 2)) / s
 
 export type NotchWindow = { w: number; h: number; openW: number; openH: number; k: number; kc: number };
 
+/** A page of the cut-out notch: never wider than its Home, nor too deep. */
+const viewSize = ([w, h]: [number, number], k: number, openW: number, mon: Room): [number, number] => [Math.min(w * k, openW), Math.min(h * k, mon.height * 0.84)];
+
 /** The window: wide and deep enough for the open shape and its shadow, never
  *  larger than the monitor. `k` scales the open contents, `kc` the closed. */
 export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
-  const { more } = styleOf(l.style);
-  const grow = Math.min(1.6, l.fit ? clamp(l.size.openW, LIMITS.openW) / SIZE.open.w : 1);
+  const { more, own } = styleOf(l.style);
+  const [baseW, baseH] = own?.views.home ?? [SIZE.open.w, SIZE.open.h];
+  const [leastW, leastH] = own ? [baseW * 0.94, baseH * 0.94] : [480, 220];
+  const grow = Math.min(1.6, l.fit ? clamp(l.size.openW, LIMITS.openW) / baseW : 1);
   const openW = even(Math.min(clamp(l.size.openW, LIMITS.openW) + more[0] * grow, mon.width - 40), l.scale);
   const openH = whole(Math.min(clamp(l.size.openH, LIMITS.openH) + more[1] * grow, mon.height * 0.8), l.scale);
   // The pages need 480 x 220; less than that and they shrink, whatever `fit` says.
-  const k = l.fit ? Math.min(openW / (SIZE.open.w + more[0]), openH / (SIZE.open.h + more[1])) : Math.min(1, openW / (480 + more[0]), openH / (220 + more[1]));
+  const k = l.fit ? Math.min(openW / (baseW + more[0]), openH / (baseH + more[1])) : Math.min(1, openW / (leastW + more[0]), openH / (leastH + more[1]));
   const h = clamp(l.size.h, LIMITS.h);
-  const kc = l.fit ? h / SIZE.closed.h : Math.min(1, h / 26);
+  const kc = l.fit ? h / (own?.h ?? SIZE.closed.h) : Math.min(1, h / (own ? own.h * 0.87 : 26));
+  const views = own ? Object.values(own.views).map((v) => viewSize(v, k, openW, mon)) : [];
   const w = even(Math.min(Math.floor(mon.width) - 1, openW + 2 * SIZE.margin), l.scale);
+  const tallest = own ? Math.max(openH, ...views.map((v) => v[1])) : openH + TALLER * k;
   // Always with room for the taller Home: the window itself never changes for it.
-  return { w, h: Math.min(Math.ceil(openH + TALLER * k + SIZE.gap + SIZE.margin), Math.floor(mon.height)), openW, openH, k, kc };
+  return { w, h: Math.min(Math.ceil(tallest + SIZE.gap + SIZE.margin), Math.floor(mon.height)), openW, openH, k, kc };
 }
 
 export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchShape {
   const win = windowSize(l, mon);
   const look = styleOf(l.style);
-  const { hangs } = look;
+  const { hangs, own } = look;
   const bead = look.closed === "bead";
   const small = clamp(l.size.h, LIMITS.h) * (bead ? 1.12 : 1);
   // A bead is as wide as it is high.
   const closedW = bead ? small : Math.max(clamp(l.size.w, LIMITS.w), l.need);
+  const view = own && l.view && l.view !== "home" ? viewSize(own.views[l.view], win.k, win.openW, mon) : null;
   const [bw, bh, br] =
-    state === "open" ? [win.openW, Math.min(win.openH + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
+    state === "open" && view ? [view[0], view[1], look.openR * win.k]
+    : state === "hello" && own ? [own.hello[0] * win.kc, own.hello[1] * win.kc, own.hello[2] * win.kc]
+    : state === "greet" ? [Math.max(closedW, l.greet ?? 0), small, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h))]
+    : state === "open" ? [win.openW, Math.min(win.openH + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
     : state === "message" ? [SIZE.message.w * win.k, SIZE.message.h * win.k, SIZE.message.r * win.k]
-    : [closedW + (state === "badge" ? small + 6 * win.kc : 0), small, SIZE.closed.r * (small / SIZE.closed.h)];
+    : [closedW + (state === "badge" ? small + 6 * win.kc : 0), small, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h))];
   const h = whole(bh, l.scale);
-  const s = hangs ? whole(Math.min(look.shoulder * (state === "open" ? win.k : win.kc) * l.curves, h * 0.45), l.scale) : 0;
+  const s = hangs ? whole(Math.min((state === "open" ? (own?.shoulder ?? look.shoulder) * win.k : look.shoulder * win.kc) * l.curves, h * 0.45), l.scale) : 0;
   const w = even(Math.min(bw, win.w - 2 * s - 8), l.scale);
   // Floating and closed is a pill: round ends, whatever the curves are.
   const r = !hangs && state !== "open" ? h / 2 : br * l.curves;
@@ -291,11 +324,14 @@ export type NotchFacts = {
   peek: boolean;
   /** Hidden by the button on Home, until it is shown again. */
   away?: boolean;
+  /** Saying hello at the start. */
+  hello?: false | "greet" | "hello";
 };
 
 export function stateFor(f: NotchFacts): NotchState {
   if (f.fullscreen) return "hidden";
   if (f.open) return "open";
+  if (f.hello) return f.hello;
   // "Hide": only the cursor at the edge, a file, or the shortcut bring it.
   if (f.away && !f.called) return "hidden";
   if (f.message) return f.message;

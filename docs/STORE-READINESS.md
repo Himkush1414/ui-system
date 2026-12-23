@@ -132,6 +132,10 @@ pass in COMPLETION.md is done.
       check and a personal Microsoft account. If the app is sold as a business,
       Microsoft asks for a company account (policy 10.14).
 - [ ] Confirm the rights to the logo and have the name searched (NAMING.md).
+- [ ] **The names "Mac Notch", "Mac x Window Dock" and "Mac x Window Bar" are
+      working names.** "Mac" is Apple's trademark: they need a trademark check and
+      a Store review before any public release. All three are in one file,
+      `app/src/lib/names.ts`; changing them there changes them everywhere.
 - [ ] Reserve the name (kept for three months), then copy the product identity
       into `packaging/store/identity.json`.
 - [x] Weather: MET Norway instead of Open-Meteo (its free service is for non-commercial use).

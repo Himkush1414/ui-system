@@ -41,7 +41,7 @@ const banners = import.meta.glob("../../../assets/brand/readme-banner*.svg", { e
 const frames: { id: string; view: string; extra?: string }[] = SCENE === "banner" ? [] : [
   { id: "topbar", view: "topbar" },
   { id: "dock", view: "dock", extra: q.get("dockcfg") ? `&dockcfg=${encodeURIComponent(q.get("dockcfg")!)}` : "" },
-  ...(q.get("notch") ? [{ id: "notch", view: "notch", extra: ["notch", "tab", "style", "look", "cfg", "say", "song", "over", "empty", "live", "sky", "old", "pose", "phones"].map((k) => (q.get(k) ? `&${k}=${encodeURIComponent(q.get(k)!)}` : "")).join("") }] : []),
+  ...(q.get("notch") ? [{ id: "notch", view: "notch", extra: ["notch", "tab", "style", "look", "cfg", "say", "song", "over", "empty", "live", "sky", "old", "pose", "phones", "hello", "edit"].map((k) => (q.get(k) ? `&${k}=${encodeURIComponent(q.get(k)!)}` : "")).join("") }] : []),
   ...(SCENE === "control" ? [{ id: "popup", view: "popup", extra: "&popup=control-center" }] : []),
   ...(SCENE === "notifications" ? [{ id: "popup", view: "popup", extra: "&popup=notification-center" }] : []),
 ];

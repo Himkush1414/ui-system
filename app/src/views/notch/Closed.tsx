@@ -2,7 +2,7 @@
 // icon before and after a message; and the message itself.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Settings } from "../../lib/settings";
-import { ipc } from "../../lib/ipc";
+import { ipc, type MediaState, type PowerState } from "../../lib/ipc";
 import { clock, dateText, styleOf, type NotchTile } from "../../lib/notch";
 import { useClock, useSomeone } from "../../lib/shellHooks";
 import { lay, next, type Activity, type Box, type Has, type IdleScene, type Move } from "../../lib/idle";
@@ -11,6 +11,7 @@ import { AppIcon } from "./ui";
 import { Buddy } from "./Buddy";
 import { EyesBack } from "./EyesBack";
 import { DateMark, TimeMark } from "./Clocks";
+import { BatteryRing } from "./Hello";
 
 export type Message = {
   id: number;
@@ -144,7 +145,7 @@ function useActivity(level: Activity, rest: boolean, { eyes, date, sides }: Has)
   return [quiet ? "" : scene, count];
 }
 
-export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, height, onNeed, onOpen }: {
+export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, media = null, power = null, height, onNeed, onOpen }: {
   k: number;
   n: Settings["notch"];
   cx: number;
@@ -157,6 +158,9 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   still: boolean;
   reduce: boolean;
   badge: Message | null;
+  /** For the cut-out notch: the song, and the battery. */
+  media?: MediaState | null;
+  power?: PowerState | null;
   height: number;
   onNeed: (px: number) => void;
   onOpen: () => void;
@@ -169,8 +173,9 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const date = dateText(now, n.clock.date);
   // On the pill inside "Deck" there is a little less room.
   const room = look2 === "chip" ? height - 8 * k : height;
-  const plain = look2 === "line" || look2 === "spread";
-  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || look2 === "bead", { eyes: n.face.on, date: !!date, sides: plain });
+  const plain = look2 === "line" || look2 === "spread" || look2 === "camera";
+  const song = look2 === "camera" && n.mac.closed === "song" && playing && media?.title ? media : null;
+  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || !!song || look2 === "bead", { eyes: n.face.on, date: !!date, sides: plain });
   // Where each mark goes, from where it is now; nothing is laid out again.
   const [moves, setMoves] = useState<Record<string, Move>>({});
   useLayoutEffect(() => {
@@ -221,7 +226,18 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
         )}
       </span>
       <span ref={inner} data-scene={scene || undefined} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
-        {look2 !== "line" ? (
+        {song ? (
+          <Now media={song} k={k} height={height} moving={!still && !reduce} />
+        ) : look2 === "camera" ? (
+          <>
+            {n.face.on && buddy(21 * k)}
+            {n.mac.battery && power?.hasBattery && power.percent !== null && <BatteryRing power={power} size={16 * k} />}
+            {timeMark}
+            {dateMark()}
+            {bars && playing && <Bars k={k} moving={!still && !reduce} />}
+            <Lens k={k} />
+          </>
+        ) : look2 !== "line" ? (
           <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? buddy : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
         ) : (
           <>
@@ -293,18 +309,36 @@ function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: {
   );
 }
 
+/** The camera that is not there: a tiny dark lens at the right. */
+const Lens = ({ k }: { k: number }) => <span aria-hidden className="shrink-0 rounded-full" style={{ width: 6 * k, height: 6 * k, marginLeft: 5 * k, background: "radial-gradient(circle at 38% 34%, #7f95c9 0 14%, #26304f 38%, #11131d 78%)", boxShadow: "0 0 0 .75px color-mix(in srgb, currentColor 13%, transparent)" }} />;
+
+/** The song in the closed cut-out: its picture, its name, and five bars. */
+function Now({ media, k, height, moving }: { media: MediaState; k: number; height: number; moving: boolean }) {
+  const size = Math.round(Math.min(26 * k, height - 12 * k));
+  return (
+    <span className="flex items-center" style={{ gap: 10 * k }}>
+      <span className="relative shrink-0" style={{ width: size, height: size }}>
+        {media.art ? <img src={media.art} alt="" draggable={false} className="size-full object-cover" style={{ borderRadius: size * 0.27 }} /> : <span className="flex size-full items-center justify-center"><Icon name="music" size={size * 0.8} fill /></span>}
+        {media.app && <span className="absolute rounded-full" style={{ right: -4 * k, bottom: -3 * k, filter: "drop-shadow(0 0 1.5px rgba(0,0,0,.8))" }}><AppIcon source={media.app} size={Math.round(12 * k)} /></span>}
+      </span>
+      <span className="truncate font-semibold" style={{ maxWidth: 168 * k, fontSize: 13.5 * k }}>{media.title}</span>
+      <Bars k={k} moving={moving} five />
+    </span>
+  );
+}
+
 /** Three bars of sound: they move for a while after the song starts and while
  *  the cursor is near, then rest, so an idle notch costs nothing. */
-function Bars({ k, moving }: { k: number; moving: boolean }) {
+function Bars({ k, moving, five }: { k: number; moving: boolean; five?: boolean }) {
   const [awhile, setAwhile] = useState(true);
   useEffect(() => {
     const t = window.setTimeout(() => setAwhile(false), 12_000);
     return () => clearTimeout(t);
   }, []);
   return (
-    <span aria-hidden className="flex items-end" style={{ gap: 2 * k, height: 12 * k }}>
-      {[0.55, 1, 0.7].map((h, i) => (
-        <span key={i} className="block origin-bottom rounded-full bg-[var(--n-accent)]" style={{ width: 2.5 * k, height: `${h * 100}%`, animation: moving && awhile ? `uis-notch-bar ${620 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` : undefined }} />
+    <span aria-hidden className={`flex ${five ? "items-center" : "items-end"}`} style={{ gap: 2 * k, height: (five ? 15 : 12) * k }}>
+      {(five ? [0.45, 0.8, 1, 0.65, 0.4] : [0.55, 1, 0.7]).map((h, i) => (
+        <span key={i} className={`block rounded-full bg-[var(--n-accent)] ${five ? "" : "origin-bottom"}`} style={{ width: 2.5 * k, height: `${h * 100}%`, animation: moving && awhile ? `uis-notch-bar ${620 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` : undefined }} />
       ))}
     </span>
   );

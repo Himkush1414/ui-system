@@ -43,6 +43,9 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Q3, A3 | The time or the date steps aside for a moment | Gear > Eyes > Activity: Off, Calm, Normal, Lively | #217 |
 | Q4, A4 | A background for the closed notch of its own: black (as before), as open, any background or gradient | Gear > Colour and glass > While it is closed | #218 |
 | Q4, A4 | Side rail, Deck and Bead look better: the minutes run round the Bead's rim, the open page is lit in the accent | Settings > Notch, pick the type | #218 |
+| B1 | New notch type "Mac Notch": a camera cut-out, hello at the start, a Home of tiles you choose (pencil), arrows between pages | Settings > Notch > Type; then the pencil on its Home | #219 |
+| B1 | Hello on or off, "Play it now", the song or the time while closed, the battery ring | Gear in the notch > Mac Notch | #219 |
+| B4 | Working names in one file | app/src/lib/names.ts | #219 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

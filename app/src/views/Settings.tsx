@@ -25,7 +25,7 @@ import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit }
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { DOCK_STYLES, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
-import { NOTCH_STYLES, styleOf, PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
+import { NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
@@ -1523,7 +1523,9 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
               <ClosedNotch k={win.kc} n={{ ...n, face: { ...n.face, follow: false } }} cx={closed.cx} mood="calm" awake={false} playing={n.songSign} bars={n.songSign} still={false} reduce={s.animations.reduceMotion} badge={null} height={closed.h} onNeed={setNeed} onOpen={() => {}} />
             </div>
             <div className="absolute origin-top-left" style={{ left: page.cx - page.w / 2, top: page.y, width: win.openW / win.k, height: win.openH / win.k, scale: String(win.k), opacity: open ? 1 : 0, transition: "opacity 160ms ease" }}>
-              {icons === "board"
+              {icons === "arrows"
+                ? [bar(26, 13, 20, 20, 6, 0.95), bar(55, 17, 52, 12, 6, 0.85), bar(win.openW / win.k - 170, 18, 86, 10, 5, 0.4), bar(win.openW / win.k - 72, 17, 42, 12, 6, 0.9), bar(270, 62, 50, 9, 5, 0.35), bar(270, 82, 84, 30, 9, 0.85), bar(270, 126, 70, 10, 5, 0.6), bar(410, 82, 120, 22, 8, 0.7), bar(410, 122, 100, 10, 5, 0.4), bar(566, 78, 42, 42, 12, 0.5), bar(566, 132, 42, 10, 5, 0.6), bar(662, 78, 42, 42, 12, 0.5), bar(662, 132, 42, 10, 5, 0.6), bar(28, 188, 60, 24, 12, 0.35)]
+                : icons === "board"
                 ? [bar(26, 20, 16, 16, 5, 0.95), bar(50, 22, 96, 13, 6, 0.85), bar(win.openW / win.k - 60, 21, 13, 13, 4, 0.35), bar(win.openW / win.k - 88, 21, 13, 13, 4, 0.35)]
                 : n.tiles.slice(0, 15).map((_, i, all) => {
                     const step = (win.openW / win.k - (icons === "below" ? 180 : 60)) / Math.max(1, all.length - 1);
@@ -1537,8 +1539,8 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
                 {bar(128, 118, 26, 26, 13, 0.45)}
                 {bar(166, 114, 34, 34, 17, 0.8)}
                 {bar(212, 118, 26, 26, 13, 0.45)}
-                {bar(18, win.openH / win.k - 46, win.openW / win.k - (icons === "side" ? 118 : 36), 3, 2, 0.25)}
-                {bar(18, win.openH / win.k - 46, (win.openW / win.k - 36) * 0.4, 3, 2, 0.95)}
+                {icons !== "arrows" && bar(18, win.openH / win.k - 46, win.openW / win.k - (icons === "side" ? 118 : 36), 3, 2, 0.25)}
+                {icons !== "arrows" && bar(18, win.openH / win.k - 46, (win.openW / win.k - 36) * 0.4, 3, 2, 0.95)}
               </div>
             </div>
           </div>
@@ -1584,7 +1586,8 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
   const n = live.settings.notch;
   const on = isOn(live.config.modules, "notch");
   const size = n.sizes[n.style];
-  const preset = NOTCH_SIZES.find((p) => (Object.keys(p.size) as (keyof NotchSize)[]).every((k) => p.size[k] === size[k]));
+  const sizes = presetsOf(n.style);
+  const preset = sizes.find((p) => (Object.keys(p.size) as (keyof NotchSize)[]).every((k) => p.size[k] === size[k]));
   return (
     <>
       <Header title="Notch" t={t}>
@@ -1607,7 +1610,7 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
       </div>
       <Card t={t}>
         <Row label="Notch size" hint={preset ? undefined : "Your own size, set in the notch."} t={t}>
-          <Segmented t={t} value={preset?.id ?? ""} options={NOTCH_SIZES.map((p): [string, string] => [p.id, p.label])} onChange={(v) => setOverride(["notch", "sizes", n.style], NOTCH_SIZES.find((p) => p.id === v)!.size)} />
+          <Segmented t={t} value={preset?.id ?? ""} options={sizes.map((p): [string, string] => [p.id, p.label])} onChange={(v) => setOverride(["notch", "sizes", n.style], sizes.find((p) => p.id === v)!.size)} />
         </Row>
       </Card>
       <SectionTitle t={t}>How to control it</SectionTitle>

@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { BACKS, backColors, backPaint, type BackId } from "../../lib/backgrounds";
 import { gradientOf } from "./Backdrop";
+import { BOARDS } from "../../lib/macTiles";
+import { NAMES } from "../../lib/names";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
 import { useClock } from "../../lib/shellHooks";
@@ -37,6 +39,7 @@ const SECTIONS: { id: string; label: string; icon: IconName; view: (p: SectionPr
   { id: "size", label: "Exact size", icon: "zoom", view: (p) => <SizeSection {...p} /> },
   { id: "when", label: "When it shows", icon: "cursor", view: (p) => <WhenSection {...p} /> },
   { id: "clock", label: "Time and date", icon: "clock", view: (p) => <ClockSection {...p} /> },
+  { id: "mac", label: NAMES.macNotch, icon: "panel", view: (p) => <CutSection {...p} /> },
   { id: "pages", label: "Pages", icon: "tiles", view: (p) => <PagesSection {...p} /> },
   { id: "clip", label: "Clipboard", icon: "clipboard", view: (p) => <ClipSection {...p} /> },
   { id: "weather", label: "Weather, screen time", icon: "weather", view: (p) => <WeatherSection {...p} /> },
@@ -524,6 +527,32 @@ function MotionSection({ n }: SectionProps) {
       </Row>
       <Row label="Background while closed too" hint="Moves there only while the cursor is on it or something plays." off={off}>
         <Switch label="Background while closed too" on={n.motion.closed} onChange={(v) => set(["motion", "closed"], v)} />
+      </Row>
+    </>
+  );
+}
+
+/** Only of the type shaped like a camera's cut-out. */
+function CutSection({ n }: SectionProps) {
+  const { close, reduce } = useHost();
+  const off = n.style !== "mac";
+  return (
+    <>
+      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it in Settings, Notch.</p>}
+      <Row label="Say hello at the start" hint={reduce ? "Not while movement is reduced." : "Battery and time, then a word written by hand. Once each time Dream UI starts."} off={off}>
+        <span className="flex items-center gap-[8px]">
+          <Chip onClick={() => (close(), window.dispatchEvent(new Event("uis-hello")))}>Play it now</Chip>
+          <Switch label="Say hello at the start" on={n.mac.hello} onChange={(v) => set(["mac", "hello"], v)} />
+        </span>
+      </Row>
+      <Row label="Closed, while a song plays" off={off}>
+        <Pick label="Closed, while a song plays" value={n.mac.closed} options={[["song", "The song"], ["time", "The time"]]} onChange={(v) => set(["mac", "closed"], v)} />
+      </Row>
+      <Row label="Battery beside the time" hint="A small ring, on laptops only." off={off}>
+        <Switch label="Battery beside the time" on={n.mac.battery} onChange={(v) => set(["mac", "battery"], v)} />
+      </Row>
+      <Row label="Tiles on Home" hint="The pencil on Home adds, removes and moves them." off={off}>
+        <Chip onClick={() => set(["mac", "boards"], BOARDS)}>As at first</Chip>
       </Row>
     </>
   );

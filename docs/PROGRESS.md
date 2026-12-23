@@ -64,6 +64,11 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   backgrounds and gradients as the open notch; black stays the default, and the
   old switch "On the closed notch too" is read as "As open". Side rail, Deck and
   Bead were drawn anew.
+* B1 and B4 (#219): the notch type "Mac Notch" (lib/notch.ts `own`, views/notch/Mac.tsx,
+  Hello.tsx, lib/macTiles.ts). Proportions as measured in the reference: closed
+  2.6 : 1, hello 3 : 1, Home 3.4 : 1, arranging 1.25 : 1 (mac.test.mjs). Its own
+  setting group `notch.mac`. Left out on order: the AI button and lyrics (Windows'
+  media session gives none); left out by us: the camera mirror.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

@@ -30,7 +30,7 @@ const RUNS = {
   song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
   // The background is there in every frame of opening and closing.
-  motion: { size: "1000x420", script: "motion", scenes: ["attached", "floating", "side", "deck", "bead"].map((s) => `${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`), bad: (r) => r.bad },
+  motion: { size: "1000x420", script: "motion", scenes: ["attached", "floating", "side", "deck", "bead", "mac"].map((s) => `${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`), bad: (r) => r.bad },
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
   // Home's rows at every scaling of Windows.
@@ -47,6 +47,7 @@ const RUNS = {
   me: { view: "settings", size: "1000x760", script: "me", scenes: ["me~"], bad: (r) => r.bad },
   "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
   "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
+  mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },

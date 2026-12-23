@@ -4,6 +4,8 @@
 // fall out of step with the app; plus every module's card. Pure: Node runs it
 // in scripts/test/search.test.mjs.
 
+import { NAMES } from "./names.ts";
+
 export type Hit = { page: string; label: string; hint: string; kind: "row" | "section" | "module" };
 
 /** Page components in Settings.tsx and the page each one is. */
@@ -32,7 +34,7 @@ const PAGE_FNS: Record<string, string> = {
 /** Sections of the notch's own settings (views/notch/Setup.tsx). */
 const NOTCH_FNS: Record<string, string> = {
   QuickSection: "notch:quick", EyesSection: "notch:eyes", LookSection: "notch:look", MotionSection: "notch:motion", SizeSection: "notch:size", WhenSection: "notch:when",
-  ClockSection: "notch:clock", PagesSection: "notch:pages", ClipSection: "notch:clip", WeatherSection: "notch:weather", MessagesSection: "notch:messages", ResetSection: "notch:reset",
+  ClockSection: "notch:clock", PagesSection: "notch:pages", ClipSection: "notch:clip", WeatherSection: "notch:weather", MessagesSection: "notch:messages", ResetSection: "notch:reset", CutSection: "notch:mac",
 };
 Object.assign(PAGE_FNS, NOTCH_FNS);
 
@@ -121,7 +123,7 @@ export function buildIndex(source: string): Hit[] {
       hits.push({ page, label: m[1].trim(), hint: "", kind: "section" });
     }
   });
-  for (const m of source.matchAll(/^ {2}\{ id: "(\w+)", label: "([^"]+)", icon: "[\w-]+", view: /gm)) hits.push({ page: `notch:${m[1]}`, label: m[2], hint: "", kind: "section" });
+  for (const m of source.matchAll(/^ {2}\{ id: "(\w+)", label: (?:"([^"]+)"|NAMES\.(\w+)), icon: "[\w-]+", view: /gm)) hits.push({ page: `notch:${m[1]}`, label: m[2] ?? NAMES[m[3] as keyof typeof NAMES], hint: "", kind: "section" });
   return hits;
 }
 

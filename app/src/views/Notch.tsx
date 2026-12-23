@@ -8,13 +8,14 @@ import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { tonesFor } from "../lib/aurora";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
 import { pageFor,
-  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
+  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, styleOf, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchShape, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
 import { Backdrop, gradientOf, paintAt } from "./notch/Backdrop";
+import { GREET, Greeting, Hello } from "./notch/Hello";
 import { SongAurora, hasLine, songKey } from "./notch/SongLine";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
@@ -73,6 +74,35 @@ const BLACK: Rgb = [14, 14, 18];
 
 const demo = new URLSearchParams(DEMO ? location.search : "");
 
+/** Once each time this page starts: the battery and the time, then "hello". */
+const SAID = "uis-hello";
+function useHello(on: boolean, ready: boolean, open: boolean): false | "greet" | "hello" {
+  const fixed = demo.get("hello");
+  const [phase, setPhase] = useState<false | "greet" | "hello">(fixed === "greet" || fixed === "hello" ? fixed : false);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    // "Play it now", in the notch's settings.
+    const go = () => setAsked((a) => a + 1);
+    window.addEventListener(SAID, go);
+    return () => window.removeEventListener(SAID, go);
+  }, []);
+  useEffect(() => {
+    if (fixed === "greet" || fixed === "hello" || (DEMO && !fixed && !asked)) return;
+    if (!asked && (!on || !ready || sessionStorage.getItem(SAID))) return;
+    sessionStorage.setItem(SAID, "1");
+    let t = window.setTimeout(() => {
+      setPhase("greet");
+      t = window.setTimeout(() => {
+        setPhase("hello");
+        t = window.setTimeout(() => setPhase(false), GREET.grow + GREET.write + GREET.stay);
+      }, GREET.first);
+    }, asked ? 500 : 250);
+    return () => (clearTimeout(t), setPhase(false));
+  }, [on, ready, asked, fixed]);
+  // Someone wants something of it: that comes first.
+  return open ? false : phase;
+}
+
 /** The colour under the text: what someone picked, or the look's own. */
 export function ground(n: Settings["notch"], dark: boolean, open: boolean, art: string | null = null): Rgb {
   const g = gradientOf(n.paint, open);
@@ -115,12 +145,17 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const size = n.sizes[n.style];
   // Home with a song: its buttons stay above the song, so it is a row taller.
   const [homePlain, setHomePlain] = useState(false);
-  const songHome = tab === "home" && !!media?.title && (n.home.scene === "classic" || homePlain);
+  const cut = styleOf(n.style).icons === "arrows";
+  const [edit, setEdit] = useState(demo.get("edit") === "1");
+  const [greet, setGreet] = useState(0);
+  const songHome = !cut && tab === "home" && !!media?.title && (n.home.scene === "classic" || homePlain);
   const extra = songHome ? ROW + ((media.players?.length ?? 0) > 1 ? DOTS : 0) : 0;
   useEffect(() => {
-    if (!open || tab !== "home") setHomePlain(false);
+    if (!open || tab !== "home") (setHomePlain(false), setEdit(false));
   }, [open, tab]);
-  const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, extra, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, extra, mon.scale]);
+  const view: NotchLayout["view"] = !cut ? undefined : tab !== "home" ? "page" : edit ? "edit" : "home";
+  const hello = useHello(cut && n.mac.hello && !reduce && !n.away.on, !!power, open);
+  const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, extra, view, greet, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, extra, view, greet, mon.scale]);
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
@@ -129,7 +164,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // finished page: building one takes up to some 140 ms, and nothing moves then.
   const [built, setBuilt] = useState<NotchTab | null>(open ? page : null);
   const shownOpen = useRef(open);
-  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open: open && (built === page || shownOpen.current), message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on };
+  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open: open && (built === page || shownOpen.current), message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on, hello };
   // What it should be now, and what is on the screen: the second follows as
   // soon as the window has room for it (lib/notch.ts, stage).
   const wanted = stateFor(facts);
@@ -572,6 +607,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     const b = shapeFor(st, layout, room);
     return { position: "absolute" as const, left: b.cx - b.w / 2, top: b.y, width: b.w, height: b.h };
   };
+  const greets = state === "greet" || state === "hello";
   const small = state === "closed" || state === "badge" || state === "hidden";
   const still = state === "hidden" || !!power?.saver;
   const hour = new Date().getHours();
@@ -596,7 +632,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             n={n}
             open={wide}
             soon={called}
-            boxes={{ open: around(opened, 10), closed: around(closed) }}
+            boxes={{ open: around(cut ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened, 10), closed: around(closed) }}
             rate={speed}
             art={songColour}
             page={state === "open" ? page : undefined}
@@ -620,11 +656,19 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               still={still || !small}
               reduce={reduce}
               badge={state === "badge" ? message : null}
+              media={media}
+              power={power}
               height={closed.h}
               onNeed={setNeed}
               onOpen={openUp}
             />
           </div>
+          {greets && (
+            <>
+              <div style={{ ...box("greet"), ...fade(state === "greet", 60), transitionDuration: state === "greet" ? undefined : "70ms" }}><Greeting n={n} power={power} k={win.kc} onNeed={setGreet} /></div>
+              <div className="flex items-center justify-center" style={{ ...box("hello"), padding: `${7 * win.kc}px ${19 * win.kc}px ${9 * win.kc}px`, opacity: state === "hello" ? 1 : 0 }}><Hello writes={state === "hello" && demo.get("hello") !== "hello"} still={demo.get("hello") === "hello"} /></div>
+            </>
+          )}
           <div style={{ ...box("message"), ...fade(state === "message", 90) }}>
             {lastMessage.current && (
               <MessageLine
@@ -644,9 +688,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           {/* Not quite 0 while it waits: at 0 the browser paints nothing, and its first picture would come late. */}
           <div style={{ ...box("open"), ...fade(state === "open", 120), ...(pages && state !== "open" && { opacity: 0.001 }) }}>
             {pages && (
-              <div style={{ width: win.openW / win.k, height: opened.h / win.k, zoom: win.k }}>
+              <div style={{ width: opened.w / win.k, height: opened.h / win.k, zoom: win.k, ["--zoom" as string]: win.k }}>
                 <Guard name="notch pages" again>
-                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} homePlain={homePlain} onHomePlain={() => setHomePlain(true)} />
+                <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} edit={edit} onEdit={setEdit} homePlain={homePlain} onHomePlain={() => setHomePlain(true)} />
                 </Guard>
               </div>
             )}
