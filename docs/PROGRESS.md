@@ -102,6 +102,8 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   The window overview had 43 late frames of 246 when it opened (up to 100 ms): the page
   blurred the whole wallpaper itself. Now it is blurred once, 192 px wide, and stretched:
   1 to 4 late, the picture the same to 3 of 255 steps (#222). The same in the real app: OWED.
+* Logo (#212): brought up to date with the new dock, notch and bar; tests pass. Still waits
+  for the owner's yes to the small drawing.
 
 ## Session 2026-12-22, afternoon (after the pause)
 
