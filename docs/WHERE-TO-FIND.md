@@ -53,6 +53,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | B3 | Mac x Window Bar: tabs of the open apps, signs at the right | Settings > Top Bar > Top bar style; or right-click the bar | #221 |
 | B3 | Drag tabs and signs, take them away, bring them back | Right-click the bar > Arrange; or Settings > Top Bar > Arrange the bar | #221 |
 | A1 | The window overview opens without a stutter | Hot corner "Window overview" | #222 |
+| A1 | Notch, dock, top bar, pop-ups and overview move alike, and pop-ups fade with their glass | Everywhere | #210 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

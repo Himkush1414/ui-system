@@ -70,7 +70,7 @@ public static class N {
 '@
 [void][N]::SetProcessDPIAware()
 # Only while nobody uses the PC: their windows and mouse would be in the way.
-$quiet = [DateTime]::Now.AddSeconds(420)
+$quiet = [DateTime]::Now.AddSeconds(600)
 while ([N]::Idle() -lt 20000 -and [DateTime]::Now -lt $quiet) { Start-Sleep -Milliseconds 500 }
 if ([N]::Idle() -lt 20000) { "notch-live: SKIP (the PC is in use)"; exit 2 }
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
@@ -107,7 +107,7 @@ $cursor = [N]::Cursor()
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
 $off.notch = @{ enabled = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; look = $Look; face = @{ on = $true }; songSign = $false; messages = @{ song = $false; battery = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; look = $Look; face = @{ on = $true }; songSign = $false; mac = @{ hello = $false; closed = 'time' }; messages = @{ song = $false; battery = $false } } } }
 $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
 try {
   Start-Sleep -Seconds 3
@@ -126,17 +126,19 @@ try {
   # The main monitor's: its left edge is on it.
   $w = $sh | Where-Object { $_[0] -ge 0 -and $_[1] -eq 0 -and $_[2] -gt 100 } | Select-Object -First 1
   if (-not $w) { throw "the shadow window is not in place" }
-  $k = $w[2] / 648.0; $cx = $w[0] + $w[2] / 2
+  $k = $w[2] / $(if ($Style -eq 'mac') { 848.0 } else { 648.0 }); $cx = $w[0] + $w[2] / 2
   "  scale $k, window $($w -join ',')"
   $area = @([int]($cx - 340 * $k), 0, [int](680 * $k), [int](330 * $k))
   $gap = if ($Style -eq 'floating') { 8 } else { 0 }
+  # Half as wide as it is open, as high as it is open, and as it is closed.
+  $half, $deep, $low = if ($Style -eq 'mac') { 340, 282, 40 } else { 280, 250, 30 }
   function At($x, $y) { [N]::PidAt([int]($cx + $x * $k), [int]($y * $k)) }
   # The cursor away from the notch, wherever it was.
   [void][N]::SetCursorPos([int]$cx, [int](600 * $k)); Start-Sleep -Milliseconds 600
   $fg = [N]::GetForegroundWindow()
   Hold 'closed'; Start-Sleep -Milliseconds 700
   Check "closed: clicks on it are its own" ((At 0 ($gap + 15)) -eq $p.Id) "pid $(At 0 ($gap + 15))"
-  Check "closed: clicks beside it go through" ((At 130 15) -eq $stage.Id -and (At -130 15) -eq $stage.Id -and (At 0 ($gap + 36)) -eq $stage.Id) "$(At 130 15) $(At -130 15) $(At 0 ($gap + 36))"
+  Check "closed: clicks beside it go through" ((At 130 15) -eq $stage.Id -and (At -130 15) -eq $stage.Id -and (At 0 ($gap + $low + 6)) -eq $stage.Id) "$(At 130 15) $(At -130 15) $(At 0 ($gap + $low + 6))"
   Shot "closed"
   # Opening, picture by picture (as fast as the screen can be copied).
   if ($Out -and [N]::Clean([uint32]$p.Id, [uint32]$stage.Id, $area)) {
@@ -148,7 +150,7 @@ try {
   } else { Hold 'open:calendar' }
   Start-Sleep -Milliseconds 900
   Check "open: clicks on it are its own" ((At 0 130) -eq $p.Id -and (At 270 ($gap + 60)) -eq $p.Id) "$(At 0 130) $(At 270 60)"
-  Check "open: clicks beside it go through, the shadow too" ((At 296 130) -eq $stage.Id -and (At -296 130) -eq $stage.Id -and (At 0 ($gap + 266)) -eq $stage.Id) "$(At 296 130) $(At -296 130) $(At 0 ($gap + 266))"
+  Check "open: clicks beside it go through, the shadow too" ((At ($half + 16) 130) -eq $stage.Id -and (At (-$half - 16) 130) -eq $stage.Id -and (At 0 ($gap + $deep + 16)) -eq $stage.Id) "$(At ($half + 16) 130) $(At (-$half - 16) 130) $(At 0 ($gap + $deep + 16))"
   # Pages that show nothing of the person's (no songs, recent files or apps).
   foreach ($t in 'timers', 'tools', 'notes', 'clipboard', 'weather', 'screentime') { Hold "open:$t"; Start-Sleep -Milliseconds 450; Shot $t }
   # The others are only opened, one after the other: none may fail.

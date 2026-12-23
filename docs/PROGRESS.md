@@ -94,10 +94,6 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   Apple's are listed in STORE-READINESS.md with neutral ones; none renamed.
 * Disk: D: fell to 9.8 GB free, so `target\debug\incremental` (1.6 GB, ours, made again by the next
   build) was deleted on 2026-12-23. Nothing else.
-* A1 (#210, open): the shared movement values are up to date with today's main. In our test
-  browser all page tests pass with them. NOT merged: the order asks for a live check first,
-  and Dream UI is in use. `ship.sh` now refuses a commit made under any other name than the
-  project's.
 * A1, frame times in our test browser at 60 Hz (`pages/frames.js`, `pages/motion.js`; 12 times each):
   dock, top bar, Control Centre 16.8 ms a frame, 1 to 3 late frames of 290; notch opening 16.7
   to 17.2 ms (Home's first frame may be late once), closing 16.7 ms, none late; no moment without a background.
@@ -114,6 +110,19 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   the real app, with processor use; 4. the owed live tests (`file-drag`, `styles-live`,
   `notch-live`, `exit-paths -Burst hang`) and a whole Store package. Waiting for the owner:
   the logo's small drawing (#212), the currency widget, `make-key.sh`, names to change.
+* INSTALLED (START 2): the release build runs from `%LOCALAPPDATA%\Programs\UISystem` (10.1 MB; package
+  4.6 MB; `ui-system.exe` 9.9 MB, watchdog 0.4). The desktop and Start shortcuts and the start with
+  Windows point there, no longer to `target\debug`; the old ones and the settings are kept in
+  `reference\before-install-20261223`. The owner's settings were not changed.
+* A1 DONE (#210), checked live in the real app over our own stage (`frames-live.ps1`, 60 Hz): notch
+  (Attached, Mac Notch), dock, top bar, popup and window overview, in and out: 12 movements, 16.7 ms a
+  frame, longest 17.1 ms, no late frame (one of 34 ms in the run before). 96 pictures of a LIGHT notch
+  opening: not one black pixel. One set of movement values, `lib/motion.ts`; a popup fades with its glass.
+* Live, all PASS: `notch-live` (Attached, Mac Notch), `styles-live` (six notch types, eight dock
+  styles). `file-drag` did not run: the owner has something on the shelf. The closed notch at
+  rest: 1.6 to 4.6 % of ONE core with eyes, 0.4 % without; memory 150 to 160 MB (debug build).
+* `--dev-frames <ms>` never reached the pages (an older command of the same name took it): mended.
+  `ship.sh` refuses a commit made under any other name than the project's.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

@@ -70,7 +70,7 @@ public static class DDC {
   [DllImport("dxva2.dll")] static extern bool GetMonitorBrightness(IntPtr h, out uint lo, out uint cur, out uint hi);
   [DllImport("dxva2.dll")] static extern bool SetMonitorBrightness(IntPtr h, uint v);
   // {lowest, now, highest} of the main display; null: not readable. set >= 0: sets it.
-  public static int[] Main(int set) { var a = new PM[1]; if (!GetPhysicalMonitorsFromHMONITOR(MonitorFromPoint(0, 1), 1, a)) return null;
+  public static int[] Level(int set) { var a = new PM[1]; if (!GetPhysicalMonitorsFromHMONITOR(MonitorFromPoint(0, 1), 1, a)) return null;
     try { if (set >= 0) SetMonitorBrightness(a[0].h, (uint)set); uint l, c, h; return GetMonitorBrightness(a[0].h, out l, out c, out h) ? new[] { (int)l, (int)c, (int)h } : null; } finally { DestroyPhysicalMonitors(1, a); } }
 }
 '@
@@ -111,7 +111,7 @@ try {
   function Mine($x, $y) { [M]::PidAt([int]($cx + $x * $k), [int]($y * $k)) -eq $p.Id }
   foreach ($s in 'attached', 'floating', 'side', 'deck', 'bead', 'mac') {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
-    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 380 }[$s]; $y = if ($s -in 'attached', 'side', 'mac') { 15 } else { 24 }
+    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340 }[$s]; $y = if ($s -in 'attached', 'side', 'mac') { 15 } else { 24 }
     Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 600
     Check "$s closed: its own, and only as wide as it is" ((Mine 0 $y) -and -not (Mine 170 $y) -and -not (Mine 0 62)) "$(Mine 0 $y) $(Mine 170 $y) $(Mine 0 62)"
     Shot "notch-$s-closed" ([int]($cx - 200 * $k)) 0 ([int](400 * $k)) ([int](70 * $k))
@@ -121,22 +121,22 @@ try {
   }
   Check "the focus never moved" ([M]::GetForegroundWindow() -eq $fg) ""
   if ($Bright) {
-    $was = [DDC]::Main(-1)
+    $was = [DDC]::Level(-1)
     if (-not $was) { "  SKIP brightness (this display cannot be read)" } else {
       Patch '{"overrides":{"notch":{"style":"attached"}}}'
       Tell '--dev-notch' 'open:controls'; Start-Sleep -Milliseconds 2200
       $pc = 100 * ($was[1] - $was[0]) / ($was[2] - $was[0]); $to = if ($pc -gt 60) { $pc - 3 } else { $pc + 3 }
       Shot "brightness-before" ([int]($cx - 340 * $k)) 0 ([int](680 * $k)) ([int](330 * $k))
-      Check "looking changed nothing" (([DDC]::Main(-1))[1] -eq $was[1]) ""
+      Check "looking changed nothing" (([DDC]::Level(-1))[1] -eq $was[1]) ""
       # The slider's line: 197 px wide from 64 px inside the notch (Doing.tsx).
       $bx = [int]($cx + (-280 + 64 + 7 + 183 * $to / 100) * $k); $by = [int]($BrightY * $k)
       if ([M]::PidAt($bx, $by) -eq $p.Id) {
         # The wheel over it must change nothing; a press on it must.
         [void][M]::SetCursorPos($bx, $by); Start-Sleep -Milliseconds 200; [M]::Wheel(-240); Start-Sleep -Milliseconds 1200
-        Check "the wheel over the slider changes nothing" (([DDC]::Main(-1))[1] -eq $was[1]) "$(([DDC]::Main(-1))[1])"
+        Check "the wheel over the slider changes nothing" (([DDC]::Level(-1))[1] -eq $was[1]) "$(([DDC]::Level(-1))[1])"
         Tell '--dev-notch' 'open:controls'; Start-Sleep -Milliseconds 900
         [M]::Down(); Start-Sleep -Milliseconds 60; [M]::Up(); Start-Sleep -Milliseconds 1800
-        $now = [DDC]::Main(-1); $npc = 100 * ($now[1] - $now[0]) / ($now[2] - $now[0])
+        $now = [DDC]::Level(-1); $npc = 100 * ($now[1] - $now[0]) / ($now[2] - $now[0])
         Check "a press on it sets it" ([Math]::Abs($npc - $to) -le 3 -and $now[1] -ne $was[1]) "wanted $to, is $npc, was $pc"
         "  brightness was $pc %, pressed at $to %, display says $npc %"
         Shot "brightness-after" ([int]($cx - 340 * $k)) 0 ([int](680 * $k)) ([int](330 * $k))
@@ -146,7 +146,7 @@ try {
   Tell '--dev-notch' 'off'
   [void][M]::SetCursorPos($cx, [int](600 * $k))
   foreach ($mode in 'dark', 'light') {
-    foreach ($s in 'glass', 'shelf', 'attached', 'bare', 'window') {
+    foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window' } else { 'glass', 'shelf', 'window' })) {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }
@@ -154,7 +154,7 @@ try {
     }
   }
 } finally {
-  if ($was) { $n = [DDC]::Main($was[1]); Start-Sleep -Milliseconds 700; $n = [DDC]::Main(-1); if ($n[1] -ne $was[1]) { "  FAIL brightness is $($n[1]), was $($was[1])"; $fails++ } else { "  brightness is back at $($was[1])" } }
+  if ($was) { $n = [DDC]::Level($was[1]); Start-Sleep -Milliseconds 700; $n = [DDC]::Level(-1); if ($n[1] -ne $was[1]) { "  FAIL brightness is $($n[1]), was $($was[1])"; $fails++ } else { "  brightness is back at $($was[1])" } }
   [void][M]::SetCursorPos($cursor[0], $cursor[1])
   New-Item -ItemType File -Force -Path $stop | Out-Null
   if ($p) {
