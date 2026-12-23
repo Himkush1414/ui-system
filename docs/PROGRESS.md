@@ -20,7 +20,8 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
 * Logo DONE (#212), the owner said yes on 2026-12-23: the new picture from 64 px up, below that
   a small wave drawing of it, in the program, windows, tray, installer, Store tiles, Settings, Home and
   About. The old logo is kept in `assets/brand/previous/ribbon`. README header and social preview
-  still have the old one (README is for later, on order).
+  still have the old one (README is for later, on order). One function decides: `logoAt(px)` in
+  `lib/brand.ts`.
 * Aurora DONE (`lib/aurora.ts`, `notch/SongLine.tsx`): it replaces Edge glow; saved "edge"
   is read as "aurora". A canvas of 1 px a CSS px on the flat bottom edge only (Bead: its
   lower arc), two curtains, the album's two or three tones, 30 frames a second, the
