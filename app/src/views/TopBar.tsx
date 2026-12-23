@@ -9,10 +9,12 @@ import { ipc, on, onOwn } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
 import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, usePrivacy, volumeWaves, wifiBars } from "../lib/shellHooks";
 import { DesktopStrip, stripGeometry, useDesktops } from "./parts/DesktopStrip";
+import { BarWindow } from "./parts/BarWindow";
+import { barItems, windowBar } from "../lib/barItems";
 import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, FourCircles, Glyph, PrivacyDots, Switches, Volume, Wifi } from "./parts/StatusIcons";
 
 /** Items that have a real backend in this build; others are not drawn. */
-const AVAILABLE: StatusItem[] = ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock"];
+const AVAILABLE: StatusItem[] = ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock", "search", "language"];
 
 export default function TopBar() {
   const live = useLive();
@@ -42,7 +44,7 @@ function Gone() {
 }
 
 /** Bar height in CSS px (the watchers keep clear of where the bar would be). */
-const barHeight = (s: Settings, height: number) => Math.round((s.topbar.heightVh / 100) * height);
+const barHeight = (s: Settings, height: number) => Math.round(((windowBar(s) ? Math.max(3, s.topbar.heightVh) : s.topbar.heightVh) / 100) * height);
 
 /** Hot corners, the right-edge panel and the grab gesture: each is its own
  *  module and works with or without the bar. Unmounting (module off, window
@@ -125,6 +127,24 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const popup = usePopupState();
   const privacy = usePrivacy();
   const t = s.topbar;
+  const own = windowBar(s);
+  const language = useLanguage(own && barItems(t).includes("language"), fg?.hwnd);
+  // It is being arranged: it stays out, whatever is below it.
+  const [edit, setEdit] = useState(false);
+  useEffect(() => {
+    const un = on<boolean>("topbar-edit", setEdit);
+    return () => void un.then((f) => f());
+  }, []);
+  useEffect(() => {
+    if (!own || !edit) {
+      if (edit) setEdit(false);
+      S.holds.delete("edit");
+      F.current.apply();
+      return;
+    }
+    S.holds.add("edit");
+    F.current.apply();
+  }, [own, edit]);
 
   const desktops = useDesktops();
   const deskCount = desktops?.desktops.length ?? 1;
@@ -482,7 +502,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   lastName.current = name === "Desktop" ? "File Explorer" : name;
   const fgApp = useMemo(() => apps.find((a) => a.key === fg?.key), [apps, fg]);
 
-  const items = t.items
+  const items = barItems(t)
+    .filter((i) => i !== "language" || language)
     .filter((i) => AVAILABLE.includes(i))
     .filter((i) => i !== "battery" || power?.hasBattery)
     .filter((i) => i !== "volume" || audio?.available)
@@ -491,8 +512,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     // The privacy indicator shows only while an app is using something.
     .filter((i) => i !== "privacy" || (privacy && (privacy.microphone.length || privacy.camera.length || privacy.location.length)));
 
-  const left = (
-    <>
+  const sign = (
       <Item
         pressed={popup.open === "system"}
         label="Start"
@@ -500,8 +520,12 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         onContext={(el) => popup.toggle("system", el)}
         pad={9}
       >
-        <Glyph size={15} />
+        <Glyph size={own ? 16 : 15} />
       </Item>
+  );
+  const left = (
+    <>
+      {sign}
       {t.showAppName && (
         <Item
           pressed={popup.open === "app"}
@@ -528,7 +552,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     </Item>
   ) : null;
   const usageItem = s.active.systemMonitor ? <Usage key="usage" show={s.monitor.show} /> : null;
-  const right = items.map((it) => {
+  const one = (it: StatusItem) => {
     switch (it) {
       case "tray":
         return (
@@ -592,7 +616,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       case "battery":
         return power ? (
           <Item key={it} pressed={popup.open === "battery"} label={`Battery ${power.percent ?? ""}%`} onClick={(el) => popup.toggle("battery", el, power)}>
-            <BatteryPill percent={power.percent ?? 0} charging={power.charging} saver={power.saver} height={13} />
+            {own && <span className="mr-[6px] font-semibold tabular-nums">{power.percent ?? "–"}%</span>}
+            <BatteryPill percent={power.percent ?? 0} charging={power.charging || own && (power.percent ?? 0) >= 15 && !power.saver} bolt={power.charging} saver={power.saver} height={own ? 14 : 13} />
           </Item>
         ) : null;
       case "controlCenter":
@@ -602,11 +627,24 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           </Item>
         );
       case "clock":
-        return <Clock key={it} s={s} />;
+        return <Clock key={it} s={s} apart={own} />;
+      case "search":
+        return (
+          <Item key={it} label="Search" onClick={() => void ipc.launcherOpen().then((ok) => ok || ipc.action("start"))}>
+            <Icon name="search" size={17} />
+          </Item>
+        );
+      case "language":
+        return language ? (
+          <Item key={it} label={`Input language ${language}. Next one`} onClick={() => ipc.action("input-language")}>
+            <span className="font-semibold tracking-[.01em]">{language}</span>
+          </Item>
+        ) : null;
       default:
         return null;
     }
-  });
+  };
+  const right = own ? [] : items.map(one);
 
   const mode = t.mode;
   const bar = (
@@ -631,7 +669,16 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       }}
     >
       {/* The Windows sign and the app are at the left in every layout. */}
-      {mode === "left" ? (
+      {own ? (
+        <BarWindow
+          s={s} width={width} h={h} dark={dark} start={sign} extra={<>{uis}{usageItem}</>}
+          apps={apps} fg={fg} items={items} one={one} edit={edit}
+          onDone={() => (setEdit(false), void ipc.broadcast("topbar-edit", false), maybeHide())}
+          onAdd={(el) => popup.toggle("topbar-items", el)}
+          onTabMenu={(el, a) => popup.toggle("app", el, { name: a.name, hwnd: a.windows[0]?.hwnd ?? 0, hwnds: a.windows.map((w) => w.hwnd), exe: a.exe ?? null })}
+          onMiddle={(from, to) => ((leftEnd.current = from), (rightStart.current = to))}
+        />
+      ) : mode === "left" ? (
         <>
           <div className="flex items-center">{left}</div>
           <div className="w-2" />
@@ -717,7 +764,7 @@ function Item(props: {
       type="button"
       aria-label={props.label}
       className="group relative flex h-full items-center outline-none"
-      style={{ paddingLeft: props.pad ?? 7, paddingRight: props.pad ?? 7 }}
+      style={{ paddingLeft: props.pad ?? "var(--bar-pad, 7px)", paddingRight: props.pad ?? "var(--bar-pad, 7px)" }}
       onClick={(e) => props.onClick?.(e.currentTarget)}
       onWheel={props.onWheel ? (e) => props.onWheel!(e.deltaY) : undefined}
       onContextMenu={(e) => {
@@ -735,19 +782,40 @@ function Item(props: {
   );
 }
 
-function Clock({ s }: { s: Settings }) {
+/** The input language of the window in front ("ENG"), asked while it is shown;
+ *  null: there is only one. */
+function useLanguage(on: boolean, front: number | undefined): string | null {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!on) return setName(null);
+    let alive = true;
+    const ask = () => void ipc.inputLanguage().then((v) => alive && setName(v)).catch(() => {});
+    ask();
+    const t = setInterval(ask, 2000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [on, front]);
+  return name;
+}
+
+function Clock({ s, apart }: { s: Settings; /** The date and the time a little apart. */ apart?: boolean }) {
   const c = s.topbar.clock;
   const now = useClock(c.showSeconds);
-  const text = useMemo(() => {
+  const [day, time] = useMemo(() => {
     const parts: string[] = [];
     if (c.showWeekday) parts.push(now.toLocaleDateString(undefined, { weekday: "short" }));
     if (c.showDate) parts.push(`${now.getDate()} ${now.toLocaleDateString(undefined, { month: "short" })}`);
-    parts.push(now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: c.showSeconds ? "2-digit" : undefined }));
-    return parts.join(" ");
+    return [parts.join(" "), now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: c.showSeconds ? "2-digit" : undefined })];
   }, [now, c.showWeekday, c.showDate, c.showSeconds]);
   return (
     <Item label="Date and time, notifications" onClick={() => ipc.action("notifications")}>
-      <span className="font-medium tabular-nums tracking-[-0.003em]">{text}</span>
+      {apart ? (
+        <span className="flex gap-[1.35em] whitespace-nowrap font-semibold tabular-nums">{day && <span>{day}</span>}<span>{time}</span></span>
+      ) : (
+        <span className="font-medium tabular-nums tracking-[-0.003em]">{[day, time].filter(Boolean).join(" ")}</span>
+      )}
     </Item>
   );
 }

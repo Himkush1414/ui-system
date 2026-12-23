@@ -135,6 +135,8 @@ export const ipc = {
   launcherApps: () => invoke<{ name: string; target: string }[]>("launcher_apps"),
   launcherState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("launcher_state"),
   launcherHide: () => invoke("launcher_hide"),
+  /** "ENG": the input language of the window in front; null when there is only one. */
+  inputLanguage: () => invoke<string | null>("input_language"),
   /** Shows it, or hides it; false: that feature is off. */
   launcherOpen: () => invoke<boolean>("launcher_open"),
   /** The notch's own quick actions (quick.rs); a name off its list is refused. */

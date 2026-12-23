@@ -137,12 +137,23 @@ export function TopBarQuick({ s, dark, onClose }: Props) {
       <Line label={b.away.on ? "Hidden until the top edge" : "Hide"}>
         <Switch dark={dark} label="Hide the top bar" on={b.away.on} onChange={(v) => (set(["away", "on"], v), onClose())} />
       </Line>
-      <Line label="Icons">
+      <Line label="Style">
+        <Choice dark={dark} label="Style of the top bar" value={b.look} options={[["plain", "Plain"], ["window", "Window"]]} onChange={(v) => set(["look"], v)} />
+      </Line>
+      {b.look === "window" ? (
+        <Line label="Drag tabs and signs">
+          <button type="button" onClick={() => (void ipc.broadcast("topbar-edit", true), onClose())} className={`h-[24px] rounded-[7px] bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Arrange</button>
+        </Line>
+      ) : <Line label="Icons">
         <Choice dark={dark} label="Where the icons are" value={b.mode === "left" ? "left" : "macbook"} options={[["macbook", "Both sides"], ["left", "Left"]]} onChange={(v) => set(["mode"], v)} />
-      </Line>
-      <Line label="Active app's name">
+      </Line>}
+      {b.look === "window" ? (
+        <Line label="Tabs of open apps">
+          <Switch dark={dark} label="Tabs of open apps" on={b.window.tabs} onChange={(v) => set(["window", "tabs"], v)} />
+        </Line>
+      ) : <Line label="Active app's name">
         <Switch dark={dark} label="Active app's name" on={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
-      </Line>
+      </Line>}
       <Line label="Background">
         <Switch dark={dark} label="Background" on={b.background} onChange={(v) => set(["background"], v)} />
       </Line>

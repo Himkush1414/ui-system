@@ -136,6 +136,22 @@ pass in COMPLETION.md is done.
       working names.** "Mac" is Apple's trademark: they need a trademark check and
       a Store review before any public release. All three are in one file,
       `app/src/lib/names.ts`; changing them there changes them everywhere.
+- [ ] **Other names that lean on someone else's product** (looked for in everything the
+      app shows, 2026-12-23; nothing renamed, the owner decides):
+
+      | Now | Where | A neutral name |
+      |---|---|---|
+      | Full Mac | preset | Everything |
+      | Mac top bar only | preset | Top bar only |
+      | Mac dock only | preset | Dock only |
+      | Mac Classic (folder `mac-classic`) | UI pack | Classic |
+      | "The parts of a Mac desktop you like" | first setup | "The parts of a desktop you like" |
+      | "A Spotlight-style search" | Features, Search launcher | "A quick search" |
+      | Control Centre, also written Control Center | Features, top bar | Quick controls, one spelling |
+
+      Hot corners, Dock, Notch, Window overview and Launcher are plain words. No Apple
+      picture, font, sound or wallpaper is in the app. Comments in the code that say
+      "macOS" are not seen by anyone, but a public repository shows them.
 - [ ] Reserve the name (kept for three months), then copy the product identity
       into `packaging/store/identity.json`.
 - [x] Weather: MET Norway instead of Open-Meteo (its free service is for non-commercial use).

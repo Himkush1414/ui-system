@@ -36,6 +36,35 @@ pub fn busy(prev: (u64, u64), now: (u64, u64)) -> f32 {
     if dt == 0 { 0.0 } else { (100.0 * (1.0 - di as f64 / dt as f64)).clamp(0.0, 100.0) as f32 }
 }
 
+/// The input language of the window in front, in three letters ("ENG"); None
+/// when the user has only one. Read on demand, nothing is hooked.
+#[tauri::command(async)]
+pub fn input_language() -> Option<String> {
+    use windows::Win32::Globalization::{GetLocaleInfoW, LOCALE_SABBREVLANGNAME};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    unsafe {
+        if GetKeyboardLayoutList(None) < 2 {
+            return None;
+        }
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let language = GetKeyboardLayout(thread).0 as usize as u32 & 0xffff;
+        let mut name = [0u16; 9];
+        let n = GetLocaleInfoW(language, LOCALE_SABBREVLANGNAME, Some(&mut name));
+        short_name(&String::from_utf16_lossy(&name[..(n.max(1) - 1) as usize]))
+    }
+}
+
+/// Windows adds a letter for the country ("ENU"); its taskbar shows "ENG".
+fn short_name(abbreviated: &str) -> Option<String> {
+    let s: String = abbreviated.chars().take(3).collect::<String>().to_uppercase();
+    match s.as_str() {
+        "" => None,
+        x if x.starts_with("EN") => Some("ENG".into()),
+        _ => Some(s),
+    }
+}
+
 #[tauri::command(async)]
 pub fn sys_usage() -> Usage {
     let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());

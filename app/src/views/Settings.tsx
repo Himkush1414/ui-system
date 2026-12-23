@@ -17,12 +17,14 @@ import { probe } from "../lib/frameProbe";
 import { STORE } from "../lib/flavour";
 import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Footprint, type Me, type UpdateProgress, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
-import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
+import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S } from "../lib/settings";
 import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
+import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
+import { NAMES } from "../lib/names";
 import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
@@ -90,19 +92,6 @@ const ACCENTS = [
   ["Blue", "#0A84FF"], ["Purple", "#BF5AF2"], ["Pink", "#FF375F"], ["Red", "#FF453A"],
   ["Orange", "#FF9F0A"], ["Yellow", "#FFD60A"], ["Green", "#30D158"], ["Graphite", "#8E8E93"],
 ] as const;
-
-const STATUS_ITEMS: { id: StatusItem; label: string }[] = [
-  { id: "privacy", label: "Privacy indicator (an app is using the microphone, camera or location)" },
-  { id: "tray", label: "Hidden icons (tray)" },
-  { id: "notifications", label: "Notifications" },
-  { id: "controls", label: "Controls (captions, voice typing, screenshot, media and more)" },
-  { id: "bluetooth", label: "Bluetooth" },
-  { id: "volume", label: "Volume" },
-  { id: "wifi", label: "Network" },
-  { id: "battery", label: "Battery" },
-  { id: "controlCenter", label: "Control Center" },
-  { id: "clock", label: "Clock" },
-];
 
 export const UNINSTALL_COMMAND = STORE ? "" : "irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex";
 
@@ -1880,7 +1869,8 @@ function TopBarPreview({ s, dark }: { s: S; dark: boolean }) {
   const off = b.mode === "hidden" || b.mode === "island";
   const day = [b.clock.showWeekday && now.toLocaleDateString(undefined, { weekday: "short" }), b.clock.showDate && `${now.getDate()} ${now.toLocaleDateString(undefined, { month: "short" })}`].filter(Boolean).join(" ");
   const time = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: b.clock.showSeconds ? "2-digit" : undefined });
-  const signs = b.items.flatMap((i): IconName[] => ({ notifications: ["alerts"], bluetooth: ["bluetooth"], volume: ["volume"], wifi: ["wifi"], battery: ["battery"], controlCenter: ["controls"] } as Partial<Record<string, IconName[]>>)[i] ?? []);
+  const own = b.look === "window";
+  const signs = barItems(b).flatMap((i): IconName[] => ({ notifications: ["alerts"], bluetooth: ["bluetooth"], volume: ["volume"], wifi: ["wifi"], battery: ["battery"], controlCenter: ["controls"] } as Partial<Record<string, IconName[]>>)[i] ?? []);
   return (
     <div aria-hidden data-preview="topbar" className="relative mb-[12px] h-[64px] overflow-hidden rounded-[12px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)" }}>
       <div
@@ -1888,8 +1878,10 @@ function TopBarPreview({ s, dark }: { s: S; dark: boolean }) {
         style={{ color: dark ? "#fff" : "rgba(0,0,0,.86)", background: b.background ? (dark ? "rgba(28,28,30,.5)" : "rgba(246,246,248,.62)") : undefined, transform: b.away.on || off ? "translateY(-20px)" : "none", opacity: off ? 0 : b.away.on ? 0.55 : 1 }}
       >
         <Glyph size={13} />
-        {b.showAppName && <span className="font-bold">Notes</span>}
-        {b.mode !== "left" && <span className="flex-1" />}
+        {own
+          ? b.window.tabs && ["Notes", "Files"].map((n, i) => <span key={n} className="flex items-center gap-[5px] rounded-[6px] px-[6px] py-[2px]" style={{ background: i ? undefined : dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.12)", fontWeight: i ? 500 : 700 }}><span className="size-[11px] rounded-[3px]" style={{ background: i ? "#3b8cff" : "#ffb52e" }} />{n}</span>)
+          : b.showAppName && <span className="font-bold">Notes</span>}
+        {(own || b.mode !== "left") && <span className="flex-1" />}
         {b.showUiSystem && <Icon name="power" size={13} />}
         {signs.map((n) => <Icon key={n} name={n} size={13} />)}
         <span className="whitespace-nowrap font-medium tabular-nums">{day} {time}</span>
@@ -1913,15 +1905,28 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         <Row label="Top bar on the screen" hint={b.away.on ? "Hidden. Rest the cursor at the top edge and it comes (the top centre belongs to the notch); it goes when the cursor has left. After Off or Ctrl+Alt+Shift+R it is always back." : "Hide: it slides away, and comes when the cursor rests at the top edge."} t={t} disabled={mode === "hidden"}>
           <Segmented t={t} value={b.away.on ? "hide" : "show"} options={[["show", "Show"], ["hide", "Hide"]]} onChange={(v) => set(["away", "on"], v === "hide")} />
         </Row>
+        <Row label="Top bar style" hint={b.look === "window" ? "Open apps as tabs at the left. Drag tabs and signs where you want them." : "The app in front at the left, icons at the right."} t={t} disabled={mode === "hidden"}>
+          <Segmented t={t} value={b.look} options={[["plain", "Plain"], ["window", NAMES.macBar]]} onChange={(v) => set(["look"], v)} />
+        </Row>
+        {b.look === "window" && (
+          <>
+            <Row label="Arrange the bar" hint="The bar itself opens for it: drag, take away with the minus, and Done." t={t} disabled={mode === "hidden"}>
+              <Button t={t} onClick={() => void ipc.broadcast("topbar-edit", true)}>Arrange</Button>
+            </Row>
+            <Row label="Tabs of open apps" t={t} disabled={mode === "hidden"}>
+              <Toggle value={b.window.tabs} onChange={(v) => set(["window", "tabs"], v)} />
+            </Row>
+          </>
+        )}
         <Row label="Layout" t={t}>
           <Segmented
             t={t}
-            value={mode}
-            options={[["macbook", "Full width"], ["left", "Left"], ["hidden", "Off"]]}
+            value={b.look === "window" && mode === "left" ? "macbook" : mode}
+            options={b.look === "window" ? [["macbook", "Full width"], ["hidden", "Off"]] : [["macbook", "Full width"], ["left", "Left"], ["hidden", "Off"]]}
             onChange={(v) => set(["mode"], v)}
           />
         </Row>
-        <Row label="Show the active app's name" t={t} disabled={mode === "hidden"}>
+        <Row label="Show the active app's name" t={t} disabled={mode === "hidden" || b.look === "window"}>
           <Toggle value={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
         </Row>
         <Row label="Show top bar background" hint="Frosted glass behind the bar on the desktop too. Off: clear over the desktop, frosted over windows." t={t} disabled={mode === "hidden"}>
@@ -2638,6 +2643,7 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
     await setOverride(["topbar", "dropdown"], null);
     await setOverride(["topbar", "controls"], null);
     await setOverride(["topbar", "items"], null);
+    await setOverride(["topbar", "window"], null);
   };
   return (
     <>
@@ -2658,7 +2664,7 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
       </Card>
       <Advanced t={t} title="Top bar icons">
       <Card t={t}>
-        <OrderList ids={s.topbar.items} all={STATUS_ITEMS} onChange={(v) => setOverride(["topbar", "items"], v)} t={t} />
+        <OrderList ids={barItems(s.topbar)} all={BAR_ITEMS.filter((x) => windowBar(s) || !x.own)} onChange={(v) => setOverride(windowBar(s) ? ["topbar", "window", "items"] : ["topbar", "items"], v)} t={t} />
       </Card>
       </Advanced>
       <Advanced t={t} title="Controls in the four-circles panel">

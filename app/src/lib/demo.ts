@@ -164,7 +164,7 @@ function firstConfig() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
-    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}) },
+    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}), topbar: options(q.get("barcfg"), {}) },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
     modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}) },
@@ -205,6 +205,8 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         const key = String(args.source ?? "").replace(/^demo:/, "");
         return ICONS[key] ?? ICONS.files;
       }
+      case "input_language":
+        return "ENG";
       case "power_state":
         return { hasBattery: true, percent: 82, charging: false, pluggedIn: false, saver: false, secondsLeft: 5 * 3600 };
       case "audio_state":

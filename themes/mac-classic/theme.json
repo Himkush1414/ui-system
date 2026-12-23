@@ -4,7 +4,7 @@
   "name": "Mac Classic",
   "version": "1.0.0",
   "author": "UI System",
-  "description": "The reference look: transparent top bar, floating glass dock with magnification, folders down the right edge.",
+  "description": "The look it starts with: a clear top bar and a floating glass dock that grows under the cursor. Changes: dock, top bar, colours, motion.",
   "preview": "wallpaper.svg",
   "appearance": { "mode": "auto", "accent": "#0A84FF", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
   "dock": {

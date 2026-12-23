@@ -50,6 +50,7 @@ const RUNS = {
   "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
   "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
   "dock-window": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockwindow", scenes: ["dock~&dockcfg=style:window"], bad: (r) => r.bad },
+  "bar-window": { view: "topbar", size: "1600x900", script: "barwindow", scenes: ["bar~&barcfg=look:window"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },

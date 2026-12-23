@@ -50,6 +50,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | B2 | Its widgets, and the clock with hands | "+" in the dock; or Settings > Dock > Widgets | #220 |
 | B2 | Its folder: drag an app onto it; click opens it; x or dragging out takes it back | The dock itself | #220 |
 | B2 | One icon for each browser window | Settings > Dock > Widgets (on in this style) | #220 |
+| B3 | Mac x Window Bar: tabs of the open apps, signs at the right | Settings > Top Bar > Top bar style; or right-click the bar | #221 |
+| B3 | Drag tabs and signs, take them away, bring them back | Right-click the bar > Arrange; or Settings > Top Bar > Arrange the bar | #221 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

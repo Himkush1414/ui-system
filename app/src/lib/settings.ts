@@ -13,7 +13,7 @@ import type { Activity } from "./idle";
 import type { BackId } from "./backgrounds";
 
 export type StatusItem =
-  | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
+  | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops" | "search" | "language";
 
 export type HotCorner = "none" | "screensaver" | "start" | "lock" | "sleep" | "desktop" | "overview" | "task-view" | "notifications" | "controls" | "strip";
 
@@ -78,6 +78,11 @@ export const DEFAULTS = {
    *  notifications (our Notification Centre), controls, strip (desktops). */
   hotCorners: { lockSaver: true, tl: "screensaver" as HotCorner, tr: "start" as HotCorner, bl: "sleep" as HotCorner, br: "overview" as HotCorner, delayMs: 500 },
   topbar: {
+    /** "window": open apps as tabs, signs one can drag (lib/names.ts, macBar). */
+    look: "plain" as "plain" | "window",
+    /** The Window Bar: its signs in order (null: as `items`), those of them at
+     *  the left, whether it has tabs, and the order of the tabs (dock keys). */
+    window: { items: null as StatusItem[] | null, left: [] as StatusItem[], tabs: true, order: [] as string[] },
     mode: "macbook" as "macbook" | "left" | "right" | "island" | "hidden",
     heightVh: 2.4,
     fontSize: 13.5,

@@ -82,6 +82,18 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   without reading a browser, which this app never does. The currency widget is NOT built: it
   needs a new network call and waits for the owner's approval. At a side of the screen the
   dock has no widgets. OWED: a look at it in the real app.
+* B3 DONE (#221): "Mac x Window Bar" is `topbar.look = "window"`; the plain bar is as it was.
+  `parts/BarWindow.tsx`: open apps as tabs beside the Windows sign (icons only when there
+  is little room, "+N" when there is none; they end before the notch), signs at the
+  right, no bar behind them, 3 % of the screen high. "Arrange" (right-click the bar, or
+  Settings) lets tabs and signs be dragged along it, from one side to the other too, and
+  taken away; "Signs" brings one back. Two new signs: search, and the input language
+  (`input_language`, asked every 2 s only while it is shown and only with two or more).
+  The video shows no tabs and no dragging in the bar: both are ours. OWED: the real app.
+* A2 reports DONE: what each UI pack changes is in its text on the page; names that lean on
+  Apple's are listed in STORE-READINESS.md with neutral ones; none renamed.
+* Disk: D: fell to 9.8 GB free, so `target\debug\incremental` (1.6 GB, ours, made again by the next
+  build) was deleted on 2026-12-23. Nothing else.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

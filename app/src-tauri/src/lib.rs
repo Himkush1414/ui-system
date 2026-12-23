@@ -504,6 +504,7 @@ pub fn run() {
             quick::quick_do,
             notes::notes_write,
             system::usage::sys_usage,
+            system::usage::input_language,
             launcher::launcher_state,
             launcher::launcher_hide,
             launcher::launcher_open,
