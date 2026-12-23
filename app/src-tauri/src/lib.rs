@@ -21,6 +21,7 @@ pub mod drag;
 pub mod drops;
 pub mod http;
 pub mod kept;
+pub mod me;
 pub mod picture;
 pub mod screentime;
 pub mod seal;
@@ -537,6 +538,8 @@ pub fn run() {
             clip::clip_add,
             drag::drag_out,
             drops::drop_area,
+            me::me_read,
+            me::me_write,
             kept::kept_read,
             kept::kept_write,
             kept::recent_files,

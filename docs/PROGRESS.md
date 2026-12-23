@@ -34,6 +34,9 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   the emergency keys and every "On" all three are shown again (`config.rs show_all`).
 * Top bar: layout "Right" is gone (it drew the Windows sign at the right); saved "right" is
   read as "Full width" in `resolve()`; "Hidden" is now called "Off".
+* Home DONE: profile (`me.rs`, `%APPDATA%\UISystem\profile.json`, only on this PC), About with
+  "Made by" (the name comes from the git-ignored `.maker` at build time: `vite.config.ts`), setup and the emergency keys. The module cards are
+  on their own page, Features; Presets are on General and in the first setup.
 * Two headless browsers taking pictures at the same time: the second gets no answer.
   Take pictures one browser at a time (`web-shots.mjs`).
 

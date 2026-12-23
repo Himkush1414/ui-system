@@ -15,7 +15,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { probe } from "../lib/frameProbe";
 import { STORE } from "../lib/flavour";
-import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
+import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Me, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S, type StatusItem } from "../lib/settings";
 import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
@@ -30,12 +30,13 @@ import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
-import { APP_NAME, logoFor } from "../lib/brand";
+import { APP_NAME, MAKER, logoFor } from "../lib/brand";
 
-type Page = "home" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "wallpaper" | "motion" | "about";
+type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "wallpaper" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: PAGE_COLORS.home },
+  { id: "features", label: "Features", color: PAGE_COLORS.features },
   { id: "general", label: "General", color: PAGE_COLORS.general },
   { id: "packs", label: "UI Packs", color: PAGE_COLORS.packs },
   { id: "dock", label: "Dock", color: PAGE_COLORS.dock },
@@ -56,8 +57,9 @@ const FRAME_RADIUS = 24; // the video (DESIGN_SPEC §7)
 
 /** Words each page answers to in the sidebar search. */
 const KEYWORDS: Record<Page, string> = {
-  home: "home modules features presets full mac top bar only dock only windows extras minimal custom on off taskbar replace " + MODULES.map((m) => `${m.name} ${m.summary}`).join(" ").toLowerCase(),
-  general: "on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
+  home: "home profile name picture photo about made by setup emergency restore",
+  features: "features modules on off taskbar " + MODULES.map((m) => `${m.name} ${m.summary}`).join(" ").toLowerCase(),
+  general: "presets full mac top bar only dock only windows extras minimal custom replace on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
   topbar: "top bar menu clock date seconds weekday layout reveal hide delay desktops strip app name",
@@ -420,8 +422,9 @@ export default function Settings() {
           <div hidden={Boolean(q)}>
           {page === "home" && <PowerCard safety={safety} t={t} />}
           <div className={page === "home" ? "mt-[22px]" : ""}>
-            {page === "home" && <HomePage live={live} t={t} go={go} dark={dark} onSetup={() => setFirstRun("welcome")} />}
-            {page === "general" && <GeneralPage live={live} t={t} />}
+            {page === "home" && <HomePage live={live} t={t} go={go} onSetup={() => setFirstRun("welcome")} />}
+            {page === "features" && <FeaturesPage live={live} t={t} go={go} />}
+            {page === "general" && <GeneralPage live={live} t={t} dark={dark} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} dark={dark} modules={live.config.modules} />}
             {page === "topbar" && <TopBarPage s={live.settings} t={t} dark={dark} />}
@@ -605,19 +608,113 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
 
 /** Home: presets and every module as a card (docs/FEATURES.md). Each switch
  *  takes effect at once; Undo puts the modules back as they were. */
-function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p: Page) => void; dark: boolean; onSetup: () => void }) {
+/** A name and a picture of someone's own, kept on this PC (me.rs). */
+function Profile({ t }: { t: Theme }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => void ipc.me().then((m) => (setMe(m), setName(m.name))).catch(() => setMe({ name: "", picture: "" })), []);
+  const save = (patch: Partial<Me>) =>
+    ipc.setMe({ ...(me ?? { name: "", picture: "" }), name, ...patch }).then((m) => (setMe(m), setName(m.name), setErr("")), (e) => setErr(String(e)));
+  if (!me) return <Card t={t}><div className="h-[104px]" /></Card>;
+  const letter = [...me.name.trim()][0]?.toUpperCase();
+  return (
+    <Card t={t}>
+      <div className="flex flex-wrap items-center gap-[16px] px-[16px] py-[16px]">
+        <button
+          type="button"
+          aria-label={me.picture ? "Change the picture" : "Choose a picture"}
+          onClick={() => file.current?.click()}
+          className="relative size-[72px] shrink-0 overflow-hidden rounded-full outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-2"
+          style={{ background: "linear-gradient(145deg, var(--uis-accent), color-mix(in srgb, var(--uis-accent) 55%, #7a3cff))", boxShadow: `0 0 0 1px ${t.divider}` }}
+        >
+          {me.picture ? <img src={me.picture} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-[28px] font-semibold text-white">{letter ?? <Icon name="people" size={32} fill />}</span>}
+        </button>
+        <input ref={file} type="file" accept="image/*" tabIndex={-1} aria-hidden className="hidden" onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void smallPicture(f).then((picture) => save({ picture }), () => setErr("That file could not be read as a picture."));
+        }} />
+        <div className="min-w-[180px] flex-1">
+          <input
+            value={name}
+            maxLength={40}
+            placeholder="Your name"
+            aria-label="Your name"
+            spellCheck={false}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => name !== me.name && void save({})}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className="h-[34px] w-full max-w-[280px] rounded-[9px] bg-transparent px-[10px] text-[17px] font-semibold outline-none transition-colors hover:bg-[var(--field)] focus:bg-[var(--field)] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            style={{ ["--field" as string]: t.field, marginLeft: -10 }}
+          />
+          <p className="mt-[2px] text-[11.5px] leading-[1.4]" style={{ color: t.secondary }} role={err ? "alert" : undefined}>
+            {err || "Only on this PC: never uploaded, and not part of an exported profile."}
+          </p>
+        </div>
+        {me.picture && <Button t={t} onClick={() => void save({ picture: "" })}>Remove picture</Button>}
+      </div>
+    </Card>
+  );
+}
+
+/** The middle of a picture as a small square JPEG: nothing else of the file. */
+async function smallPicture(f: File, side = 192): Promise<string> {
+  const img = await createImageBitmap(f);
+  const cut = Math.min(img.width, img.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = side;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#fff";
+  x.fillRect(0, 0, side, side);
+  x.imageSmoothingQuality = "high";
+  x.drawImage(img, (img.width - cut) / 2, (img.height - cut) / 2, cut, cut, 0, 0, side, side);
+  img.close();
+  return c.toDataURL("image/jpeg", 0.88);
+}
+
+function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page) => void; onSetup: () => void }) {
+  const [version, setVersion] = useState("");
+  useEffect(() => void getVersion().then(setVersion), []);
+  const on = MODULES.filter((x) => x.built && isActive(live.config.modules, x.id)).map((x) => x.name);
+  return (
+    <>
+      <Profile t={t} />
+      <SectionTitle t={t}>About {APP_NAME}</SectionTitle>
+      <Card t={t}>
+        <div className="flex items-center gap-[16px] px-[16px] py-[14px]">
+          <img src={logoFor(t.dark)} width={56} height={56} alt="" draggable={false} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-semibold">Made by {MAKER}</div>
+            <p className="mt-[2px] text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
+              A dock, a top bar and a notch for Windows, each as you like it. Turned off, Windows is as it was. Version {version}.
+            </p>
+          </div>
+          <LinkButton t={t} onClick={() => go("about")}>More</LinkButton>
+        </div>
+      </Card>
+      <SectionTitle t={t}>Useful</SectionTitle>
+      <Card t={t}>
+        <Row label="Choose features" hint={on.length ? `On now: ${on.slice(0, 4).join(", ")}${on.length > 4 ? ` and ${on.length - 4} more` : ""}.` : "Nothing is on yet."} t={t}>
+          <Button t={t} onClick={onSetup}>Run setup again</Button>
+          <LinkButton t={t} onClick={() => go("features")}>Open Features</LinkButton>
+        </Row>
+        <Row label="If anything looks wrong" hint={`Turns ${APP_NAME} off and brings Windows back, from anywhere.`} t={t}>
+          <Keys of="Ctrl Alt Shift R" t={t} />
+        </Row>
+      </Card>
+    </>
+  );
+}
+
+/** Sets every module at once. */
+function Presets({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
   const m = live.config.modules;
   const [undo, setUndo] = useState<Modules | null>(null);
   const preset = matchPreset(m);
-  const setModules = (patch: Modules) => {
-    setUndo(structuredClone(m ?? {}));
-    return ipc.setConfig({ modules: patch });
-  };
   return (
     <>
-      <Header title="Home" t={t}>
-        Every feature is its own module: turn each on or off, in any combination. {STORE ? "The Windows taskbar is never touched." : "Only the Dock, with its own option, ever hides the Windows taskbar."}
-      </Header>
       <SectionTitle t={t}>Presets</SectionTitle>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[10px]" role="radiogroup" aria-label="Presets" onKeyDown={(e) => arrowNav(e, '[role="radio"]', "both")}>
         {PRESETS.map((p) => {
@@ -628,7 +725,11 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
               type="button"
               role="radio"
               aria-checked={sel}
-              onClick={() => !sel && setModules(presetModules(p.id))}
+              onClick={() => {
+                if (sel) return;
+                setUndo(structuredClone(m ?? {}));
+                void ipc.setConfig({ modules: presetModules(p.id) });
+              }}
               className="flex min-w-0 flex-col items-start rounded-[12px] p-[10px] text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
               style={{ background: t.card, boxShadow: sel ? "0 0 0 2px var(--uis-accent)" : `inset 0 1px 0 ${t.edge}, 0 0 0 1px ${t.divider}` }}
             >
@@ -641,26 +742,27 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
           );
         })}
       </div>
-      <div className="mt-[8px] flex min-h-[28px] flex-wrap items-center gap-[10px] px-[4px] text-[11.5px]" style={{ color: t.secondary }}>
-        <span>
+      <div className="mb-[14px] mt-[8px] flex min-h-[28px] flex-wrap items-center gap-[10px] px-[4px] text-[11.5px]" style={{ color: t.secondary }}>
+        <span className="min-w-0 flex-1">
           {preset === "custom" ? "Custom: your own combination." : `Using ${PRESETS.find((p) => p.id === preset)?.name}.`} Windows taskbar: {hidesTaskbar(m) ? "replaced by the Dock" : "kept, untouched"}.
         </span>
-        <span className="flex-1" />
-        <Button t={t} onClick={onSetup}>
-          Run setup again
-        </Button>
         {undo && (
-          <Button
-            t={t}
-            onClick={() => {
-              void ipc.setConfig({ modules: undo });
-              setUndo(null);
-            }}
-          >
+          <Button t={t} onClick={() => { void ipc.setConfig({ modules: undo }); setUndo(null); }}>
             Undo
           </Button>
         )}
       </div>
+    </>
+  );
+}
+
+function FeaturesPage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => void }) {
+  const m = live.config.modules;
+  return (
+    <>
+      <Header title="Features" t={t}>
+        Every feature is its own module: turn each on or off, in any combination. {STORE ? "The Windows taskbar is never touched." : "Only the Dock, with its own option, ever hides the Windows taskbar."}
+      </Header>
       {CATEGORIES.map((cat) => {
         const mods = MODULES.filter((x) => x.category === cat);
         if (!mods.length) return null;
@@ -669,7 +771,7 @@ function HomePage({ live, t, go, dark, onSetup }: { live: Live; t: Theme; go: (p
             <SectionTitle t={t}>{cat}</SectionTitle>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[10px]">
               {mods.map((x) => (
-                <ModuleCard key={x.id} info={x} modules={m} settings={live.settings} t={t} onToggle={(v) => setModules({ [x.id]: { enabled: v } })} onCustomize={PAGES.some((p) => p.id === x.page) ? () => go(x.page as Page) : undefined} />
+                <ModuleCard key={x.id} info={x} modules={m} settings={live.settings} t={t} onToggle={(v) => void ipc.setConfig({ modules: { [x.id]: { enabled: v } } })} onCustomize={PAGES.some((p) => p.id === x.page) ? () => go(x.page as Page) : undefined} />
               ))}
             </div>
           </section>
@@ -809,7 +911,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
           <>
             <h1 className="text-[22px] font-bold">Choose a start</h1>
             <p className="mt-[4px] text-[12.5px]" style={{ color: t.secondary }}>
-              A preset sets every module at once. You can change any of them later on Home.
+              A preset sets every module at once. You can change any of them later under Features.
             </p>
             <div className="mt-[14px] grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-[12px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
               {PRESETS.map((p, i) => (
@@ -918,7 +1020,7 @@ function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { inf
   const style = STYLES[info.id];
   const waiting = on && !isActive(modules, info.id);
   const needs = (info.needs ?? []).map((n) => MODULES.find((x) => x.id === n)?.name).join(" and ");
-  const icon = info.id === "launcher" ? "launcher" : info.page ?? "home";
+  const icon = info.id === "launcher" ? "launcher" : info.page ?? "features";
   return (
     <div
       data-row={info.name}
@@ -1098,7 +1200,7 @@ function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boo
   );
 }
 
-function GeneralPage({ live, t }: { live: Live; t: Theme }) {
+function GeneralPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
   const g = live.config.general as Record<string, unknown>;
   const setGeneral = (k: string, v: unknown) => ipc.setConfig({ general: { [k]: v } });
   return (
@@ -1129,6 +1231,7 @@ function GeneralPage({ live, t }: { live: Live; t: Theme }) {
         </Row>
         )}
       </Card>
+      <Presets live={live} t={t} dark={dark} />
       {STORE ? (
         <>
           <SectionTitle t={t}>Updates</SectionTitle>
@@ -1198,7 +1301,7 @@ function KeyboardShortcuts({ launcher, t }: { launcher: boolean; t: Theme }) {
       <SectionTitle t={t}>From anywhere</SectionTitle>
       <Card t={t}>
         <Row label="Turn everything off and bring Windows back" t={t}><Keys of="Ctrl Alt Shift R" t={t} /></Row>
-        <Row label="Open the search" hint={!launcher ? "Works while the Search launcher is on (Home, Extras)." : search && !search.registered ? "Another app uses this key now. Choose another on the Search launcher's card." : "Another key can be chosen on the Search launcher's card."} t={t}>
+        <Row label="Open the search" hint={!launcher ? "Works while the Search launcher is on (Features, Extras)." : search && !search.registered ? "Another app uses this key now. Choose another on the Search launcher's card." : "Another key can be chosen on the Search launcher's card."} t={t}>
           <span className={launcher ? "" : "opacity-50"}><Keys of={hotkey} t={t} /></span>
         </Row>
       </Card>
@@ -2213,7 +2316,7 @@ function AboutPage({ t }: { t: Theme }) {
         <img src={logoFor(t.dark)} width={96} height={96} alt="" draggable={false} className="-my-[8px]" />
         <div className="mt-[6px] text-[24px] font-bold leading-none tracking-[-0.02em]">{APP_NAME}</div>
         <div className="mt-[6px] text-[12px]" style={{ color: t.secondary }}>
-          Version {version}
+          Version {version}. Made by {MAKER}.
         </div>
       </div>
       <Card t={t}>

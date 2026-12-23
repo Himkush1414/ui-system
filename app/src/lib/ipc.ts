@@ -85,6 +85,8 @@ export type Config = {
   modules?: import("./modules").Modules;
 };
 
+export type Me = { name: string; picture: string };
+
 export const ipc = {
   config: () => invoke<Config>("get_config"),
   setConfig: (patch: unknown) => invoke<Config>("set_config", { patch }),
@@ -195,6 +197,9 @@ export const ipc = {
   /** Drag a clipboard item or files out into any app; answers when dropped. */
   dragOut: (what: { clip?: number; paths?: string[]; text?: string; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, text: what.text ?? null, moves: !!what.moves }),
   /** What the notch's pages keep (kept.rs). */
+  /** The profile on Settings > Home: on this PC only. */
+  me: () => invoke<Me>("me_read"),
+  setMe: (me: Me) => invoke<Me>("me_write", { me }),
   kept: <T,>(name: KeptName) => invoke<T | null>("kept_read", { name }),
   keep: (name: KeptName, value: unknown) => invoke("kept_write", { name, value }),
   recentFiles: () => invoke<{ name: string; path: string; at: number }[]>("recent_files"),

@@ -118,7 +118,7 @@ if (Test-Path $Dir) {
 # Settings: our files only. The backup goes only once Windows is restored.
 if (Test-Path $Config) {
   # (notes.txt is your writing from the Quick notes module: it is kept.)
-  $ownFiles = 'config.json', 'config.corrupt.json', 'config.tmp', 'suspended', 'backup.tmp', 'backup.corrupt.json', 'config.v1.json', 'config.v2.json', 'config.before-import.json', 'crashes.json'
+  $ownFiles = 'config.json', 'profile.json', 'config.corrupt.json', 'config.tmp', 'suspended', 'backup.tmp', 'backup.corrupt.json', 'config.v1.json', 'config.v2.json', 'config.before-import.json', 'crashes.json'
   if ($restored) { $ownFiles += 'backup.json' } else { $problems += 'kept backup.json so Windows can still be restored' }
   foreach ($f in $ownFiles) { Remove-Item -LiteralPath (Join-Path $Config $f) -Force -ErrorAction SilentlyContinue }
   # The notch: what it recorded goes; what you wrote (notes, reminders, links,

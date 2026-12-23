@@ -12,6 +12,7 @@ const q = new URLSearchParams(location.search);
 const W = Number(q.get("w") ?? 1600);
 const H = Number(q.get("h") ?? 1000);
 const FRAME = q.get("frame") ?? "";
+let me: { name: string; picture: string } | undefined;
 const MODE = q.get("mode") ?? "dark";
 const PRESET = (q.get("preset") ?? "full-mac") as PresetId;
 
@@ -269,6 +270,10 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       }
       case "launcher_apps":
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
+      case "me_read":
+        return (me ??= { name: q.get("me") ?? "", picture: "" });
+      case "me_write":
+        return (me = args.me as typeof me);
       case "kept_read":
         return kept.get(String(args.name)) ?? demoKept(String(args.name)) ?? null;
       case "kept_write":

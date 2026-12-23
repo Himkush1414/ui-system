@@ -9,6 +9,8 @@ export type Hit = { page: string; label: string; hint: string; kind: "row" | "se
 /** Page components in Settings.tsx and the page each one is. */
 const PAGE_FNS: Record<string, string> = {
   HomePage: "home",
+  FeaturesPage: "features",
+  Presets: "general",
   GeneralPage: "general",
   PacksPage: "packs",
   DockPage: "dock",
