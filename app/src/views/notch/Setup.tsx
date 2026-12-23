@@ -5,7 +5,8 @@
 // written out in the rows.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
-import { BACKS, backColors, backPaint } from "../../lib/backgrounds";
+import { BACKS, backColors, backPaint, type BackId } from "../../lib/backgrounds";
+import { gradientOf } from "./Backdrop";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
 import { useClock } from "../../lib/shellHooks";
@@ -402,18 +403,25 @@ function EyesSection({ n }: SectionProps) {
   );
 }
 
+/** A small picture of a background. */
+function swatch(id: BackId): string {
+  const c = backColors(id, "#c2466b")!;
+  return id === "glass" ? `${backPaint("glass", c)}, linear-gradient(120deg, #4a5670, #6a5570)` : id === "aurora" ? `radial-gradient(70% 120% at 12% 0%, ${hex(c[1])}, transparent), radial-gradient(70% 120% at 92% 8%, ${hex(c[2])}, transparent), radial-gradient(60% 90% at 50% 110%, ${hex(c[3])}, transparent), ${hex(c[0])}` : backPaint(id, c);
+}
+
 function LookSection({ n }: SectionProps) {
   const { dark } = useHost();
+  const g = gradientOf(n.paint, true);
+  const openPaint = g ? `linear-gradient(115deg, ${g.from}, ${g.to})` : n.paint.back !== "none" ? swatch(n.paint.back) : dark ? "#0b0b0e" : "#f4f4f7";
   const gradients = [{ id: "none", label: "No gradient", from: "", to: "" }, ...GRADIENTS, { id: "custom", label: "Your own", from: n.paint.from, to: n.paint.to }];
   return (
     <>
       <div data-row="Background" role="radiogroup" aria-label="Background" className="grid grid-cols-5 gap-[6px] pb-[7px] pt-[2px]">
         {BACKS.map((b) => {
-          const c = backColors(b.id, "#c2466b");
           const on = n.paint.back === b.id;
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
-              <span aria-hidden className="block h-[27px] w-full rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : b.id === "glass" ? `${backPaint("glass", c!)}, linear-gradient(120deg, #4a5670, #6a5570)` : b.id === "aurora" ? `radial-gradient(70% 120% at 12% 0%, ${hex(c![1])}, transparent), radial-gradient(70% 120% at 92% 8%, ${hex(c![2])}, transparent), radial-gradient(60% 90% at 50% 110%, ${hex(c![3])}, transparent), ${hex(c![0])}` : backPaint(b.id, c!) }} />
+              <span aria-hidden className="block h-[27px] w-full rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id) }} />
               {b.id === "none" && !dark ? "Plain" : b.label}
             </button>
           );
@@ -453,9 +461,18 @@ function LookSection({ n }: SectionProps) {
           </Row>
         </>
       )}
-      <Row label="On the closed notch too" hint="The background and the gradient." off={n.paint.gradient === "none" && n.paint.back === "none"}>
-        <Switch label="On the closed notch too" on={n.paint.gradientClosed} onChange={(v) => set(["paint", "gradientClosed"], v)} />
-      </Row>
+      <Row label="While it is closed" hint="What is behind the time and the date." />
+      <div role="radiogroup" aria-label="Background while closed" className="grid grid-cols-6 gap-[6px] pb-[8px]">
+        {[{ id: "none", label: dark ? "Black" : "Plain", paint: dark ? "#0b0b0e" : "#f4f4f7" }, { id: "same", label: "As open", paint: openPaint }, ...BACKS.filter((b) => b.id !== "none").map((b) => ({ id: b.id as string, label: b.label, paint: swatch(b.id) })), ...GRADIENTS.map((g) => ({ id: `to:${g.id}`, label: g.label, paint: `linear-gradient(115deg, ${g.from}, ${g.to})` }))].map((b) => {
+          const on = (n.paint.shut || "none") === b.id;
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={on} title={b.label} onClick={() => set(["paint", "shut"], b.id)} className={`flex min-w-0 flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
+              <span aria-hidden className="block h-[19px] w-full rounded-b-[8px] rounded-t-[2px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.paint }} />
+              <span className="w-full truncate text-center">{b.label}</span>
+            </button>
+          );
+        })}
+      </div>
       <Row label="Colour while closed">
         <ColourPick own label="Colour while closed" value={n.paint.closed} onChange={(v) => set(["paint", "closed"], v)} />
       </Row>

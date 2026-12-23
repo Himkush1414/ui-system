@@ -239,28 +239,40 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
 /** The closed contents of the newer types (lib/notch.ts, NOTCH_STYLES). */
 function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: { look: "spread" | "chip" | "bead"; time: ReactNode; date: (style?: React.CSSProperties) => ReactNode; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
   if (look === "bead") {
-    const [h, m] = [((now.getHours() % 12) + now.getMinutes() / 60) * 30, now.getMinutes() * 6];
+    const [h, m] = [((now.getHours() % 12) + now.getMinutes() / 60) * 30, now.getMinutes()];
+    const round = 2 * Math.PI * 10.4;
     return (
-      <span className="relative flex items-center justify-center" style={{ width: height * 0.8, height: height * 0.8 }}>
+      <span className="relative flex items-center justify-center" style={{ width: height * 0.84, height: height * 0.84 }}>
         <svg aria-hidden viewBox="0 0 24 24" className="absolute inset-0 size-full" fill="none" strokeLinecap="round">
-          <circle cx={12} cy={12} r={10.6} stroke={playing ? "var(--n-accent)" : "currentColor"} strokeOpacity={playing ? 1 : 0.35} strokeWidth={1.6} />
-          {buddy && <circle cx={12} cy={1.4} r={1.4} fill="currentColor" transform={`rotate(${m} 12 12)`} />}
-          {!buddy && (
+          <defs>
+            <linearGradient id="bead-arc" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" style={{ stopColor: "color-mix(in srgb, var(--n-accent) 45%, #fff)" }} />
+              <stop offset="1" style={{ stopColor: "var(--n-accent)" }} />
+            </linearGradient>
+          </defs>
+          {/* The minutes run round the rim; the hour is a hand, or a pearl on it. */}
+          <circle cx={12} cy={12} r={10.4} stroke="currentColor" strokeOpacity={0.17} strokeWidth={1.9} />
+          <circle cx={12} cy={12} r={10.4} stroke="url(#bead-arc)" strokeWidth={1.9} strokeDasharray={`${(m / 60) * round} ${round}`} transform="rotate(-90 12 12)" style={{ transition: "stroke-dasharray 600ms cubic-bezier(.3,.9,.3,1)", opacity: m ? 1 : 0 }} />
+          {buddy ? (
+            <circle cx={12} cy={1.6} r={1.9} fill="currentColor" stroke="var(--n-pupil)" strokeWidth={0.8} transform={`rotate(${h} 12 12)`} />
+          ) : (
             <>
-              <path d="M12 12V7" stroke="currentColor" strokeWidth={2.2} transform={`rotate(${h} 12 12)`} />
-              <path d="M12 12V4.6" stroke="var(--n-accent)" strokeWidth={1.7} transform={`rotate(${m} 12 12)`} />
+              {[0, 90, 180, 270].map((a) => <path key={a} d="M12 4.7v.9" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.1} transform={`rotate(${a} 12 12)`} />)}
+              <path d="M12 12.6V7.4" stroke="currentColor" strokeWidth={2.3} transform={`rotate(${h} 12 12)`} />
+              <path d="M12 13.3V5.2" stroke="var(--n-accent)" strokeWidth={1.5} transform={`rotate(${m * 6} 12 12)`} />
               <circle cx={12} cy={12} r={1.5} fill="currentColor" />
             </>
           )}
+          {playing && !buddy && <circle cx={12} cy={12} r={0.7} fill="var(--n-accent)" />}
         </svg>
-        {buddy?.(height * 0.4)}
+        {buddy?.(height * 0.42)}
       </span>
     );
   }
   if (look === "chip")
     return (
       <>
-        <span className="flex items-center rounded-full bg-[color-mix(in_srgb,currentColor_15%,transparent)]" style={{ gap: 7 * k, height: height - 8 * k, padding: `0 ${10 * k}px` }}>
+        <span className="flex items-center rounded-full" style={{ background: "linear-gradient(180deg, color-mix(in srgb, currentColor 22%, transparent), color-mix(in srgb, currentColor 11%, transparent))", boxShadow: "inset 0 .5px 0 color-mix(in srgb, currentColor 34%, transparent), 0 1px 3px rgba(0,0,0,.22)", gap: 7 * k, height: height - 8 * k, padding: `0 ${10 * k}px` }}>
           {buddy?.(17 * k)}
           {time}
         </span>
@@ -270,8 +282,11 @@ function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: {
     );
   return (
     <>
-      {time}
-      {buddy?.(19 * k) ?? <span aria-hidden className="rounded-full bg-[var(--n-accent)]" style={{ width: 5 * k, height: 5 * k }} />}
+      <span className="flex items-center" style={{ gap: 8 * k }}>
+        <span aria-hidden className="rounded-full bg-[var(--n-accent)]" style={{ width: 3 * k, height: 14 * k, boxShadow: `0 0 ${7 * k}px color-mix(in srgb, var(--n-accent) 60%, transparent)` }} />
+        {time}
+      </span>
+      {buddy?.(19 * k) ?? <span aria-hidden className="rounded-full bg-current opacity-25" style={{ width: 1, height: 14 * k }} />}
       {date()}
       {bars}
     </>

@@ -23,7 +23,7 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
-import { DOCK_STYLES, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
+import { DOCK_STYLES, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { NOTCH_STYLES, styleOf, PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
@@ -1685,15 +1685,21 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
 /** A small picture of a dock style. */
 function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMark; t: Theme; dark: boolean }) {
   const apps = ["#3b8cff", "#34c26b", "#ff9f2e", "#f0527a"];
-  const [bottom, height, extra] = { glass: [7, 34, 7], shelf: [7, 16, 9], attached: [-12, 46, 7], bare: [7, 0, 0] }[style];
-  const base = style === "attached" ? 0 : 7;
+  // The glass: where it begins, how high it is, and how far past the icons.
+  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0] } as const)[style];
+  const base = style === "attached" || style === "bar" ? 0 : style === "shelf" ? 9 : style === "line" ? 10 : 7;
+  const glass = style === "line" ? "var(--uis-accent)" : dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)";
+  const light = dark || onWallpaper(style);
+  const tile = style === "tiles";
   return (
     <span aria-hidden className="relative block h-[70px] w-full overflow-hidden rounded-[9px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
-      <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "shelf" ? 7 : 10, background: dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)", boxShadow: height ? `inset 0 0 0 1px rgba(255,255,255,${dark ? 0.25 : 0.7}), 0 4px 10px rgba(0,0,0,.18)` : undefined }} />
+      {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 1px rgba(255,255,255,${dark ? 0.25 : 0.7}), 0 4px 10px rgba(0,0,0,.18)` }} />}
       <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={{ bottom: base + 9 }}>
         {apps.map((c, i) => (
-          <span key={c} className="relative block size-[18px] rounded-[5px]" style={{ background: c, boxShadow: "0 1px 2px rgba(0,0,0,.25)" }}>
-            {i < 2 && <span className="absolute left-1/2 top-[20.5px] h-[2px] -translate-x-1/2 rounded-full" style={{ width: mark === "line" ? (i ? 4 : 8) : 2, background: dark ? "#fff" : "rgba(0,0,0,.75)" }} />}
+          <span key={c} className="relative block size-[18px]">
+            {tile && <span className="absolute -inset-[1.5px] rounded-[6px]" style={{ background: dark ? "rgba(40,41,48,.7)" : "rgba(255,255,255,.75)", boxShadow: `inset 0 0 0 .5px rgba(255,255,255,${dark ? 0.3 : 0.8})` }} />}
+            <span className="absolute rounded-[5px]" style={{ inset: tile ? 2 : 0, background: c, boxShadow: "0 1px 2px rgba(0,0,0,.25)", WebkitBoxReflect: style === "shelf" ? "below 0 linear-gradient(transparent 58%, rgba(0,0,0,.4))" : undefined }} />
+            {i < 2 && <span className="absolute left-1/2 top-[20.5px] h-[2px] -translate-x-1/2 rounded-full" style={{ width: mark === "line" ? (i ? 4 : 8) : 2, background: light ? "#fff" : "rgba(0,0,0,.75)" }} />}
           </span>
         ))}
       </span>
@@ -1704,6 +1710,7 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
 function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined }) {
   const d = s.dock;
   const set = (k: string[], v: unknown) => setOverride(["dock", ...k], v);
+  const [again, setAgain] = useState(0);
   return (
     <>
       <Header title="Dock" t={t}>
@@ -1745,9 +1752,9 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
       <Advanced t={t}>
       <SectionTitle t={t}>Icons</SectionTitle>
       <Card t={t}>
-        <span aria-hidden className="mx-[16px] mb-[8px] mt-[14px] flex h-[74px] items-center justify-center gap-[14px] rounded-[10px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)" }}>
-          {SAMPLES.map((x, i) => <IconArt key={`${i}${d.icons.appear}`} src={x.src} fit={x.fit} size={46} scale={1} icons={d.icons} dark={dark} delay={i * 60} reduce={s.animations.reduceMotion} />)}
-        </span>
+        <button type="button" aria-label="Show again how the icons arrive" title="Show again how they arrive" onClick={() => setAgain((n) => n + 1)} className="mx-[16px] mb-[8px] mt-[14px] flex h-[74px] cursor-default items-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] justify-center gap-[14px] rounded-[10px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)" }}>
+          {SAMPLES.map((x, i) => <IconArt key={`${i}${d.icons.appear}${again}`} src={x.src} fit={x.fit} size={46} scale={1} icons={d.icons} dark={dark} delay={i * 90} reduce={s.animations.reduceMotion} />)}
+        </button>
         <Row label="Colours" t={t}>
           <Segmented t={t} value={d.icons.look} options={ICON_LOOKS} onChange={(v) => set(["icons", "look"], v)} />
         </Row>
@@ -1796,7 +1803,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         <Row label="Padding" t={t}>
           <Slider t={t} min={0.1} max={0.5} step={0.01} value={d.padding} onChange={(v) => set(["padding"], v)} ends={["Slim", "Roomy"]} />
         </Row>
-        <Row label="Distance from screen edge" t={t} disabled={d.style === "attached"}>
+        <Row label="Distance from screen edge" t={t} disabled={d.style === "attached" || d.style === "bar"}>
           <Slider t={t} min={0} max={3} step={0.05} value={d.edgeMarginVh} onChange={(v) => set(["edgeMarginVh"], v)} ends={["Flush", "Floating"]} />
         </Row>
       </Card>

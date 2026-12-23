@@ -52,7 +52,7 @@ Your apps in a glass dock with magnification, running dots and the Recycle Bin.
 * **Touches the Windows taskbar:** Only with its own option, **Replace the Windows taskbar** (off for new installs).
 * **Quick style on its card (Position):** Bottom, Left, Right.
 * **Options:**
-  * Style: glass, shelf, attached to the edge, or icons only
+  * Style: glass, shelf, attached to the edge, full width, tiles, a line, or icons only
   * Position: bottom, left or right
   * Icon size, magnification on or off, its strength and reach
   * Auto-hide, and how soon it comes back

@@ -14,7 +14,7 @@ import { pageFor,
 import type { Reminder } from "../lib/remind";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
-import { Backdrop, gradientOf } from "./notch/Backdrop";
+import { Backdrop, gradientOf, paintAt } from "./notch/Backdrop";
 import { SongAurora, hasLine, songKey } from "./notch/SongLine";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
@@ -77,7 +77,8 @@ const demo = new URLSearchParams(DEMO ? location.search : "");
 export function ground(n: Settings["notch"], dark: boolean, open: boolean, art: string | null = null): Rgb {
   const g = gradientOf(n.paint, open);
   // Glass is no colour of its own: what is under the text stays the same.
-  const back = !g && n.paint.back !== "glass" && (open || n.paint.gradientClosed) ? backColors(n.paint.back, art) : null;
+  const chosen = paintAt(n.paint, open).back;
+  const back = !g && chosen !== "glass" ? backColors(chosen, art) : null;
   if (back && n.motion.kind === "none") return backGround(back);
   const base = g ? mix(rgb(g.from) ?? [14, 14, 18], rgb(g.to) ?? [14, 14, 18], 0.5) : (rgb(open ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249]));
   if (n.motion.kind === "none" || (!open && !n.motion.closed)) return base;
@@ -159,17 +160,18 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // ----------------------------------------------------------------- colours
   const wide = state === "open" || state === "message";
   // The song's own colour, for the "Album" background.
-  const songColour = useArtAccent(media?.art, BLACK, n.paint.back === "album" && !!media?.playing);
+  const songColour = useArtAccent(media?.art, BLACK, (n.paint.back === "album" || n.paint.shut === "album") && !!media?.playing);
   const songTones = useArtColours(media?.art, hasLine(n, media), 3);
   const under0 = ground(n, dark, wide, songColour);
   const light = !wantsWhite(under0);
   // "Soft glass" lets more of the desktop through, softly.
-  const glassy = n.paint.back === "glass" && !n.paint.solid && (wide || n.paint.gradientClosed);
+  const glassy = paintAt(n.paint, wide).back === "glass" && !n.paint.solid;
   const tintAt = n.paint.solid ? 1 : glassy ? Math.min(n.tint, light ? 0.6 : 0.66) : light ? Math.max(0.55, n.tint) : n.tint;
   const looked = useRef(false);
   // Under a chosen background the glass has its ground colour, never black.
   const ahead = wide || called;
-  const own = n.paint.back !== "glass" && !gradientOf(n.paint, ahead) && (ahead || n.paint.gradientClosed) ? backColors(n.paint.back, songColour)?.[0] : null;
+  const under1 = paintAt(n.paint, ahead).back;
+  const own = under1 !== "glass" && !gradientOf(n.paint, ahead) ? backColors(under1, songColour)?.[0] : null;
   const [r0, g0, b0] = (own ?? rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
   useEffect(() => {
     const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, n.edge]);

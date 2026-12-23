@@ -99,9 +99,17 @@ export function DockQuick({ s, dark, onClose }: Props) {
       <Line label="Position">
         <Choice dark={dark} label="Position" value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => (set(["position"], v), onClose())} />
       </Line>
-      <Line label="Style">
-        <Choice dark={dark} label="Style" value={d.style} options={DOCK_STYLES.map((x): [string, string] => [x.id, x.label === "Icons only" ? "Icons" : x.label])} onChange={(v) => set(["style"], v)} />
-      </Line>
+      {/* More of them than one line holds. */}
+      <div className="px-[14px] pb-[5px] pt-[6px]">
+        <div className="pb-[5px]">Style</div>
+        <div role="radiogroup" aria-label="Style" className={`grid grid-cols-3 gap-[2px] rounded-[9px] p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
+          {DOCK_STYLES.map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={x.id === d.style} title={x.hint} onClick={() => set(["style"], x.id)} className={`h-[24px] min-w-0 truncate rounded-[7px] px-[4px] text-[12px] font-medium ${ring} ${x.id === d.style ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <Line label="Icon size">
         <Slide dark={dark} label="Icon size" min={3.5} max={10} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} />
       </Line>

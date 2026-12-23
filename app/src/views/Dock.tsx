@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ipc, on, onOwn, type Foreground, type Pin, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings } from "../lib/settings";
-import { useIcon, useIconFit, type IconFit } from "../lib/icons";
+import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
-import { TIP_MAX_W, geometry, plainIcons, type DockMark, type IconLook } from "../lib/dock";
+import { ON_TILE, TIP_MAX_W, geometry, onWallpaper, plainIcons, type DockMark, type DockStyle, type IconLook } from "../lib/dock";
+import { rgb } from "../lib/colour";
 import { TrashIcon } from "./parts/TrashIcon";
 import { groupByProfile, isBrowser } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
@@ -145,8 +146,33 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const H = horizontal ? g.zoneH : mon.height;
   const mainLen = horizontal ? mon.width : mon.height;
 
-  /** The icons that are there from the start arrive one after another. */
-  const born = useRef(performance.now());
+  /** Icons arrive one after another once their pictures are there and the dock
+   *  can be seen, and again when another way to arrive is picked. (They began
+   *  with the page, before either: nobody ever saw it.) 0: not yet. */
+  const [wave, setWave] = useState(0);
+  const waveAt = useRef(0);
+  const { appear } = settings.dock.icons;
+  useEffect(() => {
+    let alive = true;
+    let t = 0;
+    const go = () => {
+      if (!alive) return;
+      waveAt.current = performance.now();
+      setWave((w) => w + 1);
+    };
+    if (waveAt.current) go();
+    else {
+      const pictures = items.map((it) => (it.kind === "app" ? iconUrl(it.icon) : null));
+      // One picture that never comes must not keep the others away.
+      void Promise.race([Promise.allSettled(pictures), new Promise((r) => (t = window.setTimeout(r, 1500)))]).then(() => requestAnimationFrame(() => requestAnimationFrame(go)));
+    }
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appear]);
+  const bar = settings.dock.style === "bar";
   const itemEls = useRef<(HTMLDivElement | null)[]>([]);
   const dotEls = useRef<(HTMLDivElement | null)[]>([]);
   const glassEl = useRef<HTMLDivElement>(null);
@@ -256,21 +282,23 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   // At rest the region also holds the soft shadow: 10 px along the dock, down to
   // 9 px towards the screen edge (light from above), 4 px on the open side.
   const restRect = useMemo(() => {
+    if (bar) return band(0, mainLen, 0, g.dockH);
     const sh = settings.dock.shadow > 0 ? 1 : 0;
     return band(restStart - 10 * sh, restLen + 20 * sh, Math.max(0, g.margin - 9 * sh), g.margin + g.dockH + 4 * sh);
-  }, [band, restStart, restLen, g, settings.dock.shadow]);
+  }, [band, restStart, restLen, g, settings.dock.shadow, bar, mainLen]);
   const activeRect = useMemo(() => {
+    if (bar) return band(0, mainLen, 0, g.hoverH);
     const ext = Math.max((g.M - 1) * (g.s + g.pitchGap) * g.reach * 0.5, 0) + 90; // + room for a long tooltip at an end
     return band(restStart - ext, restLen + 2 * ext, g.margin, g.margin + g.hoverH);
-  }, [band, restStart, restLen, g]);
+  }, [band, restStart, restLen, g, bar, mainLen]);
 
   // ---------------------------------------------------------------- smart hide
   // The dock stays out while no window touches its area. When one does it
   // slides away; the cursor at that screen edge brings it out over the window,
   // and it slides away again when the cursor leaves.
   const wrapEl = useRef<HTMLDivElement>(null);
-  const restArea = band(restStart, restLen, 0, g.margin + g.dockH);
-  stripRef.current = band(restStart, restLen, 0, 2);
+  const restArea = bar ? band(0, mainLen, 0, g.dockH) : band(restStart, restLen, 0, g.margin + g.dockH);
+  stripRef.current = bar ? band(0, mainLen, 0, 2) : band(restStart, restLen, 0, 2);
   const origin: [number, number] = pos === "bottom" ? [0, mon.height - H] : pos === "left" ? [0, 0] : [mon.width - W, 0];
   const areaKey = [...restArea, ...origin].map(Math.round).join(",");
   const edgeStrip = (): Rect => {
@@ -381,19 +409,21 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   const lastGlass = useRef("");
   const placeGlass = useCallback(
     (start: number, len: number) => {
-      const r = band(start, len, g.slab[0], g.slab[1]);
+      // Along the whole edge its ends are past the corners of the screen.
+      const r = bar ? band(-12, mainLen + 24, g.slab[0], g.slab[1]) : band(start, len, g.slab[0], g.slab[1]);
       const key = r.map((v) => Math.round(v * 4)).join(",") + "/" + g.radius;
       if (key === lastGlass.current) return;
       lastGlass.current = key;
       ipc.glassPlace(r, g.radius);
     },
-    [band, g],
+    [band, g, bar, mainLen],
   );
   // While magnifying, the native side moves the glass ends itself (glass.rs
   // `glass_track`): the page tells it the layout when the pointer enters or
   // leaves, never per frame.
   const trackRef = useRef<(target: number | null) => void>(() => {});
   trackRef.current = (target: number | null) => {
+    if (bar) return; // Its ends never move.
     lastGlass.current = ""; // the rest position is sent again afterwards
     if (target === null) return void ipc.glassTrack(null);
     const reduce = settings.animations.reduceMotion;
@@ -414,9 +444,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   useEffect(() => {
     const [r, gr, b] = tint.split(",").map((v) => Number(v.trim()));
     const stroke: [number, number, number, number] = dark ? [255, 255, 255, 0.10 + 0.14 * settings.dock.edge] : [0, 0, 0, 0.1];
-    const a = a11yGlass(settings, [r, gr, b, settings.dock.opacity], stroke);
-    ipc.glassStyle(a.tint, a.stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, settings.dock.style === "bare" ? 0 : settings.dock.shadow);
-  }, [tint, dark, settings]);
+    const accent = settings.dock.style === "line" ? rgb(settings.appearance.accent) : null;
+    const a = accent ? { tint: [...accent, 0.95] as [number, number, number, number], stroke: [255, 255, 255, 0.35] as [number, number, number, number] } : a11yGlass(settings, [r, gr, b, settings.dock.opacity], stroke);
+    ipc.glassStyle(a.tint, a.stroke, settings.dock.blur, undefined, settings.dock.edge, settings.dock.reflection, g.slab[0] === g.slab[1] ? 0 : settings.dock.shadow);
+  }, [tint, dark, settings, g.slab[0] === g.slab[1]]);
   useEffect(() => () => void (lastGlass.current = ""), []);
 
   // ---------------------------------------------------------------- frame
@@ -740,7 +771,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       // rest extent: the magnification map keeps the pointer's spot fixed, so
       // this is exactly where the drawn glass is under the pointer.
       const top = Math.max(g.margin + g.dockH, g.margin + g.padBottom + g.s * (1 + (g.M - 1) * S.amount) + 4);
-      return cross >= 0 && cross <= top && main >= restStart && main <= restStart + restLen;
+      return cross >= 0 && cross <= top && (bar || (main >= restStart && main <= restStart + restLen));
     };
     const move = (e: PointerEvent) => {
       if (S.menu) return;
@@ -1080,7 +1111,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             showDot={settings.dock.showRunningDots && it.kind === "app" && !!it.app}
             mark={settings.dock.mark}
             markSize={g.mark.size}
-            markLight={dark || settings.dock.style === "bare"}
+            markLight={dark || onWallpaper(settings.dock.style)}
             markLong={horizontal ? (it.kind === "app" && !!it.app?.windows.some((w) => w.hwnd === fg?.hwnd) ? 0.34 * g.s : 0.16 * g.s) : 0.24 * g.s}
             upright={!horizontal}
             dark={dark}
@@ -1089,7 +1120,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             even={settings.dock.evenIcons}
             scale={settings.dock.appScale[it.key] ?? 1}
             icons={settings.dock.icons}
-            delay={performance.now() - born.current < 1500 ? Math.min(i * 28, 420) : 0}
+            wave={wave}
+            delay={performance.now() - waveAt.current < 1200 ? Math.min(i * 45, 540) : 0}
+            style={settings.dock.style}
+            mirror={settings.dock.style === "shelf" && horizontal}
             reduce={settings.animations.reduceMotion}
           />
         ),
@@ -1124,6 +1158,11 @@ function DockIcon(props: {
   /** Even out icon margins; per-app size. */
   even: boolean; scale: number;
   icons: IconLook; delay: number; reduce: boolean;
+  /** How often the icons have arrived; 0: the dock is not there yet. */
+  wave: number;
+  style: DockStyle;
+  /** Mirrored in the shelf it stands on. */
+  mirror: boolean;
 }) {
   const { item, size } = props;
   const src = useIcon(item.kind === "app" ? item.icon : null);
@@ -1131,15 +1170,26 @@ function DockIcon(props: {
   const plain = plainIcons(look);
   const measured = useIconFit(props.even || !plain ? src : null);
   const fit = props.even || look.shape !== "own" || look.look === "glass" ? measured : AS_IS;
-  const k = fit.k * props.scale;
+  const tile = props.style === "tiles";
+  const own = props.scale * (tile ? ON_TILE : 1);
+  const k = fit.k * own;
   // Decided when it arrives: a later change must not play it again.
-  const [delay] = useState(props.delay);
+  const { wave } = props;
+  const [turn, setTurn] = useState({ wave, delay: props.delay });
+  if (turn.wave !== wave) setTurn({ wave, delay: props.delay });
+  // Its picture is still coming: it waits, but not for ever.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setLate(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  const wait = look.appear !== "none" && !props.reduce && (wave === 0 || (item.kind === "app" && !src && !late));
   return (
     <>
       <div
         ref={props.elRef}
         className="absolute left-0 top-0 cursor-default active:brightness-[.6]"
-        style={{ width: size, height: size, transformOrigin: props.origin, willChange: "transform", filter: props.dim ? "brightness(.6)" : undefined }}
+        style={{ width: size, height: size, transformOrigin: props.origin, willChange: "transform", filter: props.dim ? "brightness(.6)" : undefined, WebkitBoxReflect: props.mirror ? "below -1px linear-gradient(transparent 66%, rgba(0,0,0,.34))" : undefined }}
         onClick={props.onClick}
         onPointerDown={props.onPointerDown}
         onContextMenu={(e) => {
@@ -1147,22 +1197,25 @@ function DockIcon(props: {
           props.onContextMenu(e.currentTarget);
         }}
       >
+        {tile && <span aria-hidden className="absolute inset-0" style={{ borderRadius: "24%", background: props.dark ? "linear-gradient(180deg,rgba(58,59,66,.62),rgba(26,27,32,.66))" : "linear-gradient(180deg,rgba(255,255,255,.78),rgba(236,239,245,.66))", boxShadow: `inset 0 0 0 ${Math.max(0.5, size / 110)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6}), 0 ${size * 0.03}px ${size * 0.09}px rgba(0,0,0,.28)` }} />}
         {!plain || look.appear !== "none" ? (
           <IconArt
+            key={turn.wave}
+            wait={wait}
             src={item.kind === "uis" ? LOGO_TILE : src}
             node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
             size={size}
             fit={item.kind === "uis" ? LOGO_FIT : fit}
-            scale={props.scale}
+            scale={own}
             icons={look}
             dark={props.dark}
-            delay={delay}
+            delay={turn.delay}
             reduce={props.reduce}
           />
         ) : item.kind === "trash" ? (
-          <TrashIcon size={size} full={props.trashFull} />
+          <span className="relative block" style={{ transform: tile ? `scale(${ON_TILE})` : undefined }}><TrashIcon size={size} full={props.trashFull} /></span>
         ) : item.kind === "uis" ? (
-          <img src={LOGO_TILE} width={size} height={size} draggable={false} alt="" style={{ width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
+          <img src={LOGO_TILE} width={size} height={size} draggable={false} alt="" style={{ position: "relative", transform: tile ? `scale(${ON_TILE})` : undefined, width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
           <img
             src={src}
@@ -1171,10 +1224,11 @@ function DockIcon(props: {
             draggable={false}
             alt=""
             style={{
+              position: "relative",
               width: size,
               height: size,
               filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))",
-              transform: k !== 1 || fit.dx || fit.dy ? `translate(${fit.dx * size}px, ${fit.dy * size}px) scale(${k})` : undefined,
+              transform: k !== 1 || fit.dx || fit.dy ? `translate(${fit.dx * own * size}px, ${fit.dy * own * size}px) scale(${k})` : undefined,
             }}
           />
         ) : (

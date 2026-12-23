@@ -176,6 +176,10 @@ export const DEFAULTS = {
       gradient: "none",
       from: "#5b3df5",
       to: "#1f9fd8",
+      /** The closed notch: "" or "none" (its own colour), "same" as open, one of
+       *  lib/backgrounds.ts, or "to:<gradient>" (lib/colour.ts). */
+      shut: "",
+      /** Before there was `shut`: true is "same" until one is chosen. */
       gradientClosed: false,
       /** Accent of the music page: from the song's picture, or the accent. */
       art: true,
@@ -266,6 +270,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
   // Eyes that are gone (the owl) or not known here.
   if (eyesOf(s.notch.face.kind) !== s.notch.face.kind) s = { ...s, notch: { ...s.notch, face: { ...s.notch.face, kind: "normal" } } };
+  // "On the closed notch too" became a choice of its own.
+  if (s.notch.paint.gradientClosed && !s.notch.paint.shut) s = { ...s, notch: { ...s.notch, paint: { ...s.notch.paint, shut: "same" } } };
   // "Edge glow" and the looks before it became the aurora.
   if (s.notch.songLine.style !== "wave" && s.notch.songLine.style !== "aurora") s = { ...s, notch: { ...s.notch, songLine: { ...s.notch.songLine, style: "aurora" } } };
   // The Windows sign is always at the left, so "Right" looks as "Full width" does.

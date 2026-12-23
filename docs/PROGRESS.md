@@ -56,6 +56,14 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   small skies behind the eyes (15 pictures a second, none while nobody looks);
   "Activity": the time or the date steps aside for a moment, never both, and is
   back at once when the cursor comes. The closed notch never changes its size.
+* A4 dock (#218). "How icons arrive" did nothing because it began with the page,
+  before the pictures had come and before the dock could be seen. It now starts
+  when both are there, for every new app, and at once when another way is picked.
+  The Shelf is a mirror now; new types: Full width, Tiles, Line.
+* A4 notch (#218): "While it is closed" (Gear > Colour and glass) has the same
+  backgrounds and gradients as the open notch; black stays the default, and the
+  old switch "On the closed notch too" is read as "As open". Side rail, Deck and
+  Bead were drawn anew.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

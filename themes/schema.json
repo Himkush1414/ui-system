@@ -181,6 +181,7 @@
             "gradient": { "type": "string", "maxLength": 20 },
             "from": { "type": "string", "pattern": "^(#[0-9a-fA-F]{6})?$" },
             "to": { "type": "string", "pattern": "^(#[0-9a-fA-F]{6})?$" },
+            "shut": { "type": "string" },
             "gradientClosed": { "type": "boolean" },
             "art": { "type": "boolean" }
           }

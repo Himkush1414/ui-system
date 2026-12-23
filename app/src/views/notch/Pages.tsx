@@ -166,11 +166,12 @@ function Leaves(p: PagesProps) {
         </Safe>
       </div>
   );
-  const on = "bg-[color-mix(in_srgb,currentColor_16%,transparent)]";
+  // The page that is on: lit in the accent.
+  const on = "bg-[linear-gradient(180deg,color-mix(in_srgb,var(--n-accent)_46%,transparent),color-mix(in_srgb,var(--n-accent)_26%,transparent))] shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--n-accent)_60%,transparent),0_2px_8px_color-mix(in_srgb,var(--n-accent)_22%,transparent)]";
   if (icons === "side")
     return (
       <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
-        <div className={`flex w-[74px] shrink-0 flex-col rounded-[17px] p-[4px] ${soft}`}>
+        <div className={`flex w-[74px] shrink-0 flex-col rounded-[17px] p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           <div {...row} ref={strip} aria-orientation="vertical" className="uis-scroll grid min-h-0 flex-1 auto-rows-[minmax(23px,1fr)] grid-cols-2 overflow-y-auto">
             {tiles.map((id, i) => one(id, i, `!h-full ${id === tab ? on : ""}`))}
           </div>

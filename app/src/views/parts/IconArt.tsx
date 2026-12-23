@@ -19,9 +19,14 @@ const cut = (shape: IconShape, size: number): CSSProperties => (shape === "squir
 /** How much of its shape a free-standing icon fills. */
 const INSIDE = 0.68;
 
-export function IconArt({ src, node, size, fit, scale, icons, dark, delay = 0, reduce }: {
+/** How long and on which curve icons arrive. */
+const ARRIVE: Record<Exclude<IconLook["appear"], "none">, string> = { rise: "560ms cubic-bezier(.2,1.1,.35,1)", drop: "720ms ease-out", pop: "480ms ease-out", fade: "460ms ease-out" };
+
+export function IconArt({ src, node, size, fit, scale, icons, dark, delay = 0, reduce, wait }: {
   /** A picture, or a drawing of our own (the Recycle Bin). */
   src: string | null; node?: ReactNode; size: number; fit: IconFit; scale: number; icons: IconLook; dark: boolean; delay?: number; reduce?: boolean;
+  /** Not yet: nothing to see, and its arrival has not begun. */
+  wait?: boolean;
 }) {
   const k = fit.k * scale;
   const place = (z = 1): string | undefined => (z * k !== 1 || fit.dx || fit.dy ? `translate(${fit.dx * z * scale * size}px, ${fit.dy * z * scale * size}px) scale(${k * z})` : undefined);
@@ -50,7 +55,7 @@ export function IconArt({ src, node, size, fit, scale, icons, dark, delay = 0, r
       </span>
     );
   return (
-    <span className="block" style={{ position: "relative", width: size, height: size, animation: icons.appear === "none" || reduce ? undefined : `uis-dock-${icons.appear} ${icons.appear === "fade" ? 260 : 420}ms ${icons.appear === "pop" ? "cubic-bezier(.3,1.5,.5,1)" : "cubic-bezier(.2,.9,.3,1)"} ${delay}ms backwards` }}>
+    <span className="block" style={{ position: "relative", width: size, height: size, opacity: wait ? 0 : undefined, transformOrigin: icons.appear === "pop" ? "50% 80%" : undefined, animation: icons.appear === "none" || reduce || wait ? undefined : `uis-dock-${icons.appear} ${ARRIVE[icons.appear]} ${delay}ms backwards` }}>
       {icons.depth === "glow" && src && icons.look !== "tint" && <img src={src} width={size} height={size} draggable={false} alt="" style={{ ...full, filter: `blur(${(size * 0.09).toFixed(1)}px) ${icons.look === "mono" ? "grayscale(1)" : "saturate(1.7)"}`, opacity: dark ? 0.8 : 0.65, transform: `translateY(${(size * 0.05).toFixed(1)}px) ${place(shape === "own" ? 1 : 0.95) ?? ""}` }} />}
       <span style={{ ...full, filter: depth || undefined }}>{body}</span>
     </span>

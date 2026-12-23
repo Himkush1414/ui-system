@@ -5,22 +5,25 @@ import type { Settings } from "./settings";
 
 /** What the icons stand in. Only the glass differs; the icons, their order and
  *  the magnification are the same in all of them. */
-export type DockStyle = "glass" | "shelf" | "attached" | "bare";
+export type DockStyle = "glass" | "shelf" | "attached" | "bar" | "tiles" | "line" | "bare";
 export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "glass", label: "Glass", hint: "Icons inside a floating slab of glass." },
-  { id: "shelf", label: "Shelf", hint: "Icons stand on a low glass shelf." },
+  { id: "shelf", label: "Shelf", hint: "Icons stand on a low glass shelf that mirrors them." },
   { id: "attached", label: "Attached", hint: "Glass that grows out of the screen edge." },
+  { id: "bar", label: "Full width", hint: "One band of glass along the whole edge." },
+  { id: "tiles", label: "Tiles", hint: "Every icon on a small tile of its own." },
+  { id: "line", label: "Line", hint: "Icons above a thin line in your accent colour." },
   { id: "bare", label: "Icons only", hint: "No glass, only your icons." },
 ];
 export type DockMark = "dot" | "line";
 
 /** How the icons themselves look. All "own": exactly as Windows gives them. */
 export type IconShape = "own" | "rounded" | "squircle" | "circle" | "leaf";
-export type IconLook = { look: "own" | "soft" | "vivid" | "mono" | "tint" | "glass"; shape: IconShape; depth: "own" | "flat" | "lifted" | "glow"; appear: "none" | "rise" | "pop" | "fade" };
+export type IconLook = { look: "own" | "soft" | "vivid" | "mono" | "tint" | "glass"; shape: IconShape; depth: "own" | "flat" | "lifted" | "glow"; appear: "none" | "rise" | "drop" | "pop" | "fade" };
 export const ICON_LOOKS: [IconLook["look"], string][] = [["own", "Original"], ["soft", "Soft"], ["vivid", "Vivid"], ["mono", "Mono"], ["tint", "Accent"], ["glass", "Glass"]];
 export const ICON_SHAPES: [IconShape, string][] = [["own", "Original"], ["rounded", "Rounded"], ["squircle", "Smooth"], ["circle", "Round"], ["leaf", "Leaf"]];
 export const ICON_DEPTHS: [IconLook["depth"], string][] = [["own", "Original"], ["flat", "Flat"], ["lifted", "Lifted"], ["glow", "Glow"]];
-export const ICON_APPEAR: [IconLook["appear"], string][] = [["none", "At once"], ["rise", "Rise"], ["pop", "Pop"], ["fade", "Fade"]];
+export const ICON_APPEAR: [IconLook["appear"], string][] = [["none", "At once"], ["rise", "Rise"], ["drop", "Drop"], ["pop", "Pop"], ["fade", "Fade"]];
 /** Nothing chosen (the way they appear aside): drawn the way they always were. */
 export const plainIcons = (i: IconLook) => i.look === "own" && i.shape === "own" && i.depth === "own";
 /** A smooth square: |x|^5 + |y|^5 = 1, as an SVG path of `size` px. */
@@ -44,6 +47,11 @@ export type Geo = {
   /** The line before the Recycle Bin: its length, and its middle from the dock's edge. */
   line: { long: number; at: number };
 };
+
+/** Styles without glass of their own under the marks: these are drawn light. */
+export const onWallpaper = (s: DockStyle) => s === "bare" || s === "tiles" || s === "line";
+/** How much of its tile an icon fills ("Tiles"). */
+export const ON_TILE = 0.76;
 
 /** Widest tooltip; longer names end in an ellipsis. */
 export const TIP_MAX_W = 220;
@@ -75,16 +83,23 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
   const fit = perS > 0 ? Math.floor(avail / perS) : 160;
   const s = Math.round(Math.min(160, fit, Math.max(24, (d.iconSizeVh / 100) * mon.height)));
   const pad = d.padding * s;
-  const { size, at, room } = markRoom(s, dpr);
-  const padBottom = d.showRunningDots ? room : snap(Math.max(0.2 * s, 8));
-  const attached = d.style === "attached";
+  const { size, at: low, room } = markRoom(s, dpr);
+  const line = d.style === "line" ? snap(Math.max(2, 0.05 * s)) : 0;
+  const foot = d.showRunningDots ? room : snap(Math.max(0.2 * s, 8));
+  // The shelf is deep enough for what it mirrors; its marks stay by the icons.
+  const padBottom = d.style === "shelf" ? Math.max(foot, snap(0.36 * s)) : foot + line;
+  const at = low + padBottom - foot;
+  const attached = d.style === "attached" || d.style === "bar";
   const margin = attached ? 0 : snap((d.edgeMarginVh / 100) * mon.height);
   // On a shelf, or without glass, nothing is above the icons.
   const dockH = snap(padBottom + s + (d.style === "glass" || attached ? pad : 0));
   const radius = d.radius * s;
   const slab: [number, number] =
     d.style === "bare" ? [margin, margin]
-    : d.style === "shelf" ? [margin, margin + snap(padBottom + 0.36 * s)]
+    : d.style === "tiles" ? [margin, margin]
+    : d.style === "line" ? [margin, margin + line]
+    // The icons stand a little behind its front edge.
+    : d.style === "shelf" ? [margin, margin + padBottom + snap(0.1 * s)]
     // Its lower corners are past the edge of the screen.
     : attached ? [-Math.ceil(radius) - 8, dockH]
     : [margin, margin + dockH];
@@ -97,14 +112,14 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
   const head = Math.max(hoverH - dockH, 2.2 * s + tipH);
   return {
     s, pad, padBottom, dockH, margin, M, slab,
-    pitchGap: d.gap * s,
-    radius: d.style === "shelf" ? Math.min(radius, (slab[1] - slab[0]) / 2) : radius,
+    pitchGap: d.gap * s * (d.style === "tiles" ? 0.6 : 1),
+    radius: d.style === "bar" ? 0 : d.style === "shelf" || d.style === "line" ? Math.min(radius, (slab[1] - slab[0]) / 2) : radius,
     reach,
     hoverH,
     zoneH: Math.ceil(margin + dockH + head),
     sepW: Math.max(1, 0.45 * s * 2 + 1),
     tipH,
     mark: { size, at },
-    line: d.style === "shelf" ? { long: 0.26 * s, at: (slab[1] - slab[0]) / 2 } : { long: 0.9 * s, at: padBottom + s / 2 },
+    line: d.style === "shelf" ? { long: 0.24 * s, at: (slab[1] - slab[0]) / 2 } : { long: 0.9 * s, at: padBottom + s / 2 },
   };
 }

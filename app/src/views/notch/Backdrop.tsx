@@ -6,14 +6,23 @@ import { ipc } from "../../lib/ipc";
 import type { Settings } from "../../lib/settings";
 import { GRADIENTS } from "../../lib/colour";
 import type { NotchStyle } from "../../lib/notch";
-import { PAGE_LIGHT, backColors, backPaint } from "../../lib/backgrounds";
+import { BACKS, PAGE_LIGHT, backColors, backPaint } from "../../lib/backgrounds";
 import { hex } from "../../lib/colour";
 
 export type Painted = { solid: string | null; gradient: string | null };
 
+/** What is painted in this state: open, what someone chose; closed, what they
+ *  chose for that (`shut`). */
+export function paintAt(p: Settings["notch"]["paint"], open: boolean): Settings["notch"]["paint"] {
+  if (open || p.shut === "same") return p;
+  if (p.shut.startsWith("to:")) return { ...p, back: "none", gradient: p.shut.slice(3) };
+  return { ...p, back: BACKS.find((b) => b.id === p.shut)?.id ?? "none", gradient: "none" };
+}
+
 /** The gradient someone chose, for this state; null: none. */
-export function gradientOf(p: Settings["notch"]["paint"], open: boolean): { from: string; to: string } | null {
-  if (p.gradient === "none" || (!open && !p.gradientClosed)) return null;
+export function gradientOf(paint: Settings["notch"]["paint"], open: boolean): { from: string; to: string } | null {
+  const p = paintAt(paint, open);
+  if (p.gradient === "none") return null;
   return p.gradient === "custom" ? { from: p.from, to: p.to } : (GRADIENTS.find((g) => g.id === p.gradient) ?? null);
 }
 
@@ -86,19 +95,17 @@ export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, playi
   const wide = open || soon;
   const lastPage = useRef(page);
   if (page) lastPage.current = page;
-  const { gradientClosed } = n.paint;
   const part = (big: boolean) => {
     const on = big === wide;
     const g = gradientOf(n.paint, big);
     const light = LIGHT[n.style];
-    const drawn = big || gradientClosed;
     // Opening: the large one is there with the first frames, the small one goes
     // under it. Closing: the large one stays until the glass is small.
     const ms = (v: number) => `${Math.round(v / rate)}ms`;
     const transition = big ? (on ? `opacity ${ms(open ? 40 : 170)} linear` : `opacity ${ms(130)} ease ${ms(170)}`) : on ? "none" : `opacity 0ms linear ${ms(180)}`;
     return (
       <div key={big ? "open" : "closed"} data-part={big ? "open" : "closed"} className={`absolute overflow-hidden ${boxes ? "" : "inset-0"}`} style={{ ...(big ? boxes?.open : boxes?.closed), opacity: on ? 1 : 0, transition }}>
-        {drawn && <Back n={n} moving={moving && on} art={art} page={big ? lastPage.current : undefined} />}
+        <Back n={{ ...n, paint: paintAt(n.paint, big) }} moving={moving && on} art={art} page={big ? lastPage.current : undefined} />
         {g && <div className="absolute inset-0" style={{ background: `linear-gradient(115deg, ${g.from}, ${g.to})`, opacity: n.paint.solid ? 1 : 0.86 }} />}
         {light && <div className="absolute inset-0" style={{ background: light, opacity: big ? 1 : 0.55 }} />}
         {(big || n.motion.closed) && <Motion n={n} moving={moving && on} playing={playing} />}

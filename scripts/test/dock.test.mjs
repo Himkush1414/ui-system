@@ -23,10 +23,12 @@ for (const dpr of [1, 1.25, 1.5, 1.75, 2])
             for (const v of [from, to, g.padBottom, g.margin, g.dockH]) assert.ok(whole(v, dpr), `on whole pixels: ${where}`);
             // The glass, if any, is under the mark, and inside the window.
             const [a, b] = g.slab;
-            if (style === "bare") assert.equal(a, b);
+            if (style === "bare" || style === "tiles") assert.equal(a, b);
+            else if (style === "line") assert.ok(b - a >= 2 - 0.5 / dpr && b <= g.margin + from && b - a < 0.12 * g.s + 2, `a thin line under the marks: ${where}`);
             else assert.ok(a <= g.margin && b >= g.margin + g.padBottom && b <= g.zoneH, where);
             if (style === "attached") assert.ok(a < -g.radius && g.margin === 0, "its lower corners are off the screen");
-            if (style === "shelf") assert.ok(b - a < 0.8 * g.s + g.padBottom && g.radius <= (b - a) / 2);
+            if (style === "shelf") assert.ok(b - a <= g.padBottom + 0.1 * g.s + 1 && g.radius <= (b - a) / 2 + 1e-6, where);
+            if (style === "bar") assert.ok(a < 0 && g.margin === 0 && g.radius === 0);
             assert.ok(g.zoneH >= g.margin + g.padBottom + scale * g.s, "a magnified icon fits the window");
             n++;
           }
