@@ -94,6 +94,12 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   Apple's are listed in STORE-READINESS.md with neutral ones; none renamed.
 * Disk: D: fell to 9.8 GB free, so `target\debug\incremental` (1.6 GB, ours, made again by the next
   build) was deleted on 2026-12-23. Nothing else.
+* A1, frame times in our test browser at 60 Hz (`pages/frames.js`, `pages/motion.js`; 12 times each):
+  dock, top bar, Control Centre 16.8 ms a frame, 1 to 3 late frames of 290; notch opening 16.7
+  to 17.2 ms (Home's first frame may be late once), closing 16.7 ms, none late; no moment without a background.
+  The window overview had 43 late frames of 246 when it opened (up to 100 ms): the page
+  blurred the whole wallpaper itself. Now it is blurred once, 192 px wide, and stretched:
+  1 to 4 late, the picture the same to 3 of 255 steps (#222). The same in the real app: OWED.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

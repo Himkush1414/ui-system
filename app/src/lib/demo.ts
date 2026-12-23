@@ -333,6 +333,9 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return !bench.idle;
       case "launcher_state":
         return { on: true, hotkey: "alt+space", registered: true };
+      case "overview_take":
+        // Made-up windows, for the overview's own movement.
+        return Array.from({ length: 6 }, (_, i) => ({ hwnd: 9000 + i, rect: [60 + i * 90, 70 + i * 50, W * 0.45, H * 0.5] }));
       case "popup_take": {
         const kind = q.get("popup");
         return kind ? { kind, anchor: [W - 120, 0, W - 90, 30], data: kind === "dock-folder" ? { open: {} } : null, opener: "demo", backdrop: false, monitor: [W, H] } : null;
