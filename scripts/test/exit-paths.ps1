@@ -5,7 +5,9 @@
 
   Debug builds only. Every burst starts the app with --dev-dry-apply: the
   backup is marked applied, the logon safety net is armed and the watchdog
-  supervises, but the taskbar is never touched. So the detection and restore
+  supervises, but the taskbar is never touched. The burst has settings of its own
+  (the Dock in the taskbar's place, nothing else); config.json is written back byte
+  for byte. So the detection and restore
   paths run for real while Windows stays as it is. Each burst lasts well under
   2 minutes, stops only UI System's own processes, and leaves UI System Off.
 
@@ -72,9 +74,14 @@ function Answer($what) { Start-Process $app -ArgumentList "--dev-confirm", $what
 if ((Ours).Count) { throw "UI System is already running; stop it first" }
 if ((Status).applied) { throw "changes are applied before the test" }
 $markerWas = if (Test-Path $marker) { [IO.File]::ReadAllBytes($marker) } else { $null }
+$cfg = Join-Path $env:APPDATA "UISystem\config.json"; $cfgWas = [IO.File]::ReadAllBytes($cfg)
+$mods = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch') { $mods[$m] = @{ enabled = $false } }
+$mods.dock = @{ enabled = $true; replaceTaskbar = $true }
+$own = @{ version = ([Text.Encoding]::UTF8.GetString($cfgWas) | ConvertFrom-Json).version; theme = 'mac-classic'; modules = $mods; general = @{ firstRunDone = $true; startWithWindows = $false } }
 
 "burst: $Burst"
 try {
+  [IO.File]::WriteAllText($cfg, ($own | ConvertTo-Json -Depth 6))
   switch ($Burst) {
     'revert' {
       $p = Start-On
@@ -174,6 +181,7 @@ try {
   Ours | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
   Start-Sleep 1
   if ((Status).applied) { "  cleanup: restoring"; & $wd --restore | Out-Null }
+  [IO.File]::WriteAllBytes($cfg, $cfgWas)
   # The switch goes back to what it was before the burst (Off on this PC).
   if ($markerWas) { [IO.File]::WriteAllBytes($marker, $markerWas) } else { Remove-Item $marker -ErrorAction SilentlyContinue }
   "  burst took $([int]([DateTime]::Now - $t0).TotalSeconds) s"
