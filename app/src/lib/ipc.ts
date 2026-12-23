@@ -85,6 +85,12 @@ export type Config = {
   modules?: import("./modules").Modules;
 };
 
+export type Footprint = { pages: Record<string, number>; shared: number; memory: number; disk: Record<string, number>; diskTotal: number };
+
+export type UpdateProgress = { stage: "" | "downloading" | "checking" | "ready" | "failed"; done: number; size: number; version: string; error: string | null };
+
+export type Me = { name: string; picture: string };
+
 export const ipc = {
   config: () => invoke<Config>("get_config"),
   setConfig: (patch: unknown) => invoke<Config>("set_config", { patch }),
@@ -129,6 +135,10 @@ export const ipc = {
   launcherApps: () => invoke<{ name: string; target: string }[]>("launcher_apps"),
   launcherState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("launcher_state"),
   launcherHide: () => invoke("launcher_hide"),
+  /** "ENG": the input language of the window in front; null when there is only one. */
+  inputLanguage: () => invoke<string | null>("input_language"),
+  /** Shows it, or hides it; false: that feature is off. */
+  launcherOpen: () => invoke<boolean>("launcher_open"),
   /** The notch's own quick actions (quick.rs); a name off its list is refused. */
   quickDo: (name: "desktop" | "overview" | "screensaver" | "restore") => invoke("quick_do", { name }),
   settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),
@@ -142,6 +152,10 @@ export const ipc = {
   wallpaperRemove: (id: string) => invoke("wallpaper_remove", { id }),
   updateCheck: () => invoke<UpdateState>("update_check"),
   updateState: () => invoke<UpdateState>("update_state"),
+  updateProgress: () => invoke<UpdateProgress>("update_progress"),
+  updateDownload: () => invoke("update_download"),
+  updateStop: () => invoke("update_stop"),
+  updateFinish: () => invoke("update_finish"),
   updateOpenRelease: () => invoke("update_open_release"),
   notesRead: () => invoke<string>("notes_read"),
   notesWrite: (text: string) => invoke("notes_write", { text }),
@@ -195,6 +209,13 @@ export const ipc = {
   /** Drag a clipboard item or files out into any app; answers when dropped. */
   dragOut: (what: { clip?: number; paths?: string[]; text?: string; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, text: what.text ?? null, moves: !!what.moves }),
   /** What the notch's pages keep (kept.rs). */
+  /** What the app takes: memory by page, disk space by kind (footprint.rs). */
+  footprint: () => invoke<Footprint>("footprint"),
+  /** Bytes that are free now. */
+  clearCaches: () => invoke<number>("caches_clear"),
+  /** The profile on Settings > Home: on this PC only. */
+  me: () => invoke<Me>("me_read"),
+  setMe: (me: Me) => invoke<Me>("me_write", { me }),
   kept: <T,>(name: KeptName) => invoke<T | null>("kept_read", { name }),
   keep: (name: KeptName, value: unknown) => invoke("kept_write", { name, value }),
   recentFiles: () => invoke<{ name: string; path: string; at: number }[]>("recent_files"),
@@ -214,6 +235,8 @@ export const ipc = {
   /** `beat` events (strength 0-1) for this window while music plays: from the output meter only. */
   audioBeat: (on: boolean) => invoke("audio_beat", { on }).catch(() => {}),
   audioPeak: () => invoke<number>("audio_peak"),
+  /** Has someone used the PC in the last minutes? */
+  someoneThere: () => invoke<boolean>("someone_there"),
   mic: () => invoke<boolean | null>("mic_state"),
   micMute: (on: boolean) => invoke<boolean>("mic_mute", { on }),
   sysDetail: () => invoke<SysDetail>("sys_detail"),
@@ -265,4 +288,4 @@ window.addEventListener("unhandledrejection", (e) => void ipc.log(`rejection: ${
 
 export type WallVideo = { id: string; name: string; width: number; height: number; seconds: number; fps: number; bytes: number; lighter: boolean; still?: string | null };
 export type WallpaperState = { on: boolean; videos: WallVideo[]; problem: string | null; resting: boolean; lock: boolean; colours: Record<string, string[]>; kinds: string[] };
-export type UpdateState = { current: string; latest: string | null; newer: boolean; url: string | null; error: string | null; checkedAt: number };
+export type UpdateState = { current: string; latest: string | null; newer: boolean; canDownload: boolean; url: string | null; error: string | null; checkedAt: number };

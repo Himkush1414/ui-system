@@ -253,6 +253,8 @@ pub fn turn_off(app: &AppHandle, reason: &str) {
 /// Then "Keep UI System on?": no answer within 15 s turns it Off again.
 pub fn turn_on(app: &AppHandle) {
     let _ = std::fs::remove_file(suspended_marker());
+    // Before any window is made: they read it when they start.
+    tauri::Manager::state::<crate::config::Config>(app).show_all();
     crate::modules::apply(app);
     log::line("app", "switched on");
     notify();

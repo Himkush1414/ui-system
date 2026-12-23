@@ -21,6 +21,87 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   Up to 48 px it is a small drawing, because the picture blurs there. NOT merged until
   the owner has said yes to that. Shortcuts and the installed app follow with the
   release install. README header and social preview still have the old logo.
+* Aurora DONE (`lib/aurora.ts`, `notch/SongLine.tsx`): it replaces Edge glow; saved "edge"
+  is read as "aurora". A canvas of 1 px a CSS px on the flat bottom edge only (Bead: its
+  lower arc), two curtains, the album's two or three tones, 30 frames a second, the
+  output's loudness asked 15 times a second. At rest while paused, hidden, locked, or when
+  nobody has used the PC for two minutes; Reduce motion and battery saver: a still glow.
+  Measured: 0.07 ms of sums a frame, 30.3 frames a second, gaps 31 ms (at most 48);
+  7 to 12 % of ONE core in a browser without a graphics card (off: 1.6 %). OWED: the
+  same in the real app, and a real song.
+* Hide / Show DONE for the dock and the top bar (`dock.away`, `topbar.away`): treated as
+  "a window covers it", so the same slide, edges and click-through are used. The strips are
+  watched by `edges.rs`, which is quiet over full-screen apps; no reserved screen space
+  changes. With the notch on, the top centre (30 to 70 %) stays the notch's. After a crash,
+  the emergency keys and every "On" all three are shown again (`config.rs show_all`).
+* Top bar: layout "Right" is gone (it drew the Windows sign at the right); saved "right" is
+  read as "Full width" in `resolve()`; "Hidden" is now called "Off".
+* Home DONE: profile (`me.rs`, `%APPDATA%\UISystem\profile.json`, only on this PC), About with
+  "Made by" (the name comes from the git-ignored `.maker` at build time: `vite.config.ts`), setup and the emergency keys. The module cards are
+  on their own page, Features; Presets are on General and in the first setup.
+* General, memory and storage DONE (`footprint.rs`): the web view says which page each of its
+  processes draws, so a part's memory is its page process ("approx."); the total is the
+  private memory of our own processes. Clear caches: the web view's disk cache (by its own
+  call) and icon pictures nobody shows. Caps (A5): web cache 80 MB, icons 20 MB, looked at
+  a minute after a start; logs already rotate at 512 KB. Not ours to clear: an old
+  `%LOCALAPPDATA%\UISystem\cache\wallpaper` (12 MB, 17 Dec); no code makes it, so it stays.
+* In-app updates BUILT, off until there is a key (`updater.rs`, `http::download`,
+  `scripts/release/sign.py`, `make-key.sh`): always user-started; signed manifest (ECDSA
+  P-256, Windows' own crypto), newer versions only, size and hash, then files are renamed
+  aside and put back if a step fails. Tested against a made-up GitHub on this PC with a key
+  that lives in the test's memory. OWED BY THE OWNER: run `make-key.sh` once (the key stays
+  outside the repository), then releases are signed with `UIS_UPDATE_KEY=<path>`.
+* Two headless browsers taking pictures at the same time: the second gets no answer.
+  Take pictures one browser at a time (`web-shots.mjs`).
+* A3 eyes (#217): Smiley, Glasses, Ghost and Ninja drawn anew, the owl gone (saved
+  owls are Normal), six new ones; hands with fingers that are away at rest; nine
+  small skies behind the eyes (15 pictures a second, none while nobody looks);
+  "Activity": the time or the date steps aside for a moment, never both, and is
+  back at once when the cursor comes. The closed notch never changes its size.
+* A4 dock (#218). "How icons arrive" did nothing because it began with the page,
+  before the pictures had come and before the dock could be seen. It now starts
+  when both are there, for every new app, and at once when another way is picked.
+  The Shelf is a mirror now; new types: Full width, Tiles, Line.
+* A4 notch (#218): "While it is closed" (Gear > Colour and glass) has the same
+  backgrounds and gradients as the open notch; black stays the default, and the
+  old switch "On the closed notch too" is read as "As open". Side rail, Deck and
+  Bead were drawn anew.
+* B1 and B4 (#219): the notch type "Mac Notch" (lib/notch.ts `own`, views/notch/Mac.tsx,
+  Hello.tsx, lib/macTiles.ts). Proportions as measured in the reference: closed
+  2.6 : 1, hello 3 : 1, Home 3.4 : 1, arranging 1.25 : 1 (mac.test.mjs). Its own
+  setting group `notch.mac`. Left out on order: the AI button and lyrics (Windows'
+  media session gives none); left out by us: the camera mirror.
+* B1 and B4 DONE (#219): "Mac Notch" (`views/notch/Mac.tsx`, `Hello.tsx`, `lib/macTiles.ts`); every
+  working name is in `lib/names.ts`.
+* B2 DONE (#220): "Mac x Window Dock" is the dock style `window` (`lib/dock.ts`: icons 0.54 of
+  the slab, widgets in parts of its height). The widgets are one rigid piece at the left
+  of the same glass (`g.lead`), so magnification, dots, hiding, dragging and the native glass are
+  the dock's own; over the widgets nothing grows. `parts/DockWidgets.tsx`: start button
+  (our launcher, or Settings while that feature is off) and "+", clock (flaps or hands), the song,
+  battery (only where there is one), folder. `parts/DockPanels.tsx`: "+" and the open folder.
+  An app in the folder stays among the pinned ones, so another style shows it again. A
+  browser has one icon for each WINDOW, named by its title; single tabs are not possible
+  without reading a browser, which this app never does. The currency widget is NOT built: it
+  needs a new network call and waits for the owner's approval. At a side of the screen the
+  dock has no widgets. OWED: a look at it in the real app.
+* B3 DONE (#221): "Mac x Window Bar" is `topbar.look = "window"`; the plain bar is as it was.
+  `parts/BarWindow.tsx`: open apps as tabs beside the Windows sign (icons only when there
+  is little room, "+N" when there is none; they end before the notch), signs at the
+  right, no bar behind them, 3 % of the screen high. "Arrange" (right-click the bar, or
+  Settings) lets tabs and signs be dragged along it, from one side to the other too, and
+  taken away; "Signs" brings one back. Two new signs: search, and the input language
+  (`input_language`, asked every 2 s only while it is shown and only with two or more).
+  The video shows no tabs and no dragging in the bar: both are ours. OWED: the real app.
+* A2 reports DONE: what each UI pack changes is in its text on the page; names that lean on
+  Apple's are listed in STORE-READINESS.md with neutral ones; none renamed.
+* Disk: D: fell to 9.8 GB free, so `target\debug\incremental` (1.6 GB, ours, made again by the next
+  build) was deleted on 2026-12-23. Nothing else.
+* A1, frame times in our test browser at 60 Hz (`pages/frames.js`, `pages/motion.js`; 12 times each):
+  dock, top bar, Control Centre 16.8 ms a frame, 1 to 3 late frames of 290; notch opening 16.7
+  to 17.2 ms (Home's first frame may be late once), closing 16.7 ms, none late; no moment without a background.
+  The window overview had 43 late frames of 246 when it opened (up to 100 ms): the page
+  blurred the whole wallpaper itself. Now it is blurred once, 192 px wide, and stretched:
+  1 to 4 late, the picture the same to 3 of 255 steps (#222). The same in the real app: OWED.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

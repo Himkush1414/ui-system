@@ -11,3 +11,5 @@ export const APP_NAME: string = productName;
 export const LOGO: string = logo;
 /** Its small drawing, without words: below that they would only blur. */
 export const LOGO_SMALL: string = logoSmall;
+/** Who made it: from `.maker` while the pages are built (vite.config.ts). */
+export const MAKER: string = import.meta.env.VITE_MAKER;

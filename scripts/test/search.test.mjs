@@ -43,7 +43,7 @@ assert.equal(first("increase contrast").label, "Increase contrast", "exact label
 
 // Each flavour finds only what it has; between them nothing is lost.
 const has = (store, q) => search(buildIndex(forFlavour(src, store)), q).map((h) => h.label);
-for (const q of ["Replace the Windows taskbar with the Dock", "Check for updates", "Grab the desktop"]) {
+for (const q of ["Replace the Windows taskbar with the Dock", "Check for updates by itself", "Grab the desktop"]) {
   assert.ok(has(false, q).length, `direct: "${q}" is gone`);
   assert.equal(has(true, q).filter((l) => l.startsWith(q)).length, 0, `Store: "${q}" is offered`);
 }
@@ -71,7 +71,7 @@ const keys = [...block.matchAll(/^    (\w+):/gm)].map((m) => m[1]);
 assert.ok(keys.length > 20, `only ${keys.length} options read`);
 const setAt = (k) => setup.includes(`set(["${k}"`) || src.includes(`["notch", "${k}"`);
 assert.deepEqual(keys.filter((k) => !setAt(k)), [], "options nobody can reach");
-const nested = { face: ["on", "music", "size", "brows", "follow", "moods", "color"], paint: ["solid", "closed", "open", "gradient", "from", "to", "gradientClosed", "art"], motion: ["kind", "speed", "strength", "colors", "closed"], clipboard: ["on", "keep", "remember", "clearOnLock", "maxMb"], messages: ["song", "timer", "battery", "notices", "nameOnly"], clock: ["hours", "seconds", "date"], weather: ["on", "units"], home: ["on", "after"], screentime: ["on"] };
+const nested = { face: ["on", "music", "size", "brows", "follow", "moods", "color"], paint: ["solid", "closed", "open", "gradient", "from", "to", "shut", "art"], motion: ["kind", "speed", "strength", "colors", "closed"], clipboard: ["on", "keep", "remember", "clearOnLock", "maxMb"], messages: ["song", "timer", "battery", "notices", "nameOnly"], clock: ["hours", "seconds", "date"], weather: ["on", "units"], home: ["on", "after"], screentime: ["on"] };
 for (const [k, all] of Object.entries(nested)) for (const x of all) assert.ok(setup.includes(`["${k}", "${x}"]`), `notch.${k}.${x} cannot be set any more`);
 
 console.log(`search: ${rows.length} rows, ${index.length - rows.length} section titles indexed; queries PASS`);

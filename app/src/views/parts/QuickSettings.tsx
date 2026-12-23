@@ -93,12 +93,23 @@ export function DockQuick({ s, dark, onClose }: Props) {
   const set = (k: string[], v: unknown) => void setOverride(["dock", ...k], v);
   return (
     <Panel title="Dock" page="dock" dark={dark} onClose={onClose}>
+      <Line label={d.away.on ? "Hidden until the screen edge" : "Hide"}>
+        <Switch dark={dark} label="Hide the dock" on={d.away.on} onChange={(v) => (set(["away", "on"], v), onClose())} />
+      </Line>
       <Line label="Position">
         <Choice dark={dark} label="Position" value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => (set(["position"], v), onClose())} />
       </Line>
-      <Line label="Style">
-        <Choice dark={dark} label="Style" value={d.style} options={DOCK_STYLES.map((x): [string, string] => [x.id, x.label === "Icons only" ? "Icons" : x.label])} onChange={(v) => set(["style"], v)} />
-      </Line>
+      {/* More of them than one line holds. */}
+      <div className="px-[14px] pb-[5px] pt-[6px]">
+        <div className="pb-[5px]">Style</div>
+        <div role="radiogroup" aria-label="Style" className={`grid grid-cols-3 gap-[2px] rounded-[9px] p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
+          {DOCK_STYLES.map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={x.id === d.style} title={x.hint} onClick={() => set(["style"], x.id)} className={`h-[24px] min-w-0 truncate rounded-[7px] px-[4px] text-[12px] font-medium ${x.id === "window" ? "col-span-2" : ""} ${ring} ${x.id === d.style ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <Line label="Icon size">
         <Slide dark={dark} label="Icon size" min={3.5} max={10} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} />
       </Line>
@@ -123,12 +134,26 @@ export function TopBarQuick({ s, dark, onClose }: Props) {
   const set = (k: string[], v: unknown) => void setOverride(["topbar", ...k], v);
   return (
     <Panel title="Top bar" page="topbar" dark={dark} onClose={onClose}>
-      <Line label="Icons">
-        <Choice dark={dark} label="Where the icons are" value={b.mode === "left" || b.mode === "right" ? b.mode : "macbook"} options={[["left", "Left"], ["macbook", "Both sides"], ["right", "Right"]]} onChange={(v) => set(["mode"], v)} />
+      <Line label={b.away.on ? "Hidden until the top edge" : "Hide"}>
+        <Switch dark={dark} label="Hide the top bar" on={b.away.on} onChange={(v) => (set(["away", "on"], v), onClose())} />
       </Line>
-      <Line label="Active app's name">
+      <Line label="Style">
+        <Choice dark={dark} label="Style of the top bar" value={b.look} options={[["plain", "Plain"], ["window", "Window"]]} onChange={(v) => set(["look"], v)} />
+      </Line>
+      {b.look === "window" ? (
+        <Line label="Drag tabs and signs">
+          <button type="button" onClick={() => (void ipc.broadcast("topbar-edit", true), onClose())} className={`h-[24px] rounded-[7px] bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Arrange</button>
+        </Line>
+      ) : <Line label="Icons">
+        <Choice dark={dark} label="Where the icons are" value={b.mode === "left" ? "left" : "macbook"} options={[["macbook", "Both sides"], ["left", "Left"]]} onChange={(v) => set(["mode"], v)} />
+      </Line>}
+      {b.look === "window" ? (
+        <Line label="Tabs of open apps">
+          <Switch dark={dark} label="Tabs of open apps" on={b.window.tabs} onChange={(v) => set(["window", "tabs"], v)} />
+        </Line>
+      ) : <Line label="Active app's name">
         <Switch dark={dark} label="Active app's name" on={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
-      </Line>
+      </Line>}
       <Line label="Background">
         <Switch dark={dark} label="Background" on={b.background} onChange={(v) => set(["background"], v)} />
       </Line>

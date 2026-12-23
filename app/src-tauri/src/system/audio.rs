@@ -347,33 +347,37 @@ mod tests {
     }
 
     /// A device change in the middle of a volume callback. True: it ended.
-    fn change_during_a_callback(change: fn(&Slot, Fake)) -> bool {
+    fn change_during_a_callback(wait: Duration, change: fn(&Slot, Fake)) -> bool {
         let closed = Arc::default();
         let slot: Slot = Arc::new(Mutex::new(Some(fake(1, &closed))));
         let running = slot.lock().unwrap().as_ref().unwrap().running.clone();
         let (inside, is_inside) = channel();
+        let (begins, has_begun) = channel();
         let (done, is_done) = channel();
         let (s, d) = (slot.clone(), done.clone());
         std::thread::spawn(move || {
             let _running = running.lock().unwrap();
             inside.send(()).unwrap();
-            std::thread::sleep(Duration::from_millis(60)); // The change begins now.
+            // The change begins now, however busy the PC is.
+            has_begun.recv().unwrap();
+            std::thread::sleep(Duration::from_millis(150));
             let _ = s.lock().unwrap().as_ref().map(|f| f.name);
             let _ = d.send(());
         });
         is_inside.recv().unwrap();
         std::thread::spawn(move || {
+            begins.send(()).unwrap();
             change(&slot, fake(2, &closed));
             let _ = done.send(());
         });
-        (0..2).all(|_| is_done.recv_timeout(Duration::from_millis(900)).is_ok())
+        (0..2).all(|_| is_done.recv_timeout(wait).is_ok())
     }
 
     #[test]
     fn changing_the_device_during_a_volume_callback_does_not_freeze() {
-        assert!(change_during_a_callback(|slot, new| swap(slot, &Mutex::new(()), || Some(new))));
+        assert!(change_during_a_callback(Duration::from_secs(10), |slot, new| swap(slot, &Mutex::new(()), || Some(new))));
         // The way it was: closed while the lock was held. The fake shows it.
-        assert!(!change_during_a_callback(|slot, new| {
+        assert!(!change_during_a_callback(Duration::from_millis(900), |slot, new| {
             let mut held = slot.lock().unwrap();
             if let Some(old) = held.take() {
                 old.close();

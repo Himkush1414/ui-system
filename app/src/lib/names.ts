@@ -1,0 +1,11 @@
+// Every working name that people see and that may change, in one place: rename
+// here and nowhere else (docs/STORE-READINESS.md: these need a trademark and
+// Store review before any public release). The app's own name is in brand.ts.
+export const NAMES = {
+  /** The notch type shaped like a camera cut-out. */
+  macNotch: "Mac Notch",
+  /** The floating dock with its own widgets. */
+  macDock: "Mac x Window Dock",
+  /** The top bar with open apps at the left and things to drag at the right. */
+  macBar: "Mac x Window Bar",
+} as const;

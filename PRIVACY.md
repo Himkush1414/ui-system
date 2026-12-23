@@ -13,7 +13,8 @@ Nothing, unless you switch it on:
 | What | When | What is sent | To |
 |---|---|---|---|
 | Weather in the notch | Only if you switch Weather on and pick a city, or several (from a list inside the app; looking it up asks nobody), and only while the weather is on screen | The position of the one city that is shown, rounded to about 1 km, and the app's name and version. As with any request, the service sees your internet address | api.met.no (MET Norway) |
-| Update check (not in the Microsoft Store version) | Only if you switch it on, once a day, or when you press "Check now" | A plain request for the newest version number | GitHub |
+| Update check (not in the Microsoft Store version) | Only if you switch it on, once a day, or when you press "Check for updates" | A plain request for the newest version number | GitHub |
+| Update download (not in the Microsoft Store version) | Only when you press "Download" | A plain request for the files of that version | GitHub |
 
 As with every internet request, these services see your IP address. Your real
 location is never read. Links you add yourself open in your own browser.
@@ -23,6 +24,7 @@ location is never read. Links you add yourself open in your own browser.
 | What | Off by default | Where and how long |
 |---|---|---|
 | Your settings, notes, reminders, links and snippets | – | In the app's own folder, until you delete them. Snippets are encrypted for your Windows account; in the Microsoft Store version all of them are, except the settings |
+| The name and picture on Settings > Home | – | In the app's own folder. The picture is a small new copy (192 px, without the file's own details). Gone when you remove them or uninstall |
 | Clipboard history | Yes | In memory only, up to 50 entries, gone when the app closes. If you choose "Keep the history across restarts", in a file encrypted for your Windows account |
 | Notifications of other apps | Yes, and Windows asks you too | In memory only, never saved |
 | Screen time | Yes | Names of apps and minutes, for seven days. No window titles, no web addresses |

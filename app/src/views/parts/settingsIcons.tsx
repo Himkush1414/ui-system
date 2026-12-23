@@ -5,6 +5,7 @@ import { Icon, type IconName } from "./Icon";
 
 const PAGE_ICONS: Record<string, IconName> = {
   home: "home",
+  features: "app",
   general: "settings",
   packs: "packs",
   dock: "dock",
@@ -38,6 +39,7 @@ const PAGE_ICONS: Record<string, IconName> = {
 /** The colour of each page's tile. */
 export const PAGE_COLORS: Record<string, string> = {
   home: "#0A84FF",
+  features: "#FF9F0A",
   general: "#8E8E93",
   packs: "#BF5AF2",
   dock: "#0A84FF",

@@ -5,7 +5,10 @@
 // written out in the rows.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
-import { BACKS, backColors, backPaint } from "../../lib/backgrounds";
+import { BACKS, backColors, backPaint, type BackId } from "../../lib/backgrounds";
+import { gradientOf } from "./Backdrop";
+import { BOARDS } from "../../lib/macTiles";
+import { NAMES } from "../../lib/names";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
 import { useClock } from "../../lib/shellHooks";
@@ -19,6 +22,9 @@ import { APP_NAME } from "../../lib/brand";
 import { Icon, type IconName } from "../parts/Icon";
 import { Chip, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
 import { Buddy } from "./Buddy";
+import { EyesBack } from "./EyesBack";
+import { ACTIVITIES } from "../../lib/idle";
+import { SKY_KINDS } from "../../lib/skies";
 import { Places } from "./Weather";
 
 type N = Settings["notch"];
@@ -33,6 +39,7 @@ const SECTIONS: { id: string; label: string; icon: IconName; view: (p: SectionPr
   { id: "size", label: "Exact size", icon: "zoom", view: (p) => <SizeSection {...p} /> },
   { id: "when", label: "When it shows", icon: "cursor", view: (p) => <WhenSection {...p} /> },
   { id: "clock", label: "Time and date", icon: "clock", view: (p) => <ClockSection {...p} /> },
+  { id: "mac", label: NAMES.macNotch, icon: "panel", view: (p) => <CutSection {...p} /> },
   { id: "pages", label: "Pages", icon: "tiles", view: (p) => <PagesSection {...p} /> },
   { id: "clip", label: "Clipboard", icon: "clipboard", view: (p) => <ClipSection {...p} /> },
   { id: "weather", label: "Weather, screen time", icon: "weather", view: (p) => <WeatherSection {...p} /> },
@@ -362,6 +369,21 @@ function EyesSection({ n }: SectionProps) {
           );
         })}
       </div>
+      <Row label="Sky behind the eyes" hint="A small moving sky. It rests while nobody looks." off={off} />
+      <div role="radiogroup" aria-label="Sky behind the eyes" inert={off} className={`grid grid-cols-5 gap-[6px] pb-[8px] ${off ? "opacity-45" : ""}`}>
+        {SKY_KINDS.map((s) => {
+          const on = n.face.back === s.id;
+          return (
+            <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => set(["face", "back"], s.id)} className={`flex h-[56px] min-w-0 flex-col items-center justify-between rounded-[11px] pb-[5px] pt-[6px] text-[11px] ${ring} ${soft} ${on ? "shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : softer}`}>
+              <span className="relative block h-[28px] w-[64px]">{s.id === "none" ? <span className="absolute left-1/2 top-1/2 h-[1.5px] w-[16px] -translate-x-1/2 rounded-full bg-current opacity-50" /> : <EyesBack kind={s.id} width={64} height={30} moving={!reduce && on} />}</span>
+              <span className="w-full truncate text-center">{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <Row label="Activity" hint="While nobody touches it, the time or the date steps aside for a moment. The cursor brings it back at once.">
+        <Pick label="Activity" value={n.activity} options={ACTIVITIES} onChange={(v) => set(["activity"], v)} />
+      </Row>
       <Row label="Headphones with music" hint="They put them on, nod with the beat and listen. Only how loud it is gets read, never the sound." off={off}>
         <Switch label="Headphones with music" on={n.face.music} onChange={(v) => set(["face", "music"], v)} />
       </Row>
@@ -384,18 +406,25 @@ function EyesSection({ n }: SectionProps) {
   );
 }
 
+/** A small picture of a background. */
+function swatch(id: BackId): string {
+  const c = backColors(id, "#c2466b")!;
+  return id === "glass" ? `${backPaint("glass", c)}, linear-gradient(120deg, #4a5670, #6a5570)` : id === "aurora" ? `radial-gradient(70% 120% at 12% 0%, ${hex(c[1])}, transparent), radial-gradient(70% 120% at 92% 8%, ${hex(c[2])}, transparent), radial-gradient(60% 90% at 50% 110%, ${hex(c[3])}, transparent), ${hex(c[0])}` : backPaint(id, c);
+}
+
 function LookSection({ n }: SectionProps) {
   const { dark } = useHost();
+  const g = gradientOf(n.paint, true);
+  const openPaint = g ? `linear-gradient(115deg, ${g.from}, ${g.to})` : n.paint.back !== "none" ? swatch(n.paint.back) : dark ? "#0b0b0e" : "#f4f4f7";
   const gradients = [{ id: "none", label: "No gradient", from: "", to: "" }, ...GRADIENTS, { id: "custom", label: "Your own", from: n.paint.from, to: n.paint.to }];
   return (
     <>
       <div data-row="Background" role="radiogroup" aria-label="Background" className="grid grid-cols-5 gap-[6px] pb-[7px] pt-[2px]">
         {BACKS.map((b) => {
-          const c = backColors(b.id, "#c2466b");
           const on = n.paint.back === b.id;
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
-              <span aria-hidden className="block h-[27px] w-full rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : b.id === "glass" ? `${backPaint("glass", c!)}, linear-gradient(120deg, #4a5670, #6a5570)` : b.id === "aurora" ? `radial-gradient(70% 120% at 12% 0%, ${hex(c![1])}, transparent), radial-gradient(70% 120% at 92% 8%, ${hex(c![2])}, transparent), radial-gradient(60% 90% at 50% 110%, ${hex(c![3])}, transparent), ${hex(c![0])}` : backPaint(b.id, c!) }} />
+              <span aria-hidden className="block h-[27px] w-full rounded-[7px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id) }} />
               {b.id === "none" && !dark ? "Plain" : b.label}
             </button>
           );
@@ -435,9 +464,18 @@ function LookSection({ n }: SectionProps) {
           </Row>
         </>
       )}
-      <Row label="On the closed notch too" hint="The background and the gradient." off={n.paint.gradient === "none" && n.paint.back === "none"}>
-        <Switch label="On the closed notch too" on={n.paint.gradientClosed} onChange={(v) => set(["paint", "gradientClosed"], v)} />
-      </Row>
+      <Row label="While it is closed" hint="What is behind the time and the date." />
+      <div role="radiogroup" aria-label="Background while closed" className="grid grid-cols-6 gap-[6px] pb-[8px]">
+        {[{ id: "none", label: dark ? "Black" : "Plain", paint: dark ? "#0b0b0e" : "#f4f4f7" }, { id: "same", label: "As open", paint: openPaint }, ...BACKS.filter((b) => b.id !== "none").map((b) => ({ id: b.id as string, label: b.label, paint: swatch(b.id) })), ...GRADIENTS.map((g) => ({ id: `to:${g.id}`, label: g.label, paint: `linear-gradient(115deg, ${g.from}, ${g.to})` }))].map((b) => {
+          const on = (n.paint.shut || "none") === b.id;
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={on} title={b.label} onClick={() => set(["paint", "shut"], b.id)} className={`flex min-w-0 flex-col items-center gap-[3px] rounded-[9px] p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
+              <span aria-hidden className="block h-[19px] w-full rounded-b-[8px] rounded-t-[2px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.paint }} />
+              <span className="w-full truncate text-center">{b.label}</span>
+            </button>
+          );
+        })}
+      </div>
       <Row label="Colour while closed">
         <ColourPick own label="Colour while closed" value={n.paint.closed} onChange={(v) => set(["paint", "closed"], v)} />
       </Row>
@@ -489,6 +527,32 @@ function MotionSection({ n }: SectionProps) {
       </Row>
       <Row label="Background while closed too" hint="Moves there only while the cursor is on it or something plays." off={off}>
         <Switch label="Background while closed too" on={n.motion.closed} onChange={(v) => set(["motion", "closed"], v)} />
+      </Row>
+    </>
+  );
+}
+
+/** Only of the type shaped like a camera's cut-out. */
+function CutSection({ n }: SectionProps) {
+  const { close, reduce } = useHost();
+  const off = n.style !== "mac";
+  return (
+    <>
+      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it in Settings, Notch.</p>}
+      <Row label="Say hello at the start" hint={reduce ? "Not while movement is reduced." : "Battery and time, then a word written by hand. Once each time Dream UI starts."} off={off}>
+        <span className="flex items-center gap-[8px]">
+          <Chip onClick={() => (close(), window.dispatchEvent(new Event("uis-hello")))}>Play it now</Chip>
+          <Switch label="Say hello at the start" on={n.mac.hello} onChange={(v) => set(["mac", "hello"], v)} />
+        </span>
+      </Row>
+      <Row label="Closed, while a song plays" off={off}>
+        <Pick label="Closed, while a song plays" value={n.mac.closed} options={[["song", "The song"], ["time", "The time"]]} onChange={(v) => set(["mac", "closed"], v)} />
+      </Row>
+      <Row label="Battery beside the time" hint="A small ring, on laptops only." off={off}>
+        <Switch label="Battery beside the time" on={n.mac.battery} onChange={(v) => set(["mac", "battery"], v)} />
+      </Row>
+      <Row label="Tiles on Home" hint="The pencil on Home adds, removes and moves them." off={off}>
+        <Chip onClick={() => set(["mac", "boards"], BOARDS)}>As at first</Chip>
       </Row>
     </>
   );
@@ -609,7 +673,7 @@ function ClockSection({ n }: SectionProps) {
       <Row label="Moving bars while something plays" hint="They rest after a few seconds, so an idle notch costs nothing.">
         <Switch label="Moving bars while something plays" on={n.songSign} onChange={(v) => set(["songSign"], v)} />
       </Row>
-      <Chips label="Song progress" value={!n.songLine.on ? "off" : n.songLine.style === "wave" ? "wave" : "edge"} options={[["edge", "Edge glow"], ["wave", "Wave"], ["off", "Off"]]} onChange={(v) => set(["songLine"], v === "off" ? { on: false } : { on: true, style: v })} />
+      <Chips label="Song progress" value={!n.songLine.on ? "off" : n.songLine.style} options={[["aurora", "Aurora"], ["wave", "Wave"], ["off", "Off"]]} onChange={(v) => set(["songLine"], v === "off" ? { on: false } : { on: true, style: v })} />
     </>
   );
 }

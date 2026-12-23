@@ -9,10 +9,12 @@ import { ipc, on, onOwn } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
 import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, usePrivacy, volumeWaves, wifiBars } from "../lib/shellHooks";
 import { DesktopStrip, stripGeometry, useDesktops } from "./parts/DesktopStrip";
+import { BarWindow } from "./parts/BarWindow";
+import { barItems, windowBar } from "../lib/barItems";
 import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, FourCircles, Glyph, PrivacyDots, Switches, Volume, Wifi } from "./parts/StatusIcons";
 
 /** Items that have a real backend in this build; others are not drawn. */
-const AVAILABLE: StatusItem[] = ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock"];
+const AVAILABLE: StatusItem[] = ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock", "search", "language"];
 
 export default function TopBar() {
   const live = useLive();
@@ -42,7 +44,7 @@ function Gone() {
 }
 
 /** Bar height in CSS px (the watchers keep clear of where the bar would be). */
-const barHeight = (s: Settings, height: number) => Math.round((s.topbar.heightVh / 100) * height);
+const barHeight = (s: Settings, height: number) => Math.round(((windowBar(s) ? Math.max(3, s.topbar.heightVh) : s.topbar.heightVh) / 100) * height);
 
 /** Hot corners, the right-edge panel and the grab gesture: each is its own
  *  module and works with or without the bar. Unmounting (module off, window
@@ -111,6 +113,8 @@ function Watchers({ s, width, height, monIndex }: { s: Settings; width: number; 
   return null;
 }
 
+/** Its strips along the screen's edges (edges.rs). */
+const EDGES = ["top", "top-right", "centre", "bottom"];
 const SLIDE_MS = 300;
 const STRIP_MS = 220;
 
@@ -123,6 +127,24 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const popup = usePopupState();
   const privacy = usePrivacy();
   const t = s.topbar;
+  const own = windowBar(s);
+  const language = useLanguage(own && barItems(t).includes("language"), fg?.hwnd);
+  // It is being arranged: it stays out, whatever is below it.
+  const [edit, setEdit] = useState(false);
+  useEffect(() => {
+    const un = on<boolean>("topbar-edit", setEdit);
+    return () => void un.then((f) => f());
+  }, []);
+  useEffect(() => {
+    if (!own || !edit) {
+      if (edit) setEdit(false);
+      S.holds.delete("edit");
+      F.current.apply();
+      return;
+    }
+    S.holds.add("edit");
+    F.current.apply();
+  }, [own, edit]);
 
   const desktops = useDesktops();
   const deskCount = desktops?.desktops.length ?? 1;
@@ -155,6 +177,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const stripEl = useRef<HTMLDivElement>(null);
   const [stripOpen, setStripOpen] = useState(false);
   const S = useRef({
+    /** A window touches it. */
+    window: false,
+    /** That, or "Hide" is on: it slides away. */
     covered: false,
     hidden: false,
     hideDone: false,
@@ -170,6 +195,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   }).current;
   S.popupOpen = popup.open !== null;
   const r = s.reveal;
+  const away = t.away;
+  const leaveMs = away.on ? away.leave : r.hideDelayMs;
   const ms = Math.round(SLIDE_MS / s.animations.speed);
   const reduce = s.animations.reduceMotion;
   // The quiet middle of the bar, away from its items.
@@ -189,15 +216,19 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   };
   const watchEdges = () => {
     if (!S.covered) {
-      for (const id of ["top", "centre", "bottom"]) ipc.edgeWatch(id, null);
+      for (const id of EDGES) ipc.edgeWatch(id, null);
       return;
     }
     // While covered: the bottom edge brings the bar out with the dock, the top
     // edge brings it out, and resting on at the top centre drops the strip (the
     // cursor resting there makes no pointer events, so this is watched natively).
     const [a, b] = centre();
-    ipc.edgeWatch("bottom", [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
-    ipc.edgeWatch("top", [0, 0, width, 2], r.topbarDelayMs, false, "top", r.zonePx);
+    // Hidden by "Hide" it is only the top edge that calls it.
+    ipc.edgeWatch("bottom", away.on ? null : [0, height - 2, width, 2], r.dockDelayMs, false, "bottom", r.zonePx);
+    // Both hidden: the top centre brings the notch, the rest of the edge the bar.
+    const beside = away.on && s.active.notch;
+    ipc.edgeWatch("top", [0, 0, beside ? width * 0.3 : width, 2], r.topbarDelayMs, false, "top", r.zonePx);
+    ipc.edgeWatch("top-right", beside ? [width * 0.7, 0, width * 0.3, 2] : null, r.topbarDelayMs, false, "top", r.zonePx);
     // With the notch on, the top centre is the notch's (D-080).
     if (s.active.desktopStrip && !s.active.notch) ipc.edgeWatch("centre", [a, 0, b - a, 2], r.topbarDelayMs + r.desktopsDelayMs, false, "top", r.zonePx);
     else ipc.edgeWatch("centre", null);
@@ -227,7 +258,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
    *  "Show top bar background" (macOS 26's "Show menu bar background"). */
   const lastBarGlass = useRef("");
   const barGlass = () => {
-    const on = !S.hidden && (S.covered || t.background);
+    const on = !S.hidden && (S.window || t.background);
     const key = `${on}:${width}:${h}`;
     if (key === lastBarGlass.current) return;
     const first = !lastBarGlass.current;
@@ -236,7 +267,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     ipc.glassSlide(0, on ? 0 : -(h + 8), first || reduce ? 0 : ms, "bar");
   };
   /** The cursor may have left the bar (and strip): check, then let go. */
-  const maybeHide = (delay = r.hideDelayMs) => {
+  const maybeHide = (delay = leaveMs) => {
     clearTimeout(S.hideTimer);
     S.hideTimer = window.setTimeout(async () => {
       S.hideTimer = 0;
@@ -343,14 +374,25 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     watchEdges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.topbarDelayMs, r.desktopsDelayMs, r.dockDelayMs, r.zonePx]);
+  // "Hide" or "Show" was chosen.
+  const awayNow = useRef(away.on);
+  awayNow.current = away.on;
+  useEffect(() => {
+    S.covered = S.window || away.on;
+    if (!S.covered) S.holds.clear();
+    else S.holds.delete("bottom");
+    apply();
+    watchEdges();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [away.on]);
   useEffect(() => {
     apply();
     if (!S.popupOpen) maybeHide();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popup.open]);
   // Latest handlers, for listeners subscribed once.
-  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs });
-  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs };
+  const F = useRef({ apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs, leaveMs });
+  F.current = { apply, maybeHide, openStrip, barGlass, watchEdges, centre, r, showThumbs, leaveMs };
   // A desktop switched or windows moved while the strip is down: new previews.
   useEffect(() => {
     if (S.stripOpen && performance.now() > S.stripAnimTil) F.current.showThumbs();
@@ -360,8 +402,9 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   useEffect(() => void F.current.barGlass(), [t.background]);
   useEffect(() => {
     const set = (c: boolean) => {
-      S.covered = c;
-      if (!c) S.holds.clear();
+      S.window = c;
+      S.covered = c || awayNow.current;
+      if (!S.covered) S.holds.clear();
       F.current.apply();
       F.current.barGlass();
       F.current.watchEdges();
@@ -374,7 +417,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       onOwn<string>("edge-hit", (id) => {
         if (id === "right") return; // the Notification Center (below)
         clearTimeout(S.hideTimer);
-        if (id === "top") S.holds.add("top");
+        if (id === "top" || id === "top-right") S.holds.add("top");
         else if (id === "bottom") S.holds.add("bottom");
         else if (id === "centre") {
           S.holds.add("top");
@@ -386,14 +429,15 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         if (id === "right") return;
         if (id === "bottom" && S.dockActive) return; // stays while the dock is out
         if (id === "centre") return;
-        if (id === "top") S.holds.delete("top");
+        if (id === "top" || id === "top-right") S.holds.delete("top");
         if (id === "bottom") S.holds.delete("bottom");
         F.current.maybeHide();
       }),
       on<{ mon: number; revealed: boolean; active: boolean }>("dock-hold", (d) => {
         if (d.mon !== monIndex) return;
-        S.dockActive = d.active;
-        if (d.revealed) {
+        // Hidden by "Hide": it does not come along with the dock.
+        S.dockActive = d.active && !awayNow.current;
+        if (d.revealed && !awayNow.current) {
           clearTimeout(S.hideTimer);
           S.holds.add("bottom");
           F.current.apply();
@@ -421,7 +465,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       clearTimeout(S.centreTimer);
       S.centreTimer = 0;
       if (performance.now() < S.stripAnimTil) return; // the region changing, not the pointer
-      F.current.maybeHide(S.stripOpen ? 250 : F.current.r.hideDelayMs);
+      F.current.maybeHide(S.stripOpen ? 250 : F.current.leaveMs);
     };
     window.addEventListener("pointermove", move);
     document.documentElement.addEventListener("pointerleave", leave);
@@ -436,7 +480,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   }, [monIndex]);
   useEffect(
     () => () => {
-      for (const id of ["top", "centre", "bottom"]) ipc.edgeWatch(id, null);
+      for (const id of EDGES) ipc.edgeWatch(id, null);
     },
     [],
   );
@@ -458,7 +502,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   lastName.current = name === "Desktop" ? "File Explorer" : name;
   const fgApp = useMemo(() => apps.find((a) => a.key === fg?.key), [apps, fg]);
 
-  const items = t.items
+  const items = barItems(t)
+    .filter((i) => i !== "language" || language)
     .filter((i) => AVAILABLE.includes(i))
     .filter((i) => i !== "battery" || power?.hasBattery)
     .filter((i) => i !== "volume" || audio?.available)
@@ -467,8 +512,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     // The privacy indicator shows only while an app is using something.
     .filter((i) => i !== "privacy" || (privacy && (privacy.microphone.length || privacy.camera.length || privacy.location.length)));
 
-  const left = (
-    <>
+  const sign = (
       <Item
         pressed={popup.open === "system"}
         label="Start"
@@ -476,8 +520,12 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         onContext={(el) => popup.toggle("system", el)}
         pad={9}
       >
-        <Glyph size={15} />
+        <Glyph size={own ? 16 : 15} />
       </Item>
+  );
+  const left = (
+    <>
+      {sign}
       {t.showAppName && (
         <Item
           pressed={popup.open === "app"}
@@ -504,7 +552,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     </Item>
   ) : null;
   const usageItem = s.active.systemMonitor ? <Usage key="usage" show={s.monitor.show} /> : null;
-  const right = items.map((it) => {
+  const one = (it: StatusItem) => {
     switch (it) {
       case "tray":
         return (
@@ -568,7 +616,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       case "battery":
         return power ? (
           <Item key={it} pressed={popup.open === "battery"} label={`Battery ${power.percent ?? ""}%`} onClick={(el) => popup.toggle("battery", el, power)}>
-            <BatteryPill percent={power.percent ?? 0} charging={power.charging} saver={power.saver} height={13} />
+            {own && <span className="mr-[6px] font-semibold tabular-nums">{power.percent ?? "–"}%</span>}
+            <BatteryPill percent={power.percent ?? 0} charging={power.charging || own && (power.percent ?? 0) >= 15 && !power.saver} bolt={power.charging} saver={power.saver} height={own ? 14 : 13} />
           </Item>
         ) : null;
       case "controlCenter":
@@ -578,11 +627,24 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           </Item>
         );
       case "clock":
-        return <Clock key={it} s={s} />;
+        return <Clock key={it} s={s} apart={own} />;
+      case "search":
+        return (
+          <Item key={it} label="Search" onClick={() => void ipc.launcherOpen().then((ok) => ok || ipc.action("start"))}>
+            <Icon name="search" size={17} />
+          </Item>
+        );
+      case "language":
+        return language ? (
+          <Item key={it} label={`Input language ${language}. Next one`} onClick={() => ipc.action("input-language")}>
+            <span className="font-semibold tracking-[.01em]">{language}</span>
+          </Item>
+        ) : null;
       default:
         return null;
     }
-  });
+  };
+  const right = own ? [] : items.map(one);
 
   const mode = t.mode;
   const bar = (
@@ -606,13 +668,16 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         paddingRight: 14 - 7,
       }}
     >
-      {mode === "right" ? (
-        <>
-          <div className="flex-1" />
-          <div className="flex items-center">{left}</div>
-          <div className="w-2" />
-          <div className="flex items-center">{uis}{usageItem}{right}</div>
-        </>
+      {/* The Windows sign and the app are at the left in every layout. */}
+      {own ? (
+        <BarWindow
+          s={s} width={width} h={h} dark={dark} start={sign} extra={<>{uis}{usageItem}</>}
+          apps={apps} fg={fg} items={items} one={one} edit={edit}
+          onDone={() => (setEdit(false), void ipc.broadcast("topbar-edit", false), maybeHide())}
+          onAdd={(el) => popup.toggle("topbar-items", el)}
+          onTabMenu={(el, a) => popup.toggle("app", el, { name: a.name, hwnd: a.windows[0]?.hwnd ?? 0, hwnds: a.windows.map((w) => w.hwnd), exe: a.exe ?? null })}
+          onMiddle={(from, to) => ((leftEnd.current = from), (rightStart.current = to))}
+        />
       ) : mode === "left" ? (
         <>
           <div className="flex items-center">{left}</div>
@@ -699,7 +764,7 @@ function Item(props: {
       type="button"
       aria-label={props.label}
       className="group relative flex h-full items-center outline-none"
-      style={{ paddingLeft: props.pad ?? 7, paddingRight: props.pad ?? 7 }}
+      style={{ paddingLeft: props.pad ?? "var(--bar-pad, 7px)", paddingRight: props.pad ?? "var(--bar-pad, 7px)" }}
       onClick={(e) => props.onClick?.(e.currentTarget)}
       onWheel={props.onWheel ? (e) => props.onWheel!(e.deltaY) : undefined}
       onContextMenu={(e) => {
@@ -717,19 +782,40 @@ function Item(props: {
   );
 }
 
-function Clock({ s }: { s: Settings }) {
+/** The input language of the window in front ("ENG"), asked while it is shown;
+ *  null: there is only one. */
+function useLanguage(on: boolean, front: number | undefined): string | null {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!on) return setName(null);
+    let alive = true;
+    const ask = () => void ipc.inputLanguage().then((v) => alive && setName(v)).catch(() => {});
+    ask();
+    const t = setInterval(ask, 2000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [on, front]);
+  return name;
+}
+
+function Clock({ s, apart }: { s: Settings; /** The date and the time a little apart. */ apart?: boolean }) {
   const c = s.topbar.clock;
   const now = useClock(c.showSeconds);
-  const text = useMemo(() => {
+  const [day, time] = useMemo(() => {
     const parts: string[] = [];
     if (c.showWeekday) parts.push(now.toLocaleDateString(undefined, { weekday: "short" }));
     if (c.showDate) parts.push(`${now.getDate()} ${now.toLocaleDateString(undefined, { month: "short" })}`);
-    parts.push(now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: c.showSeconds ? "2-digit" : undefined }));
-    return parts.join(" ");
+    return [parts.join(" "), now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: c.showSeconds ? "2-digit" : undefined })];
   }, [now, c.showWeekday, c.showDate, c.showSeconds]);
   return (
     <Item label="Date and time, notifications" onClick={() => ipc.action("notifications")}>
-      <span className="font-medium tabular-nums tracking-[-0.003em]">{text}</span>
+      {apart ? (
+        <span className="flex gap-[1.35em] whitespace-nowrap font-semibold tabular-nums">{day && <span>{day}</span>}<span>{time}</span></span>
+      ) : (
+        <span className="font-medium tabular-nums tracking-[-0.003em]">{[day, time].filter(Boolean).join(" ")}</span>
+      )}
     </Item>
   );
 }

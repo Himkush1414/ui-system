@@ -4,7 +4,7 @@
   "name": "Island",
   "version": "1.0.0",
   "author": "UI System",
-  "description": "Darker glass and a livelier dock, made for the Notch module: a floating pill with two blinking eyes. The top bar keeps to the right.",
+  "description": "Darker glass, a dock that grows more under the cursor, and a floating notch with two eyes. Changes: dock, notch, colours, motion.",
   "preview": "wallpaper.svg",
   "appearance": { "mode": "dark", "accent": "#64D2FF", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
   "dock": {

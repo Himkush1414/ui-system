@@ -52,7 +52,7 @@ Your apps in a glass dock with magnification, running dots and the Recycle Bin.
 * **Touches the Windows taskbar:** Only with its own option, **Replace the Windows taskbar** (off for new installs).
 * **Quick style on its card (Position):** Bottom, Left, Right.
 * **Options:**
-  * Style: glass, shelf, attached to the edge, or icons only
+  * Style: glass, shelf, attached to the edge, full width, tiles, a line, or icons only
   * Position: bottom, left or right
   * Icon size, magnification on or off, its strength and reach
   * Auto-hide, and how soon it comes back
@@ -104,7 +104,7 @@ A small clock at the top centre that opens into 15 pages: music, search, calenda
 
 * **Status:** Off by default.
 * **Touches the Windows taskbar:** Never.
-* **Quick style on its card (Shape):** Attached, Floating, Side rail, Deck, Bead.
+* **Quick style on its card (Shape):** Attached, Floating, Side rail, Deck, Bead, Mac Notch.
 * **Options:**
   * Attached to the screen edge or a floating pill
   * Hides from windows, always there, now and then, or only when called
@@ -123,7 +123,7 @@ The active app, status icons and menus across the top.
 
 * **Status:** Built.
 * **Touches the Windows taskbar:** Never.
-* **Quick style on its card (Shape):** Full width, Left, Right.
+* **Quick style on its card (Shape):** Full width, Left.
 * **Options:**
   * Shape: full width, left or right
   * Height, text size, app name, text shadow, background

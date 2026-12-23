@@ -77,7 +77,7 @@ alive("all designs with music");
 bench.set({ overrides: { notch: { face: { kind: "not-a-design" } } } });
 await pause(150);
 alive("an unknown design");
-if (doc.querySelector('button[aria-label$="Open the notch"] [data-eyes]')) bad.push("an unknown design is not drawn as Normal");
+if (doc.querySelector('button[aria-label$="Open the notch"] [data-eyes]:not([data-eyes="normal"])')) bad.push("an unknown design is not drawn as Normal");
 bench.set({ overrides: { notch: { face: { kind: "cat" } } } });
 await pause(150);
 if (!doc.querySelector('button[aria-label$="Open the notch"] [data-eyes="cat"]')) bad.push("a good design after a failed one is not drawn");

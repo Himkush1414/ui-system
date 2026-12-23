@@ -40,6 +40,20 @@ export function usePower(): PowerState | null {
   return p;
 }
 
+/** Is somebody at the PC? Asked every 10 s while `on`, every 2 s once they have
+ *  left, so that what moves by itself rests and wakes up again. */
+export function useSomeone(on: boolean): boolean {
+  const [there, setThere] = useState(true);
+  useEffect(() => {
+    if (!on) return;
+    const look = () => void ipc.someoneThere().then((v) => setThere(v !== false), () => {});
+    look();
+    const t = window.setInterval(look, there ? 10_000 : 2000);
+    return () => clearInterval(t);
+  }, [on, there]);
+  return there;
+}
+
 /** Current time, re-rendered exactly on the minute (or second) boundary. */
 export function useClock(seconds: boolean): Date {
   const [now, setNow] = useState(() => new Date());

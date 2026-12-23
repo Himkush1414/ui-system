@@ -78,7 +78,7 @@ export const NightLight = of("nightlight");
 export const Calculator = of("calculator");
 
 /** Battery pill: 30x14 at 1x, fill by percent, colour by state. */
-export function BatteryPill({ percent, charging, saver, height = 14 }: { percent: number; charging: boolean; saver: boolean; height?: number }) {
+export function BatteryPill({ percent, charging, saver, height = 14, bolt = charging }: { percent: number; /** Green. */ charging: boolean; saver: boolean; height?: number; /** The sign that it charges. */ bolt?: boolean }) {
   const w = (height * 30) / 14;
   const p = Math.max(0, Math.min(100, percent));
   const color = charging ? "#30D158" : saver ? "#FFD60A" : p < 15 ? "#FF453A" : "currentColor";
@@ -88,7 +88,7 @@ export function BatteryPill({ percent, charging, saver, height = 14 }: { percent
       <rect x="0.6" y="0.6" width={w - 1.2} height={height - 1.2} rx="4.2" stroke="currentColor" strokeOpacity=".42" strokeWidth="1.2" fill="none" />
       <rect x="2.4" y="2.4" width={Math.max(inner, p > 0 ? 1.6 : 0)} height={height - 4.8} rx="2.4" fill={color} />
       <path d={`M${w + 0.4} ${height / 2 - 2.4}a2.4 2.4 0 0 1 0 4.8z`} fill="currentColor" fillOpacity=".42" />
-      {charging && (
+      {bolt && (
         <path
           d={`M${w / 2 + 1} ${height * 0.14}l-4.2 ${height * 0.42}h3l-1 ${height * 0.3}4.2-${height * 0.44}h-3z`}
           fill="#fff"

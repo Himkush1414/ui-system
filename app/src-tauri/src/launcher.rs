@@ -237,6 +237,21 @@ pub fn launcher_state() -> LauncherState {
     STATE.lock().unwrap().clone().unwrap_or_default()
 }
 
+/// The dock's start button: as the hotkey does. False: the module is off.
+#[tauri::command]
+pub fn launcher_open(app: AppHandle) -> bool {
+    if !is_on() {
+        return false;
+    }
+    // Not from inside this command: a window made there would wait for itself.
+    let a = app.clone();
+    std::thread::spawn(move || {
+        let b = a.clone();
+        let _ = a.run_on_main_thread(move || toggle(&b));
+    });
+    true
+}
+
 #[tauri::command]
 pub fn launcher_hide(app: AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {

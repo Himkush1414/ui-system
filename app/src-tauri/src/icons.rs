@@ -51,7 +51,16 @@ pub fn icon_png_fresh(path: &str, size: i32) -> Result<PathBuf, String> {
     icon_png_at(path, size, cache_path(&format!("{path}@{size}@{mtime}")))
 }
 
+/// Pictures handed out since the start: "Clear caches" leaves these, or an icon
+/// on the screen would turn blank.
+static SHOWN: std::sync::Mutex<std::collections::BTreeSet<PathBuf>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+pub fn is_shown(p: &std::path::Path) -> bool {
+    SHOWN.lock().unwrap_or_else(|e| e.into_inner()).contains(p)
+}
+
 fn icon_png_at(source: &str, size: i32, out: PathBuf) -> Result<PathBuf, String> {
+    SHOWN.lock().unwrap_or_else(|e| e.into_inner()).insert(out.clone());
     if out.exists() {
         return Ok(out);
     }

@@ -34,6 +34,16 @@ cp scripts/uninstall.ps1 LICENSE THIRD_PARTY_NOTICES.txt README.md "$stage/"
 winstage="$(wslpath -w "$root/$stage")"; winzip="$(wslpath -w "$root/$out")\\$name.zip"
 scripts/dev/win.sh "Compress-Archive -Path '$winstage\\*' -DestinationPath '$winzip' -Force"
 ( cd "$out" && sha256sum "$name.zip" | awk '{print $1"  "$2}' > "$name.zip.sha256" )
+# The app's own updater (updater.rs) takes only what the owner's key has signed.
+# UIS_UPDATE_KEY is the path of the private key, outside this folder
+# (scripts/release/make-key.sh). Without it the release has no in-app update.
+assets=("$name.zip" "$name.zip.sha256")
+if [[ -n "${UIS_UPDATE_KEY:-}" ]]; then
+  python3 scripts/release/sign.py "$out/$name.zip" "$version" "$UIS_UPDATE_KEY" "$out"
+  assets+=(update.json update.sig)
+else
+  echo "release: UIS_UPDATE_KEY is not set: no in-app update for this one"
+fi
 echo "release: built $out/$name.zip ($(du -h "$out/$name.zip" | cut -f1))"
 [[ "${1:-}" == "--no-publish" ]] && exit 0
 
@@ -57,9 +67,9 @@ if [[ -z "$id" ]]; then
 fi
 # Replace assets of the same name.
 api GET "/releases/$id/assets" | python3 -c 'import sys,json; [print(a["id"], a["name"]) for a in json.load(sys.stdin)]' | while read -r aid aname; do
-  if [[ "$aname" == "$name.zip" || "$aname" == "$name.zip.sha256" ]]; then api DELETE "/releases/assets/$aid" >/dev/null; fi
+  if [[ " ${assets[*]} " == *" $aname "* ]]; then api DELETE "/releases/assets/$aid" >/dev/null; fi
 done
-for f in "$name.zip" "$name.zip.sha256"; do
+for f in "${assets[@]}"; do
   ctype=$([[ "$f" == *.zip ]] && echo application/zip || echo text/plain)
   auth | curl -sS -K - -X POST -H "Content-Type: $ctype" --data-binary @"$out/$f" \
     "https://uploads.github.com/repos/${REPO_SLUG}/releases/$id/assets?name=$f" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("release: uploaded", d.get("name"), d.get("state"), d.get("message",""))'

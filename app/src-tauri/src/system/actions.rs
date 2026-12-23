@@ -105,6 +105,8 @@ pub fn plan(name: &str) -> Result<Effect, String> {
         "cast" => KeysLater(k(&[VK_LWIN, VK_K])),
         "magnifier" => KeysLater(k(&[VK_LWIN, VK_OEM_PLUS])),
         "on-screen-keyboard" => Open("osk.exe"),
+        // The next input language (the top bar's sign for it).
+        "input-language" => KeysLater(k(&[VK_LWIN, VK_SPACE])),
         "timer" => Open("ms-clock:"),
         other => return Err(format!("unknown action {other}")),
     })

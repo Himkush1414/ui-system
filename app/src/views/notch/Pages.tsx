@@ -9,6 +9,7 @@ import type { Message } from "./Closed";
 import { CalendarPage, NotesPage } from "./Days";
 import { AlertsPage, ControlsPage, DesktopsPage, TimersPage, ToolsPage } from "./Doing";
 import { HomePage } from "./Home";
+import { MacFrame } from "./Mac";
 import { ScreenTimePage, SearchPage, SystemPage } from "./Info";
 import { WeatherPage } from "./Weather";
 import { MusicPage } from "./Music";
@@ -40,6 +41,9 @@ export type PagesProps = {
   over: boolean;
   /** "Hide" and "Show" on Home. */
   onAway: (on: boolean) => void;
+  /** Choosing and arranging the tiles of the cut-out notch's Home. */
+  edit: boolean;
+  onEdit: (on: boolean) => void;
   /** A scene was tapped: Home shows its buttons until the notch closes. */
   homePlain: boolean;
   onHomePlain: () => void;
@@ -68,15 +72,18 @@ export function Pages(p: PagesProps) {
 function Leaves(p: PagesProps) {
   const { tiles, tab, onTab } = p;
   const { reduce } = useHost();
+  const { icons } = styleOf(p.n.style);
   const [way, setWay] = useState(0);
   const at = tiles.indexOf(tab as NotchTile);
   const go = useCallback(
     (i: number) => {
+      // Before the first page is Home, where that is one of the row.
+      if (i === -1 && at === 0 && icons === "arrows") return (setWay(-1), onTab("home"));
       if (i < 0 || i >= tiles.length || i === at) return;
       setWay(Math.sign(i - at));
       onTab(tiles[i]);
     },
-    [tiles, at, onTab],
+    [tiles, at, onTab, icons],
   );
   const turn = useRef({ sum: 0, last: 0, free: 0 });
   const wheel = (e: WheelEvent, row: boolean) => {
@@ -105,7 +112,6 @@ function Leaves(p: PagesProps) {
     strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
   const count = p.notices.items.length + p.history.length;
-  const { icons } = styleOf(p.n.style);
   const [board, setBoard] = useState(false);
   useEffect(() => setBoard(false), [tab]);
   const name = tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label;
@@ -146,7 +152,7 @@ function Leaves(p: PagesProps) {
   const panel = (
       <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe name={tab}>
-        {tab === "home" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} plain={p.homePlain} onPlain={p.onHomePlain} />}
+        {tab === "home" && icons !== "arrows" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} plain={p.homePlain} onPlain={p.onHomePlain} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} colours={p.n.songLine.on && p.n.songLine.style === "wave"} />}
         {tab === "search" && <SearchPage />}
         {tab === "calendar" && <CalendarPage />}
@@ -166,11 +172,35 @@ function Leaves(p: PagesProps) {
         </Safe>
       </div>
   );
-  const on = "bg-[color-mix(in_srgb,currentColor_16%,transparent)]";
+  // The page that is on: lit in the accent.
+  const on = "bg-[linear-gradient(180deg,color-mix(in_srgb,var(--n-accent)_46%,transparent),color-mix(in_srgb,var(--n-accent)_26%,transparent))] shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--n-accent)_60%,transparent),0_2px_8px_color-mix(in_srgb,var(--n-accent)_22%,transparent)]";
+  if (icons === "arrows")
+    return (
+      <div className="size-full" onWheel={outer}>
+        <MacFrame
+          p={p}
+          at={at}
+          go={go}
+          panel={panel}
+          dots={
+            <div {...row} ref={strip} className="flex h-[16px] items-center">
+              {tiles.map((id, i) => {
+                const t = TILES.find((x) => x.id === id)!;
+                return (
+                  <button key={id} type="button" role="tab" tabIndex={id === tab || (i === 0 && at < 0) ? 0 : -1} aria-selected={id === tab} aria-label={t.label} title={t.label} onClick={() => go(i)} className={`group flex h-[16px] items-center justify-center rounded-full px-[3px] ${ring}`}>
+                    <span className={`block h-[5px] rounded-full bg-current transition-[width,opacity] duration-200 ${id === tab ? "w-[24px]" : id === "alerts" && count > 0 ? "w-[5px] !bg-[var(--n-accent)]" : "w-[5px] opacity-35 group-hover:opacity-80"}`} />
+                  </button>
+                );
+              })}
+            </div>
+          }
+        />
+      </div>
+    );
   if (icons === "side")
     return (
       <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
-        <div className={`flex w-[74px] shrink-0 flex-col rounded-[17px] p-[4px] ${soft}`}>
+        <div className={`flex w-[74px] shrink-0 flex-col rounded-[17px] p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           <div {...row} ref={strip} aria-orientation="vertical" className="uis-scroll grid min-h-0 flex-1 auto-rows-[minmax(23px,1fr)] grid-cols-2 overflow-y-auto">
             {tiles.map((id, i) => one(id, i, `!h-full ${id === tab ? on : ""}`))}
           </div>

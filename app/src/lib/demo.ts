@@ -12,6 +12,8 @@ const q = new URLSearchParams(location.search);
 const W = Number(q.get("w") ?? 1600);
 const H = Number(q.get("h") ?? 1000);
 const FRAME = q.get("frame") ?? "";
+let cleared = false;
+let me: { name: string; picture: string } | undefined;
 const MODE = q.get("mode") ?? "dark";
 const PRESET = (q.get("preset") ?? "full-mac") as PresetId;
 
@@ -81,7 +83,7 @@ const DEMO_CITIES = [
 function options(text: string | null, base: unknown) {
   const more = (text ?? "").split(";").filter(Boolean).map((line) => {
     const [path, v] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
-    const value: unknown = v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
+    const value: unknown = v.startsWith("[") ? (JSON.parse(v) as unknown) : v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
     return path.split(".").reduceRight<unknown>((x, k) => ({ [k]: x }), value);
   });
   return more.reduce<unknown>((a, b) => merge(a, b), base);
@@ -154,17 +156,18 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-Object.assign(window, { uisDemo: { emit: demoEmit, set: demoSet, calls } });
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean } = { emit: demoEmit, set: demoSet, calls };
+Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
 function firstConfig() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
-    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}) },
+    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}), topbar: options(q.get("barcfg"), {}) },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
-    modules: { ...presetModules(PRESET), ...(q.get("notch") ? { notch: { enabled: true } } : {}) },
+    modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}) },
   };
 }
 
@@ -202,6 +205,8 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         const key = String(args.source ?? "").replace(/^demo:/, "");
         return ICONS[key] ?? ICONS.files;
       }
+      case "input_language":
+        return "ENG";
       case "power_state":
         return { hasBattery: true, percent: 82, charging: false, pluggedIn: false, saver: false, secondsLeft: 5 * 3600 };
       case "audio_state":
@@ -268,6 +273,26 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       }
       case "launcher_apps":
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
+      case "footprint": {
+        const MB = 1 << 20;
+        const disk = { app: 14 * MB, icons: MB, web: 47 * MB, webCache: cleared ? 0 : 61 * MB, logs: MB / 2, videos: 120 * MB, notch: MB / 10, yours: MB / 20, other: 0 };
+        const pages = { "topbar": 12 * MB, dock: 15 * MB, notch: 18 * MB, settings: 41 * MB };
+        return { pages, shared: 60 * MB, memory: 146 * MB, disk, diskTotal: Object.values(disk).reduce((a, b) => a + b) };
+      }
+      case "caches_clear":
+        cleared = true;
+        return 61 << 20;
+      case "update_state":
+      case "update_check": {
+        const newer = q.get("update") === "1";
+        return { current: "0.1.0", latest: newer ? "0.2.0" : "0.1.0", newer, canDownload: q.get("manual") === null, url: "demo:release", error: null, checkedAt: newer || cmd === "update_check" ? 1 : 0 };
+      }
+      case "update_progress":
+        return { stage: "", done: 0, size: 0, version: "", error: null };
+      case "me_read":
+        return (me ??= { name: q.get("me") ?? "", picture: "" });
+      case "me_write":
+        return (me = args.me as typeof me);
       case "kept_read":
         return kept.get(String(args.name)) ?? demoKept(String(args.name)) ?? null;
       case "kept_write":
@@ -302,12 +327,18 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "mic_state":
         return false;
       case "audio_peak":
-        return 0.3 + 0.5 * Math.random();
+        // A page test plays its own loudness (uisDemo.peak).
+        return bench.peak?.() ?? 0.3 + 0.5 * Math.random();
+      case "someone_there":
+        return !bench.idle;
       case "launcher_state":
         return { on: true, hotkey: "alt+space", registered: true };
+      case "overview_take":
+        // Made-up windows, for the overview's own movement.
+        return Array.from({ length: 6 }, (_, i) => ({ hwnd: 9000 + i, rect: [60 + i * 90, 70 + i * 50, W * 0.45, H * 0.5] }));
       case "popup_take": {
         const kind = q.get("popup");
-        return kind ? { kind, anchor: [W - 120, 0, W - 90, 30], data: null, opener: "demo", backdrop: false, monitor: [W, H] } : null;
+        return kind ? { kind, anchor: [W - 120, 0, W - 90, 30], data: kind === "dock-folder" ? { open: {} } : null, opener: "demo", backdrop: false, monitor: [W, H] } : null;
       }
       case "shell_place":
         post("place", args);
