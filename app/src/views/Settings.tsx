@@ -20,7 +20,7 @@ import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
-import { CATEGORIES, MODULES, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
+import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { DOCK_STYLES, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { NOTCH_STYLES, styleOf, PRESETS as NOTCH_SIZES, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
@@ -426,7 +426,7 @@ export default function Settings() {
             {page === "notch" && <NotchPage live={live} t={t} dark={dark} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
-            {page === "corners" && <CornersPage s={live.settings} t={t} />}
+            {page === "corners" && <CornersPage live={live} t={t} />}
             {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
@@ -1793,8 +1793,21 @@ const CORNERS = [
 /** A small screen with the four menus in its corners (as macOS's Hot Corners
  *  sheet). It scales with the window: the menus take at most half its width
  *  each, so the page never needs to scroll sideways. */
-function CornersPage({ s, t }: { s: S; t: Theme }) {
-  const c = s.hotCorners;
+function CornersPage({ live, t }: { live: Live; t: Theme }) {
+  // What was picked, not what happens now: with the module off nothing happens,
+  // and every corner said "Nothing" whatever one picked.
+  const c = live.chosen.hotCorners;
+  const modules = live.config.modules;
+  const on = isOn(modules, "hotCorners");
+  /** An action picked is an action wanted: what it needs comes on with it. */
+  const pick = (k: string, v: HotCorner) => {
+    const need = CORNER_NEEDS[v];
+    void ipc.setConfig({
+      overrides: { hotCorners: { [k]: v } },
+      ...(v === "none" ? {} : { modules: { hotCorners: { enabled: true }, ...(need ? { [need]: { enabled: true } } : {}) } }),
+    });
+  };
+  const waiting = on ? CORNERS.flatMap(([k, name]) => { const missing = cornerMissing(c[k], modules); return missing.length ? [{ k, name, missing }] : []; }) : [];
   const set = (k: string, v: unknown) => setOverride(["hotCorners", k], v);
   const dark = document.documentElement.dataset.theme !== "light";
   return (
@@ -1803,6 +1816,9 @@ function CornersPage({ s, t }: { s: S; t: Theme }) {
         Rest the pointer in a corner of the screen to start an action.
       </Header>
       <Card t={t}>
+        <Row label="Use hot corners" hint={on ? undefined : "Off: nothing happens in a corner. Picking an action turns them on."} t={t}>
+          <Toggle value={on} onChange={(v) => void ipc.setConfig({ modules: { hotCorners: { enabled: v } } })} />
+        </Row>
         <div className="p-[12px]">
           <div
             className="relative mx-auto w-full max-w-[480px] overflow-hidden rounded-[12px]"
@@ -1816,7 +1832,7 @@ function CornersPage({ s, t }: { s: S; t: Theme }) {
                 className="absolute w-[calc(50%-20px)] max-w-[180px]"
                 style={{ [k[0] === "t" ? "top" : "bottom"]: k[0] === "t" ? 16 : 26, [k[1] === "l" ? "left" : "right"]: 12 }}
               >
-                <CornerPick value={c[k]} onChange={(v) => set(k, v)} label={`${name} corner`} dark={dark} />
+                <CornerPick value={c[k]} onChange={(v) => pick(k, v)} label={`${name} corner`} dark={dark} />
               </div>
             ))}
             {CORNERS.map(([k]) => (
@@ -1824,11 +1840,18 @@ function CornersPage({ s, t }: { s: S; t: Theme }) {
                 key={`dot-${k}`}
                 aria-hidden
                 className={`absolute size-[9px] rounded-full ${k[0] === "t" ? "top-[2px]" : "bottom-[2px]"} ${k[1] === "l" ? "left-[2px]" : "right-[2px]"}`}
-                style={{ background: c[k] === "none" ? "transparent" : "#fff", boxShadow: c[k] === "none" ? "none" : "0 0 6px rgba(255,255,255,.9)" }}
+                style={{ background: !on || c[k] === "none" ? "transparent" : "#fff", boxShadow: !on || c[k] === "none" ? "none" : "0 0 6px rgba(255,255,255,.9)" }}
               />
             ))}
           </div>
         </div>
+        {waiting.map(({ k, name, missing }) => (
+          <Row key={k} label={name + ": " + CORNER_ACTIONS.find(([v]) => v === c[k])![1]} hint={`Needs ${missing.map((m) => m.name).join(" and ")}, which ${missing.length > 1 ? "are" : "is"} off.`} t={t}>
+            <Button t={t} onClick={() => void ipc.setConfig({ modules: Object.fromEntries(missing.map((m) => [m.id, { enabled: true }])) })}>
+              Turn on
+            </Button>
+          </Row>
+        ))}
       </Card>
       <Card t={t}>
         <Row label="Screen saver: require password" hint="Ending the screen saver locks Windows (its own lock screen and sign-in). Your PC still turns the screen off and sleeps on its usual timers." t={t}>

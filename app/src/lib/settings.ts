@@ -240,7 +240,11 @@ function pick(defaults: unknown, value: unknown): unknown {
   return out;
 }
 
-export function resolve(config: Config, packs: PackInfo[]): { settings: Settings; pack: PackInfo | undefined } {
+/** `settings` is what happens now (what a module that is off does is off too);
+ *  `chosen` is what the person picked, whether its module is on or not: a page
+ *  that shows a choice reads this, or it would say "Nothing" for a corner that
+ *  has an action. */
+export function resolve(config: Config, packs: PackInfo[]): { settings: Settings; chosen: Settings; pack: PackInfo | undefined } {
   const pack = packs.find((p) => p.id === config.theme) ?? packs.find((p) => p.id === "mac-classic");
   let s = merge(DEFAULTS, pick(DEFAULTS, pack?.theme ?? {}));
   // Recording, and asking the network, are the person's choice alone.
@@ -251,11 +255,10 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   const { id } = styleOf(s.notch.style);
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
   // A module that is off has its settings switched off here: every view follows.
-  s = applyModules(s, config.modules);
-  return { settings: s, pack };
+  return { settings: applyModules(s, config.modules), chosen: s, pack };
 }
 
-export type Live = { config: Config; packs: PackInfo[]; settings: Settings; pack: PackInfo | undefined };
+export type Live = { config: Config; packs: PackInfo[]; settings: Settings; chosen: Settings; pack: PackInfo | undefined };
 
 /** Write one setting of the active pack (kept as an override). */
 export function setOverride(path: string[], value: unknown) {

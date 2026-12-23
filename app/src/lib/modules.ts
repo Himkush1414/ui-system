@@ -92,13 +92,20 @@ export function activeMap(m: Modules | undefined): Active {
 }
 
 /** Which corner actions belong to which module (others are Windows' own). */
-const CORNER_NEEDS: Partial<Record<HotCorner, ModuleId>> = {
+export const CORNER_NEEDS: Partial<Record<HotCorner, ModuleId>> = {
   overview: "windowOverview",
   screensaver: "screensaver",
   strip: "desktopStrip",
   controls: "controlCentre",
   notifications: "rightPanel",
 };
+/** What has to be switched on before this corner action can happen. */
+export function cornerMissing(action: HotCorner, m: Modules | undefined): ModuleInfo[] {
+  const need = CORNER_NEEDS[action];
+  if (!need) return [];
+  const info = MODULES.find((x) => x.id === need);
+  return [need, ...(info?.needs ?? [])].filter((id) => !isOn(m, id)).flatMap((id) => MODULES.filter((x) => x.id === id));
+}
 const ITEM_NEEDS: Partial<Record<StatusItem, ModuleId>> = {
   clock: "clock",
   controlCenter: "controlCentre",

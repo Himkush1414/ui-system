@@ -2,6 +2,21 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## Session 2026-12-23
+
+Order (kept locally, `reference/work-orders/10-today-23-dec.md`): START (install a
+release copy, live check of #210), A1 smooth movement, A2 Settings app, A3 eyes,
+A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
+
+* Start: `Windows state` NOT normal only because the owner's Dream UI was running
+  (everything else PASS); C: 22.6 GB, D: 13.2 GB free. The app is the owner's: the
+  install and the live checks wait until it is closed.
+* B0 DONE: video studied (40 key frames and a spec, local only).
+* A2.1 DONE: Hot Corners. Choices were saved but the page showed what happens NOW, so
+  with the module off every corner said "Nothing". It shows what was picked; picking
+  an action turns on what it needs. `pages.mjs corners`: all 11 actions in all 4
+  corners; Rust: every action fires once a visit with a pretend pointer.
+
 ## Session 2026-12-22, afternoon (after the pause)
 
 Order (kept locally, `reference/work-orders/6-after-the-pause.md`): P0-A blank

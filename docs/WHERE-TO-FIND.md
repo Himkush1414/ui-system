@@ -32,6 +32,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | N1 | Buttons above the song, and Shut down | Notch > Home; choose the buttons: Gear > Quick actions | #202 |
 | N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: #202 |
 | N3 | Every settings page opens at the first click | Gear > any page | #192, #202 |
+| Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Hot Corners | this change |
 | | Every keyboard shortcut (new) | Settings > General > Keyboard shortcuts | #206 |
 | | Icons in the search launcher (new) | Switch on Home > Extras > Search launcher, then Alt+Space | #205 |
 | | Types of notch | Settings > Notch | earlier |
