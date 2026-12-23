@@ -83,7 +83,7 @@ const DEMO_CITIES = [
 function options(text: string | null, base: unknown) {
   const more = (text ?? "").split(";").filter(Boolean).map((line) => {
     const [path, v] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
-    const value: unknown = v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
+    const value: unknown = v.startsWith("[") ? (JSON.parse(v) as unknown) : v === "true" || (v !== "false" && (v !== "" && !Number.isNaN(Number(v)) ? Number(v) : v));
     return path.split(".").reduceRight<unknown>((x, k) => ({ [k]: x }), value);
   });
   return more.reduce<unknown>((a, b) => merge(a, b), base);
@@ -333,7 +333,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return { on: true, hotkey: "alt+space", registered: true };
       case "popup_take": {
         const kind = q.get("popup");
-        return kind ? { kind, anchor: [W - 120, 0, W - 90, 30], data: null, opener: "demo", backdrop: false, monitor: [W, H] } : null;
+        return kind ? { kind, anchor: [W - 120, 0, W - 90, 30], data: kind === "dock-folder" ? { open: {} } : null, opener: "demo", backdrop: false, monitor: [W, H] } : null;
       }
       case "shell_place":
         post("place", args);

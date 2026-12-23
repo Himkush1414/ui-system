@@ -2,10 +2,10 @@
 // Packs and overrides may leave anything out; the defaults always fill the gaps.
 import { NO_CITY, type City, type Units } from "./weather";
 import { useEffect, useState } from "react";
-import { ipc, on, type Config, type PackInfo } from "./ipc";
+import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
 import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
-import type { DockMark, DockStyle, IconLook } from "./dock";
+import type { DockMark, DockWidget, DockStyle, IconLook } from "./dock";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
 import { BOARDS } from "./macTiles";
@@ -65,6 +65,9 @@ export const DEFAULTS = {
     gap: 0.3,
     padding: 0.27,
     edgeMarginVh: 0.85,
+    /** The floating dock alone (lib/names.ts, macDock): its widgets, its folder,
+     *  and one icon for each window of a browser. */
+    window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
     tintDark: "72, 72, 76",
     tintLight: "246, 246, 248",
     bounce: true,

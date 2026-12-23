@@ -46,6 +46,10 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | B1 | New notch type "Mac Notch": a camera cut-out, hello at the start, a Home of tiles you choose (pencil), arrows between pages | Settings > Notch > Type; then the pencil on its Home | #219 |
 | B1 | Hello on or off, "Play it now", the song or the time while closed, the battery ring | Gear in the notch > Mac Notch | #219 |
 | B4 | Working names in one file | app/src/lib/names.ts | #219 |
+| B2 | Mac x Window Dock: floating, small icons, widgets at the left | Settings > Dock > Style; or right-click the dock | #220 |
+| B2 | Its widgets, and the clock with hands | "+" in the dock; or Settings > Dock > Widgets | #220 |
+| B2 | Its folder: drag an app onto it; click opens it; x or dragging out takes it back | The dock itself | #220 |
+| B2 | One icon for each browser window | Settings > Dock > Widgets (on in this style) | #220 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

@@ -20,6 +20,8 @@ const shots = fileURLToPath(new URL("../readme/web-shots.mjs", import.meta.url))
 const file = (name) => fileURLToPath(new URL(`pages/${name}.js`, import.meta.url));
 const run = promisify(execFile);
 const seen = (r) => (r.seen < 40 ? [`only ${r.seen} controls seen`] : r.problems);
+// Five invented apps in the folder of the floating dock.
+const FOLDER = encodeURIComponent(`window.folder:${JSON.stringify(["mail", "calendar", "photos", "terminal", "notes"].map((k) => ({ key: k, name: k, target: `demo:${k}`, icon: `demo:${k}` })))}`);
 const RUNS = {
   settings: { view: "settings", size: "900x800", modes: "dark,light", script: "a11y", scenes: ["settings~"], bad: seen },
   notch: { size: "1000x420", modes: "dark,light", script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen },
@@ -38,7 +40,7 @@ const RUNS = {
   // Cut, over one another or off the middle: every page, at every scaling.
   ...Object.fromEntries([[1, "style:floating"], [1.25, "look:auto"], [1.5, "style:side"], [2, "style:deck"], [1.25, "sizes.attached.openW:440;sizes.attached.openH:210", "-small"]].map(([scale, cfg, more = ""]) => [`pixels-${scale * 100}${more}`, { size: "1000x420", scale, script: "pixels", scenes: [`pixels~&notch=open&tab=music&cfg=${cfg}`], bad: (r) => r.bad }])),
   ...Object.fromEntries([[1, "900x800"], [1.5, "640x700"]].map(([scale, size]) => [`pixels-settings-${scale * 100}`, { view: "settings", size, scale, modes: "light", script: "pixels", scenes: ["pixels~"], bad: (r) => r.bad }])),
-  "pixels-panels": { view: "popup", size: "1600x900", scale: 1.25, script: "pixels", scenes: ["control-center", "controls", "volume", "network", "bluetooth", "notifications", "privacy", "notification-center", "dock-quick", "topbar-quick", "system"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
+  "pixels-panels": { view: "popup", size: "1600x900", scale: 1.25, script: "pixels", scenes: ["control-center", "controls", "volume", "network", "bluetooth", "notifications", "privacy", "notification-center", "dock-quick", "dock-widgets", "dock-folder&dockcfg=" + FOLDER, "topbar-quick", "system"].map((k) => `${k.split("&")[0]}~&popup=${k}`), bad: (r) => r.bad },
   "pixels-launcher": { view: "launcher", size: "640x430", scale: 1.5, modes: "dark,light", script: "pixels", scenes: ["launcher~"], bad: (r) => r.bad },
   "pixels-bar": { view: "topbar", size: "1600x900", scale: 1.5, script: "pixels", scenes: ["bar~"], bad: (r) => r.bad },
   corners: { view: "settings", size: "900x800", script: "corners", scenes: ["corners~"], bad: (r) => r.bad },
@@ -47,6 +49,7 @@ const RUNS = {
   me: { view: "settings", size: "1000x760", script: "me", scenes: ["me~"], bad: (r) => r.bad },
   "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
   "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
+  "dock-window": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockwindow", scenes: ["dock~&dockcfg=style:window"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },

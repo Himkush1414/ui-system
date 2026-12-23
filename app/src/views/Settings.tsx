@@ -23,7 +23,7 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
-import { DOCK_STYLES, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
+import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
@@ -1689,16 +1689,24 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
 function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMark; t: Theme; dark: boolean }) {
   const apps = ["#3b8cff", "#34c26b", "#ff9f2e", "#f0527a"];
   // The glass: where it begins, how high it is, and how far past the icons.
-  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0] } as const)[style];
+  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0], window: [7, 34, 22] } as const)[style];
   const base = style === "attached" || style === "bar" ? 0 : style === "shelf" ? 9 : style === "line" ? 10 : 7;
   const glass = style === "line" ? "var(--uis-accent)" : dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)";
   const light = dark || onWallpaper(style);
   const tile = style === "tiles";
+  const own = style === "window";
   return (
     <span aria-hidden className="relative block h-[70px] w-full overflow-hidden rounded-[9px]" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
       {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 1px rgba(255,255,255,${dark ? 0.25 : 0.7}), 0 4px 10px rgba(0,0,0,.18)` }} />}
-      <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={{ bottom: base + 9 }}>
-        {apps.map((c, i) => (
+      {own && (
+        <span className="absolute left-1/2 flex w-[122px] -translate-x-1/2 items-center gap-[3px]" style={{ bottom: 11 }}>
+          <span className="grid w-[8px] grid-cols-3 gap-[1px]">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-[1.8px] rounded-full" style={{ background: dark ? "#fff" : "#222" }} />)}</span>
+          <span className="flex h-[26px] w-[20px] items-center justify-center rounded-[6px] bg-[rgba(16,18,24,.8)] text-[9px] font-bold text-white">9</span>
+          <span className="flex h-[26px] w-[44px] items-center gap-[3px] rounded-[6px] bg-[rgba(16,18,24,.62)] px-[3px]"><span className="size-[18px] rounded-[4px] bg-[linear-gradient(140deg,#ffb36b,#e9547c)]" /><span className="flex flex-col gap-[3px]"><span className="block h-[3px] w-[16px] rounded-full bg-white" /><span className="block h-[2px] w-[11px] rounded-full bg-white/60" /></span></span>
+        </span>
+      )}
+      <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={own ? { bottom: 16, marginLeft: 42, scale: "0.78" } : { bottom: base + 9 }}>
+        {apps.slice(own ? 2 : 0).map((c, i) => (
           <span key={c} className="relative block size-[18px]">
             {tile && <span className="absolute -inset-[1.5px] rounded-[6px]" style={{ background: dark ? "rgba(40,41,48,.7)" : "rgba(255,255,255,.75)", boxShadow: `inset 0 0 0 .5px rgba(255,255,255,${dark ? 0.3 : 0.8})` }} />}
             <span className="absolute rounded-[5px]" style={{ inset: tile ? 2 : 0, background: c, boxShadow: "0 1px 2px rgba(0,0,0,.25)", WebkitBoxReflect: style === "shelf" ? "below 0 linear-gradient(transparent 58%, rgba(0,0,0,.4))" : undefined }} />
@@ -1751,6 +1759,25 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           </button>
         ))}
       </div>
+      {d.style === "window" && (
+        <>
+          <SectionTitle t={t}>Widgets</SectionTitle>
+          <Card t={t}>
+            {DOCK_WIDGETS.map((x) => (
+              <Row key={x.id} label={x.label} hint={x.hint} t={t} disabled={d.position !== "bottom"}>
+                <Toggle label={x.label} value={d.window.widgets.includes(x.id)} onChange={(v) => set(["window", "widgets"], DOCK_WIDGETS.map((y) => y.id).filter((y) => (y === x.id ? v : d.window.widgets.includes(y))))} />
+              </Row>
+            ))}
+            <Row label="The dock's clock" t={t} disabled={d.position !== "bottom" || !d.window.widgets.includes("clock")}>
+              <Segmented t={t} value={d.window.clock} options={[["flip", "Digital"], ["analog", "Hands"]]} onChange={(v) => set(["window", "clock"], v)} />
+            </Row>
+            <Row label="An icon for each browser window" hint="Named after the tab in front. Windows does not tell single tabs, and this app never looks inside a browser." t={t}>
+              <Toggle label="An icon for each browser window" value={d.window.perWindow} onChange={(v) => set(["window", "perWindow"], v)} />
+            </Row>
+          </Card>
+          {d.position !== "bottom" && <Tip t={t}>The widgets are there when the dock is at the bottom.</Tip>}
+        </>
+      )}
       <Tip t={t}>Right-click an empty part of the dock for its quick settings, or an icon for its own.</Tip>
       <Advanced t={t}>
       <SectionTitle t={t}>Icons</SectionTitle>

@@ -69,6 +69,19 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   2.6 : 1, hello 3 : 1, Home 3.4 : 1, arranging 1.25 : 1 (mac.test.mjs). Its own
   setting group `notch.mac`. Left out on order: the AI button and lyrics (Windows'
   media session gives none); left out by us: the camera mirror.
+* B1 and B4 DONE (#219): "Mac Notch" (`views/notch/Mac.tsx`, `Hello.tsx`, `lib/macTiles.ts`); every
+  working name is in `lib/names.ts`.
+* B2 DONE (#220): "Mac x Window Dock" is the dock style `window` (`lib/dock.ts`: icons 0.54 of
+  the slab, widgets in parts of its height). The widgets are one rigid piece at the left
+  of the same glass (`g.lead`), so magnification, dots, hiding, dragging and the native glass are
+  the dock's own; over the widgets nothing grows. `parts/DockWidgets.tsx`: start button
+  (our launcher, or Settings while that feature is off) and "+", clock (flaps or hands), the song,
+  battery (only where there is one), folder. `parts/DockPanels.tsx`: "+" and the open folder.
+  An app in the folder stays among the pinned ones, so another style shows it again. A
+  browser has one icon for each WINDOW, named by its title; single tabs are not possible
+  without reading a browser, which this app never does. The currency widget is NOT built: it
+  needs a new network call and waits for the owner's approval. At a side of the screen the
+  dock has no widgets. OWED: a look at it in the real app.
 
 ## Session 2026-12-22, afternoon (after the pause)
 

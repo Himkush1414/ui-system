@@ -1,0 +1,199 @@
+// The widgets at the left of the floating dock (lib/dock.ts, "window"): our
+// start button and "+", a clock, the song, the battery and a folder. Each is a
+// tile of dark glass, as high as the icons' slab allows.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { ipc, on, type MediaState, type Pin, type PowerState } from "../../lib/ipc";
+import { iconUrl, useIcon } from "../../lib/icons";
+import { WIDGET_INSET, WIDGET_GAP, widgetWidth, type DockWidget } from "../../lib/dock";
+import { NAMES } from "../../lib/names";
+import { clock } from "../../lib/notch";
+import type { Settings } from "../../lib/settings";
+import { useClock } from "../../lib/shellHooks";
+import { songAt, lengthKnown } from "../../lib/song";
+import { Icon } from "./Icon";
+
+const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]";
+const press = "transition-[background,transform,opacity] duration-150 active:scale-[.92]";
+
+type Props = {
+  d: Settings["dock"]; hours: Settings["notch"]["clock"]["hours"]; widgets: DockWidget[]; power: PowerState | null;
+  /** The slab's height, and the display's scaling. */
+  height: number; dark: boolean; reduce: boolean;
+  /** A panel above the dock, over the thing that was pressed. */
+  onPanel: (kind: "dock-widgets" | "dock-folder", el: HTMLElement) => void;
+  folderRef: Ref<HTMLButtonElement>;
+};
+
+export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, onPanel, folderRef }: Props) {
+  const u = height;
+  const h = u * (1 - 2 * WIDGET_INSET);
+  const tile = (id: DockWidget): CSSProperties => ({
+    width: widgetWidth(id, d) * u, height: h, borderRadius: h * 0.24,
+    background: dark ? "linear-gradient(180deg, rgba(24,27,34,.5), rgba(10,12,17,.56))" : "linear-gradient(180deg, rgba(34,38,48,.6), rgba(20,23,31,.66))",
+    boxShadow: "inset 0 0 0 .5px rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.07)",
+  });
+  const one = (id: DockWidget): ReactNode => {
+    switch (id) {
+      case "launcher": return <Start key={id} h={h} w={widgetWidth(id, d) * u} dark={dark} onPlus={(el) => onPanel("dock-widgets", el)} />;
+      case "clock": return d.window.clock === "analog" ? <span key={id} className="block" style={{ ...tile(id), padding: h * 0.07 }}><Dial /></span> : <Flip key={id} h={h} w={widgetWidth(id, d) * u} hours={hours} reduce={reduce} />;
+      case "music": return <span key={id} className="block" style={tile(id)}><Player h={h} reduce={reduce} /></span>;
+      case "battery": return <span key={id} className="block" style={tile(id)}><Charge h={h} power={power} /></span>;
+      case "folder": return <Folder key={id} h={h} style={tile(id)} items={d.window.folder} name={d.window.folderName} elRef={folderRef} onOpen={(el) => onPanel("dock-folder", el)} />;
+    }
+  };
+  return (
+    <div role="group" aria-label={`${NAMES.macDock}, widgets`} className="flex h-full items-center text-white" style={{ gap: WIDGET_GAP * u, paddingLeft: WIDGET_INSET * u }}>
+      {widgets.map(one)}
+    </div>
+  );
+}
+
+/** Nine dots of our own: opens the search launcher, or Settings without it. */
+function Start({ h, w, dark, onPlus }: { h: number; w: number; dark: boolean; onPlus: (el: HTMLElement) => void }) {
+  const color = dark ? "rgba(255,255,255,.92)" : "rgba(20,22,28,.8)";
+  const hover = dark ? "hover:bg-white/15" : "hover:bg-black/10";
+  return (
+    <span className="flex flex-col items-center justify-between" style={{ width: w, height: h, color }}>
+      <button type="button" aria-label="Search and start apps" title="Search and start apps" onClick={() => void ipc.launcherOpen().then((ok) => ok || ipc.openUiSettings())} className={`flex w-full items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`} style={{ height: h * 0.56 }}>
+        <svg aria-hidden viewBox="0 0 20 20" width={h * 0.36} height={h * 0.36} fill="currentColor">
+          {[3.6, 10, 16.4].flatMap((y) => [3.6, 10, 16.4].map((x) => <circle key={`${x},${y}`} cx={x} cy={y} r={1.75} />))}
+        </svg>
+      </button>
+      <button type="button" aria-label="Choose widgets" title="Choose widgets" onClick={(e) => onPlus(e.currentTarget)} className={`flex w-full items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`} style={{ height: h * 0.4 }}>
+        <Icon name="plus" size={Math.round(h * 0.25)} />
+      </button>
+    </span>
+  );
+}
+
+/** Two flaps, the hour and the minutes; the changed one falls over. */
+function Flip({ h, w, hours, reduce }: { h: number; w: number; hours: Props["hours"]; reduce: boolean }) {
+  const now = useClock(false);
+  const [a, b] = clock(now, { hours }).replace(/[^\d:.]/g, "").split(/[:.]/);
+  const flap = (text: string) => (
+    <span className="relative flex flex-1 items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#262b36_0_49%,#1b1f28_51%)]" style={{ borderRadius: h * 0.24, boxShadow: "inset 0 0 0 .5px rgba(255,255,255,.13), 0 1px 3px rgba(0,0,0,.25)" }}>
+      <span key={text} className="font-bold tabular-nums tracking-[-.04em]" style={{ fontSize: h * 0.6, lineHeight: 1, animation: reduce ? undefined : "uis-dock-flap 420ms cubic-bezier(.3,1.3,.5,1) both" }}>{text}</span>
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-[rgba(8,9,13,.62)]" />
+    </span>
+  );
+  return (
+    <span role="img" aria-label={clock(now, { hours })} className="flex" style={{ width: w, height: h, gap: h * 0.04 }}>
+      {flap(a)}
+      {flap(b)}
+    </span>
+  );
+}
+
+function Dial() {
+  const now = useClock(true);
+  const [h, m, s] = [now.getHours() % 12, now.getMinutes(), now.getSeconds()];
+  const hand = (deg: number, y: number, w: number, color = "#fff") => <path d={`M50 ${w < 2 ? 60 : 50}V${y}`} stroke={color} strokeWidth={w} strokeLinecap="round" transform={`rotate(${deg} 50 50)`} />;
+  return (
+    <svg role="img" aria-label={clock(now)} viewBox="0 0 100 100" className="block size-full">
+      {Array.from({ length: 12 }, (_, i) => <path key={i} d={`M50 6v${i % 3 ? 5 : 10}`} stroke="#fff" strokeOpacity={i % 3 ? 0.4 : 0.9} strokeWidth={i % 3 ? 2.4 : 4} strokeLinecap="round" transform={`rotate(${i * 30} 50 50)`} />)}
+      {hand((h + m / 60) * 30, 27, 7)}
+      {hand((m + s / 60) * 6, 15, 4.6)}
+      {hand(s * 6, 12, 1.8, "var(--uis-accent)")}
+      <circle cx={50} cy={50} r={4.6} fill="#fff" />
+    </svg>
+  );
+}
+
+const mmss = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+function Player({ h, reduce }: { h: number; reduce: boolean }) {
+  const [m, setM] = useState<MediaState | null>(null);
+  useEffect(() => {
+    void ipc.media().then(setM);
+    const un = on<MediaState>("media-changed", setM);
+    return () => void un.then((f) => f());
+  }, []);
+  const at = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  const known = !!m && lengthKnown(m);
+  useEffect(() => {
+    if (!m) return;
+    const draw = () => {
+      const t = songAt(m, Date.now());
+      if (at.current) at.current.textContent = known ? mmss(t) : "";
+      if (line.current) line.current.style.transform = `scaleX(${known ? t / m.duration : 0})`;
+    };
+    draw();
+    if (!m.playing || !known) return;
+    // On the second: the figures change once, not twice.
+    let t = 0;
+    const next = () => {
+      draw();
+      t = window.setTimeout(next, 1000 - (songAt(m, Date.now()) % 1000) + 15);
+    };
+    next();
+    return () => clearTimeout(t);
+  }, [m, known]);
+  const on_ = !!m?.title;
+  const key = (icon: "shuffle" | "pause" | "play" | "previous" | "next", label: string, run: () => void, off: boolean, lit = false) => (
+    <button type="button" aria-label={label} title={label} disabled={off} aria-pressed={lit || undefined} onClick={run} className={`flex items-center justify-center rounded-full ${press} ${ring} ${lit ? "bg-white/30" : "bg-white/[.11] hover:bg-white/25"} disabled:opacity-35`} style={{ width: h * 0.41, height: h * 0.41 }}>
+      <Icon name={icon} size={Math.round(h * 0.25)} />
+    </button>
+  );
+  const s = h * 0.78;
+  return (
+    <span className="flex size-full items-center" style={{ gap: h * 0.16, padding: `0 ${h * 0.11}px` }}>
+      <span className="relative block shrink-0 overflow-hidden" style={{ width: s, height: s, borderRadius: s * 0.23 }}>
+        {m?.art ? <img src={m.art} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-white/10"><Icon name="music" size={Math.round(s * 0.5)} fill /></span>}
+        {m?.playing && (
+          <span aria-hidden className="absolute flex items-end" style={{ right: s * 0.09, bottom: s * 0.09, height: s * 0.24, gap: s * 0.035 }}>
+            {[0.6, 1, 0.75].map((k, i) => <span key={i} className="block origin-bottom rounded-full bg-white shadow-[0_0_2px_rgba(0,0,0,.6)]" style={{ width: Math.max(1.5, s * 0.05), height: `${k * 100}%`, animation: reduce ? undefined : `uis-notch-bar ${640 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` }} />)}
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center" style={{ fontSize: h * 0.2, lineHeight: 1.16 }}>
+        <span className="truncate font-bold" style={{ fontSize: h * 0.25 }}>{on_ ? m!.title : "Nothing plays"}</span>
+        <span className="truncate font-medium text-[#a9b8d8]">{on_ ? m!.artist || " " : "Start a song"}</span>
+        <span className="flex justify-between font-semibold tabular-nums" style={{ height: h * 0.21, fontSize: h * 0.17 }}>
+          <span ref={at} />
+          <span className="opacity-85">{known ? mmss(m!.duration) : ""}</span>
+        </span>
+        <span aria-hidden className="block overflow-hidden rounded-full bg-white/20" style={{ height: Math.max(2, h * 0.05), marginTop: h * 0.015, opacity: known ? 1 : 0 }}><span ref={line} className="block h-full origin-left rounded-full bg-white" /></span>
+      </span>
+      <span className="grid shrink-0 grid-cols-2" style={{ gap: h * 0.055 }}>
+        {key("shuffle", m?.shuffle ? "Shuffle is on" : "Shuffle", () => void ipc.mediaDo("shuffle"), !m?.canShuffle, !!m?.shuffle)}
+        {key(m?.playing ? "pause" : "play", m?.playing ? "Pause" : "Play", () => void ipc.mediaDo("play-pause"), !on_)}
+        {key("previous", "Previous", () => void ipc.mediaDo("previous"), !m?.canPrevious)}
+        {key("next", "Next", () => void ipc.mediaDo("next"), !m?.canNext)}
+      </span>
+    </span>
+  );
+}
+
+function Charge({ h, power }: { h: number; power: PowerState | null }) {
+  const part = Math.max(0, Math.min(100, power?.percent ?? 0));
+  const color = part <= 20 && !power?.pluggedIn ? "#ff5d52" : "#3ddc68";
+  return (
+    <span role="img" aria-label={`Battery ${part} %${power?.charging ? ", charging" : ""}`} title={power?.charging ? "Charging" : undefined} className="relative flex size-full items-center justify-center font-bold tabular-nums" style={{ fontSize: h * (part === 100 ? 0.25 : 0.31) }}>
+      <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round">
+        <circle cx={20} cy={20} r={14.6} strokeOpacity={0.22} />
+        <circle cx={20} cy={20} r={14.6} strokeDasharray={`${(part / 100) * 91.7} 91.7`} style={{ transition: "stroke-dasharray 600ms ease" }} />
+      </svg>
+      {part}
+    </span>
+  );
+}
+
+function Small({ pin, size }: { pin: Pin; size: number }) {
+  const src = useIcon(pin.icon);
+  return src ? <img src={src} alt="" width={size} height={size} draggable={false} className="block" /> : <span className="block rounded-[26%] bg-white/15" style={{ width: size, height: size }} />;
+}
+
+/** Four of its apps, small. An app dropped on it goes in (Dock.tsx). */
+function Folder({ h, style, items, name, elRef, onOpen }: { h: number; style: CSSProperties; items: Pin[]; name: string; elRef: Ref<HTMLButtonElement>; onOpen: (el: HTMLElement) => void }) {
+  // Ready in the panel before it opens.
+  useEffect(() => void items.forEach((p) => void iconUrl(p.icon).catch(() => {})), [items]);
+  const s = Math.round(h * 0.34);
+  return (
+    <button ref={elRef} type="button" data-folder aria-label={`${name}, ${items.length === 1 ? "1 app" : `${items.length} apps`}`} title={items.length ? name : "Drop an app here"} onClick={(e) => onOpen(e.currentTarget)} className={`flex items-center justify-center transition-[transform,box-shadow] duration-150 active:scale-[.95] data-[over]:scale-[1.09] ${ring}`} style={style}>
+      <span className="grid grid-cols-2" style={{ gap: h * 0.08 }}>
+        {[0, 1, 2, 3].map((i) => items[i] ? <Small key={items[i].key} pin={items[i]} size={s} /> : <span key={i} className="block rounded-[26%] bg-white/[.09]" style={{ width: s, height: s }} />)}
+      </span>
+    </button>
+  );
+}

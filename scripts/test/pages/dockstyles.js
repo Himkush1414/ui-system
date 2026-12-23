@@ -14,7 +14,7 @@ const set = async (o, ms = 60) => (bench.set({ overrides: { dock: o } }), await 
 const pics = () => [...doc.querySelectorAll("img")].filter((i) => i.width > 20).map((i) => i.getBoundingClientRect());
 const arriving = () => doc.getAnimations().filter((a) => /^uis-dock-/.test(a.animationName));
 await pause(900);
-for (const style of ["glass", "shelf", "attached", "bar", "tiles", "line", "bare"]) {
+for (const style of ["glass", "shelf", "attached", "bar", "tiles", "line", "bare", "window"]) {
   await set({ style }, 260);
   const [x, y, w, h] = last("glass_place").rect;
   const icons = pics();
@@ -28,7 +28,8 @@ for (const style of ["glass", "shelf", "attached", "bar", "tiles", "line", "bare
   if (style === "shelf") check(`shelf: the icons do not stand on it (${Math.round(y)}, ${Math.round(foot)}, ${Math.round(y + h)})`, y < foot && y + h > foot + 8);
   check(`${style}: mirror`, !!doc.querySelector("[style*='box-reflect']") === (style === "shelf"));
   // A pass of the pointer and away: at rest again exactly where it was.
-  const mid = [W / 2, H - 30];
+  const over = icons[Math.floor(icons.length / 2)];
+  const mid = [over.left + over.width / 2, over.top + over.height / 2];
   win.dispatchEvent(new PointerEvent("pointermove", { clientX: mid[0], clientY: mid[1], bubbles: true }));
   await pause(260);
   check(`${style}: does not grow under the pointer`, Math.max(...pics().map((r) => r.width)) > icons[0].width * 1.15);

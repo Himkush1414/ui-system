@@ -506,6 +506,7 @@ pub fn run() {
             system::usage::sys_usage,
             launcher::launcher_state,
             launcher::launcher_hide,
+            launcher::launcher_open,
             launcher::settings_jump,
             uiprofile::profile_import,
             uiprofile::profile_undo,

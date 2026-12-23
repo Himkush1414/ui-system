@@ -146,7 +146,7 @@ try {
   Tell '--dev-notch' 'off'
   [void][M]::SetCursorPos($cx, [int](600 * $k))
   foreach ($mode in 'dark', 'light') {
-    foreach ($s in 'glass', 'shelf', 'attached', 'bare') {
+    foreach ($s in 'glass', 'shelf', 'attached', 'bare', 'window') {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }
