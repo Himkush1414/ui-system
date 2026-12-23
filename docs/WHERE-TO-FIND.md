@@ -58,6 +58,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Polish | Dock, launcher and window overview, sharp and in line at 100 to 200 % | Everywhere | the polish PR after #212 |
 | Fix | Clicks work again in the middle-left of the screen when the top bar is hidden | Everywhere | the dead zone PR after #226 |
 | Logo | The new logo in the program itself, its shortcuts and its windows | Desktop, Start, taskbar | the wrap-up PR after #227 |
+| A1 | Shape and content layout of the notch, two choices with live pictures; two new layouts: Named list and Tile grid | Settings > Notch, or Gear > Shape and layout | #230 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
 | Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |

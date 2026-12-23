@@ -39,7 +39,7 @@ const RUNS = {
   // Home's rows at every scaling of Windows.
   ...Object.fromEntries([1, 1.25, 1.5, 2].map((scale) => [`fit-${scale * 100}`, { size: "1000x560", scale, script: "fit", scenes: ["fit~&notch=open&tab=home"], bad: (r) => r.bad }])),
   // Cut, over one another or off the middle: every page, at every scaling.
-  ...Object.fromEntries([[1, "style:floating"], [1.25, "look:auto"], [1.5, "style:side"], [2, "style:deck"], [1.25, "sizes.attached.openW:440;sizes.attached.openH:210", "-small"]].map(([scale, cfg, more = ""]) => [`pixels-${scale * 100}${more}`, { size: "1000x420", scale, script: "pixels", scenes: [`pixels~&notch=open&tab=music&cfg=${cfg}`], bad: (r) => r.bad }])),
+  ...Object.fromEntries([[1, "style:floating"], [1.25, "look:auto"], [1.5, "style:side"], [2, "style:deck"], [1.5, "layout:list", "-list"], [1.25, "sizes.attached.openW:440;sizes.attached.openH:210", "-small"]].map(([scale, cfg, more = ""]) => [`pixels-${scale * 100}${more}`, { size: "1000x420", scale, script: "pixels", scenes: [`pixels~&notch=open&tab=music&cfg=${cfg}`], bad: (r) => r.bad }])),
   ...Object.fromEntries([[1, "900x800"], [1.5, "640x700"]].map(([scale, size]) => [`pixels-settings-${scale * 100}`, { view: "settings", size, scale, modes: "light", script: "pixels", scenes: ["pixels~"], bad: (r) => r.bad }])),
   "pixels-panels": { view: "popup", size: "1600x900", scale: 1.25, script: "pixels", scenes: ["control-center", "controls", "volume", "network", "bluetooth", "notifications", "privacy", "notification-center", "dock-quick", "dock-widgets", "dock-folder&dockcfg=" + FOLDER, "topbar-quick", "system"].map((k) => `${k.split("&")[0]}~&popup=${k}`), bad: (r) => r.bad },
   "pixels-launcher": { view: "launcher", size: "640x430", scale: 1.5, modes: "dark,light", script: "pixels", scenes: ["launcher~"], bad: (r) => r.bad },
@@ -56,6 +56,8 @@ const RUNS = {
   overview: { view: "overview", size: "1600x900", script: "overview", scenes: ["overview~"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   sky: { size: "1000x420", script: "sky", scenes: ["closed~&notch=closed", "open~&notch=open&tab=weather", "mac~&notch=open&tab=home&cfg=style:mac"], bad: (r) => r.bad },
+  // Every shape with every way to arrange its pages.
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },

@@ -145,7 +145,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const size = n.sizes[n.style];
   // Home with a song: its buttons stay above the song, so it is a row taller.
   const [homePlain, setHomePlain] = useState(false);
-  const cut = styleOf(n.style).icons === "arrows";
+  const cut = styleOf(n.style, n.layout).icons === "arrows";
+  const grid = styleOf(n.style, n.layout).icons === "tiles";
   const [edit, setEdit] = useState(demo.get("edit") === "1");
   const [greet, setGreet] = useState(0);
   const songHome = !cut && tab === "home" && !!media?.title && (n.home.scene === "classic" || homePlain);
@@ -153,13 +154,13 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   useEffect(() => {
     if (!open || tab !== "home") (setHomePlain(false), setEdit(false));
   }, [open, tab]);
-  const view: NotchLayout["view"] = !cut ? undefined : tab !== "home" ? "page" : edit ? "edit" : "home";
+  const view: NotchLayout["view"] = !styleOf(n.style).own ? undefined : !cut || tab !== "home" ? "page" : edit ? "edit" : "home";
   const hello = useHello(cut && n.mac.hello && !reduce && !n.away.on, !!power, open);
-  const layout: NotchLayout = useMemo(() => ({ style: n.style, size, fit: n.fit, curves: n.curves, need, extra, view, greet, scale: mon.scale }), [n.style, size, n.fit, n.curves, need, extra, view, greet, mon.scale]);
+  const layout: NotchLayout = useMemo(() => ({ style: n.style, arrange: n.layout, size, fit: n.fit, curves: n.curves, need, extra, view, greet, scale: mon.scale }), [n.style, n.layout, size, n.fit, n.curves, need, extra, view, greet, mon.scale]);
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
-  const page: NotchTab = tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
+  const page: NotchTab = tab === "grid" ? (grid ? "grid" : "home") : tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
   // Which page has been built and painted, out of sight. The notch opens onto a
   // finished page: building one takes up to some 140 ms, and nothing moves then.
   const [built, setBuilt] = useState<NotchTab | null>(open ? page : null);
@@ -290,12 +291,14 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const openNow = useRef(open);
   openNow.current = open;
   const { on: homeOn, after: homeAfter } = n.home;
+  // Arranged as a grid of tiles, that is what it opens on.
+  const first = useCallback((t: NotchTab): NotchTab => (grid && t === "home" ? "grid" : t), [grid]);
   const openUp = useCallback(() => {
     const was = usedAt.current;
-    setTab((t) => pageFor(t, { on: homeOn, after: homeAfter }, was, Date.now()));
+    setTab((t) => first(pageFor(t, { on: homeOn, after: homeAfter }, was, Date.now())));
     usedAt.current = Date.now();
     setOpen(true);
-  }, [homeOn, homeAfter]);
+  }, [homeOn, homeAfter, first]);
 
   // ------------------------------------------------------- hearing about things
   /** Kept as it is for a screenshot, wherever the cursor is. */
@@ -586,8 +589,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [out]);
   // The one it would open on: Home after a while (openUp).
   useEffect(() => {
-    if (called && !openNow.current) setTab((t) => pageFor(t, { on: homeOn, after: homeAfter }, usedAt.current, Date.now()));
-  }, [called, homeOn, homeAfter]);
+    if (called && !openNow.current) setTab((t) => first(pageFor(t, { on: homeOn, after: homeAfter }, usedAt.current, Date.now())));
+  }, [called, homeOn, homeAfter, first]);
   useEffect(() => {
     if (!pages) return;
     let a = requestAnimationFrame(() => (a = requestAnimationFrame(() => setBuilt(page))));

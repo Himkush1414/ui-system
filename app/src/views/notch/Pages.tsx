@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState, type WheelEvent } from "react
 import type { MediaState, Notices, PowerState, UiTimer } from "../../lib/ipc";
 import { TILES, styleOf, type NotchTile } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
-import { Icon } from "../parts/Icon";
+import { Icon, type IconName } from "../parts/Icon";
 import type { Message } from "./Closed";
 import { CalendarPage, NotesPage } from "./Days";
 import { AlertsPage, ControlsPage, DesktopsPage, TimersPage, ToolsPage } from "./Doing";
+import { GridPage } from "./Grid";
 import { HomePage } from "./Home";
 import { MacFrame } from "./Mac";
 import { ScreenTimePage, SearchPage, SystemPage } from "./Info";
@@ -20,8 +21,9 @@ import type { PowerId } from "../../lib/power";
 import { Safe } from "./Safe";
 import { RoundButton, ring, soft, softer, useHost, useStrip } from "./ui";
 
-/** A page of the notch, its Home, or its own settings behind the gear. */
-export type NotchTab = NotchTile | "home" | "setup";
+/** A page of the notch, its Home, its own settings behind the gear, or the grid
+ *  of all of them (only where the content is arranged that way). */
+export type NotchTab = NotchTile | "home" | "setup" | "grid";
 
 export type PagesProps = {
   n: Settings["notch"];
@@ -72,7 +74,7 @@ export function Pages(p: PagesProps) {
 function Leaves(p: PagesProps) {
   const { tiles, tab, onTab } = p;
   const { reduce } = useHost();
-  const { icons } = styleOf(p.n.style);
+  const { icons } = styleOf(p.n.style, p.n.layout);
   const [way, setWay] = useState(0);
   const at = tiles.indexOf(tab as NotchTile);
   const go = useCallback(
@@ -140,7 +142,7 @@ function Leaves(p: PagesProps) {
     );
   };
   const keys = (e: React.KeyboardEvent) => {
-    const d = { ArrowRight: 1, ArrowLeft: -1, ...(icons === "side" ? { ArrowDown: 2, ArrowUp: -2 } : {}) }[e.key];
+    const d = { ArrowRight: 1, ArrowLeft: -1, ...(icons === "side" ? { ArrowDown: 2, ArrowUp: -2 } : icons === "list" ? { ArrowDown: 1, ArrowUp: -1 } : {}) }[e.key];
     if (!d) return;
     e.preventDefault();
     const to = Math.min(tiles.length - 1, Math.max(0, at + d));
@@ -150,7 +152,7 @@ function Leaves(p: PagesProps) {
   const row = { role: "tablist", "aria-label": "Notch pages", onKeyDown: keys, onWheel: (e: WheelEvent) => wheel(e, true) };
   const outer = (e: WheelEvent) => !strip.current?.contains(e.target as Node) && wheel(e, false);
   const panel = (
-      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
+      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" || icons === "list" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
         <Safe name={tab}>
         {tab === "home" && icons !== "arrows" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} plain={p.homePlain} onPlain={p.onHomePlain} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} colours={p.n.songLine.on && p.n.songLine.style === "wave"} />}
@@ -208,6 +210,51 @@ function Leaves(p: PagesProps) {
             {end("home", `!h-full !w-[33px] ${tab === "home" ? on : ""}`)}
             {end("setup", `!h-full !w-[33px] ${tab === "setup" ? on : ""}`)}
           </div>
+        </div>
+        {panel}
+      </div>
+    );
+  if (icons === "list") {
+    const line = (id: NotchTab, label: string, icon: IconName, tabIs: boolean) => {
+      const active = id === tab;
+      return (
+        <button key={id} type="button" {...(tabIs ? { role: "tab", "aria-selected": active, tabIndex: active || (id === tiles[0] && at < 0) ? 0 : -1 } : { "aria-pressed": active })} aria-label={id === "setup" ? "Notch settings" : label} onClick={() => (tabIs ? go(tiles.indexOf(id as NotchTile)) : id === "setup" && active ? onTab(before.current ?? tiles[0]) : onTab(id))} className={`relative flex h-[28px] shrink-0 scroll-my-[26px] items-center gap-[9px] rounded-[9px] px-[8px] text-left text-[12.5px] transition-[background,opacity] duration-150 ${ring} ${active ? `font-semibold ${on}` : `opacity-75 hover:opacity-100 ${softer}`}`}>
+          <Icon name={icon} size={17} fill={active} />
+          <span className="truncate">{label}</span>
+          {id === "alerts" && count > 0 && !active && <span className="ml-auto size-[6px] shrink-0 rounded-full bg-[var(--n-accent)]" />}
+        </button>
+      );
+    };
+    return (
+      <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
+        <div className={`flex w-[136px] shrink-0 flex-col gap-[2px] rounded-[15px] p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+          {line("home", "Home", "home", false)}
+          <div role="tablist" aria-label="Notch pages" aria-orientation="vertical" onKeyDown={keys} ref={strip} data-wheel className="uis-scroll flex min-h-0 flex-1 flex-col gap-[1px] overflow-y-auto">
+            {tiles.map((id) => {
+              const t = TILES.find((x) => x.id === id)!;
+              return line(id, t.label.split(" and ")[0], t.icon, true);
+            })}
+          </div>
+          {line("setup", "Settings", "settings", false)}
+        </div>
+        {panel}
+      </div>
+    );
+  }
+  if (icons === "tiles")
+    return tab === "grid" ? (
+      <div className="size-full text-[13px]" style={{ padding: "13px 14px 14px" }}><Safe name="grid"><GridPage p={p} /></Safe></div>
+    ) : (
+      <div className="flex size-full flex-col text-[13px]" style={{ padding: "7px 16px 13px" }} onWheel={outer}>
+        <div className="flex h-[34px] shrink-0 items-center gap-[2px]">
+          <button type="button" aria-label="All pages" onClick={() => onTab("grid")} className={`-ml-[4px] flex h-[32px] min-w-0 items-center gap-[8px] rounded-full pl-[8px] pr-[13px] text-[15px] font-semibold tracking-[-.01em] ${softer} ${ring}`}>
+            <span className="flex text-[var(--n-accent)]"><Icon name="tiles" size={18} fill={false} /></span>
+            <span className="truncate">{name}</span>
+          </button>
+          <span className="flex-1" />
+          {at >= 0 && <RoundButton icon="left" label="Previous page" size={30} iconSize={15} disabled={at === 0} onClick={() => go(at - 1)} />}
+          {at >= 0 && <RoundButton icon="right" label="Next page" size={30} iconSize={15} disabled={at === tiles.length - 1} onClick={() => go(at + 1)} />}
+          {end("setup")}
         </div>
         {panel}
       </div>

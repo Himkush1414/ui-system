@@ -6,7 +6,7 @@ import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
 import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockWidget, DockStyle, IconLook } from "./dock";
-import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
+import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchArrange, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
 import { BOARDS } from "./macTiles";
 import type { Activity } from "./idle";
@@ -122,6 +122,9 @@ export const DEFAULTS = {
   /** The notch (docs/NOTCH_SPEC.md). */
   notch: {
     style: "attached" as NotchStyle,
+    /** How the pages and their icons are arranged in it (lib/notch.ts, ARRANGE);
+     *  "own": as the shape came. */
+    layout: "own" as NotchArrange,
     /** When it is there: smart (hides from windows), always, sometimes (now
      *  and then), hover (only when called). */
     idle: "smart" as NotchIdle,

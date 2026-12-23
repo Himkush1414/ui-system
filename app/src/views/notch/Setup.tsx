@@ -15,7 +15,7 @@ import { useClock } from "../../lib/shellHooks";
 import { Safe } from "./Safe";
 import { usePowerAsk } from "./Power";
 import { TimeMark } from "./Clocks";
-import { CLOCKS, LIMITS, SCENES, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
+import { ARRANGE, CLOCKS, LIMITS, NOTCH_STYLES, presetsOf, styleOf, SCENES, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
 import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib/quick";
 import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
 import { APP_NAME } from "../../lib/brand";
@@ -23,6 +23,7 @@ import { Icon, type IconName } from "../parts/Icon";
 import { Chip, LineSlider, RoundButton, Solid, Switch, ring, soft, softer, useHost } from "./ui";
 import { Buddy } from "./Buddy";
 import { SkyBack } from "./SkyBack";
+import { LayoutGlyph, ShapeGlyph } from "./Glyphs";
 import { ACTIVITIES } from "../../lib/idle";
 import { Places } from "./Weather";
 
@@ -31,6 +32,7 @@ type SectionProps = { n: N; live: Live; focus: boolean; onFocus: (on: boolean) =
 const set = (k: string[], v: unknown) => void setOverride(["notch", ...k], v);
 
 const SECTIONS: { id: string; label: string; icon: IconName; view: (p: SectionProps) => ReactNode }[] = [
+  { id: "shape", label: "Shape and layout", icon: "panel", view: (p) => <ShapeSection {...p} /> },
   { id: "quick", label: "Quick actions", icon: "bolt", view: (p) => <QuickSection {...p} /> },
   { id: "eyes", label: "Eyes", icon: "smile", view: (p) => <EyesSection {...p} /> },
   { id: "look", label: "Colour and glass", icon: "appearance", view: (p) => <LookSection {...p} /> },
@@ -38,7 +40,7 @@ const SECTIONS: { id: string; label: string; icon: IconName; view: (p: SectionPr
   { id: "size", label: "Exact size", icon: "zoom", view: (p) => <SizeSection {...p} /> },
   { id: "when", label: "When it shows", icon: "cursor", view: (p) => <WhenSection {...p} /> },
   { id: "clock", label: "Time and date", icon: "clock", view: (p) => <ClockSection {...p} /> },
-  { id: "mac", label: NAMES.macNotch, icon: "panel", view: (p) => <CutSection {...p} /> },
+  { id: "mac", label: NAMES.macNotch, icon: "desktops", view: (p) => <CutSection {...p} /> },
   { id: "pages", label: "Pages", icon: "tiles", view: (p) => <PagesSection {...p} /> },
   { id: "clip", label: "Clipboard", icon: "clipboard", view: (p) => <ClipSection {...p} /> },
   { id: "weather", label: "Weather, screen time", icon: "weather", view: (p) => <WeatherSection {...p} /> },
@@ -52,7 +54,7 @@ export type SetupTarget = { section: string; label?: string; at: number };
 export function SetupPage({ n, focus, onFocus, target }: { n: N; focus: boolean; onFocus: (on: boolean) => void; target: SetupTarget | null }) {
   const live = useLive();
   const { reduce } = useHost();
-  const [at, setAt] = useState(target?.section ?? "quick");
+  const [at, setAt] = useState(target?.section ?? "shape");
   const rows = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!target) return;
@@ -221,6 +223,35 @@ function fromHsl(h: number, s: number, l: number): [number, number, number] {
     return 255 * (l - a * Math.max(-1, Math.min(m - 3, 9 - m, 1)));
   };
   return [f(0), f(8), f(4)];
+}
+
+// ---------------------------------------------------------- shape and layout
+
+function ShapeSection({ n }: SectionProps) {
+  const card = (id: string, label: string, hint: string, on: boolean, choose: () => void, picture: ReactNode) => (
+    <button key={id} type="button" role="radio" aria-checked={on} aria-label={label} title={hint} onClick={choose} className={`flex min-w-0 flex-col gap-[3px] rounded-[11px] p-[6px] pb-[5px] text-[11px] font-medium transition-[background,transform] active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_30%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--n-accent)_70%,transparent)]" : `${soft} ${softer}`}`}>
+      {picture}
+      <span className="w-full truncate text-center">{label}</span>
+    </button>
+  );
+  const size = n.sizes[n.style];
+  const sizes = presetsOf(n.style);
+  const preset = sizes.find((p) => (Object.keys(p.size) as (keyof NotchSize)[]).every((k) => p.size[k] === size[k]));
+  return (
+    <>
+      <Row label="Shape" hint={styleOf(n.style).hint} />
+      <div role="radiogroup" aria-label="Shape" className="grid grid-cols-3 gap-[5px] pb-[8px]">
+        {NOTCH_STYLES.map((s) => card(s.id, s.label, s.hint, n.style === s.id, () => set(["style"], s.id), <ShapeGlyph id={s.id} />))}
+      </div>
+      <Row label="Content layout" hint={(ARRANGE.find((a) => a.id === n.layout) ?? ARRANGE[0]).hint} />
+      <div role="radiogroup" aria-label="Content layout" className="grid grid-cols-4 gap-[5px] pb-[8px]">
+        {ARRANGE.map((a) => card(a.id, a.label, a.hint, (ARRANGE.some((x) => x.id === n.layout) ? n.layout : "own") === a.id, () => set(["layout"], a.id), <LayoutGlyph icons={a.id === "own" ? styleOf(n.style).icons : a.id} />))}
+      </div>
+      <Row label="Size" hint={preset ? undefined : "Your own, under Exact size."}>
+        <Pick label="Size" value={preset?.id ?? ""} options={sizes.map((p): [string, string] => [p.id, p.label])} onChange={(v) => set(["sizes", n.style], sizes.find((p) => p.id === v)!.size)} />
+      </Row>
+    </>
+  );
 }
 
 // ------------------------------------------------------------ quick actions
@@ -539,7 +570,7 @@ function CutSection({ n }: SectionProps) {
   const off = n.style !== "mac";
   return (
     <>
-      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it in Settings, Notch.</p>}
+      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it under Shape and layout.</p>}
       <Row label="Say hello at the start" hint={reduce ? "Not while movement is reduced." : "Battery and time, then a word written by hand. Once each time Dream UI starts."} off={off}>
         <span className="flex items-center gap-[8px]">
           <Chip onClick={() => (close(), window.dispatchEvent(new Event("uis-hello")))}>Play it now</Chip>

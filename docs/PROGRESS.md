@@ -163,6 +163,13 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   the exe. Seen with the new logo: exe (nine sizes), desktop and Start shortcuts, window icons, Home,
   About, dock. Not looked at: the tray icon in the running app. No icon cache cleared, Explorer not restarted.
   `target\debug` cleaned afterwards (D: was under 10 GB).
+* A1 DONE: the notch's two first choices, in Settings > Notch and at the top of the
+  notch's own settings ("Shape and layout"): SHAPE (the six) and CONTENT LAYOUT
+  (`notch.layout`, `lib/notch.ts` ARRANGE): Its own (default, so nothing changed for
+  anybody), Icon row, Icon rail, Dock, Title, and two new ones: Named list and Tile grid
+  (`notch/Grid.tsx`). Every shape takes every layout; the Mac Notch keeps its Home of
+  tiles with "Its own". `pages.mjs layouts-*`: 6 shapes x 7 layouts.
+
 ## Session 2026-12-23, evening: organise what exists, then new things
 
 Order (kept locally, `reference/work-orders/14-organise-then-new.md`): A1 to A7, then B

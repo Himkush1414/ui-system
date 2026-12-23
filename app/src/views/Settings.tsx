@@ -27,7 +27,7 @@ import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
 import { NAMES } from "../lib/names";
 import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
-import { NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
+import { ARRANGE, NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
@@ -1469,9 +1469,10 @@ function Shortcuts({ t }: { t: Theme }) {
 }
 
 /** The notch as it is set, with its own parts, on a small piece of screen. */
-function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"]; t: Theme; dark: boolean }) {
-  const n = { ...s.notch, style };
-  const { icons } = styleOf(style);
+/** `shut`: it closes while the cursor is on it. `lively`: its sky may move. */
+function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark }: { s: S; style: S["notch"]["style"]; layout: S["notch"]["layout"]; shut?: boolean; lively?: boolean; t: Theme; dark: boolean }) {
+  const n = { ...s.notch, style, layout: arrange };
+  const { icons } = styleOf(style, arrange);
   // Open; closed while the cursor is on it.
   const [open, setOpen] = useState(true);
   const [need, setNeed] = useState(0);
@@ -1484,13 +1485,13 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const layout: NotchLayout = { style, size: n.sizes[style], fit: n.fit, curves: n.curves, need, scale: devicePixelRatio };
+  const layout: NotchLayout = { style, arrange, view: icons === "arrows" ? "home" : "page", size: n.sizes[style], fit: n.fit, curves: n.curves, need, scale: devicePixelRatio };
   // A stretch of an ordinary screen, never cut at the largest open size.
   const room = { width: 1920, height: 1080 };
   const win = windowSize(layout, room);
   const [closed, page] = [shapeFor("closed", layout, room), shapeFor("open", layout, room)];
   const shape = open ? page : closed;
-  const zoom = Math.min(1, (wide + 26) / win.w);
+  const zoom = Math.min(1, (wide - 12) / (page.w + 2 * page.s));
   const isDark = n.look === "dark" || dark;
   const under = ground(n, isDark, open);
   const white = wantsWhite(under);
@@ -1501,12 +1502,12 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
   const clip = { clipPath: `path("${pathOf(shape)}")`, transition: "clip-path 260ms cubic-bezier(.2,.9,.3,1.05)" };
   const bar = (x: number, y: number, w: number, h: number, r: number, o: number) => <span key={`${x},${y}`} className="absolute block" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: "currentColor", opacity: o }} />;
   return (
-    <div ref={box} onPointerEnter={() => setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden rounded-[9px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, aspectRatio: 1.55 }}>
+    <div ref={box} onPointerEnter={() => shut && setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden rounded-[9px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, aspectRatio: 1.55 }}>
       <div aria-hidden inert className="absolute left-1/2 top-0" style={{ width: win.w, height: win.h, zoom, translate: "-50%", color: white ? "#fff" : "rgba(0,0,0,.88)", ["--n-accent" as string]: "var(--uis-accent)" }}>
         <div className="absolute inset-0" style={{ filter: `drop-shadow(0 6px 14px rgba(0,0,0,${0.45 * n.shadow}))` }}>
           <div className="absolute inset-0" style={{ ...clip, background: `rgba(${tint.map(Math.round).join(",")},${alpha})` }}>
             <div className="absolute" style={{ left: shape.cx - shape.w / 2 - shape.s, top: shape.y, width: shape.w + 2 * shape.s, height: shape.h }}>
-              <Backdrop n={n} open={open} playing moving={!s.animations.reduceMotion} />
+              <Backdrop n={n} open={open} playing moving={!s.animations.reduceMotion} seen={!!lively && !s.animations.reduceMotion} />
             </div>
             <div className="absolute" style={{ left: closed.cx - closed.w / 2, top: closed.y, width: closed.w, height: closed.h, opacity: open ? 0 : 1, transition: "opacity 140ms ease" }}>
               <ClosedNotch k={win.kc} n={{ ...n, face: { ...n.face, follow: false } }} cx={closed.cx} mood="calm" awake={false} playing={n.songSign} bars={n.songSign} still={false} reduce={s.animations.reduceMotion} badge={null} height={closed.h} onNeed={setNeed} onOpen={() => {}} />
@@ -1516,21 +1517,28 @@ function NotchPreview({ s, style, t, dark }: { s: S; style: S["notch"]["style"];
                 ? [bar(26, 13, 20, 20, 6, 0.95), bar(55, 17, 52, 12, 6, 0.85), bar(win.openW / win.k - 170, 18, 86, 10, 5, 0.4), bar(win.openW / win.k - 72, 17, 42, 12, 6, 0.9), bar(270, 62, 50, 9, 5, 0.35), bar(270, 82, 84, 30, 9, 0.85), bar(270, 126, 70, 10, 5, 0.6), bar(410, 82, 120, 22, 8, 0.7), bar(410, 122, 100, 10, 5, 0.4), bar(566, 78, 42, 42, 12, 0.5), bar(566, 132, 42, 10, 5, 0.6), bar(662, 78, 42, 42, 12, 0.5), bar(662, 132, 42, 10, 5, 0.6), bar(28, 188, 60, 24, 12, 0.35)]
                 : icons === "board"
                 ? [bar(26, 20, 16, 16, 5, 0.95), bar(50, 22, 96, 13, 6, 0.85), bar(win.openW / win.k - 60, 21, 13, 13, 4, 0.35), bar(win.openW / win.k - 88, 21, 13, 13, 4, 0.35)]
+                : icons === "tiles"
+                ? Array.from({ length: Math.min(18, n.tiles.length + 2) }, (_, i) => {
+                    const w = (win.openW / win.k - 28 - 5 * 6) / 6;
+                    return <span key={i} className="absolute">{bar(14 + (i % 6) * (w + 6), 13 + Math.floor(i / 6) * 78, w, 72, 13, 0.13)}{bar(14 + (i % 6) * (w + 6) + w / 2 - 14, 25 + Math.floor(i / 6) * 78, 28, 28, 8, i ? 0.45 : 0.9)}{bar(14 + (i % 6) * (w + 6) + w / 2 - 20, 63 + Math.floor(i / 6) * 78, 40, 8, 4, 0.6)}</span>;
+                  })
+                : icons === "list"
+                ? n.tiles.slice(0, 7).map((_, i) => <span key={i} className="absolute">{bar(24, 24 + i * 30, 15, 15, 4, i ? 0.4 : 0.95)}{bar(49, 27 + i * 30, [62, 48, 70, 54, 44, 66, 50][i], 9, 4, i ? 0.4 : 0.95)}</span>)
                 : n.tiles.slice(0, 15).map((_, i, all) => {
                     const step = (win.openW / win.k - (icons === "below" ? 180 : 60)) / Math.max(1, all.length - 1);
                     if (icons === "side") return bar(24 + (i % 2) * 30, 24 + Math.floor(i / 2) * 27, 14, 14, 4, i ? 0.35 : 0.95);
                     return bar((icons === "below" ? 84 : 24) + i * step, icons === "below" ? win.openH / win.k - 34 : 16, 13, 13, 4, i ? 0.35 : 0.95);
                   })}
-              <div className="absolute" style={{ left: icons === "side" ? 82 : 0, top: icons === "side" || icons === "below" ? -34 : 0, right: 0, height: "100%" }}>
+              {icons !== "tiles" && <div className="absolute" style={{ left: icons === "side" ? 82 : icons === "list" ? 142 : 0, top: icons === "side" || icons === "list" || icons === "below" ? -34 : 0, right: 0, height: "100%" }}>
                 {bar(18, 56, 92, 92, 16, 0.24)}
-                {bar(128, 66, 170, 13, 6, 0.8)}
+                {bar(128, 66, icons === "arrows" ? 116 : 170, 13, 6, 0.8)}
                 {bar(128, 88, 110, 10, 5, 0.4)}
                 {bar(128, 118, 26, 26, 13, 0.45)}
                 {bar(166, 114, 34, 34, 17, 0.8)}
                 {bar(212, 118, 26, 26, 13, 0.45)}
-                {icons !== "arrows" && bar(18, win.openH / win.k - 46, win.openW / win.k - (icons === "side" ? 118 : 36), 3, 2, 0.25)}
-                {icons !== "arrows" && bar(18, win.openH / win.k - 46, (win.openW / win.k - 36) * 0.4, 3, 2, 0.95)}
-              </div>
+                {icons !== "arrows" && bar(18, win.openH / win.k - 46, win.openW / win.k - (icons === "side" ? 118 : icons === "list" ? 178 : 36), 3, 2, 0.25)}
+                {icons !== "arrows" && bar(18, win.openH / win.k - 46, (win.openW / win.k - 36) * 0.3, 3, 2, 0.95)}
+              </div>}
             </div>
           </div>
         </div>
@@ -1587,16 +1595,30 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
           <Toggle label="Use the notch" value={on} onChange={(v) => void ipc.setConfig({ modules: { notch: { enabled: v } } })} />
         </Row>
       </Card>
-      <SectionTitle t={t}>Type</SectionTitle>
-      <div role="radiogroup" aria-label="Notch type" className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
+      <SectionTitle t={t}>1. Shape</SectionTitle>
+      <div role="radiogroup" aria-label="Notch shape" className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
         {NOTCH_STYLES.map((x) => (
           <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="flex flex-col rounded-[13px] p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
-            <span className="block w-full"><NotchPreview s={live.settings} style={x.id} t={t} dark={dark} /></span>
+            <span className="block w-full"><NotchPreview s={live.settings} style={x.id} layout={n.layout} lively={n.style === x.id} t={t} dark={dark} /></span>
             <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
             <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
           </button>
         ))}
       </div>
+      <SectionTitle t={t}>2. Content layout</SectionTitle>
+      <div role="radiogroup" aria-label="Content layout" className="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
+        {ARRANGE.map((x) => {
+          const chosen = (ARRANGE.some((a) => a.id === n.layout) ? n.layout : "own") === x.id;
+          return (
+            <button key={x.id} type="button" role="radio" aria-checked={chosen} data-row={x.label} onClick={() => setOverride(["notch", "layout"], x.id)} className="flex flex-col rounded-[13px] p-[7px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: chosen ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+              <span className="block w-full"><NotchPreview s={live.settings} style={n.style} layout={x.id} shut={false} t={t} dark={dark} /></span>
+              <span className="mt-[7px] block px-[3px] font-medium">{x.label}</span>
+              <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+      <SectionTitle t={t}>Size</SectionTitle>
       <Card t={t}>
         <Row label="Notch size" hint={preset ? undefined : "Your own size, set in the notch."} t={t}>
           <Segmented t={t} value={preset?.id ?? ""} options={sizes.map((p): [string, string] => [p.id, p.label])} onChange={(v) => setOverride(["notch", "sizes", n.style], sizes.find((p) => p.id === v)!.size)} />

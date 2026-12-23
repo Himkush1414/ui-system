@@ -85,15 +85,30 @@ export const PEEK_EVERY_MIN = 15;
 export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead" | "mac";
 /** What the cut-out notch shows open: each has a size of its own. */
 export type NotchView = "home" | "page" | "edit";
+/** Where the icons of the pages are: along the top, two columns at the side, a
+ *  dock below, a title with a board of all pages behind it, arrows and a Home of
+ *  tiles, a list with names, or a grid of tiles that opens first. */
+export type NotchIcons = "top" | "side" | "below" | "board" | "arrows" | "list" | "tiles";
+/** How the content is arranged: as the shape came with it, or one of these. */
+export type NotchArrange = "own" | Exclude<NotchIcons, "arrows">;
+export const ARRANGE: { id: NotchArrange; label: string; hint: string }[] = [
+  { id: "own", label: "Its own", hint: "The way this shape was designed." },
+  { id: "top", label: "Icon row", hint: "All icons along the top." },
+  { id: "side", label: "Icon rail", hint: "Two columns of icons at the side." },
+  { id: "below", label: "Dock", hint: "A small dock under the page." },
+  { id: "board", label: "Title", hint: "A title. Click it to see all pages." },
+  { id: "list", label: "Named list", hint: "Icons with their names, down the side." },
+  { id: "tiles", label: "Tile grid", hint: "Opens on a grid of all pages." },
+];
+/** What each needs beyond the size someone set (CSS px at size 1). */
+const MORE: Record<NotchIcons, [number, number]> = { top: [0, 0], side: [84, 0], below: [0, 14], board: [0, 6], arrows: [0, 0], list: [144, 0], tiles: [0, 0] };
 export type NotchLook = {
   id: NotchStyle;
   label: string;
   hint: string;
   /** Hangs from the screen's edge, or floats below it. */
   hangs: boolean;
-  /** Along the top, two columns at the side, a dock below, a title with a
-   *  board of all pages behind it, or arrows and a Home of tiles. */
-  icons: "top" | "side" | "below" | "board" | "arrows";
+  icons: NotchIcons;
   /** Closed: a line, spread out with the eyes in the middle, the time on a
    *  chip, a small round clock, or like a camera's cut-out. */
   closed: "line" | "spread" | "chip" | "bead" | "camera";
@@ -124,10 +139,19 @@ export const presetsOf = (id: NotchStyle): typeof PRESETS =>
         { id: "large", label: "Large", size: { w: 124, h: 48, openW: 900, openH: 266 } },
       ]
     : PRESETS;
-export const styleOf = (id: NotchStyle): NotchLook => NOTCH_STYLES.find((s) => s.id === id) ?? NOTCH_STYLES[0];
+/** A type, with its content arranged as someone chose (unknown: its own way). */
+export function styleOf(id: NotchStyle, arrange: string = "own"): NotchLook {
+  const look = NOTCH_STYLES.find((s) => s.id === id) ?? NOTCH_STYLES[0];
+  const icons = ARRANGE.find((a) => a.id === arrange)?.id ?? "own";
+  if (icons === "own" || icons === look.icons) return look;
+  // Very round corners leave no room for icons beside them.
+  return { ...look, icons, more: MORE[icons], openR: icons === "board" ? look.openR : Math.min(look.openR, 34) };
+}
 
 export type NotchLayout = {
   style: NotchStyle;
+  /** How the content is arranged; none: the type's own way. */
+  arrange?: string;
   size: NotchSize;
   /** Text and icons grow and shrink with the shape. */
   fit: boolean;
@@ -154,12 +178,12 @@ const even = (v: number, scale: number) => (2 * Math.round((v * scale) / 2)) / s
 export type NotchWindow = { w: number; h: number; openW: number; openH: number; k: number; kc: number };
 
 /** A page of the cut-out notch: never wider than its Home, nor too deep. */
-const viewSize = ([w, h]: [number, number], k: number, openW: number, mon: Room): [number, number] => [Math.min(w * k, openW), Math.min(h * k, mon.height * 0.84)];
+const viewSize = ([w, h]: [number, number], [mw, mh]: [number, number], k: number, openW: number, mon: Room): [number, number] => [Math.min((w + mw) * k, openW), Math.min((h + mh) * k, mon.height * 0.84)];
 
 /** The window: wide and deep enough for the open shape and its shadow, never
  *  larger than the monitor. `k` scales the open contents, `kc` the closed. */
 export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
-  const { more, own } = styleOf(l.style);
+  const { more, own, icons } = styleOf(l.style, l.arrange);
   const [baseW, baseH] = own?.views.home ?? [SIZE.open.w, SIZE.open.h];
   const [leastW, leastH] = own ? [baseW * 0.94, baseH * 0.94] : [480, 220];
   const grow = Math.min(1.6, l.fit ? clamp(l.size.openW, LIMITS.openW) / baseW : 1);
@@ -169,24 +193,24 @@ export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
   const k = l.fit ? Math.min(openW / (baseW + more[0]), openH / (baseH + more[1])) : Math.min(1, openW / (leastW + more[0]), openH / (leastH + more[1]));
   const h = clamp(l.size.h, LIMITS.h);
   const kc = l.fit ? h / (own?.h ?? SIZE.closed.h) : Math.min(1, h / (own ? own.h * 0.87 : 26));
-  const views = own ? Object.values(own.views).map((v) => viewSize(v, k, openW, mon)) : [];
+  const views = own ? Object.values(own.views).map((v) => viewSize(v, more, k, openW, mon)) : [];
   const w = even(Math.min(Math.floor(mon.width) - 1, openW + 2 * SIZE.margin), l.scale);
-  const tallest = own ? Math.max(openH, ...views.map((v) => v[1])) : openH + TALLER * k;
+  const tallest = own ? Math.max(openH, ...views.map((v) => v[1])) + (icons === "arrows" ? 0 : TALLER * k) : openH + TALLER * k;
   // Always with room for the taller Home: the window itself never changes for it.
   return { w, h: Math.min(Math.ceil(tallest + SIZE.gap + SIZE.margin), Math.floor(mon.height)), openW, openH, k, kc };
 }
 
 export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchShape {
   const win = windowSize(l, mon);
-  const look = styleOf(l.style);
+  const look = styleOf(l.style, l.arrange);
   const { hangs, own } = look;
   const bead = look.closed === "bead";
   const small = clamp(l.size.h, LIMITS.h) * (bead ? 1.12 : 1);
   // A bead is as wide as it is high.
   const closedW = bead ? small : Math.max(clamp(l.size.w, LIMITS.w), l.need);
-  const view = own && l.view && l.view !== "home" ? viewSize(own.views[l.view], win.k, win.openW, mon) : null;
+  const view = own && l.view && l.view !== "home" ? viewSize(own.views[l.view], look.more, win.k, win.openW, mon) : null;
   const [bw, bh, br] =
-    state === "open" && view ? [view[0], view[1], look.openR * win.k]
+    state === "open" && view ? [view[0], Math.min(view[1] + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
     : state === "hello" && own ? [own.hello[0] * win.kc, own.hello[1] * win.kc, own.hello[2] * win.kc]
     : state === "greet" ? [Math.max(closedW, l.greet ?? 0), small, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h))]
     : state === "open" ? [win.openW, Math.min(win.openH + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]

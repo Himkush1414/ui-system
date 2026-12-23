@@ -4,7 +4,7 @@
 //
 //   node scripts/test/notch.test.mjs
 import assert from "node:assert/strict";
-import { NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
+import { ARRANGE, NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
 
 // ---- when it shows: every combination of facts
 const idles = ["smart", "always", "sometimes", "hover"];
@@ -84,12 +84,13 @@ let shapes = 0;
 for (const [pw, ph] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3840, 2160], [2560, 1080], [3440, 1440], [1080, 1920]])
   for (const scale of [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5])
     for (const { id: style } of NOTCH_STYLES)
-      for (const size of [...PRESETS.map((p) => p.size), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[0]])), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[1]]))])
+      for (const arrange of ARRANGE.map((a) => a.id))
+      for (const size of scale % 0.5 && arrange !== "own" ? [PRESETS[0].size] : [...PRESETS.map((p) => p.size), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[0]])), Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l[1]]))])
         for (const curves of [0.3, 1, 1.4])
           for (const need of [0, 230.4])
             for (const fit of [true, false]) {
               const mon = { width: pw / scale, height: ph / scale };
-              const l = { style, size, curves, need, fit, scale };
+              const l = { style, arrange, view: "page", extra: 42, size, curves, need, fit, scale };
               const w = windowSize(l, mon);
               const where = `${pw}x${ph} at ${scale}, ${style}`;
               assert.ok(w.w <= mon.width, `window ${w.w} wider than ${where}`);
@@ -145,6 +146,8 @@ assert.ok(onShape(closed, closed.cx, 10) && onShape(closed, closed.cx + 74, 29) 
 // The two first types are as they always were; the newer ones have room for their icons.
 assert.deepEqual(NOTCH_STYLES.slice(0, 2).map((s) => [s.id, s.icons, s.closed, s.openR, ...s.more]), [["attached", "top", "line", 28, 0, 0], ["floating", "top", "line", 28, 0, 0]]);
 assert.ok(NOTCH_STYLES.length >= 5 && new Set(NOTCH_STYLES.map((s) => s.icons)).size >= 4, "different places for the icons");
+for (const a of ["own", "gone", undefined]) assert.equal(styleOf("deck", a), styleOf("deck"), "as the shape has it");
+assert.deepEqual([styleOf("bead", "list").icons, styleOf("bead", "list").closed], ["list", "bead"], "the content changes, the shape does not");
 assert.equal(styleOf("side").id, "side");
 assert.equal(styleOf("gone").id, "attached", "an unknown type is the first one");
 
