@@ -609,7 +609,7 @@ function ClockSection({ n }: SectionProps) {
       <Row label="Moving bars while something plays" hint="They rest after a few seconds, so an idle notch costs nothing.">
         <Switch label="Moving bars while something plays" on={n.songSign} onChange={(v) => set(["songSign"], v)} />
       </Row>
-      <Chips label="Song progress" value={!n.songLine.on ? "off" : n.songLine.style === "wave" ? "wave" : "edge"} options={[["edge", "Edge glow"], ["wave", "Wave"], ["off", "Off"]]} onChange={(v) => set(["songLine"], v === "off" ? { on: false } : { on: true, style: v })} />
+      <Chips label="Song progress" value={!n.songLine.on ? "off" : n.songLine.style} options={[["aurora", "Aurora"], ["wave", "Wave"], ["off", "Off"]]} onChange={(v) => set(["songLine"], v === "off" ? { on: false } : { on: true, style: v })} />
     </>
   );
 }

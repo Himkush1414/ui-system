@@ -2,7 +2,7 @@
 // runs with the player's own clock.
 import { useId, useEffect, useRef, useState } from "react";
 import { ipc, type MediaState } from "../../lib/ipc";
-import { hex, lively, readable, type Rgb } from "../../lib/colour";
+import { hex, livelies, readable, type Rgb } from "../../lib/colour";
 import { clock, dateText, span, type EyesKind } from "../../lib/notch";
 import { WAVE, songAt, steady, wavePath } from "../../lib/song";
 import { useAudio, useClock, useHeld, volumeWaves } from "../../lib/shellHooks";
@@ -10,11 +10,12 @@ import { Icon } from "../parts/Icon";
 import { AppIcon, LineSlider, RoundButton, Tile, ring, useHost } from "./ui";
 import { Buddy } from "./Buddy";
 
-/** The liveliest colour of the song's picture, made readable on `on`. */
-export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: boolean): string | null {
-  const [c, setC] = useState<Rgb | null>(null);
+const NONE: Rgb[] = [];
+/** The liveliest colours of the song's picture, at most `most`. */
+export function useArtColours(art: string | null | undefined, wanted: boolean, most: number): Rgb[] {
+  const [c, setC] = useState(NONE);
   useEffect(() => {
-    setC(null);
+    setC(NONE);
     if (!art || !wanted) return;
     let alive = true;
     const img = new Image();
@@ -24,13 +25,18 @@ export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: bo
       const g = canvas.getContext("2d", { willReadFrequently: true });
       if (!g || !alive) return;
       g.drawImage(img, 0, 0, 28, 28);
-      setC(lively(g.getImageData(0, 0, 28, 28).data));
+      setC(livelies(g.getImageData(0, 0, 28, 28).data, most));
     };
     img.src = art;
     return () => {
       alive = false;
     };
-  }, [art, wanted]);
+  }, [art, wanted, most]);
+  return c;
+}
+/** The first of them, made readable on `on`. */
+export function useArtAccent(art: string | null | undefined, on: Rgb, wanted: boolean): string | null {
+  const [c] = useArtColours(art, wanted, 1);
   return c ? hex(readable(c, on)) : null;
 }
 

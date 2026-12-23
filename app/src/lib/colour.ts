@@ -32,9 +32,10 @@ export function readable(c: Rgb, on: Rgb, least = 4.5): Rgb {
   return to;
 }
 
-/** The liveliest colour of a small picture (RGBA bytes): greys, near-black
- *  and near-white count little. Null when it has none. */
-export function lively(px: ArrayLike<number>): Rgb | null {
+/** The liveliest colours of a small picture (RGBA bytes), the strongest first,
+ *  each clearly another one than those before it: greys, near-black and
+ *  near-white count little. Empty when it has none. */
+export function livelies(px: ArrayLike<number>, most: number): Rgb[] {
   const bins = new Map<number, [number, number, number, number]>();
   for (let i = 0; i + 3 < px.length; i += 4) {
     if (px[i + 3] < 128) continue;
@@ -49,10 +50,17 @@ export function lively(px: ArrayLike<number>): Rgb | null {
     const bin = bins.get(key) ?? [0, 0, 0, 0];
     bins.set(key, [bin[0] + r * weight, bin[1] + g * weight, bin[2] + b * weight, bin[3] + weight]);
   }
-  let best: [number, number, number, number] | null = null;
-  for (const b of bins.values()) if (!best || b[3] > best[3]) best = b;
-  return best && best[3] > 1 ? [best[0] / best[3], best[1] / best[3], best[2] / best[3]] : null;
+  const out: Rgb[] = [];
+  const strong = [...bins.values()].sort((a, b) => b[3] - a[3]);
+  for (const b of strong) {
+    // The first has to be there at all; the others must be worth a tenth of it.
+    if (out.length >= most || b[3] <= (out.length ? strong[0][3] * 0.1 : 1)) break;
+    const c: Rgb = [b[0] / b[3], b[1] / b[3], b[2] / b[3]];
+    if (out.every((o) => Math.hypot(o[0] - c[0], o[1] - c[1], o[2] - c[2]) > 90)) out.push(c);
+  }
+  return out;
 }
+export const lively = (px: ArrayLike<number>): Rgb | null => livelies(px, 1)[0] ?? null;
 
 /** Ready-made gradients for the notch. */
 export const GRADIENTS: { id: string; label: string; from: string; to: string }[] = [

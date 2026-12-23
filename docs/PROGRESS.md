@@ -17,6 +17,19 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   an action turns on what it needs. `pages.mjs corners`: all 11 actions in all 4
   corners; Rust: every action fires once a visit with a pretend pointer.
 
+* Logo: the owner's new picture is ready as PR #212, NOT merged: below 64 px the picture
+  blurs, so small icons are a small drawing of it. Waits for the owner's yes.
+* Aurora DONE (`lib/aurora.ts`, `notch/SongLine.tsx`): it replaces Edge glow; saved "edge"
+  is read as "aurora". A canvas of 1 px a CSS px on the flat bottom edge only (Bead: its
+  lower arc), two curtains, the album's two or three tones, 30 frames a second, the
+  output's loudness asked 15 times a second. At rest while paused, hidden, locked, or when
+  nobody has used the PC for two minutes; Reduce motion and battery saver: a still glow.
+  Measured: 0.07 ms of sums a frame, 30.3 frames a second, gaps 31 ms (at most 48);
+  7 to 12 % of ONE core in a browser without a graphics card (off: 1.6 %). OWED: the
+  same in the real app, and a real song.
+* Two headless browsers taking pictures at the same time: the second gets no answer.
+  Take pictures one browser at a time (`web-shots.mjs`).
+
 ## Session 2026-12-22, afternoon (after the pause)
 
 Order (kept locally, `reference/work-orders/6-after-the-pause.md`): P0-A blank

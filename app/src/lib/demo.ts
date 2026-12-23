@@ -154,7 +154,8 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-Object.assign(window, { uisDemo: { emit: demoEmit, set: demoSet, calls } });
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean } = { emit: demoEmit, set: demoSet, calls };
+Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
 function firstConfig() {
@@ -302,7 +303,10 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "mic_state":
         return false;
       case "audio_peak":
-        return 0.3 + 0.5 * Math.random();
+        // A page test plays its own loudness (uisDemo.peak).
+        return bench.peak?.() ?? 0.3 + 0.5 * Math.random();
+      case "someone_there":
+        return !bench.idle;
       case "launcher_state":
         return { on: true, hotkey: "alt+space", registered: true };
       case "popup_take": {

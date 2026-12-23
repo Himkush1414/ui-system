@@ -146,10 +146,10 @@ export const DEFAULTS = {
     face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
     /** A small sign beside the time while something plays. */
     songSign: false,
-    /** How much of the song has played: "edge", the closed notch's own bottom edge
-     *  glows (views/notch/SongLine; also what older looks saved here become), or
-     *  "wave", the player's line in flowing colours. */
-    songLine: { on: true, style: "edge" as "edge" | "wave" },
+    /** How much of the song has played: "aurora", soft light along the closed
+     *  notch's bottom edge (views/notch/SongLine), or "wave", the player's line
+     *  in flowing colours. */
+    songLine: { on: true, style: "aurora" as "aurora" | "wave" },
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
     quick: ["snip", "screensaver", "desktop", "off"] as string[],
@@ -254,6 +254,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   // A type this version does not know (an edited file, a newer one's profile).
   const { id } = styleOf(s.notch.style);
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
+  // "Edge glow" and the looks before it became the aurora.
+  if (s.notch.songLine.style !== "wave" && s.notch.songLine.style !== "aurora") s = { ...s, notch: { ...s.notch, songLine: { ...s.notch.songLine, style: "aurora" } } };
   // A module that is off has its settings switched off here: every view follows.
   return { settings: applyModules(s, config.modules), chosen: s, pack };
 }

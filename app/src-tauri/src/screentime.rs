@@ -59,7 +59,10 @@ fn today() -> String {
     format!("{:04}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay)
 }
 
-fn someone_there() -> bool {
+/// Has the PC been used in the last minutes? Also asked by the notch: nothing
+/// moves on it for an empty chair.
+#[tauri::command]
+pub fn someone_there() -> bool {
     let mut i = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, ..Default::default() };
     !crate::hub::away() && unsafe { GetLastInputInfo(&mut i).as_bool() && GetTickCount().wrapping_sub(i.dwTime) < IDLE_MS }
 }

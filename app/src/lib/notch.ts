@@ -168,6 +168,13 @@ export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchSha
 }
 
 const STEPS = 14;
+/** The corner's radius, and how far along the edge it goes (it bends softly). */
+function cornerOf(sh: NotchShape): [number, number] {
+  const s = sh.s > 0.01 ? Math.min(sh.s, sh.h) : 0;
+  const room = Math.max(0, Math.min(sh.w / 2, s ? sh.h - s : sh.h / 2));
+  const r = Math.min(sh.r, room);
+  return [r, Math.min(r * 1.2, room)];
+}
 /** The outline's points (notch.rs `outline`). */
 export function outline(sh: NotchShape): [number, number][] {
   const x0 = sh.cx - sh.w / 2;
@@ -175,9 +182,7 @@ export function outline(sh: NotchShape): [number, number][] {
   const bottom = sh.y + sh.h;
   const hangs = sh.s > 0.01;
   const s = hangs ? Math.min(sh.s, sh.h) : 0;
-  const room = Math.max(0, Math.min(sh.w / 2, hangs ? sh.h - s : sh.h / 2));
-  const r = Math.min(sh.r, room);
-  const reach = Math.min(r * 1.2, room);
+  const [r, reach] = cornerOf(sh);
   const n = r > 0 ? 2 + (0.5 * (reach / r - 1)) / 0.2 : 2;
   const corner = (i: number): [number, number] => {
     const a = ((Math.PI / 2) * i) / STEPS;
@@ -201,18 +206,11 @@ export function outline(sh: NotchShape): [number, number][] {
   return [...left, ...left.toReversed().map(([x, y]): [number, number] => [x0 + x1 - x, y])];
 }
 
-/** The part of the outline that is its bottom edge, left to right, with both lower
- *  corners; a round notch (`round`) gives all of it, from the top, clockwise. */
-export function edgeOf(sh: NotchShape, round = false): [number, number][] {
-  const all = outline(sh);
-  if (round) {
-    const half = all.length / 2;
-    const [left, right] = [all.slice(0, half), all.slice(half)];
-    const top: [number, number] = [sh.cx, sh.y];
-    return [top, ...right.toReversed(), ...left.toReversed(), top];
-  }
-  const n = STEPS + 1;
-  return all.slice(all.length / 2 - n, all.length / 2 + n);
+/** Where its bottom edge is flat: from the end of one lower corner to the start
+ *  of the other, left and right. */
+export function flatOf(sh: NotchShape): [number, number] {
+  const [, reach] = cornerOf(sh);
+  return [sh.cx - sh.w / 2 + reach, sh.cx + sh.w / 2 - reach];
 }
 
 /** The outline as a CSS or SVG path. */

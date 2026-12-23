@@ -545,6 +545,7 @@ pub fn run() {
             kept::shelf_choose,
             screentime::screentime_set,
             screentime::screentime_state,
+            screentime::someone_there,
             screentime::screentime_clear,
             weather::weather_get,
             weather::cities_find,

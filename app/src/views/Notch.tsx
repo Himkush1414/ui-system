@@ -5,6 +5,7 @@
 // and the geometry are in lib/notch.ts. Nothing runs per frame.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
+import { tonesFor } from "../lib/aurora";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
 import { pageFor,
   BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, under, watchesEdge, windowSize,
@@ -14,10 +15,10 @@ import type { Reminder } from "../lib/remind";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
 import { Backdrop, gradientOf } from "./notch/Backdrop";
-import { SongEdge, hasLine, songKey } from "./notch/SongLine";
+import { SongAurora, hasLine, songKey } from "./notch/SongLine";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
-import { useArtAccent } from "./notch/Music";
+import { useArtAccent, useArtColours } from "./notch/Music";
 import { backColors, backGround } from "../lib/backgrounds";
 import { Pages, useShelfDrop, type NotchTab } from "./notch/Pages";
 import { useSetupTarget } from "./notch/Setup";
@@ -159,7 +160,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const wide = state === "open" || state === "message";
   // The song's own colour, for the "Album" background.
   const songColour = useArtAccent(media?.art, BLACK, n.paint.back === "album" && !!media?.playing);
-  const edgeColour = useArtAccent(media?.art, BLACK, hasLine(n, media));
+  const songTones = useArtColours(media?.art, hasLine(n, media), 3);
   const under0 = ground(n, dark, wide, songColour);
   const light = !wantsWhite(under0);
   // "Soft glass" lets more of the desktop through, softly.
@@ -179,6 +180,10 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // Readable on the glass and on the slightly lighter (or darker) tiles on it.
   const tile = mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
   const fromArt = useArtAccent(media?.art, tile, n.paint.art);
+  // The aurora is on the closed notch, whatever is under it there.
+  const closedGround = ground(n, dark, false, songColour);
+  const groundKey = hex(closedGround);
+  const tones = useMemo(() => tonesFor(songTones, hex(accent), closedGround), [songTones, hex(accent), groundKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const accentNow = ((!open || tab === "music" || tab === "home") && fromArt) || hex(readable(accent, tile));
 
   // ------------------------------------------------------------------ motion
@@ -598,7 +603,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           />
           {hasLine(n, media) && (
             <div className="pointer-events-none absolute inset-0" style={fade(state === "closed", 70)}>
-              <SongEdge key={songKey(media)} media={media} shape={closed} round={n.style === "bead"} k={win.kc} color={edgeColour} still={still || state !== "closed"} reduce={reduce} />
+              <SongAurora key={songKey(media)} media={media} shape={closed} round={n.style === "bead"} k={win.kc} tones={tones} off={state !== "closed"} calm={reduce || !!power?.saver} />
             </div>
           )}
           <div style={{ ...box(state === "badge" ? "badge" : "closed"), ...fade(small, 70) }}>
