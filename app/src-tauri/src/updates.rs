@@ -1,7 +1,8 @@
 //! Update check: reads the latest release of the public GitHub repository,
 //! and nothing else. One HTTPS GET to api.github.com with a generic
 //! User-Agent; no identifiers, no data about you or this PC is sent, and
-//! nothing is downloaded or installed: Settings shows the news and a link.
+//! nothing is downloaded or installed: Settings shows the news, a link, and
+//! (updater.rs) a Download button that does nothing until it is pressed.
 //! Runs only when "Check for updates" is on (at most once a day, a minute
 //! after start) or when "Check now" is pressed. Uses Windows' own WinHTTP.
 //!
@@ -25,6 +26,8 @@ pub struct UpdateState {
     pub current: String,
     pub latest: Option<String>,
     pub newer: bool,
+    /// This copy can fetch and install it (updater.rs).
+    pub can_download: bool,
     /// The release page (github.com only).
     pub url: Option<String>,
     /// A plain-words message when the check could not finish.
@@ -68,7 +71,7 @@ fn get() -> Result<(u32, String), String> {
 
 /// Check now (blocking: call off the main thread).
 pub fn check() -> UpdateState {
-    let mut st = UpdateState { current: CURRENT.into(), ..Default::default() };
+    let mut st = UpdateState { current: CURRENT.into(), can_download: crate::updater::possible(), ..Default::default() };
     match get() {
         Ok((200, body)) => match read_release(&body) {
             Ok((tag, url)) => {

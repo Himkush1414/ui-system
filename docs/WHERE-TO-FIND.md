@@ -24,7 +24,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | P4 | Eight clock styles, colour of the date | Gear > Time and date | #196 |
 | P4 | Seven scenes for Home | Gear > When it shows > What Home shows | #196 |
 | P4-B | Hide and Show | Notch > Home, beside the date; also Gear > When it shows > Keep it hidden | #197, #198 |
-| P4-C, Q3 | Song progress: the closed notch's bottom edge glows (or a colourful Wave, or Off) | Closed notch while music plays; choice: Notch > Gear > Time and date > Song progress; Wave: Notch > Music | this change |
+| P4-C, Q3 | Song progress: a small aurora along the closed notch's bottom edge, moving with the music (or a colourful Wave, or Off) | Closed notch while music plays; choice: Notch > Gear > Time and date > Song progress; Wave: Notch > Music | #213 |
 | P5 | Nine backgrounds beside black | Gear > Colour and glass, at the top | #200 |
 | P6 | Brightness that follows at once | Notch > Controls > Brightness | #200 |
 | P7 | Looks of the dock's icons | Settings > Dock > Advanced > Icons | #201 |
@@ -32,6 +32,32 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | N1 | Buttons above the song, and Shut down | Notch > Home; choose the buttons: Gear > Quick actions | #202 |
 | N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: #202 |
 | N3 | Every settings page opens at the first click | Gear > any page | #192, #202 |
+| Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Hot Corners | #211 |
+| Q4 | Updates: Check for updates, the banner "New version ... available. Download?", progress, "Restart to finish", and a badge. The Download button appears once the owner has made the update key | Settings > General; the banner also on Home | #216 |
+| Q3 | Memory and disk space by part, with an exact total; Clear caches | Settings > General, "Memory and storage" | #216 |
+| Q5, A4 | How icons arrive: At once, Rise, Drop, Pop, Fade; now seen at the start, when an app opens and when you pick one | Settings > Dock > Advanced > Icons (click the picture to see it again) | #218 |
+| Q5, A4 | Dock types: the Shelf mirrors its icons; new Full width, Tiles and Line | Settings > Dock > Style | #218 |
+| Q3, A3 | Fifteen kinds of eyes: Smiley, Glasses, Ghost and Ninja are new drawings; Dragon, Visor, Astro, Alien, Fox and Panda came; the Owl went (it is Normal now) | Gear > Eyes | #217 |
+| Q3, A3 | Hands with fingers, only while they do something | They come by themselves | #217 |
+| Q3, A3 | A small moving sky behind the eyes: None and nine more | Gear > Eyes > Sky behind the eyes | #217 |
+| Q3, A3 | The time or the date steps aside for a moment | Gear > Eyes > Activity: Off, Calm, Normal, Lively | #217 |
+| Q4, A4 | A background for the closed notch of its own: black (as before), as open, any background or gradient | Gear > Colour and glass > While it is closed | #218 |
+| Q4, A4 | Side rail, Deck and Bead look better: the minutes run round the Bead's rim, the open page is lit in the accent | Settings > Notch, pick the type | #218 |
+| B1 | New notch type "Mac Notch": a camera cut-out, hello at the start, a Home of tiles you choose (pencil), arrows between pages | Settings > Notch > Type; then the pencil on its Home | #219 |
+| B1 | Hello on or off, "Play it now", the song or the time while closed, the battery ring | Gear in the notch > Mac Notch | #219 |
+| B4 | Working names in one file | app/src/lib/names.ts | #219 |
+| B2 | Mac x Window Dock: floating, small icons, widgets at the left | Settings > Dock > Style; or right-click the dock | #220 |
+| B2 | Its widgets, and the clock with hands | "+" in the dock; or Settings > Dock > Widgets | #220 |
+| B2 | Its folder: drag an app onto it; click opens it; x or dragging out takes it back | The dock itself | #220 |
+| B2 | One icon for each browser window | Settings > Dock > Widgets (on in this style) | #220 |
+| B3 | Mac x Window Bar: tabs of the open apps, signs at the right | Settings > Top Bar > Top bar style; or right-click the bar | #221 |
+| B3 | Drag tabs and signs, take them away, bring them back | Right-click the bar > Arrange; or Settings > Top Bar > Arrange the bar | #221 |
+| Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
+| Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
+| Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |
+| Q7, P4-B | Hide or Show the dock: it slides away and comes from its screen edge | Settings > Dock, "Dock on the screen"; or right-click the dock | #214 |
+| Q7, P4-B | Hide or Show the top bar: it comes from the top edge | Settings > Top Bar, "Top bar on the screen"; or right-click the bar | #214 |
+| Q6 | Small live preview strips in place of the big picture; the Windows sign is always at the left | Settings > Top Bar; Settings > Top Right | #214 |
 | | Every keyboard shortcut (new) | Settings > General > Keyboard shortcuts | #206 |
 | | Icons in the search launcher (new) | Switch on Home > Extras > Search launcher, then Alt+Space | #205 |
 | | Types of notch | Settings > Notch | earlier |

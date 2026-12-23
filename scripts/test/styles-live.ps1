@@ -109,9 +109,9 @@ try {
   [void][M]::SetCursorPos($cx, [int](600 * $k)); Start-Sleep -Milliseconds 500
   $fg = [M]::GetForegroundWindow()
   function Mine($x, $y) { [M]::PidAt([int]($cx + $x * $k), [int]($y * $k)) -eq $p.Id }
-  foreach ($s in 'attached', 'floating', 'side', 'deck', 'bead') {
+  foreach ($s in 'attached', 'floating', 'side', 'deck', 'bead', 'mac') {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
-    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280 }[$s]; $y = if ($s -in 'attached', 'side') { 15 } else { 24 }
+    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 380 }[$s]; $y = if ($s -in 'attached', 'side', 'mac') { 15 } else { 24 }
     Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 600
     Check "$s closed: its own, and only as wide as it is" ((Mine 0 $y) -and -not (Mine 170 $y) -and -not (Mine 0 62)) "$(Mine 0 $y) $(Mine 170 $y) $(Mine 0 62)"
     Shot "notch-$s-closed" ([int]($cx - 200 * $k)) 0 ([int](400 * $k)) ([int](70 * $k))
@@ -146,7 +146,7 @@ try {
   Tell '--dev-notch' 'off'
   [void][M]::SetCursorPos($cx, [int](600 * $k))
   foreach ($mode in 'dark', 'light') {
-    foreach ($s in 'glass', 'shelf', 'attached', 'bare') {
+    foreach ($s in 'glass', 'shelf', 'attached', 'bare', 'window') {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }

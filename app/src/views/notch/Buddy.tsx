@@ -1,21 +1,21 @@
-// The notch's little fellow in ten designs. "Normal" is Face (Closed.tsx) as it
+// The notch's little fellow in fifteen designs. "Normal" is Face (Closed.tsx) as it
 // always was, and "Wide" and "Robot" are as they were; all are plain vectors of
-// our own. They blink, glance and do small things at random. While music plays
+// our own (the ones with a character: Creatures.tsx). They blink, glance and do small things at random. While music plays
 // they wear headphones, nod on the beat (beat.rs: the output level only; a
 // steady nod when nothing can be heard) and listen: eyes closed, a hand on the
 // headphone. Every movement is a short transform between two poses and then
 // over; no code runs per frame, and nothing at all while it is not seen.
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DEMO, ipc, onOwn } from "../../lib/ipc";
 import type { EyesKind } from "../../lib/notch";
 import { Guard } from "../parts/Guard";
 import { Face, type Mood } from "./Closed";
+import { Brows, Closed, INK, PUPIL, SIDES, ease, type Act, type Listen, type Part } from "./buddyParts";
+import { Alien, Astro, Dragon, Fox, Ghost, Glasses, Ninja, Panda, Smiley, Visor } from "./Creatures";
+import { HandShape, type HandKind, type HandPose } from "./Hands";
 
-export type BuddyProps = { kind: EyesKind; height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; music: boolean };
+export type BuddyProps = { kind: EyesKind; height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; music: boolean; /** Do something of your own now (the notch's idle scenes). */ cue?: number };
 
-type Act = "" | "wave" | "wave2" | "up" | "special";
-/** With music: eyes closed, a hand on one headphone or both, notes in the air. */
-type Listen = "" | "shut" | "left" | "right" | "both" | "notes";
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 /** The demo's pictures can ask for a pose. */
 const asked = DEMO ? new URLSearchParams(location.search).get("pose") : null;
@@ -34,7 +34,7 @@ function timers() {
 }
 
 /** Blinks, glances and small acts, each at its own random time. */
-function useIdle(lively: boolean): { blink: boolean; glance: [number, number]; act: Act } {
+function useIdle(lively: boolean, long: number, cue: number): { blink: boolean; glance: [number, number]; act: Act } {
   const [blink, setBlink] = useState(false);
   const [glance, setGlance] = useState<[number, number]>([0, 0]);
   const [act, setAct] = useState<Act>("");
@@ -59,7 +59,7 @@ function useIdle(lively: boolean): { blink: boolean; glance: [number, number]; a
     const acts = () =>
       after(between(7000, 18_000), () => {
         setAct((["wave", "wave2", "up", "special", "special"] as const)[Math.floor(Math.random() * 5)]);
-        after(1500, () => (setAct(""), acts()));
+        after(long, () => (setAct(""), acts()));
       });
     blinks();
     glances();
@@ -70,7 +70,13 @@ function useIdle(lively: boolean): { blink: boolean; glance: [number, number]; a
       setGlance([0, 0]);
       setAct("");
     };
-  }, [lively]);
+  }, [lively, long]);
+  useEffect(() => {
+    if (!lively || !cue) return;
+    const { after, clear } = timers();
+    after(260, () => (setAct(cue % 2 ? "special" : "wave"), after(long, () => setAct(""))));
+    return () => (clear(), setAct(""));
+  }, [cue]);
   return { blink, glance, act: asked && ["wave", "wave2", "up", "special"].includes(asked) ? (asked as Act) : act };
 }
 
@@ -142,13 +148,6 @@ function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
   }, [el, on]);
 }
 
-const ease = (ms: number, extra?: CSSProperties): CSSProperties => ({ transition: `transform ${ms}ms cubic-bezier(.3,1.3,.45,1), opacity 160ms ease`, transformBox: "fill-box", transformOrigin: "center", ...extra });
-/** Pupils are the colour of what is behind the eyes (Notch.tsx: dark, or white on a light notch). */
-const PUPIL = "var(--n-pupil, #141419)";
-/** What is drawn in a coloured eye or face is dark on every notch. */
-const INK = "#15161d";
-const SIDES = [-1, 1] as const;
-
 /** A design that cannot be drawn (or is not known here) is Normal instead. */
 export function Buddy(p: BuddyProps) {
   return (
@@ -158,31 +157,41 @@ export function Buddy(p: BuddyProps) {
   );
 }
 
-type Part = { lx: number; ly: number; lid: number; shut: boolean; mood: Mood; brows: boolean; act: Act; listen: Listen; id: string; own: boolean };
-type Hand = { x: number; y: number; special?: [string, string]; square?: boolean; fill?: string; hidden?: boolean; toes?: boolean };
+/** Its hands: where they come up (from the middle, on both sides), what they
+ *  are, and what they do in "special": [left, right] as x, y, turn, pose. */
+type Spot = [x: number, y: number, turn: number, pose: HandPose];
+type Hand = { x: number; y: number; kind?: HandKind; fill?: string; special?: [Spot | null, Spot | null]; up?: [Spot | null, Spot | null] };
 /** Where a design's ears are, and what its headphones are like. */
 type Gear = { half: number; ear: number; top: number; shell: [string, string]; band: string; square?: boolean };
 type Design = { draw: (p: Part) => ReactNode; hands: Hand; gear: Gear };
 
 const METAL = "color-mix(in srgb, currentColor 72%, #7f89a0)";
 const ACCENT: [string, string] = ["color-mix(in srgb, var(--n-accent) 72%, #fff)", "var(--n-accent)"];
+/** The same on both sides. */
+const pair = (x: number, y: number, turn: number, pose: HandPose): [Spot, Spot] => [[x, y, turn, pose], [x, y, turn, pose]];
+const HAND = { x: 13.4, y: 18.5 };
 const DESIGNS: Record<EyesKind, Design> = {
-  normal: { draw: () => null, hands: { x: 14.2, y: 20.1, hidden: true }, gear: { half: 11, ear: 14, top: -1.4, shell: ACCENT, band: METAL } },
-  wide: { draw: Wide, hands: { x: 14.2, y: 20.1, special: ["translate(6px, -3px)", "translate(-6px, -3px)"] }, gear: { half: 12.6, ear: 13, top: -1.6, shell: ACCENT, band: METAL } },
-  robot: { draw: Robot, hands: { x: 14.2, y: 20.1, square: true }, gear: { half: 10.6, ear: 12.6, top: 0.4, shell: ["#eef1f7", "#8e98ad"], band: METAL, square: true } },
-  cat: { draw: Cat, hands: { x: 5.2, y: 21, toes: true, special: ["none", "translate(3.6px, -6.2px) rotate(-14deg)"] }, gear: { half: 10.9, ear: 13.4, top: 0.9, shell: ["#ff9cc0", "#e4507f"], band: "#f06a97" } },
-  smiley: { draw: Smiley, hands: { x: 14.2, y: 19.4, fill: "smile", special: ["translate(5px, -3px)", "translate(-5px, -3px)"] }, gear: { half: 10.6, ear: 12, top: -3.4, shell: ["#ff7a80", "#d5304f"], band: "#e9455f" } },
-  glasses: { draw: Glasses, hands: { x: 14.2, y: 20.1, special: ["none", "translate(-2.8px, -4.6px)"] }, gear: { half: 12.4, ear: 13, top: -2.2, shell: ["#f6dfbb", "#b27a45"], band: "#c4905c" } },
-  owl: { draw: Owl, hands: { x: 13, y: 17.6, special: ["translate(-1px, -5px) rotate(24deg)", "translate(1px, -5px) rotate(-24deg)"] }, gear: { half: 11.2, ear: 12.6, top: -1.6, shell: ["#6fe6d4", "#1d9484"], band: "#2fae9c" } },
-  ghost: { draw: Ghost, hands: { x: 11.6, y: 16, special: ["translate(-1px, -7px)", "translate(1px, -7px)"] }, gear: { half: 9.6, ear: 11.4, top: -3.4, shell: ["#c4adff", "#7450e6"], band: "#8f6ff0" } },
-  pixel: { draw: Pixel, hands: { x: 14.2, y: 20.1, square: true }, gear: { half: 11.6, ear: 13, top: -1, shell: ["#a5f86f", "#3fae3c"], band: METAL, square: true } },
-  ninja: { draw: Ninja, hands: { x: 13.6, y: 20.4, special: ["translate(8px, -2px)", "translate(-8px, -2px)"] }, gear: { half: 11.4, ear: 13.6, top: -1.6, shell: ["#596076", "#23262f"], band: METAL } },
+  normal: { draw: () => null, hands: HAND, gear: { half: 11, ear: 14, top: -1.4, shell: ACCENT, band: METAL } },
+  wide: { draw: Wide, hands: { ...HAND, special: pair(8.5, 17.5, 8, "open") }, gear: { half: 12.6, ear: 13, top: -1.6, shell: ACCENT, band: METAL } },
+  robot: { draw: Robot, hands: { ...HAND, kind: "claw", special: pair(13.5, 13, 10, "open") }, gear: { half: 10.6, ear: 12.6, top: 0.4, shell: ["#eef1f7", "#8e98ad"], band: METAL, square: true } },
+  cat: { draw: Cat, hands: { x: 9, y: 20.5, kind: "paw", special: [null, [6, 15.5, -14, "open"]] }, gear: { half: 10.9, ear: 13.4, top: 0.9, shell: ["#ff9cc0", "#e4507f"], band: "#f06a97" } },
+  smiley: { draw: Smiley, hands: { ...HAND, fill: "smile", special: pair(8.4, 18.6, -30, "open") }, gear: { half: 11.2, ear: 12, top: -3.6, shell: ["#ff7a80", "#d5304f"], band: "#e9455f" } },
+  glasses: { draw: Glasses, hands: { ...HAND, special: [null, [11.8, 14.2, -26, "point"]] }, gear: { half: 13.2, ear: 12, top: -2.6, shell: ["#f6dfbb", "#b27a45"], band: "#c4905c" } },
+  ghost: { draw: Ghost, hands: { x: 11.4, y: 15, kind: "mitt", fill: "veil", special: pair(12.6, 9, 14, "open") }, gear: { half: 10, ear: 11.2, top: -3.8, shell: ["#c4adff", "#7450e6"], band: "#8f6ff0" } },
+  pixel: { draw: Pixel, hands: { ...HAND, kind: "pixel", special: pair(13.6, 14, 0, "open") }, gear: { half: 11.6, ear: 13, top: -1, shell: ["#a5f86f", "#3fae3c"], band: METAL, square: true } },
+  ninja: { draw: Ninja, hands: { ...HAND, special: pair(4.6, 20.4, -30, "point") }, gear: { half: 12, ear: 13.4, top: -1.8, shell: ["#596076", "#23262f"], band: METAL } },
+  dragon: { draw: Dragon, hands: { ...HAND, fill: "scale", special: pair(12.8, 17, 6, "open") }, gear: { half: 10.8, ear: 13, top: -1.2, shell: ["#ffb27a", "#d9541a"], band: "#ef7a35" } },
+  visor: { draw: Visor, hands: { ...HAND, kind: "claw", special: pair(14, 14, 8, "open") }, gear: { half: 13.4, ear: 12, top: -2.2, shell: ACCENT, band: METAL, square: true } },
+  astro: { draw: Astro, hands: { ...HAND, fill: "suit", special: [null, [13.4, 11, 12, "open"]] }, gear: { half: 11.6, ear: 12, top: -2.6, shell: ["#ffbe8a", "#d8641e"], band: "#f2894b" } },
+  alien: { draw: Alien, hands: { ...HAND, fill: "skin", special: pair(12.6, 11, 6, "open") }, gear: { half: 11.6, ear: 12, top: -1.4, shell: ["#ffe14d", "#d99a00"], band: "#f2c230" } },
+  fox: { draw: Fox, hands: { x: 9, y: 20.5, kind: "paw", fill: "fur", special: [null, [7, 17.5, -10, "open"]] }, gear: { half: 11.2, ear: 13.6, top: 0.6, shell: ["#8fe0ff", "#2a8fd0"], band: "#4bb3e8" } },
+  panda: { draw: Panda, hands: { x: 9, y: 20.5, kind: "paw", special: [null, [8.6, 19.6, -30, "hold"]] }, gear: { half: 11.4, ear: 13.4, top: -0.8, shell: ["#a8f0b0", "#36a854"], band: "#58c46c" } },
 };
 
-function Drawn({ kind, height, mood, look, brows, color, lively, music }: BuddyProps) {
+function Drawn({ kind, height, mood, look, brows, color, lively, music, cue = 0 }: BuddyProps) {
   const id = useId().replace(/[^\w]/g, "");
   const head = useRef<SVGSVGElement>(null);
-  const { blink, glance, act } = useIdle(lively && kind !== "normal");
+  const { blink, glance, act } = useIdle(lively && kind !== "normal", kind === "ghost" ? 3300 : kind === "ninja" ? 2080 : 1600, cue);
   const listen = useListening(music && lively);
   useNod(head, music && lively && !DEMO);
   const d = DESIGNS[kind];
@@ -208,7 +217,7 @@ function Drawn({ kind, height, mood, look, brows, color, lively, music }: BuddyP
           d.draw(p)
         )}
         {music && <Phones gear={d.gear} id={id} />}
-        <Hands act={act} listen={listen} hand={d.hands} gear={d.gear} id={id} />
+        <Hands act={act} listen={listen} hand={d.hands} gear={d.gear} id={id} own={!color} />
         {listen === "notes" && <Notes half={d.gear.half} />}
       </g>
     </svg>
@@ -256,47 +265,33 @@ function Notes({ half }: { half: number }) {
   );
 }
 
-/** Two small hands: at rest, waving, on the headphones, or doing something of
- *  the design's own. */
-function Hands({ act, listen, hand: { x, y, special, square, fill, hidden, toes }, gear, id }: { act: Act; listen: Listen; hand: Hand; gear: Gear; id: string }) {
-  const holds = (side: number) => listen === "both" || listen === (side < 0 ? "left" : "right");
-  const pose = (side: -1 | 1): CSSProperties => {
-    if (holds(side)) return ease(340, { transform: `translate(${side * (gear.half + 1.5 - x)}px, ${gear.ear + 1.1 - y}px)`, opacity: 1 });
-    const rest = hidden ? { opacity: 0 } : undefined;
-    if (act === "special" && special) return ease(300, { transform: special[side < 0 ? 0 : 1], ...rest });
-    const waving = act === (side > 0 ? "wave" : "wave2");
-    return ease(280, { transform: waving ? `translate(${side * Math.max(0, gear.half + 3 - x)}px, -8.5px)` : undefined, ...rest });
-  };
+/** Two hands (Hands.tsx) that are away until there is something to do: a wave,
+ *  a hold of the headphones, or something of the design's own. */
+function Hands({ act, listen, hand, gear, id, own }: { act: Act; listen: Listen; hand: Hand; gear: Gear; id: string; own: boolean }) {
+  const fill = hand.fill && own ? `url(#${hand.fill}${id})` : "currentColor";
   return (
     <>
-      {SIDES.map((side) => (
-        <g key={side} style={pose(side)}>
-          <g style={{ animation: act === (side > 0 ? "wave" : "wave2") ? "uis-buddy-wave 340ms ease-in-out 3 alternate" : undefined, transformBox: "fill-box", transformOrigin: "50% 120%" }}>
-            <g data-hand={side} style={{ transformBox: "fill-box" }}>
-              <rect x={17 + side * x - 2.1} y={y - 2.1} width={4.2} height={4.2} rx={square ? 1.1 : 2.1} fill={fill ? `url(#${fill}${id})` : "currentColor"} stroke={toes || holds(side) ? PUPIL : undefined} strokeWidth={toes || holds(side) ? 0.7 : undefined} />
-              {toes && <path d={`M${17 + side * x - 0.7} ${y + 0.5}v1.2m1.4 -1.2v1.2`} stroke={PUPIL} strokeWidth={0.5} strokeLinecap="round" />}
+      {SIDES.map((side) => {
+        const holds = listen === "both" || listen === (side < 0 ? "left" : "right");
+        const waves = !holds && act === (side > 0 ? "wave" : "wave2");
+        const own = act === "special" ? hand.special?.[side < 0 ? 0 : 1] : act === "up" ? hand.up?.[side < 0 ? 0 : 1] : null;
+        const at: Spot | null = holds ? [gear.half + 2.1, gear.ear + 2.7, -12, "hold"] : waves ? [Math.max(hand.x, gear.half + 3), 12.6, 8, "open"] : (own ?? null);
+        // Away: just under where it comes up, small and unseen.
+        const [x, y, turn, pose] = at ?? [hand.x - 1.5, hand.y + 4, -20, "fist" as const];
+        return (
+          <g key={side} transform={`translate(17 0) scale(${side} 1)`}>
+            <g data-hand-at={at ? pose : ""} style={{ transition: "transform 340ms cubic-bezier(.3,1.25,.45,1), opacity 140ms ease", transform: `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${at ? 1 : 0.5})`, opacity: at ? 1 : 0 }}>
+              <g style={{ animation: waves ? "uis-buddy-wave 320ms ease-in-out 4 alternate" : undefined, transformOrigin: "0px 3px" }}>
+                <g data-hand={side}>
+                  <HandShape kind={hand.kind ?? "hand"} pose={pose} fill={fill} line={PUPIL} />
+                </g>
+              </g>
             </g>
           </g>
-        </g>
-      ))}
+        );
+      })}
     </>
   );
-}
-
-function Brows({ mood, ly, y = 4 }: { mood: Mood; ly: number; y?: number }) {
-  const lift = mood === "surprised" ? -1.6 : mood === "sleepy" ? 1.6 : 0;
-  return (
-    <>
-      {SIDES.map((s) => (
-        <path key={s} d={`M${17 + s * 5.9 - 3} ${y}q3 -1.7 6 0`} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" style={ease(260, { transform: `translateY(${lift + ly * 0.7}px) rotate(${mood === "sleepy" ? s * 9 : mood === "surprised" ? s * -5 : 0}deg)` })} />
-      ))}
-    </>
-  );
-}
-
-/** An eye that is calmly closed: a soft curve that comes as the eye goes. */
-function Closed({ x, y, w, shown, color }: { x: number; y: number; w: number; shown: boolean; color: string }) {
-  return <path d={`M${x - w} ${y}q${w} ${w * 0.85} ${2 * w} 0`} fill="none" stroke={color} strokeWidth={1.35} strokeLinecap="round" style={{ opacity: shown ? 1 : 0, transition: "opacity 160ms ease" }} />;
 }
 
 /** Big white eyes whose pupils really look somewhere. */
@@ -385,174 +380,6 @@ function Cat({ lx, ly, lid, shut, mood, act, listen, id }: Part) {
   );
 }
 
-/** Round, warm and always in a good mood; it winks and laughs. */
-function Smiley({ lx, ly, lid, shut, mood, act, listen, id, own }: Part) {
-  const [laugh, wink, wow] = [act === "special" || listen === "notes", act === "up", mood === "surprised"];
-  const smile = act === "special";
-  const brown = "#5a2c0c";
-  return (
-    <>
-      <defs>
-        <radialGradient id={`smile${id}`} cx="0.36" cy="0.26" r="0.85">
-          <stop offset="0" stopColor={own ? "#fff0a3" : "currentColor"} />
-          <stop offset="0.45" stopColor={own ? "#ffd23f" : "currentColor"} />
-          <stop offset="1" stopColor={own ? "#ff9f1f" : "currentColor"} />
-        </radialGradient>
-      </defs>
-      <circle cx={17} cy={12} r={10.5} fill={`url(#smile${id})`} />
-      <ellipse cx={13.1} cy={5} rx={4.2} ry={1.7} fill="#fff" opacity={0.42} transform="rotate(-24 13.1 5)" />
-      <g style={ease(220, { transform: `translate(${lx * 1.9}px, ${ly * 1.4}px)` })}>
-        {SIDES.map((s) => {
-          const arc = smile || (wink && s > 0);
-          return (
-            <g key={s}>
-              <g style={ease(lid < 0.2 ? 70 : 170, { transform: `scale(${wow ? 1.18 : 1}, ${lid})`, opacity: arc || shut ? 0 : 1 })}>
-                <ellipse cx={17 + s * 3.9} cy={9.7} rx={1.65} ry={2.45} fill={brown} />
-                <circle cx={17 + s * 3.9 + 0.5} cy={8.7} r={0.65} fill="#fff" />
-              </g>
-              <path d={`M${17 + s * 3.9 - 2.1} 10.6q2.1 -2.9 4.2 0`} fill="none" stroke={brown} strokeWidth={1.4} strokeLinecap="round" style={{ opacity: arc ? 1 : 0, transition: "opacity 140ms ease" }} />
-              <Closed x={17 + s * 3.9} y={9.6} w={2.1} shown={shut} color={brown} />
-              <ellipse cx={17 + s * 7.1} cy={13.7} rx={1.7} ry={1.1} fill="#ff6f61" opacity={0.5} />
-            </g>
-          );
-        })}
-        {laugh && !wow ? (
-          <g>
-            <path d="M11.9 13.6h10.2c.3 3.6-2 6-5.1 6s-5.4-2.4-5.1-6z" fill={brown} stroke={brown} strokeWidth={0.7} strokeLinejoin="round" />
-            <path d="M12.6 14h8.8l-.2 1.3H12.8z" fill="#fff" />
-            <path d="M14 18.2q3-2.3 6 0-1.3 1.1-3 1.1t-3-1.1z" fill="#ff6a7c" />
-          </g>
-        ) : wow ? (
-          <ellipse cx={17} cy={16.4} rx={1.8} ry={2.2} fill={brown} />
-        ) : (
-          <path d="M12.6 14.6q4.4 4.7 8.8 0" fill="none" stroke={brown} strokeWidth={1.5} strokeLinecap="round" />
-        )}
-      </g>
-    </>
-  );
-}
-
-/** Clever: fine round glasses with a glint, that it reads through and pushes
- *  up now and then. */
-function Glasses({ lx, ly, lid, shut, mood, brows, act, id }: Part) {
-  const reads = act === "up";
-  return (
-    <>
-      <defs>
-        <linearGradient id={`rim${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffe9b8" />
-          <stop offset="0.5" stopColor="#dfa24a" />
-          <stop offset="1" stopColor="#a96b25" />
-        </linearGradient>
-        <linearGradient id={`lens${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#8ecbff" stopOpacity={0.34} />
-          <stop offset="1" stopColor="#8ecbff" stopOpacity={0.1} />
-        </linearGradient>
-        {SIDES.map((s) => (
-          <clipPath key={s} id={`l${s}${id}`}>
-            <circle cx={17 + s * 6.2} cy={11.6} r={5} />
-          </clipPath>
-        ))}
-      </defs>
-      {brows && <Brows mood={mood} ly={ly} y={3} />}
-      {SIDES.map((s) => (
-        <g key={s}>
-          <g style={ease(lid < 0.2 ? 70 : 170, { transform: `scale(${mood === "surprised" ? 1.12 : 1}, ${lid})`, opacity: shut ? 0 : 1 })}>
-            <ellipse cx={17 + s * 6} cy={11.8} rx={3.1} ry={3.7} fill="currentColor" />
-            <g style={{ ...ease(200, { transform: `translate(${lx * 1.3}px, ${ly * 1.4}px)` }), animation: reads ? "uis-buddy-read 500ms ease-in-out 3 alternate" : undefined }}>
-              <circle cx={17 + s * 5.7} cy={12} r={1.75} fill={PUPIL} />
-              <circle cx={17 + s * 5.7 + 0.6} cy={11.3} r={0.55} fill="currentColor" />
-            </g>
-          </g>
-          <Closed x={17 + s * 6} y={11.6} w={2.7} shown={shut} color="currentColor" />
-        </g>
-      ))}
-      <g style={ease(260, { transform: act === "special" ? "translateY(-1.5px)" : mood === "sleepy" ? "translateY(1.6px)" : undefined })}>
-        {SIDES.map((s) => (
-          <g key={s}>
-            <circle cx={17 + s * 6.2} cy={11.6} r={5} fill={`url(#lens${id})`} />
-            <g clipPath={`url(#l${s}${id})`}>
-              <path d={`M${17 + s * 6.2 - 4.8} 15.5l6.6-9.6h1.9l-6.6 9.6zM${17 + s * 6.2 - 1.7} 15.5l6.6-9.6h.8l-6.6 9.6z`} fill="#fff" opacity={0.3} style={{ animation: act === "special" ? "uis-buddy-glint 900ms ease-in-out 250ms both" : undefined }} />
-            </g>
-            <circle cx={17 + s * 6.2} cy={11.6} r={5} fill="none" stroke={`url(#rim${id})`} strokeWidth={1.35} />
-            <path d={`M${17 + s * 11.2} 10.5l${s * 1.9} -.7`} stroke={`url(#rim${id})`} strokeWidth={1.2} strokeLinecap="round" />
-          </g>
-        ))}
-        <path d="M15.5 10.7q1.5 -1.5 3 0" fill="none" stroke="#dfa24a" strokeWidth={1.35} strokeLinecap="round" />
-      </g>
-      <path d={mood === "surprised" ? "M16.2 19.7a.8.9 0 1 0 1.6 0a.8.9 0 1 0-1.6 0" : "M14.7 18.9q2.3 1.9 4.6 0"} fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round" />
-    </>
-  );
-}
-
-/** A snow owl: great amber eyes, a beak, wings; it turns its head far. */
-function Owl({ lx, ly, lid, shut, mood, act, id }: Part) {
-  const open = mood === "surprised" ? 2.6 : mood === "happy" ? 2.3 : 1.9;
-  return (
-    <>
-      <defs>
-        <radialGradient id={`amber${id}`} cx="0.5" cy="0.4" r="0.65">
-          <stop offset="0" stopColor="#ffe27a" />
-          <stop offset="1" stopColor="#ff9a1f" />
-        </radialGradient>
-      </defs>
-      <g style={ease(420, { transformOrigin: "50% 60%", transform: act === "special" ? "rotate(-19deg)" : act === "up" ? "rotate(17deg)" : undefined })}>
-        <path d="M6.3 1.6C8.6 1.7 10.9 2.5 12.7 3.8 14 3.4 15.5 3.2 17 3.2s3 .2 4.3.6c1.8-1.3 4.1-2.1 6.4-2.2q.7 0 .5.7C27.6 4.4 27.4 6 27.7 7.5c.6 1.6.9 3.3.9 5 0 6-4.6 9.7-11.6 9.7S5.4 18.5 5.4 12.5c0-1.7.3-3.4.9-5C6.6 6 6.4 4.4 5.8 2.3q-.2-.7.5-.7z" fill="currentColor" />
-        <path d="M15.2 5.1l.6 1.2M18.8 5.1l-.6 1.2M17 4.7v1.7M14.7 19.4q.7.9 1.5 0M17.8 19.4q.7.900 1.5 0M16.2 20.7q.8.9 1.6 0" fill="none" stroke={PUPIL} strokeOpacity={0.4} strokeWidth={0.8} strokeLinecap="round" />
-        {SIDES.map((s) => (
-          <g key={s}>
-            <circle cx={17 + s * 5} cy={11.8} r={5.1} fill={PUPIL} fillOpacity={0.13} />
-            <g style={ease(lid < 0.2 ? 80 : 190, { transform: `scaleY(${lid})`, opacity: shut ? 0 : 1 })}>
-              <circle cx={17 + s * 5} cy={11.8} r={4} fill={INK} />
-              <circle cx={17 + s * 5} cy={11.8} r={3.45} fill={`url(#amber${id})`} />
-              <g style={ease(200, { transform: `translate(${lx * 1.1}px, ${ly}px)` })}>
-                <circle cx={17 + s * 5} cy={11.8} r={open} fill={INK} style={{ transition: "r 220ms ease" }} />
-                <circle cx={17 + s * 5 + 0.9} cy={10.7} r={0.8} fill="#fff" />
-              </g>
-            </g>
-            <Closed x={17 + s * 5} y={11.8} w={2.8} shown={shut} color={PUPIL} />
-          </g>
-        ))}
-        <path d="M15.7 14.3q1.3-1 2.6 0L17.4 17.2q-.4.8-.8 0z" fill="#ff9a1f" />
-      </g>
-    </>
-  );
-}
-
-/** A friendly ghost that floats and now and then says boo. */
-function Ghost({ lx, ly, lid, shut, mood, act, id }: Part) {
-  const boo = act === "special" || mood === "surprised";
-  return (
-    <>
-      <defs>
-        <linearGradient id={`veil${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="currentColor" />
-          <stop offset="0.6" stopColor="currentColor" />
-          <stop offset="1" stopColor="currentColor" stopOpacity={0.55} />
-        </linearGradient>
-      </defs>
-      <g style={ease(360, { transformOrigin: "50% 100%", transform: boo ? "scale(1.07, 1.1)" : act === "up" ? "translateY(-2px)" : undefined })}>
-        <g style={{ animation: act ? "uis-buddy-float 750ms ease-in-out 2 alternate" : undefined }}>
-          <path data-swing d="M7.5 11.2C7.5 5 11.6 1.2 17 1.2S26.5 5 26.5 11.2v10.1c0 1.5-1.4 1.9-2.3.9l-.7-.8q-.8-.9-1.6 0l-.8.9q-1 1.1-2 0l-.8-.9q-1.3-1.3-2.6 0l-.8.9q-1 1.1-2 0l-.8-.9q-.8-.9-1.6 0l-.7.8c-.9 1-2.3.600-2.3-.9z" fill={`url(#veil${id})`} style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }} />
-        </g>
-        <g style={ease(220, { transform: `translate(${lx * 2.2}px, ${ly * 1.8}px)` })}>
-          {SIDES.map((s) => (
-            <g key={s}>
-              <g style={ease(lid < 0.2 ? 70 : 170, { transform: `scaleY(${lid})`, opacity: shut ? 0 : 1 })}>
-                <ellipse cx={17 + s * 3.7} cy={9.6} rx={1.85} ry={2.7} fill={PUPIL} />
-                <circle cx={17 + s * 3.7 + 0.5} cy={8.5} r={0.7} fill="currentColor" />
-              </g>
-              <Closed x={17 + s * 3.7} y={9.6} w={2.1} shown={shut} color={PUPIL} />
-              <ellipse cx={17 + s * 6.5} cy={13.2} rx={1.5} ry={0.95} fill="#ff8fab" opacity={0.7} />
-            </g>
-          ))}
-          <ellipse cx={17} cy={14.2} rx={boo ? 1.9 : 1.1} ry={boo ? 2.5 : mood === "happy" ? 1.5 : 0.9} fill={PUPIL} style={{ transition: "rx 200ms ease, ry 200ms ease" }} />
-        </g>
-      </g>
-    </>
-  );
-}
-
 const SHAPES = {
   open: [".###.", "#####", "#####", "#####", "#####", ".###."],
   happy: [".....", "..#..", ".###.", "##.##", "#...#", "....."],
@@ -580,42 +407,6 @@ function Pixel({ lx, ly, lid, shut, mood, act }: Part) {
         {[-1, 0, 1].map((x) => (
           <rect key={x} x={17 + x * cell - cell / 2 + 0.12} y={18.2 + (x && mood !== "surprised" ? -cell : 0) + 0.12} width={cell - 0.24} height={cell - 0.24} rx={0.25} />
         ))}
-      </g>
-    </>
-  );
-}
-
-/** Sharp eyes under a red band whose ends fly; and a star it can spin. */
-function Ninja({ lx, ly, lid, shut, mood, act, id }: Part) {
-  const narrow = act === "up" || act === "special";
-  return (
-    <>
-      <defs>
-        <linearGradient id={`red${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ff6a5c" />
-          <stop offset="1" stopColor="#c3202f" />
-        </linearGradient>
-      </defs>
-      <g data-swing style={{ transformOrigin: "28px 5.5px" }}>
-        <path d="M27.6 5.2c2.2-1.9 3.8.300 6-1.4l-.5 2.7c-1.9 1.2-3.4-.3-5.5.600zM27.6 6c1.7.500 2.1 2.9 4.4 3.3l-1.7 1.8C28.3 10.5 28.6 8.2 27 7.3z" fill={`url(#red${id})`} style={{ transformOrigin: "28px 5.5px", animation: act ? "uis-buddy-tail 420ms ease-in-out 3 alternate" : undefined }} />
-      </g>
-      <path d="M6.4 4.5Q17 1.3 27.6 4.5q.7.2.7.9v1.7q0 .9-.9.700Q17 5.3 6.6 7.8q-.9.2-.9-.7V5.4q0-.7.700-.9z" fill={`url(#red${id})`} />
-      <rect x={13.2} y={2.7} width={7.6} height={4.2} rx={1} fill="#dfe4ee" stroke="#7d879c" strokeWidth={0.4} />
-      <path d="M15.3 4.8h3.4M17 3.7v2.2" stroke="#7d879c" strokeWidth={0.6} strokeLinecap="round" />
-      {SIDES.map((s) => (
-        <g key={s}>
-          <g style={ease(lid < 0.2 ? 70 : 170, { transform: `scaleY(${narrow ? 0.5 * Math.min(1, lid * 1.5) : mood === "surprised" ? 1.15 : lid})`, opacity: shut ? 0 : 1 })}>
-            <path d={`M${17 + s * 1.9} 13.1Q${17 + s * 5.5} 8.9 ${17 + s * 10.6} 9.4Q${17 + s * 11.2} 16.9 ${17 + s * 6.4} 17.1Q${17 + s * 2.7} 17 ${17 + s * 1.9} 13.1z`} fill="currentColor" />
-            <g style={ease(180, { transform: `translate(${lx * 2}px, ${ly * 1.2}px)` })}>
-              <circle cx={17 + s * 6.2} cy={13.3} r={mood === "happy" ? 2.5 : 2.05} fill={PUPIL} />
-              <circle cx={17 + s * 6.2 + 0.7} cy={12.5} r={0.65} fill="currentColor" />
-            </g>
-          </g>
-          <Closed x={17 + s * 6.3} y={13} w={3.4} shown={shut} color="currentColor" />
-        </g>
-      ))}
-      <g transform="translate(17 20.3)" style={{ opacity: act === "special" ? 1 : 0, transition: "opacity 160ms ease" }}>
-        <path d="M0-3.6L.9-.9 3.6 0 .9.900 0 3.6-.9.900-3.6 0-.9-.9z" fill="#dfe4ee" style={{ animation: act === "special" ? "uis-turn 420ms linear 3" : undefined }} />
       </g>
     </>
   );

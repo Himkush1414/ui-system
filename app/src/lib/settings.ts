@@ -2,15 +2,18 @@
 // Packs and overrides may leave anything out; the defaults always fill the gaps.
 import { NO_CITY, type City, type Units } from "./weather";
 import { useEffect, useState } from "react";
-import { ipc, on, type Config, type PackInfo } from "./ipc";
+import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
 import { activeMap, applyModules } from "./modules";
 import { hex, readable, rgb } from "./colour";
-import type { DockMark, DockStyle, IconLook } from "./dock";
-import { styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
+import type { DockMark, DockWidget, DockStyle, IconLook } from "./dock";
+import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
+import type { SkyId } from "./skies";
+import { BOARDS } from "./macTiles";
+import type { Activity } from "./idle";
 import type { BackId } from "./backgrounds";
 
 export type StatusItem =
-  | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops";
+  | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops" | "search" | "language";
 
 export type HotCorner = "none" | "screensaver" | "start" | "lock" | "sleep" | "desktop" | "overview" | "task-view" | "notifications" | "controls" | "strip";
 
@@ -32,6 +35,7 @@ export const DEFAULTS = {
     /** What the icons stand in (lib/dock.ts). */
     style: "glass" as DockStyle,
     position: "bottom" as "bottom" | "left" | "right",
+    away: { on: false, leave: 600 },
     iconSizeVh: 6.0,
     magnification: { enabled: true, scale: 1.33, range: 1.7 },
     autoHide: false,
@@ -61,6 +65,9 @@ export const DEFAULTS = {
     gap: 0.3,
     padding: 0.27,
     edgeMarginVh: 0.85,
+    /** The floating dock alone (lib/names.ts, macDock): its widgets, its folder,
+     *  and one icon for each window of a browser. */
+    window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
     tintDark: "72, 72, 76",
     tintLight: "246, 246, 248",
     bounce: true,
@@ -71,6 +78,11 @@ export const DEFAULTS = {
    *  notifications (our Notification Centre), controls, strip (desktops). */
   hotCorners: { lockSaver: true, tl: "screensaver" as HotCorner, tr: "start" as HotCorner, bl: "sleep" as HotCorner, br: "overview" as HotCorner, delayMs: 500 },
   topbar: {
+    /** "window": open apps as tabs, signs one can drag (lib/names.ts, macBar). */
+    look: "plain" as "plain" | "window",
+    /** The Window Bar: its signs in order (null: as `items`), those of them at
+     *  the left, whether it has tabs, and the order of the tabs (dock keys). */
+    window: { items: null as StatusItem[] | null, left: [] as StatusItem[], tabs: true, order: [] as string[] },
     mode: "macbook" as "macbook" | "left" | "right" | "island" | "hidden",
     heightVh: 2.4,
     fontSize: 13.5,
@@ -79,6 +91,10 @@ export const DEFAULTS = {
     /** Frosted glass behind the bar on the desktop too (macOS 26: "Show menu bar
      *  background"). Off: transparent over the desktop, glass over windows. */
     background: false,
+    /** "Hide": away until the cursor rests at the screen's edge (`reveal`), and
+     *  away again `leave` ms after it has gone. Remembered; off again after Off
+     *  and after a recovery (config.rs, show_all). The same for the dock. */
+    away: { on: false, leave: 600 },
     /** UI System's own icon (Settings, On/Off) at the right of the top bar. */
     showUiSystem: true,
     items: ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "brightness", "wifi", "battery", "controlCenter", "clock"] as StatusItem[],
@@ -116,7 +132,12 @@ export const DEFAULTS = {
       side: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       deck: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       bead: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      mac: { w: 104, h: 40, openW: 760, openH: 224 } as NotchSize,
     },
+    /** The cut-out notch alone (lib/names.ts, macNotch): the tiles of its Home,
+     *  hello at the start, what it shows closed while a song plays, and the
+     *  battery's ring beside the time. */
+    mac: { boards: BOARDS, hello: true, closed: "song" as "song" | "time", battery: true },
     /** Text and icons grow and shrink with it. */
     fit: true,
     /** 0 square, 1 as designed, 1.4 very round. */
@@ -143,13 +164,16 @@ export const DEFAULTS = {
     /** The closed notch's time and date. */
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
-    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "" },
+    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "", /** A small sky behind them (lib/skies.ts). */ back: "none" as SkyId },
+    /** While nobody touches it: the time or the date is gone for a moment, or
+     *  the time moves aside for the eyes (lib/idle.ts). */
+    activity: "normal" as Activity,
     /** A small sign beside the time while something plays. */
     songSign: false,
-    /** How much of the song has played: "edge", the closed notch's own bottom edge
-     *  glows (views/notch/SongLine; also what older looks saved here become), or
-     *  "wave", the player's line in flowing colours. */
-    songLine: { on: true, style: "edge" as "edge" | "wave" },
+    /** How much of the song has played: "aurora", soft light along the closed
+     *  notch's bottom edge (views/notch/SongLine), or "wave", the player's line
+     *  in flowing colours. */
+    songLine: { on: true, style: "aurora" as "aurora" | "wave" },
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
     quick: ["snip", "screensaver", "desktop", "off"] as string[],
@@ -166,6 +190,10 @@ export const DEFAULTS = {
       gradient: "none",
       from: "#5b3df5",
       to: "#1f9fd8",
+      /** The closed notch: "" or "none" (its own colour), "same" as open, one of
+       *  lib/backgrounds.ts, or "to:<gradient>" (lib/colour.ts). */
+      shut: "",
+      /** Before there was `shut`: true is "same" until one is chosen. */
       gradientClosed: false,
       /** Accent of the music page: from the song's picture, or the accent. */
       art: true,
@@ -240,7 +268,11 @@ function pick(defaults: unknown, value: unknown): unknown {
   return out;
 }
 
-export function resolve(config: Config, packs: PackInfo[]): { settings: Settings; pack: PackInfo | undefined } {
+/** `settings` is what happens now (what a module that is off does is off too);
+ *  `chosen` is what the person picked, whether its module is on or not: a page
+ *  that shows a choice reads this, or it would say "Nothing" for a corner that
+ *  has an action. */
+export function resolve(config: Config, packs: PackInfo[]): { settings: Settings; chosen: Settings; pack: PackInfo | undefined } {
   const pack = packs.find((p) => p.id === config.theme) ?? packs.find((p) => p.id === "mac-classic");
   let s = merge(DEFAULTS, pick(DEFAULTS, pack?.theme ?? {}));
   // Recording, and asking the network, are the person's choice alone.
@@ -250,12 +282,19 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   // A type this version does not know (an edited file, a newer one's profile).
   const { id } = styleOf(s.notch.style);
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
+  // Eyes that are gone (the owl) or not known here.
+  if (eyesOf(s.notch.face.kind) !== s.notch.face.kind) s = { ...s, notch: { ...s.notch, face: { ...s.notch.face, kind: "normal" } } };
+  // "On the closed notch too" became a choice of its own.
+  if (s.notch.paint.gradientClosed && !s.notch.paint.shut) s = { ...s, notch: { ...s.notch, paint: { ...s.notch.paint, shut: "same" } } };
+  // "Edge glow" and the looks before it became the aurora.
+  if (s.notch.songLine.style !== "wave" && s.notch.songLine.style !== "aurora") s = { ...s, notch: { ...s.notch, songLine: { ...s.notch.songLine, style: "aurora" } } };
+  // The Windows sign is always at the left, so "Right" looks as "Full width" does.
+  if (s.topbar.mode === "right") s = { ...s, topbar: { ...s.topbar, mode: "macbook" } };
   // A module that is off has its settings switched off here: every view follows.
-  s = applyModules(s, config.modules);
-  return { settings: s, pack };
+  return { settings: applyModules(s, config.modules), chosen: s, pack };
 }
 
-export type Live = { config: Config; packs: PackInfo[]; settings: Settings; pack: PackInfo | undefined };
+export type Live = { config: Config; packs: PackInfo[]; settings: Settings; chosen: Settings; pack: PackInfo | undefined };
 
 /** Write one setting of the active pack (kept as an override). */
 export function setOverride(path: string[], value: unknown) {

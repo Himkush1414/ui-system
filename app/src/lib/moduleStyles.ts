@@ -1,6 +1,7 @@
 // One quick style choice per module, shown on its Home card. Each option is a
 // small `overrides` patch; the full options stay on the module's own page.
 // Type-only imports: scripts/test/modules.test.mjs may run this in Node.
+import { NAMES } from "./names.ts";
 import type { ModuleId } from "./modules";
 import type { Settings } from "./settings";
 
@@ -29,6 +30,7 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
       { id: "side", name: "Side rail", patch: { notch: { style: "side" } } },
       { id: "deck", name: "Deck", patch: { notch: { style: "deck" } } },
       { id: "bead", name: "Bead", patch: { notch: { style: "bead" } } },
+      { id: "mac", name: NAMES.macNotch, patch: { notch: { style: "mac" } } },
     ],
     current: (s) => s.notch.style,
   },
@@ -67,7 +69,6 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     options: [
       { id: "macbook", name: "Full width", patch: { topbar: { mode: "macbook" } } },
       { id: "left", name: "Left", patch: { topbar: { mode: "left" } } },
-      { id: "right", name: "Right", patch: { topbar: { mode: "right" } } },
     ],
     // "hidden" is the module being off: show the shape it comes back as.
     current: (s) => (s.topbar.mode === "hidden" || s.topbar.mode === "island" ? "macbook" : s.topbar.mode),

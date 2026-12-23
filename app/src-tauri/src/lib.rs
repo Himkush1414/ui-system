@@ -20,7 +20,9 @@ pub mod clip;
 pub mod drag;
 pub mod drops;
 pub mod http;
+pub mod footprint;
 pub mod kept;
+pub mod me;
 pub mod picture;
 pub mod screentime;
 pub mod seal;
@@ -43,6 +45,11 @@ pub mod launcher;
 pub mod notes;
 pub mod popup;
 pub mod uiprofile;
+#[cfg(not(feature = "store"))]
+pub mod updater;
+#[cfg(feature = "store")]
+#[path = "updater_none.rs"]
+pub mod updater;
 pub mod updates;
 pub mod shell;
 pub mod system;
@@ -139,6 +146,7 @@ pub fn run() {
     if std::env::args().any(|a| a == "--after-crash") {
         uis_restore::log::line("app", "started again after a crash");
     }
+    updater::wait_for_the_one_before();
     let autostart = std::env::args().any(|a| a == "--autostart") || autostart::by_task();
     if autostart && safety::is_suspended() {
         // Switched Off: stay off after a restart. Nothing starts, nothing changes.
@@ -489,11 +497,17 @@ pub fn run() {
             updates::update_check,
             updates::update_state,
             updates::update_open_release,
+            updater::update_progress,
+            updater::update_download,
+            updater::update_stop,
+            updater::update_finish,
             quick::quick_do,
             notes::notes_write,
             system::usage::sys_usage,
+            system::usage::input_language,
             launcher::launcher_state,
             launcher::launcher_hide,
+            launcher::launcher_open,
             launcher::settings_jump,
             uiprofile::profile_import,
             uiprofile::profile_undo,
@@ -537,6 +551,10 @@ pub fn run() {
             clip::clip_add,
             drag::drag_out,
             drops::drop_area,
+            footprint::footprint,
+            footprint::caches_clear,
+            me::me_read,
+            me::me_write,
             kept::kept_read,
             kept::kept_write,
             kept::recent_files,
@@ -545,6 +563,7 @@ pub fn run() {
             kept::shelf_choose,
             screentime::screentime_set,
             screentime::screentime_state,
+            screentime::someone_there,
             screentime::screentime_clear,
             weather::weather_get,
             weather::cities_find,
@@ -624,6 +643,8 @@ pub fn run() {
             modules::apply(app.handle());
             safety::start(app.handle().clone());
             updates::start(app.handle());
+            updater::start();
+            footprint::start(app.handle());
             tray(app.handle());
             // Turning on always asks "Keep UI System on?": no answer in 15 s
             // turns it Off again (docs/SAFETY.md).

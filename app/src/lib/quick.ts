@@ -12,7 +12,7 @@ export type QuickWay = { sys: string } | { own: "desktop" | "overview" | "screen
 export type Quick = { id: string; label: string; icon: IconName; group: "Dream UI" | "This PC" | "Modules" | "Settings pages"; way: QuickWay; /** Tapped twice before it happens. */ sure?: string };
 
 const PAGES: [string, string, IconName][] = [
-  ["home", "Home", "home"], ["dock", "Dock", "dock"], ["topbar", "Top Bar", "topbar"], ["corners", "Hot Corners", "corners"], ["appearance", "Appearance", "appearance"], ["wallpaper", "Live Wallpaper", "image"],
+  ["home", "Home", "home"], ["features", "Features", "app"], ["dock", "Dock", "dock"], ["topbar", "Top Bar", "topbar"], ["corners", "Hot Corners", "corners"], ["appearance", "Appearance", "appearance"], ["wallpaper", "Live Wallpaper", "image"],
 ];
 const SIGNS: Record<string, IconName> = {
   dock: "dock", browserProfiles: "people", clock: "clock", screensaver: "moon", topBar: "topbar", controlCentre: "controls", rightPanel: "panel", hotCorners: "corners", grabDesktops: "swipe",

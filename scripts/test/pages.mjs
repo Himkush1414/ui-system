@@ -20,6 +20,8 @@ const shots = fileURLToPath(new URL("../readme/web-shots.mjs", import.meta.url))
 const file = (name) => fileURLToPath(new URL(`pages/${name}.js`, import.meta.url));
 const run = promisify(execFile);
 const seen = (r) => (r.seen < 40 ? [`only ${r.seen} controls seen`] : r.problems);
+// Five invented apps in the folder of the floating dock.
+const FOLDER = encodeURIComponent(`window.folder:${JSON.stringify(["mail", "calendar", "photos", "terminal", "notes"].map((k) => ({ key: k, name: k, target: `demo:${k}`, icon: `demo:${k}` })))}`);
 const RUNS = {
   settings: { view: "settings", size: "900x800", modes: "dark,light", script: "a11y", scenes: ["settings~"], bad: seen },
   notch: { size: "1000x420", modes: "dark,light", script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen },
@@ -27,10 +29,10 @@ const RUNS = {
   power: { size: "1000x420", script: "power", scenes: ["power~&notch=open&live=1&tab=controls"], bad: (r) => r.bad },
   weather: { size: "1000x420", script: "weather", scenes: ["weather~&notch=open&tab=weather"], bad: (r) => r.bad },
   home: { size: "1000x420", script: "home", scenes: ["home~&notch=open&tab=home&cfg=home.scene:mix"], bad: (r) => r.bad },
-  song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed"], bad: (r) => r.bad },
+  song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
   // The background is there in every frame of opening and closing.
-  motion: { size: "1000x420", script: "motion", scenes: ["attached", "floating", "side", "deck", "bead"].map((s) => `${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`), bad: (r) => r.bad },
+  motion: { size: "1000x420", script: "motion", scenes: ["attached", "floating", "side", "deck", "bead", "mac"].map((s) => `${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`), bad: (r) => r.bad },
   popups: { view: "popup", size: "1200x800", script: "popups", scenes: ["volume", "control-center", "notification-center"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
@@ -39,9 +41,20 @@ const RUNS = {
   // Cut, over one another or off the middle: every page, at every scaling.
   ...Object.fromEntries([[1, "style:floating"], [1.25, "look:auto"], [1.5, "style:side"], [2, "style:deck"], [1.25, "sizes.attached.openW:440;sizes.attached.openH:210", "-small"]].map(([scale, cfg, more = ""]) => [`pixels-${scale * 100}${more}`, { size: "1000x420", scale, script: "pixels", scenes: [`pixels~&notch=open&tab=music&cfg=${cfg}`], bad: (r) => r.bad }])),
   ...Object.fromEntries([[1, "900x800"], [1.5, "640x700"]].map(([scale, size]) => [`pixels-settings-${scale * 100}`, { view: "settings", size, scale, modes: "light", script: "pixels", scenes: ["pixels~"], bad: (r) => r.bad }])),
-  "pixels-panels": { view: "popup", size: "1600x900", scale: 1.25, script: "pixels", scenes: ["control-center", "controls", "volume", "network", "bluetooth", "notifications", "privacy", "notification-center", "dock-quick", "topbar-quick", "system"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
+  "pixels-panels": { view: "popup", size: "1600x900", scale: 1.25, script: "pixels", scenes: ["control-center", "controls", "volume", "network", "bluetooth", "notifications", "privacy", "notification-center", "dock-quick", "dock-widgets", "dock-folder&dockcfg=" + FOLDER, "topbar-quick", "system"].map((k) => `${k.split("&")[0]}~&popup=${k}`), bad: (r) => r.bad },
   "pixels-launcher": { view: "launcher", size: "640x430", scale: 1.5, modes: "dark,light", script: "pixels", scenes: ["launcher~"], bad: (r) => r.bad },
   "pixels-bar": { view: "topbar", size: "1600x900", scale: 1.5, script: "pixels", scenes: ["bar~"], bad: (r) => r.bad },
+  corners: { view: "settings", size: "900x800", script: "corners", scenes: ["corners~"], bad: (r) => r.bad },
+  update: { view: "settings", size: "1000x760", script: "update", scenes: ["new~&update=1", "manual~&update=1&manual=1", "none~"], bad: (r) => r.bad },
+  storage: { view: "settings", size: "1000x760", script: "storage", scenes: ["storage~"], bad: (r) => r.bad },
+  me: { view: "settings", size: "1000x760", script: "me", scenes: ["me~"], bad: (r) => r.bad },
+  "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
+  "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
+  "dock-window": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockwindow", scenes: ["dock~&dockcfg=style:window"], bad: (r) => r.bad },
+  "bar-window": { view: "topbar", size: "1600x900", script: "barwindow", scenes: ["bar~&barcfg=look:window"], bad: (r) => r.bad },
+  mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
+  idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
+  "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 
@@ -65,7 +78,7 @@ try {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const { port } = server.address();
   const one = async ([name, t]) => {
-    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
+    const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--preset", t.preset ?? "mac-top-bar", "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
     const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
     const lines = r.stdout.split(/\r?\n/);
     for (const l of lines.filter((l) => /^ {2}ERROR|nothing drawn/.test(l))) fail(name, l.trim());

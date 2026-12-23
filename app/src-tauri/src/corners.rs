@@ -62,6 +62,66 @@ struct Visit {
     asked: Option<Instant>,
 }
 
+/// What one look at the pointer leads to.
+#[derive(Default, Debug, PartialEq)]
+struct Step {
+    /// The sleep note: up, or down again.
+    note: Option<bool>,
+    /// The pointer left while the sleep note was up.
+    cancelled: bool,
+    fire: bool,
+}
+
+impl Visit {
+    /// One look: the pointer is in this corner (window, corner, action, how long to
+    /// rest in ms), or in none that does something. `blocked`: a mouse button is
+    /// held, a full-screen app runs, or the user session is away.
+    fn step(&mut self, here: Option<(&str, &'static str, &str, u64)>, blocked: impl FnOnce() -> bool, now: Instant) -> Step {
+        let mut s = Step::default();
+        let same = matches!((&here, &self.corner), (Some((l, c, ..)), Some((vl, vc))) if l == vl && c == vc);
+        if !same {
+            if self.asked.is_some() {
+                (s.note, s.cancelled) = (Some(false), true);
+            }
+            *self = Visit { corner: here.map(|(l, c, ..)| (l.to_string(), c)), since: here.map(|_| now), ..Default::default() };
+            return s;
+        }
+        let Some((_, _, action, delay)) = here else { return s };
+        if self.fired {
+            return s;
+        }
+        if blocked() {
+            // A drag or a click into the corner, or a full-screen app: nothing now,
+            // and the rest starts again afterwards (a sleep note goes away).
+            if self.asked.take().is_some() {
+                s.note = Some(false);
+            }
+            self.since = Some(now);
+            return s;
+        }
+        if now - self.since.unwrap_or(now) < Duration::from_millis(delay.clamp(100, 3000)) {
+            return s;
+        }
+        if action == "sleep" {
+            match self.asked {
+                None => {
+                    self.asked = Some(now);
+                    s.note = Some(true);
+                    return s;
+                }
+                Some(t) if now - t < SLEEP_CONFIRM => return s,
+                Some(_) => {
+                    self.asked = None;
+                    s.note = Some(false);
+                }
+            }
+        }
+        self.fired = true;
+        s.fire = true;
+        s
+    }
+}
+
 static MONS: Mutex<Option<HashMap<String, Mon>>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -166,48 +226,20 @@ fn run() {
                 (a != "none" && !a.is_empty() && is_real_corner(m.rect, c)).then(|| (label.clone(), c, a, m.corners.delay_ms, m.id.clone()))
             })
         };
-        let now = Instant::now();
-        let same = matches!((&here, &v.corner), (Some((l, c, ..)), Some((vl, vc))) if l == vl && c == vc);
-        if !same {
-            if v.asked.is_some() {
-                cancel_note(&v);
-            }
-            v = Visit { corner: here.as_ref().map(|(l, c, ..)| (l.clone(), *c)), since: here.as_ref().map(|_| now), ..Default::default() };
-            continue;
+        let blocked = || buttons_held() || here.as_ref().is_some_and(|h| crate::appbar::is_fullscreen(&h.4)) || crate::hub::away();
+        let was = v.corner.clone();
+        let spot = here.as_ref().map(|(l, c, a, d, _)| (l.as_str(), *c, a.as_str(), *d));
+        let s = v.step(spot, blocked, Instant::now());
+        // The note belongs to the corner it went up in.
+        if let (Some(show), Some((label, corner))) = (s.note, was.as_ref().or(v.corner.as_ref())) {
+            note(label, corner, show);
         }
-        let Some((label, corner, action, delay, mon)) = here else { continue };
-        if v.fired {
-            continue;
+        if s.cancelled {
+            uis_restore::log::line("app", "hot corner: sleep cancelled (the pointer moved away)");
         }
-        if buttons_held() || crate::appbar::is_fullscreen(&mon) || crate::hub::away() {
-            // A drag or a click into the corner, or a full-screen app: nothing now,
-            // and the rest starts again afterwards (a sleep note goes away).
-            if v.asked.take().is_some() {
-                note(&label, corner, false);
-            }
-            v.since = Some(now);
-            continue;
+        if s.fire && let Some((label, corner, action, ..)) = &here {
+            fire(label, corner, action);
         }
-        let rested = now - v.since.unwrap_or(now) >= Duration::from_millis(delay.clamp(100, 3000));
-        if !rested {
-            continue;
-        }
-        if action == "sleep" {
-            match v.asked {
-                None => {
-                    v.asked = Some(now);
-                    note(&label, corner, true);
-                    continue;
-                }
-                Some(t) if now - t < SLEEP_CONFIRM => continue,
-                Some(_) => {
-                    v.asked = None;
-                    note(&label, corner, false);
-                }
-            }
-        }
-        v.fired = true;
-        fire(&label, corner, &action);
     }
     RUNNING.store(false, Ordering::SeqCst);
 }
@@ -222,13 +254,6 @@ fn note(label: &str, corner: &str, show: bool) {
         }
     }
 }
-fn cancel_note(v: &Visit) {
-    if let Some((label, _)) = &v.corner {
-        note(label, "", false);
-        uis_restore::log::line("app", "hot corner: sleep cancelled (the pointer moved away)");
-    }
-}
-
 fn fire(label: &str, corner: &str, action: &str) {
     let dry = crate::safety::dry_apply();
     uis_restore::log::line("app", &format!("hot corner {corner}: {action}{}", if dry { " (dry run: not done)" } else { "" }));
@@ -271,7 +296,8 @@ fn fire(label: &str, corner: &str, action: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::corner_at;
+    use super::{corner_at, Step, Visit};
+    use std::time::{Duration, Instant};
     const R: [i32; 4] = [0, 0, 1920, 1080];
     #[test]
     fn only_the_exact_corners_count() {
@@ -286,5 +312,49 @@ mod tests {
         // Off this monitor.
         assert_eq!(corner_at(R, -1, 0, 3), None);
         assert_eq!(corner_at(R, 1920, 1079, 3), None);
+    }
+
+    /// A pretend pointer rests at a point for `ms`, looked at every 16 ms, with this
+    /// action in all four corners: how often it fired, and the note's ups and downs.
+    fn rest(v: &mut Visit, t: &mut Instant, at: (i32, i32), action: &str, held: bool, ms: u64) -> (u32, Vec<bool>, bool) {
+        let (mut fired, mut notes, mut cancelled) = (0, vec![], false);
+        for _ in 0..ms / 16 {
+            *t += Duration::from_millis(16);
+            let here = corner_at(R, at.0, at.1, 3).map(|c| ("bar-0", c, action, 500));
+            let Step { note, cancelled: c, fire } = v.step(here, || held, *t);
+            fired += fire as u32;
+            notes.extend(note);
+            cancelled |= c;
+        }
+        (fired, notes, cancelled)
+    }
+
+    #[test]
+    fn every_action_fires_in_every_corner_once_a_visit() {
+        let all = ["screensaver", "start", "overview", "task-view", "desktop", "notifications", "controls", "strip", "lock", "sleep"];
+        for at in [(0, 0), (1919, 0), (0, 1079), (1919, 1079)] {
+            for action in all {
+                let (mut v, mut t) = (Visit::default(), Instant::now());
+                let asks = action == "sleep";
+                assert_eq!(rest(&mut v, &mut t, at, action, false, 400).0, 0, "{action}: not at once");
+                let (fired, notes, _) = rest(&mut v, &mut t, at, action, false, 3000);
+                assert_eq!((fired, notes), (1, if asks { vec![true, false] } else { vec![] }), "{action} at {at:?}: once, however long it rests");
+                rest(&mut v, &mut t, (900, 500), action, false, 100);
+                assert_eq!(rest(&mut v, &mut t, at, action, false, 2000).0, 1, "{action}: again on the next visit");
+            }
+        }
+    }
+
+    #[test]
+    fn passing_by_dragging_and_leaving_do_nothing() {
+        let (mut v, mut t) = (Visit::default(), Instant::now());
+        assert_eq!(rest(&mut v, &mut t, (0, 0), "start", false, 300).0, 0, "passing by");
+        assert_eq!(rest(&mut v, &mut t, (1919, 0), "start", false, 300).0, 0, "on to the next corner: the rest starts again");
+        assert_eq!(rest(&mut v, &mut t, (1919, 0), "start", true, 2000).0, 0, "a button is held");
+        assert_eq!(rest(&mut v, &mut t, (1919, 0), "start", false, 400).0, 0, "let go: from the start");
+        // Sleep: away while the note is up, and nothing sleeps.
+        let (mut v, mut t) = (Visit::default(), Instant::now());
+        assert_eq!(rest(&mut v, &mut t, (0, 1079), "sleep", false, 900), (0, vec![true], false));
+        assert_eq!(rest(&mut v, &mut t, (500, 500), "sleep", false, 2000), (0, vec![false], true));
     }
 }

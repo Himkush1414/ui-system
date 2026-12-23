@@ -3,6 +3,8 @@
 // it closes when it loses focus, on Escape, or after an item runs.
 
 import { MOTION, POP_SHIFT, css, timed } from "../lib/motion";
+import { BarItemsPanel } from "./parts/BarWindow";
+import { DockFolderPanel, DockWidgetsPanel } from "./parts/DockPanels";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
@@ -316,7 +318,7 @@ export default function Popup() {
       const { side = "bottom", gap: g = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
       if (side === "left") [x, y] = [ax + aw + g, ay];
       else if (side === "right") [x, y] = [ax - w - g, ay];
-      else [x, y] = [ax, ay - h - g];
+      else [x, y] = [cur.kind === "dock-folder" ? ax + (aw - w) / 2 : ax, ay - h - g];
     } else if (cur.kind === "notification-center") {
       // Against the right edge, below the bar. The window's clear margin runs
       // past the screen edge, so the resting cursor is already inside it.
@@ -430,6 +432,12 @@ export default function Popup() {
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "dock-quick" && live ? (
         <DockQuick s={live.settings} dark={dark} onClose={close} />
+      ) : p.kind === "dock-widgets" && live ? (
+        <DockWidgetsPanel s={live.settings} dark={dark} onClose={close} />
+      ) : p.kind === "dock-folder" && live ? (
+        <DockFolderPanel s={live.settings} dark={dark} {...(p.data as { pins: Pin[]; open: Record<string, number> })} pins={live.config.pinned ?? []} onClose={close} />
+      ) : p.kind === "topbar-items" && live ? (
+        <BarItemsPanel s={live.settings} dark={dark} />
       ) : p.kind === "topbar-quick" && live ? (
         <TopBarQuick s={live.settings} dark={dark} onClose={close} />
       ) : (

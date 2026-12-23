@@ -79,6 +79,9 @@ Thumbs.db
 desktop.ini
 *.swp
 
+# the name shown as "Made by ..." (built into the app, never in the repository)
+.maker
+
 # local publishing denylist
 .ship-denylist
 .ship-allowlist

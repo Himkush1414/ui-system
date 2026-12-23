@@ -8,6 +8,8 @@ import logoDark from "../../../assets/brand/logo-dark.png?url";
 import logoTile from "../../../assets/brand/logo-tile.png?url";
 
 export const APP_NAME: string = productName;
+/** Who made it: from `.maker` while the pages are built (vite.config.ts). */
+export const MAKER: string = import.meta.env.VITE_MAKER;
 /** The mark without a background; the second one has its darkest blues lifted for dark surfaces. */
 export const logoFor = (dark: boolean): string => (dark ? logoDark : logoLight);
 /** The mark on its dark tile: the dock and the menus, between other app icons. */

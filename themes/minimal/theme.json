@@ -4,7 +4,7 @@
   "name": "Minimal",
   "version": "1.0.0",
   "author": "UI System",
-  "description": "Quiet and compact: a slim status bar on the right, a smaller dock without magnification, and calmer motion.",
+  "description": "Quiet and compact: a slim top bar, a smaller dock that does not grow, less motion. Changes: dock, top bar, colours, motion.",
   "preview": "wallpaper.svg",
   "appearance": { "mode": "dark", "accent": "#8E8EF8", "textScale": 1.0, "wallpaper": "wallpaper.svg" },
   "dock": {
