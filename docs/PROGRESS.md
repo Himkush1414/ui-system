@@ -100,6 +100,16 @@ A4 notch and dock, A5 disk rule, B designs from the owner's new reference video.
   The window overview had 43 late frames of 246 when it opened (up to 100 ms): the page
   blurred the whole wallpaper itself. Now it is blurred once, 192 px wide, and stretched:
   1 to 4 late, the picture the same to 3 of 255 steps (#222). The same in the real app: OWED.
+* A5: size of `target` on 2026-12-23: 8.6 GB (debug 4.0, Store build 3.1, release 1.6). The release
+  profile has thin LTO, one codegen unit, strip and abort; `ui-system.exe` of 17 December is
+  5.6 MB, its watchdog 0.3 MB. A new measurement comes with the next release build.
+* WHERE IT STANDS: everything of the order that can be built is merged up to #222. Left, in
+  this order, and only while the owner's Dream UI is closed (it runs from `target\debug`):
+  1. release build, install, shortcuts to the installed copy; 2. live check of #210 (Notepad),
+  then merge it; 3. a look at the Mac Notch, the new dock and bar, the eyes and the aurora in
+  the real app, with processor use; 4. the owed live tests (`file-drag`, `styles-live`,
+  `notch-live`, `exit-paths -Burst hang`) and a whole Store package. Waiting for the owner:
+  the logo's small drawing (#212), the currency widget, `make-key.sh`, names to change.
 
 ## Session 2026-12-22, afternoon (after the pause)
 
