@@ -11,10 +11,10 @@ export type NotchTile =
   | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls" | "agents";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
 /** The eyes to choose from. "normal" are the ones it always had. */
-export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda" | "halo";
+export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda" | "halo" | "orb";
 export const EYES: { id: EyesKind; label: string }[] = [
   { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" }, { id: "ghost", label: "Ghost" }, { id: "pixel", label: "Pixel" }, { id: "ninja", label: "Ninja" },
-  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" }, { id: "halo", label: "Halo" },
+  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" }, { id: "halo", label: "Halo" }, { id: "orb", label: "Orb" },
 ];
 /** The eyes a saved name means: a design that is gone (the owl) or not known
  *  yet is "normal". */
@@ -92,7 +92,7 @@ export const PEEK_EVERY_MIN = 15;
 
 /** The types of notch. Each is a shape, a way to be closed, and a place for the
  *  icons of its pages; the pages themselves are the same in all of them. */
-export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead" | "mac" | "full";
+export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead" | "mac" | "full" | "drop" | "prism";
 /** What the cut-out notch shows open: each has a size of its own. */
 export type NotchView = "home" | "page" | "edit";
 /** Where the icons of the pages are: along the top, two columns at the side, a
@@ -121,8 +121,15 @@ export type NotchLook = {
   hangs: boolean;
   icons: NotchIcons;
   /** Closed: a line, spread out with the eyes in the middle, the time on a
-   *  chip, a small round clock, like a camera's cut-out, or wide with the four faces. */
-  closed: "line" | "spread" | "chip" | "bead" | "camera" | "wide";
+   *  chip, a small round clock, like a camera's cut-out, wide with the four
+   *  faces, around a glass orb, or in three facets. */
+  closed: "line" | "spread" | "chip" | "bead" | "camera" | "wide" | "orb" | "facets";
+  /** Closed: so much higher than the size someone set. */
+  tall?: number;
+  /** Closed and floating: its corner, as a part of its height; without, round. */
+  edge?: number;
+  /** The material it comes with, while nobody chose one (`dressed`). */
+  wears?: { back: string; shut: string; hue?: string; haze?: number; lens?: boolean };
   shoulder: number;
   openR: number;
   /** What its icons need beyond the size someone set (CSS px at size 1). */
@@ -136,12 +143,25 @@ export const NOTCH_STYLES: NotchLook[] = [
   { id: "floating", label: "Floating", hint: "A pill just below the screen edge.", hangs: false, icons: "top", closed: "line", shoulder: 0, openR: SIZE.open.r, more: [0, 0] },
   { id: "side", label: "Side rail", hint: "Wide shoulders, and its pages down the side.", hangs: true, icons: "side", closed: "spread", shoulder: 22, openR: 24, more: [84, 0] },
   { id: "deck", label: "Deck", hint: "Floats, with its pages in a small dock below.", hangs: false, icons: "below", closed: "chip", shoulder: 0, openR: 34, more: [0, 14] },
-  { id: "bead", label: "Bead", hint: "A tiny round clock that opens into a soft card.", hangs: false, icons: "board", closed: "bead", shoulder: 0, openR: 44, more: [0, 6] },
+  { id: "bead", label: "Bead", hint: "A tiny round clock that opens into a soft card.", hangs: false, icons: "board", closed: "bead", shoulder: 0, openR: 44, more: [0, 6], tall: 1.12 },
   // The proportions of a camera's cut-out: a very small curve at the screen's
   // edge, straight sides, and a corner of about a quarter of its height.
   { id: "mac", label: NAMES.macNotch, hint: "Cut into the screen edge like a camera, and taller. A Home of your own tiles.", hangs: true, icons: "arrows", closed: "camera", shoulder: 4, openR: 31, more: [0, 0], own: { h: 40, r: 10.8, views: { home: [760, 224], page: [680, 282], edit: [760, 604] }, shoulder: 10, hello: [174, 58, 17] } },
   { id: "full", label: NAMES.fullNotch, hint: "Short and very wide: a row of buttons, what is going on, and four small faces that open.", hangs: true, icons: "bar", closed: "wide", shoulder: 6, openR: 30, more: [0, 0], own: { h: 30, r: 13, views: { home: [900, 210], page: [760, 292], edit: [900, 210] }, shoulder: 11, hello: [144, 48, 18] } },
+  { id: "drop", label: NAMES.dropNotch, hint: "A drop of frosted glass that hangs from the edge around a small orb. Opens on a grid of pages.", hangs: true, icons: "tiles", closed: "orb", shoulder: 26, openR: 34, more: [0, 0], tall: 1.2, wears: { back: "frost", shut: "same", haze: 0.35 } },
+  { id: "prism", label: NAMES.prismNotch, hint: "A cut piece of clear glass in three facets. Its pages are a list with names.", hangs: false, icons: "list", closed: "facets", shoulder: 0, openR: 20, more: [144, 0], edge: 0.3, wears: { back: "aurora", shut: "same", lens: true } },
 ];
+/** What changes in the colours when someone picks a type: one that comes with a
+ *  material brings it, but only while nobody chose one, and takes it away again
+ *  when it goes. Null: nothing. */
+type Dress = { back: string; shut: string; hue: string; haze: number; lens: boolean; solid: boolean; gradient: string; open: string; closed: string };
+const BARE = { back: "none", shut: "", hue: "", haze: 0.2, lens: false };
+export function dressed(paint: Dress, from: NotchStyle, to: NotchStyle): Partial<Dress> | null {
+  const wears = (id: NotchStyle) => { const w = NOTCH_STYLES.find((s) => s.id === id)?.wears; return w ? { ...BARE, ...w } : BARE; };
+  const [had, next] = [wears(from), wears(to)];
+  const own = paint.solid || paint.gradient !== "none" || !!paint.open || !!paint.closed || (Object.keys(BARE) as (keyof typeof BARE)[]).some((k) => paint[k] !== had[k]);
+  return own || had === next ? null : next;
+}
 /** The three sizes to pick from, for a type. */
 export const presetsOf = (id: NotchStyle): typeof PRESETS =>
   id === "mac"
@@ -223,13 +243,13 @@ export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchSha
   const look = styleOf(l.style, l.arrange);
   const { hangs, own } = look;
   const bead = look.closed === "bead";
-  const small = clamp(l.size.h, LIMITS.h) * (bead ? 1.12 : 1);
+  const small = clamp(l.size.h, LIMITS.h) * (look.tall ?? 1);
   // A bead is as wide as it is high.
   const closedW = bead ? small : Math.max(clamp(l.size.w, limitsOf(l.style).w), l.need);
   const view = own && l.view && l.view !== "home" ? viewSize(own.views[l.view], look.more, win.k, win.openW, mon) : null;
   const [bw, bh, br] =
     state === "open" && view ? [view[0], Math.min(view[1] + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
-    : state === "hello" ? (own?.hello ?? SIZE.hello).map((v) => v * win.kc)
+    : state === "hello" ? (own?.hello ?? SIZE.hello).map((v) => v * win.kc * Math.max(1, (look.tall ?? 1) / 1.12))
     : state === "compact" ? [small * SIZE.compact * (bead ? 1 : 2.4), small * SIZE.compact, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h)) * SIZE.compact]
     : state === "greet" ? [Math.max(closedW, l.greet ?? 0), small, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h))]
     : state === "open" ? [win.openW, Math.min(win.openH + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
@@ -239,7 +259,7 @@ export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchSha
   const s = hangs ? whole(Math.min((state === "open" ? (own?.shoulder ?? look.shoulder) * win.k : look.shoulder * win.kc) * l.curves, h * 0.45), l.scale) : 0;
   const w = even(Math.min(bw, win.w - 2 * s - 8), l.scale);
   // Floating and closed is a pill: round ends, whatever the curves are.
-  const r = !hangs && state !== "open" ? h / 2 : br * l.curves;
+  const r = !hangs && state !== "open" ? h * Math.min(0.5, (look.edge ?? 0.5) * (look.edge ? l.curves : 1)) : br * l.curves;
   const gap = whole(SIZE.gap, l.scale);
   const y = state === "hidden" ? -(h + gap + 8) : hangs ? 0 : gap;
   return { cx: win.w / 2, y, w, h, r, s };

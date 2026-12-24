@@ -98,6 +98,10 @@ README, last and shown to the owner before the push.
   session folders and times of change only; a test keeps every file locked while it looks, and another refuses any
   opening, writing or logging in that module. A running WSL is looked into as well, a sleeping one is left asleep. "Waits
   for you" cannot be seen from outside: `AGENTS-PLAN.md` waits for the owner's decision.
+* E9 DONE: notch types "Drop" (frosted, hangs around a small orb, opens on a grid of pages) and "Prism" (clear glass in
+  three facets, pages as a named list), and eyes "Orb" (`GlassBead.tsx`, `OrbEyes.tsx`). A type may bring a material
+  (`dressed` in notch.ts), only while nobody chose one, and takes it away again; black stays what every other type has.
+  The orbs draw only while there is a reason: a look, a beat, new colours; a blink is no reason. Names: `lib/names.ts`.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

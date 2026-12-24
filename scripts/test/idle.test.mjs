@@ -81,5 +81,5 @@ assert.ok(lot(3) === lot(3) && lot(3) >= 0 && lot(3) < 1);
 assert.equal(eyesOf("owl"), "normal");
 assert.equal(eyesOf("something new"), "normal");
 for (const e of EYES) assert.equal(eyesOf(e.id), e.id);
-assert.ok(EYES.length === 16 && !EYES.some((e) => e.id === "owl"));
+assert.ok(EYES.length === 17 && !EYES.some((e) => e.id === "owl"));
 console.log(`idle: scenes at 3 levels, ${SKY_KINDS.length - 1} skies, ${EYES.length} eyes PASS`);

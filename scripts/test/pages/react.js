@@ -30,7 +30,7 @@ for (let i = 0; i < 3; i++) {
   await pause(700);
 }
 check("dizzy without a reason", !dizzy());
-for (const kind of ["normal", "halo", "wide", "cat"]) {
+for (const kind of ["normal", "halo", "orb", "wide", "cat"]) {
   set({ playful: true, kind });
   await pause(150);
   const area = doc.querySelector("[data-ink]");

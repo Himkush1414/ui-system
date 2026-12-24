@@ -30,7 +30,7 @@ await pause(200);
 check("fast clicks", !broken());
 for (const playing of [true, false]) {
   song(playing);
-  for (const kind of ["normal", "wide", "robot", "cat", "smiley", "glasses", "dragon", "visor", "astro", "alien", "fox", "panda", "ghost", "pixel", "ninja", "halo"]) {
+  for (const kind of ["normal", "wide", "robot", "cat", "smiley", "glasses", "dragon", "visor", "astro", "alien", "fox", "panda", "ghost", "pixel", "ninja", "halo", "orb"]) {
     bench.set({ overrides: { notch: { face: { on: true, kind } } } });
     await pause(20);
     for (let i = 0; i < n; i++) await hop(i, 0);

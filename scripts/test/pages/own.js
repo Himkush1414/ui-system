@@ -35,7 +35,7 @@ const look = (c) => {
   return { white: 1.05 / (top + 0.05), sum, kinds: kinds.size, holes };
 };
 await set({ activity: "off", face: { on: true, kind: "normal" }, picture }, 100);
-for (const style of ["attached", "floating", "side", "deck", "bead", "mac", "full"])
+for (const style of ["attached", "floating", "side", "deck", "bead", "mac", "full", "drop", "prism"])
   for (const [back, lens] of [["picture", false], ["picture", true], ["aurora", true]]) {
     await set({ style, paint: { back, shut: "same", lens, solid: false, gradient: "none" } }, 60);
     const name = `${style}, ${back}${lens ? ", clear glass" : ""}`;

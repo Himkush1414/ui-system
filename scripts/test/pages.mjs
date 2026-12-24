@@ -27,6 +27,8 @@ const RUNS = {
     [`settings-${modes}`, { view: "settings", size: "900x800", modes, script: "a11y", scenes: ["settings~"], bad: seen }],
     [`notch-${modes}`, { size: "1000x420", modes, script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen }],
   ])),
+  // Two orbs for eyes, the Drop around an orb, and the Prism.
+  orbs: { size: "1000x420", script: "orbs", scenes: ["eyes~&notch=closed&style=attached&cfg=face.on:true;face.kind:orb", "drop~&notch=closed&style=drop", "drop-eyes~&notch=closed&style=drop&cfg=face.on:true;face.kind:orb", "prism-eyes~&notch=closed&style=prism&cfg=face.on:true;face.kind:orb"], bad: (r) => r.bad },
   // The developer page: invented projects, and nothing asked while it is off.
   agents: { size: "1000x420", script: "agents", scenes: ["on~&notch=open&tab=agents&cfg=agents.on:true;tiles:[\"music\",\"agents\"]", "off~&notch=open&tab=agents&cfg=tiles:[\"music\",\"agents\"]"], bad: (r) => r.bad },
   // Batteries of invented devices: they come, tell their charge, and leave.
@@ -42,7 +44,7 @@ const RUNS = {
   song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
   // The background is there in every frame of opening and closing.
-  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`motion-${s}`, { size: "1000x420", script: "motion", scenes: [`${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full", "drop", "prism"].map((s) => [`motion-${s}`, { size: "1000x420", script: "motion", scenes: [`${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`], bad: (r) => r.bad }])),
   popups: { view: "popup", size: "1200x800", script: "popups", scenes: ["volume", "control-center", "notification-center"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
@@ -76,9 +78,9 @@ const RUNS = {
   full: { size: "1000x700", script: "full", scenes: ["full~&notch=open&tab=home&cfg=style:full;messages.song:false;face.on:true"], bad: (r) => r.bad },
   sky: { size: "1000x420", script: "sky", scenes: ["closed~&notch=closed", "open~&notch=open&tab=weather", "mac~&notch=open&tab=home&cfg=style:mac"], bad: (r) => r.bad },
   // Every shape with every way to arrange its pages.
-  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full", "drop", "prism"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   // "hello", and shrinking to the eyes, in every shape.
-  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full", "drop", "prism"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   // A picture of one's own and clear glass, with and without a graphics card.
   ...Object.fromEntries([["own", ""], ["own-plain", "&nogl=1"]].map(([name, q]) => [name, { size: "1100x460", script: "own", scenes: [`${name}~&notch=closed&cfg=messages.song:false${q}`], bad: (r) => r.bad }])),
   react: { size: "1000x420", script: "react", scenes: ["react~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },

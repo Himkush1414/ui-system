@@ -6,6 +6,10 @@ export const NAMES = {
   macNotch: "Mac Notch",
   /** The short, very wide notch with a row of buttons and four small faces. */
   fullNotch: "Full Notch",
+  /** The notch that hangs like a drop around an orb. */
+  dropNotch: "Drop",
+  /** The notch cut from clear glass, in three facets. */
+  prismNotch: "Prism",
   /** The floating dock with its own widgets. */
   macDock: "Mac x Window Dock",
   /** The floating dock with everything, and settings of its own. */

@@ -32,6 +32,8 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
       { id: "bead", name: "Bead", patch: { notch: { style: "bead" } } },
       { id: "mac", name: NAMES.macNotch, patch: { notch: { style: "mac" } } },
       { id: "full", name: NAMES.fullNotch, patch: { notch: { style: "full" } } },
+      { id: "drop", name: NAMES.dropNotch, patch: { notch: { style: "drop" } } },
+      { id: "prism", name: NAMES.prismNotch, patch: { notch: { style: "prism" } } },
     ],
     current: (s) => s.notch.style,
   },

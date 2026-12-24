@@ -7,7 +7,7 @@ import { useWireless } from "./parts/Rings";
 import { cellsOf, news } from "../lib/batteries";
 import { hairlines } from "../lib/shape";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
+import { hex, luminance, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { tonesFor } from "../lib/aurora";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor, type Wireless } from "../lib/ipc";
 import { pageFor,
@@ -242,7 +242,11 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const closedGround = ground(n, dark, false, songColour);
   const groundKey = hex(closedGround);
   const tones = useMemo(() => tonesFor(songTones, hex(accent), closedGround), [songTones, hex(accent), groundKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const accentNow = ((!open || tab === "music" || tab === "home") && fromArt) || hex(readable(accent, tile));
+  // On see-through glass the accent goes the way the letters go: beside white
+  // ones a black date would stand there like a hole. The rim keeps it readable.
+  const plainAccent = readable(accent, tile);
+  const accentOn = stuff && luminance(plainAccent) < luminance(tile) !== light ? mix(accent, light ? [0, 0, 0] : [255, 255, 255], 0.72) : plainAccent;
+  const accentNow = ((!open || tab === "music" || tab === "home") && fromArt) || hex(accentOn);
 
   // ------------------------------------------------------------------ motion
   const contents = useRef<HTMLDivElement>(null);

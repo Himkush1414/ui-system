@@ -35,11 +35,13 @@ assert.equal(at(1, 1)[3], 0);
 // The notch hangs from the screen's edge: no rim there.
 const box = Uint8ClampedArray.from({ length: 100 * 30 }, () => 255);
 assert.ok(inside(box, 100, 30, { top: true })[50] > 25 && inside(box, 100, 30)[50] < 1);
-// The best of three: what it costs, not how busy this PC is.
+// The work itself (processor time, the best of three), not how long it waits
+// for its turn while the other checks run beside it.
 const ms = Math.min(...[1, 2, 3].map(() => {
-  const t0 = performance.now();
+  const t0 = process.cpuUsage();
   fieldOf(disc(900, 300, 140), 900, 300, 24);
-  return performance.now() - t0;
+  const { user, system } = process.cpuUsage(t0);
+  return (user + system) / 1000;
 }));
 assert.ok(ms < 900, `${ms.toFixed(0)} ms for the largest notch`);
 // The frame on a picture: always inside, always of the notch's proportion.

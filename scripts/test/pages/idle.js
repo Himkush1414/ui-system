@@ -56,7 +56,7 @@ check(`only ${[...seen].join(", ")}`, seen.size >= 3);
 // Only the eyes, in every type: nothing else is seen, and all is back after.
 // With these dice another scene lasts 5250 ms: cut short; the eyes have 3350.
 w.setTimeout = (f, ms, ...a) => later(f, ms > 10_500 ? 150 : ms > 5000 && ms < 5300 ? 300 : ms, ...a);
-for (const style of ["bead", "full", "deck", "floating"]) {
+for (const style of ["bead", "full", "deck", "floating", "drop", "prism"]) {
   await set({ activity: "off", style, face: { kind: "halo" } }, 300);
   w.Math.random = () => 0.05;
   await set({ activity: "lively" }, 0);
@@ -96,7 +96,7 @@ await set({ activity: "off" }, 100);
 w.setTimeout = later;
 w.Math.random = () => 0.99;
 await pause(3600); // What was still going on ends.
-for (const kind of ["wide", "robot", "cat", "smiley", "glasses", "ghost", "pixel", "ninja", "dragon", "visor", "astro", "alien", "fox", "panda", "halo"]) {
+for (const kind of ["wide", "robot", "cat", "smiley", "glasses", "ghost", "pixel", "ninja", "dragon", "visor", "astro", "alien", "fox", "panda", "halo", "orb"]) {
   await set({ face: { kind } }, 60);
   check(`${kind} is not there`, !!doc.querySelector(`[data-eyes="${kind}"]`));
   check(`${kind}: hands at rest`, [...doc.querySelectorAll("[data-hand-at]")].every((h) => h.dataset.handAt === ""));

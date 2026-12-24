@@ -5,6 +5,7 @@
 // steady nod when nothing can be heard) and listen: eyes closed, a hand on the
 // headphone. Every movement is a short transform between two poses and then
 // over; no code runs per frame, and nothing at all while it is not seen.
+import { OrbEyes } from "./OrbEyes";
 import { EASE } from "../../lib/motion";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DEMO } from "../../lib/ipc";
@@ -189,6 +190,7 @@ const DESIGNS: Record<EyesKind, Design> = {
   alien: { draw: Alien, hands: { ...HAND, fill: "skin", special: pair(12.6, 11, 6, "open") }, gear: { half: 11.6, ear: 12, top: -1.4, shell: ["#ffe14d", "#d99a00"], band: "#f2c230" } },
   fox: { draw: Fox, hands: { x: 9, y: 20.5, kind: "paw", fill: "fur", special: [null, [7, 17.5, -10, "open"]] }, gear: { half: 11.2, ear: 13.6, top: 0.6, shell: ["#8fe0ff", "#2a8fd0"], band: "#4bb3e8" } },
   panda: { draw: Panda, hands: { x: 9, y: 20.5, kind: "paw", special: [null, [8.6, 19.6, -30, "hold"]] }, gear: { half: 11.4, ear: 13.4, top: -0.8, shell: ["#a8f0b0", "#36a854"], band: "#58c46c" } },
+  orb: { draw: OrbEyes, hands: { ...HAND, special: [null, null] }, gear: { half: 13.1, ear: 12.8, top: -1.6, shell: ACCENT, band: METAL } },
   halo: { draw: Halo, hands: { ...HAND, special: [null, null] }, gear: { half: 13.1, ear: 12.6, top: -1.4, shell: ACCENT, band: METAL } },
 };
 

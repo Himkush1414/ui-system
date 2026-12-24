@@ -3,6 +3,9 @@
 // the size. Search (Settings, the launcher, the notch) finds every row here:
 // the index is read from this file (lib/searchIndex.ts), so the labels are
 // written out in the rows.
+import { wear } from "../../lib/notchPick";
+import { ORB, ORB_PRESETS, type OrbLook } from "../../lib/liquid/orb";
+import { BeadLook, type BeadColours } from "../parts/GlassBead";
 import { STORE } from "../../lib/flavour";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
@@ -246,7 +249,7 @@ function ShapeSection({ n }: SectionProps) {
     <>
       <Row label="Shape" hint={styleOf(n.style).hint} />
       <div role="radiogroup" aria-label="Shape" className="grid grid-cols-3 gap-[5px] pb-[8px]">
-        {NOTCH_STYLES.map((s) => card(s.id, s.label, s.hint, n.style === s.id, () => set(["style"], s.id), <ShapeGlyph id={s.id} />))}
+        {NOTCH_STYLES.map((s) => card(s.id, s.label, s.hint, n.style === s.id, () => { set(["style"], s.id); wear(n, s.id); }, <ShapeGlyph id={s.id} />))}
       </div>
       <Row label="Content layout" hint={(ARRANGE.find((a) => a.id === n.layout) ?? ARRANGE[0]).hint} />
       <div role="radiogroup" aria-label="Content layout" className="grid grid-cols-4 gap-[5px] pb-[8px]">
@@ -389,12 +392,14 @@ const BROWED: EyesKind[] = ["normal", "wide", "glasses"];
 
 function EyesSection({ n }: SectionProps) {
   const { reduce } = useHost();
+  const orbs = n.face.kind === "orb" || n.style === "drop";
   const off = !n.face.on;
   return (
     <>
       <Row label="Eyes beside the time" hint="They blink and glance around.">
         <Switch label="Eyes beside the time" on={n.face.on} onChange={(v) => set(["face", "on"], v)} />
       </Row>
+      <BeadLook.Provider value={n.orb}>
       <div role="radiogroup" aria-label="Eyes" className="grid grid-cols-5 gap-[6px] py-[6px]">
         {EYES.map((e) => {
           const on = n.face.kind === e.id;
@@ -406,6 +411,7 @@ function EyesSection({ n }: SectionProps) {
           );
         })}
       </div>
+      </BeadLook.Provider>
       <Row label="Activity" hint="While nobody touches it, the time or the date steps aside for a moment. The cursor brings it back at once.">
         <Pick label="Activity" value={n.activity} options={ACTIVITIES} onChange={(v) => set(["activity"], v)} />
       </Row>
@@ -424,6 +430,26 @@ function EyesSection({ n }: SectionProps) {
       <Row label="Follow the cursor" hint="Looks where the cursor is, a few times a second." off={off}>
         <Switch label="Follow the cursor" on={n.face.follow} onChange={(v) => set(["face", "follow"], v)} />
       </Row>
+      <Row label="Orb colours" hint="Of the Orb eyes, and of the orb in the Drop." off={!orbs}>
+        <span className="flex flex-wrap gap-[5px]">
+          {ORB_PRESETS.map((p) => {
+            const c = { baseColor: ORB.baseColor, colorA: ORB.colorA, colorB: ORB.colorB, colorC: ORB.colorC, ...only4(p.look) };
+            return <Chip key={p.id} on={ORB_KEYS.every((k) => n.orb[k] === c[k])} onClick={() => set(["orb"], c)}>{p.label}</Chip>;
+          })}
+        </span>
+      </Row>
+      <Row label="Orb, light" off={!orbs}>
+        <ColourPick label="Orb, light" value={n.orb.baseColor} onChange={(v) => set(["orb", "baseColor"], v)} />
+      </Row>
+      <Row label="Orb, middle" off={!orbs}>
+        <ColourPick label="Orb, middle" value={n.orb.colorC} onChange={(v) => set(["orb", "colorC"], v)} />
+      </Row>
+      <Row label="Orb, dark" off={!orbs}>
+        <ColourPick label="Orb, dark" value={n.orb.colorB} onChange={(v) => set(["orb", "colorB"], v)} />
+      </Row>
+      <Row label="Orb, darkest" off={!orbs}>
+        <ColourPick label="Orb, darkest" value={n.orb.colorA} onChange={(v) => set(["orb", "colorA"], v)} />
+      </Row>
       <Row label="Face size" off={off}>
         <Line label="Face size" min={0.7} max={1.3} step={0.05} value={n.face.size} onChange={(v) => set(["face", "size"], v)} />
       </Row>
@@ -433,6 +459,9 @@ function EyesSection({ n }: SectionProps) {
     </>
   );
 }
+
+const ORB_KEYS = ["baseColor", "colorA", "colorB", "colorC"] as const;
+const only4 = (l: Partial<OrbLook>) => Object.fromEntries(ORB_KEYS.filter((k) => l[k]).map((k) => [k, l[k]])) as Partial<BeadColours>;
 
 /** A small picture of a background. */
 function swatch(id: BackId, hue = ""): string {

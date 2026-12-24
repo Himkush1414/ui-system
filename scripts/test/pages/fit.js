@@ -9,7 +9,7 @@ const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0
 await pause(300);
 const sizes = [{ openW: 560, openH: 260 }, { openW: 500, openH: 232 }, { openW: 700, openH: 325 }, { openW: 440, openH: 210 }];
 let looked = 0;
-for (const style of ["attached", "floating", "side", "deck", "bead"])
+for (const style of ["attached", "floating", "side", "deck", "bead", "drop", "prism"])
   for (const size of sizes)
     for (const players of [0, 1, 2]) {
       const quick = size.openW === 440 ? ["snip", "screensaver", "desktop", "off", "lock", "mic", "focus", "emoji"] : ["snip", "screensaver", "desktop", "off"];

@@ -35,7 +35,7 @@ const lit = () => {
   return { left: b.left + l, right: b.left + r + 1, top: b.top + up, bottom: b.bottom, max, sum, box: b };
 };
 const button = () => doc.querySelector('button[aria-label$="Open the notch"]').getBoundingClientRect();
-for (const style of ["attached", "floating", "side", "deck", "bead", "mac", "full"])
+for (const style of ["attached", "floating", "side", "deck", "bead", "mac", "full", "drop", "prism"])
   for (const look of ["aurora", "edge"]) { // "edge": Edge glow, saved by an older version
     await set({ style, songLine: { on: true, style: look } }, 350);
     await play({}, 90);

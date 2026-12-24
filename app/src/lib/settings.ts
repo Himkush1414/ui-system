@@ -157,6 +157,8 @@ export const DEFAULTS = {
       bead: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       mac: { w: 104, h: 40, openW: 760, openH: 224 } as NotchSize,
       full: { w: 340, h: 30, openW: 900, openH: 210 } as NotchSize,
+      drop: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
+      prism: { w: 176, h: 30, openW: 560, openH: 260 } as NotchSize,
     },
     /** The battery and the time, then "hello", once at every start; all types. */
     hello: true,
@@ -195,6 +197,8 @@ export const DEFAULTS = {
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
     face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, /** They take notice of clicks and the mouse. */ playful: true, color: "", /** Before the skies became backgrounds of the whole notch (paint.back): read once, below. */ back: "none" as SkyId },
+    /** The colours of its glass orbs: the "Orb" eyes, and the drop's. */
+    orb: { baseColor: "#dfe9ff", colorA: "#050a24", colorB: "#1f3f9e", colorC: "#7fb0ff" },
     /** While nobody touches it: the time or the date is gone for a moment, or
      *  the time moves aside for the eyes (lib/idle.ts). */
     activity: "normal" as Activity,

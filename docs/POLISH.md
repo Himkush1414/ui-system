@@ -26,6 +26,7 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 * 12-24, lyrics: white text on every mood ground has at least 7.5:1; between two lines the page does not change at all.
 * 12-24, battery rings: they draw themselves when a device comes and close their gap when it goes; no two over each
   other, the page as wide as before (`pages.mjs rings`). Tested with invented devices only.
+* 12-24, Drop, Prism, Orb eyes: `pages.mjs orbs` and all tests that go through every type and every pair of eyes.
 * 12-22, notch, Home: "Hide" stood over the weather and the song title; it is
   beside the date now, and on a pill of its own in the corner of a scene.
 * 12-22, notch, scenes: the rings were cut at the top and bottom; they fit now,

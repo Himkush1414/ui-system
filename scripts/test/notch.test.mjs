@@ -4,7 +4,7 @@
 //
 //   node scripts/test/notch.test.mjs
 import assert from "node:assert/strict";
-import { ARRANGE, NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
+import { ARRANGE, dressed, NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE, TILES, age, clock, dateText, clipFrames, firstStage, moveAt, moveLength, onShape, outline, roomFor, shapeFor, span, spring, stage, startMove, stateFor, under, watchesEdge, windowSize } from "../../app/src/lib/notch.ts";
 
 // ---- when it shows: every combination of facts
 const idles = ["smart", "always", "sometimes", "hover"];
@@ -167,3 +167,15 @@ assert.match(clock(noon, { hours: "12" }, "en-US"), /^3:05\sPM$/);
 assert.deepEqual(["none", "short", "weekday", "long"].map((d) => dateText(noon, d, "en-GB")), ["", "Mon 7 Dec", "Monday", "Monday 7 December"]);
 assert.equal(new Set(TILES.map((t) => t.id)).size, 16);
 console.log(`notch: ${n} states, ${shapes} shapes on 8 screens at 7 scalings, springs PASS`);
+
+// ---- a type that comes with a material: only while nobody chose one
+{
+  const bare = { back: "none", shut: "", hue: "", haze: 0.2, lens: false, solid: false, gradient: "none", open: "", closed: "" };
+  assert.equal(dressed(bare, "attached", "floating"), null);
+  const drop = dressed(bare, "attached", "drop");
+  assert.deepEqual([drop.back, drop.shut, drop.lens], ["frost", "same", false]);
+  assert.deepEqual(dressed({ ...bare, ...drop }, "drop", "prism").lens, true, "from one to the other");
+  assert.deepEqual(dressed({ ...bare, ...drop }, "drop", "attached"), { back: "none", shut: "", hue: "", haze: 0.2, lens: false }, "and black again");
+  for (const own of [{ back: "stars" }, { solid: true }, { open: "#123456" }, { gradient: "dusk" }]) assert.equal(dressed({ ...bare, ...own }, "attached", "drop"), null, "what someone chose stays");
+  assert.equal(dressed({ ...bare, ...drop, haze: 0.9 }, "drop", "attached"), null);
+}

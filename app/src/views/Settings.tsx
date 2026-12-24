@@ -6,6 +6,7 @@
 // follow live. Changes to a pack are stored as `overrides`, so switching packs
 // or resetting never loses the pack itself.
 
+import { wear } from "../lib/notchPick";
 import { Ring, useCells } from "./parts/Rings";
 import { soft } from "../lib/shape";
 import { Icon, type IconName } from "./parts/Icon";
@@ -1718,7 +1719,7 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
       <SectionTitle t={t}>1. Shape</SectionTitle>
       <div role="radiogroup" aria-label="Notch shape" className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
         {NOTCH_STYLES.map((x) => (
-          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
+          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => { void setOverride(["notch", "style"], x.id); wear(n, x.id); }} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
             <span className="block w-full"><NotchPreview s={live.settings} style={x.id} layout={n.layout} lively={n.style === x.id} t={t} dark={dark} /></span>
             <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
             <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>

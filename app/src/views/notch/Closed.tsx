@@ -1,5 +1,6 @@
 // The closed notch: the time, the date and the little face; an app's small
 // icon before and after a message; and the message itself.
+import { BeadLook, GlassBead } from "../parts/GlassBead";
 import { Around, Ring } from "../parts/Rings";
 import type { Cell } from "../../lib/batteries";
 import { soft } from "../../lib/shape";
@@ -210,7 +211,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const room = look2 === "chip" ? height - 8 * k : height;
   const plain = look2 === "line" || look2 === "spread" || look2 === "camera";
   const song = look2 === "camera" && n.mac.closed === "song" && playing && media?.title ? media : null;
-  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || !!song, { eyes: n.face.on, date: !!date, sides: plain, only: look2 === "bead" || look2 === "wide" });
+  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || !!song, { eyes: n.face.on, date: !!date, sides: plain, only: look2 === "bead" || look2 === "wide" || look2 === "orb" || look2 === "facets" });
   const alone = scene === "eyes";
   const wander = useWander(alone);
   // Where each mark goes, from where it is now; nothing is laid out again.
@@ -219,7 +220,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
     const el = inner.current;
     if (!scene || !el) return setMoves({});
     const boxes = [...el.querySelectorAll<HTMLElement>("[data-mark]")].map((m) => ({ id: m.dataset.mark, x: m.offsetLeft, w: m.offsetWidth }) as Box);
-    const all = lay(scene, boxes, el.offsetWidth, (look2 === "spread" ? 20 : 8) * k, look2 === "bead" ? 1.7 : undefined);
+    const all = lay(scene, boxes, el.offsetWidth, (look2 === "spread" ? 20 : look2 === "orb" ? 11 : look2 === "facets" ? 0 : 8) * k, look2 === "bead" ? 1.7 : undefined);
     // In a pill of its own the time only goes and comes.
     setMoves(plain || scene === "eyes" ? all : Object.fromEntries(Object.entries(all).map(([id, m]) => [id, { ...m, dx: 0, scale: 1 }])));
   }, [scene, k, look2, plain]);
@@ -246,6 +247,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
     return () => o.disconnect();
   }, [k, onNeed, look2]);
   return (
+    <BeadLook.Provider value={n.orb}>
     <button type="button" aria-label={`${time}${date ? `, ${date}` : ""}. Open the notch`} onClick={onOpen} className="flex size-full cursor-default items-center justify-center outline-none">
       <span className="flex shrink-0 items-center justify-start overflow-hidden" style={{ width: badge ? height : 0, height, transition: reduce ? undefined : "width 260ms var(--ease-spring)" }}>
         {badge && (
@@ -254,7 +256,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
           </span>
         )}
       </span>
-      <span ref={inner} data-closed-row data-scene={scene || undefined} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
+      <span ref={inner} data-closed-row data-scene={scene || undefined} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : look2 === "orb" ? 11 : look2 === "facets" ? 0 : 8) * k, fontSize: 13.5 * k }}>
         {song ? (
           <Now media={song} k={k} height={height} moving={!still && !reduce} />
         ) : look2 === "camera" ? (
@@ -270,7 +272,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
         ) : look2 === "wide" ? (
           <ClosedWide n={n} k={k} media={media} power={power} facts={facts} time={timeMark} date={dateMark()} buddy={n.face.on && buddy(21 * k)} bars={bars && playing && <Bars k={k} moving={!still && !reduce} />} moving={!still && !reduce} />
         ) : look2 !== "line" ? (
-          <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? buddy : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
+          <NewClosed reduce={reduce} look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? buddy : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
         ) : (
           <>
         {n.face.on && buddy(19 * k)}
@@ -281,11 +283,12 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
         )}
       </span>
     </button>
+    </BeadLook.Provider>
   );
 }
 
 /** The closed contents of the newer types (lib/notch.ts, NOTCH_STYLES). */
-function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: { look: "spread" | "chip" | "bead"; time: ReactNode; date: (style?: React.CSSProperties) => ReactNode; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
+function NewClosed({ reduce, look, time, date, now, k, height, playing, buddy, bars }: { reduce: boolean; look: "spread" | "chip" | "bead" | "orb" | "facets"; time: ReactNode; date: (style?: React.CSSProperties) => ReactNode; now: Date; k: number; height: number; playing: boolean; buddy: ((height: number) => ReactNode) | null; bars: ReactNode }) {
   if (look === "bead") {
     const [h, m] = [((now.getHours() % 12) + now.getMinutes() / 60) * 30, now.getMinutes()];
     const round = 2 * Math.PI * 10.4;
@@ -315,6 +318,33 @@ function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: {
         </svg>
         {buddy?.(height * 0.42)}
       </span>
+    );
+  }
+  // The time and the date on both sides of a small glass orb; the eyes take its place.
+  if (look === "orb")
+    return (
+      <>
+        {time}
+        {buddy?.(height * 0.62) ?? <span data-aside className="block shrink-0" style={{ width: height * 0.66, height: height * 0.66 }}><GlassBead stir={now.getMinutes()} lit={playing} music={playing} still={reduce} /></span>}
+        {date()}
+        {bars}
+      </>
+    );
+  // Three facets; between two of them a cut where the light falls apart a little.
+  if (look === "facets") {
+    const cut = (key: string) => (
+      <svg key={key} aria-hidden data-aside viewBox="0 0 12 30" preserveAspectRatio="none" className="shrink-0" style={{ width: 12 * k, height, marginInline: 5 * k }} fill="none" strokeWidth={0.9}>
+        {[["#ff8fa3", 0], ["currentColor", 0.9], ["#86b8ff", 1.8]].map(([c, x]) => <path key={c} d={`M${8.2 + Number(x)} 0 ${2.2 + Number(x)} 30`} stroke={String(c)} strokeOpacity={x === 0.9 ? 0.5 : 0.42} />)}
+      </svg>
+    );
+    return (
+      <>
+        <span className="font-semibold tracking-[-.01em]">{time}</span>
+        {buddy && <>{cut("a")}{buddy(19 * k)}</>}
+        {cut("b")}
+        {date()}
+        {bars && <span style={{ marginLeft: 8 * k }}>{bars}</span>}
+      </>
     );
   }
   if (look === "chip")
