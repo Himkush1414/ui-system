@@ -76,7 +76,7 @@ export function PageTile({ id, color, size, shadow }: { id: string; color: strin
         height: size,
         ...soft(size * 0.24),
         background: `linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,0) 58%), linear-gradient(0deg, rgba(0,0,0,.10), rgba(0,0,0,0) 40%), ${color}`,
-        boxShadow: `inset 0 ${size > 30 ? 1 : 0.5}px 0 rgba(255,255,255,.42), inset 0 0 0 0.5px rgba(0,0,0,.18)${shadow ? ", 0 3px 10px rgba(0,0,0,.22)" : ""}`,
+        boxShadow: `inset 0 ${size > 30 ? 1 : 0.5}px 0 rgba(255,255,255,.42), inset 0 0 0 var(--hair) rgba(0,0,0,.18)${shadow ? ", var(--lift-2)" : ""}`,
       }}
     >
       {id === "notch" ? (

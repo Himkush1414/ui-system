@@ -42,7 +42,7 @@ function AwayButton({ away, onAway, over }: { away: boolean; onAway: (on: boolea
       type="button"
       title={away ? "Keep the notch on the screen" : "Hide the notch. The cursor at the top centre of the screen brings it back"}
       onClick={() => onAway(!away)}
-      className={`flex h-[24px] shrink-0 items-center gap-[5px] rounded-full pl-[8px] pr-[10px] text-[11px] font-medium transition-[opacity,transform,background] duration-150 active:scale-[.95] ${ring} ${over ? "absolute bottom-[9px] right-[9px] bg-[color-mix(in_srgb,var(--n-pupil)_72%,transparent)] opacity-90 hover:opacity-100" : `${soft} ${softer}`}`}
+      className={`flex h-[24px] shrink-0 items-center gap-[5px] rounded-full pl-[8px] pr-[10px] text-[11.5px] font-medium transition-[opacity,transform,background] duration-150 active:scale-[.95] ${ring} ${over ? "absolute bottom-[9px] right-[9px] bg-[color-mix(in_srgb,var(--n-pupil)_72%,transparent)] opacity-90 hover:opacity-100" : `${soft} ${softer}`}`}
     >
       <Icon name={away ? "eye" : "eye-off"} size={13} /> {away ? "Show" : "Hide"}
     </button>
@@ -117,7 +117,7 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
   const { data, city } = useWeather(n.weather, Math.min(at, Math.max(0, list.length - 1)));
   if (!n.weather.on || !city)
     return (
-      <button type="button" onClick={onPick} className={`flex shrink-0 items-center gap-[8px] rounded-full px-[14px] py-[8px] text-[12px] font-medium opacity-70 transition-opacity hover:opacity-100 ${soft} ${ring}`}>
+      <button type="button" onClick={onPick} className={`flex shrink-0 items-center gap-[8px] rounded-full px-[14px] py-[8px] text-[12.5px] font-medium opacity-70 transition-opacity hover:opacity-100 ${soft} ${ring}`}>
         <Icon name="weather" size={17} /> Choose a city
       </button>
     );
@@ -133,13 +133,13 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
         <span className="flex items-baseline gap-[8px]">
           <span className="text-[30px] font-semibold leading-none tabular-nums tracking-[-.03em]">{Math.round(data.now.temp)}°</span>
           {today && (
-            <span className="whitespace-nowrap text-[12px] tabular-nums opacity-75">
+            <span className="whitespace-nowrap text-[12.5px] tabular-nums opacity-75">
               {Math.round(today.hi)}° / {Math.round(today.lo)}°
             </span>
           )}
         </span>
         <span className="mt-[4px] block truncate text-[12.5px] font-semibold">{city.name}</span>
-        <span className="block truncate text-[12px] opacity-75">{data.now.sky.text}</span>
+        <span className="block truncate text-[12.5px] opacity-75">{data.now.sky.text}</span>
       </span>
     </button>
     <PlaceDots list={list} at={at} onAt={setAt} />
@@ -151,12 +151,12 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
 function SongCard({ media, onOpen, swipe }: { media: MediaState; onOpen: () => void; /** Pulled aside: the next player. */ swipe: ReturnType<typeof usePlayers> }) {
   const many = (media.players?.length ?? 0) > 1;
   return (
-    <div data-song ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className="relative isolate flex h-[74px] touch-none shrink-0 items-center gap-[13px] overflow-hidden soft-36 pl-[9px] pr-[16px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]">
+    <div data-song ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className="relative isolate flex h-[74px] touch-none shrink-0 items-center gap-[13px] overflow-hidden soft-36 pl-[9px] pr-[16px] text-white shadow-[inset_0_0_0_var(--line)_rgba(255,255,255,.14)]">
       <ArtGlow art={media.art} />
       <button type="button" aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} data-pull onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-[13px] soft-30 text-left ${ring}`}>
         <span className="relative size-[56px] shrink-0">
           {media.art ? (
-            <img src={media.art} alt="" draggable={false} className="size-full rounded-full object-cover shadow-[0_3px_12px_rgba(0,0,0,.4)]" />
+            <img src={media.art} alt="" draggable={false} className="size-full rounded-full object-cover shadow-[var(--lift-2)]" />
           ) : (
             <span className="flex size-full items-center justify-center rounded-full bg-white/15">
               <Icon name="music" size={24} fill />
@@ -169,7 +169,7 @@ function SongCard({ media, onOpen, swipe }: { media: MediaState; onOpen: () => v
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14.5px] font-semibold leading-[1.3]">{media.title}</span>
+          <span className="block truncate text-[15px] font-semibold leading-[1.3]">{media.title}</span>
           {media.artist && <span className="block truncate text-[12.5px] opacity-85">{media.artist}</span>}
         </span>
       </button>

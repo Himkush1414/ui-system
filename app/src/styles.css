@@ -89,6 +89,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* The curves of lib/motion.ts (motion.test.mjs keeps them the same). */
 :root {
+  /* One device pixel, and the "1 px" line: whole pixels at every scaling
+     (lib/shape.ts, hairlines). */
+  --line: 1px;
+  --hair: 0.5px;
+  /* What lies on what: a knob, a tile, something that floats, a window. Each a
+     close shadow and a wide soft one. */
+  --lift-1: 0 1px 1.5px rgb(0 0 0 / 0.16), 0 1px 4px rgb(0 0 0 / 0.14);
+  --lift-2: 0 1px 3px rgb(0 0 0 / 0.16), 0 5px 14px rgb(0 0 0 / 0.18);
+  --lift-3: 0 2px 6px rgb(0 0 0 / 0.18), 0 10px 28px rgb(0 0 0 / 0.26);
+  --lift-4: 0 3px 8px rgb(0 0 0 / 0.2), 0 18px 50px rgb(0 0 0 / 0.34);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-move: cubic-bezier(0.2, 0.9, 0.3, 1);
   --ease-spring: cubic-bezier(0.3, 1.25, 0.45, 1);

@@ -50,7 +50,7 @@ export default function Saver() {
       {!moving && wall?.image && <img src={wall.image} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />}
       {/* A soft shade at the top so white text reads on any picture. */}
       <div className="absolute inset-x-0 top-0 h-[55%]" style={{ background: "linear-gradient(rgba(0,0,0,.32), rgba(0,0,0,0))" }} />
-      <div className="absolute inset-x-0 flex flex-col items-center text-white" style={{ top: "9vh", textShadow: "0 1px 12px rgba(0,0,0,.25)" }}>
+      <div className="absolute inset-x-0 flex flex-col items-center text-white" style={{ top: "9vh", textShadow: "var(--lift-2)" }}>
         <div className="font-semibold" style={{ fontSize: "clamp(18px, 2.3vh, 30px)", letterSpacing: ".01em", opacity: 0.92 }}>
           {date}
         </div>

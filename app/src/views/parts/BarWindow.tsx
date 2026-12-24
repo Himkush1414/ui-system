@@ -159,10 +159,10 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
       className={`relative flex h-full shrink-0 items-center ${edit ? "touch-none cursor-grab active:cursor-grabbing" : ""}`}
       style={{ zIndex: lifted === id ? 3 : undefined }}
     >
-      {edit && <span aria-hidden className="absolute inset-x-[2px] inset-y-[3px] soft-8 transition-[background] duration-150" style={{ background: lifted === id ? "var(--uis-accent-fill)" : dark ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)", boxShadow: lifted === id ? "0 4px 12px rgba(0,0,0,.35)" : "inset 0 0 0 .5px rgba(255,255,255,.28)" }} />}
+      {edit && <span aria-hidden className="absolute inset-x-[2px] inset-y-[3px] soft-8 transition-[background] duration-150" style={{ background: lifted === id ? "var(--uis-accent-fill)" : dark ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)", boxShadow: lifted === id ? "var(--lift-2)" : "inset 0 0 0 var(--hair) rgba(255,255,255,.28)" }} />}
       <span className="relative flex h-full items-center" inert={edit}>{inner}</span>
       {edit && !tab && (
-        <button type="button" aria-label={`Take ${name} off the bar`} title="Take away" onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(id as StatusItem)} className={`absolute left-[-4px] top-[0px] flex size-[13px] cursor-default items-center justify-center rounded-full bg-[#2c2f37] text-white shadow-[inset_0_0_0_.5px_rgba(255,255,255,.45)] hover:bg-[#d6453d] ${ring}`}>
+        <button type="button" aria-label={`Take ${name} off the bar`} title="Take away" onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(id as StatusItem)} className={`absolute left-[-4px] top-[0px] flex size-[13px] cursor-default items-center justify-center rounded-full bg-[#2c2f37] text-white shadow-[inset_0_0_0_var(--hair)_rgba(255,255,255,.45)] hover:bg-[#d6453d] ${ring}`}>
           <Icon name="minus" size={9} />
         </button>
       )}
@@ -190,8 +190,8 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
       {/* Not at the right: a notch would lie over them. */}
       {edit && (
         <span className="ml-[14px] flex shrink-0 items-center gap-[6px]">
-          <button type="button" onClick={(e) => onAdd(e.currentTarget)} className={`flex h-[22px] items-center gap-[4px] soft-8 px-[9px] text-[12px] font-medium ${dark ? "bg-white/[.16] hover:bg-white/25" : "bg-black/[.1] hover:bg-black/[.16]"} ${ring}`}><Icon name="plus" size={12} />Signs</button>
-          <button type="button" onClick={onDone} className={`h-[22px] soft-8 bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Done</button>
+          <button type="button" onClick={(e) => onAdd(e.currentTarget)} className={`flex h-[22px] items-center gap-[4px] soft-8 px-[9px] text-[12.5px] font-medium ${dark ? "bg-white/[.16] hover:bg-white/25" : "bg-black/[.1] hover:bg-black/[.16]"} ${ring}`}><Icon name="plus" size={12} />Signs</button>
+          <button type="button" onClick={onDone} className={`h-[22px] soft-8 bg-[var(--uis-accent-fill)] px-[11px] text-[12.5px] font-semibold text-white hover:brightness-110 ${ring}`}>Done</button>
         </span>
       )}
       <div className="flex-1" />

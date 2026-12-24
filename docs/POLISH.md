@@ -48,3 +48,12 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 * 12-24, measured in the running app at 100 %, 60 Hz (`frames-live.ps1`): 12 movements of
   the notch, dock, top bar, a panel and the overview, about 120 frames each. The usual
   frame 16.7 ms, 95 % under 16.8 ms, 4 late frames in all, the longest 34 ms.
+* 12-24, lines: a "1 px" line was 1.25 or 1.5 pixels at 125 and 150 %, so it was soft.
+  83 of them are whole pixels now at every scaling, also in a notch that is scaled itself
+  (`--line`, `--hair`).
+* 12-24, shadows: 52 one-off shadows are four steps now (`--lift-1` to `4`: a knob, a tile,
+  something that floats, a window), each a close shadow and a wide soft one.
+* 12-24, type: 31 sizes, five of them within 2 px, are a scale of ten. 193 texts changed
+  by half a pixel to one; measured again at 100, 125, 150 and 200 %: nothing cut.
+* 12-24, side by side with the reference recording (kept on this PC): the Home of the cut-out
+  notch has its proportions, corners and rhythm; ours is a little brighter in the tiles.

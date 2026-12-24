@@ -112,7 +112,7 @@ function Row({ label, hint, children, off }: { label: string; hint?: string; chi
     <div data-row={label} inert={off} className={`flex min-h-[38px] flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] border-b border-[color-mix(in_srgb,currentColor_9%,transparent)] px-[4px] py-[6px] transition-opacity last:border-0 ${off ? "opacity-40" : ""}`}>
       <span className="min-w-0 flex-[1_1_130px]">
         <span className="block text-[12.5px] font-medium">{label}</span>
-        {hint && <span className="block text-[11px] leading-[1.35] opacity-70">{hint}</span>}
+        {hint && <span className="block text-[11.5px] leading-[1.35] opacity-70">{hint}</span>}
       </span>
       {children}
     </div>
@@ -180,7 +180,7 @@ function ColourPick({ value, onChange, label, own }: { value: string; onChange: 
   const [mixing, setMixing] = useState(false);
   const [h, s, l] = toHsl(rgb(value) ?? [125, 92, 245]);
   const dot = (c: string) => (
-    <button key={c} type="button" role="radio" aria-checked={value.toLowerCase() === c} aria-label={`${label}: ${c || "as designed"}`} title={c || "As designed"} onClick={() => onChange(c)} className={`flex size-[19px] items-center justify-center rounded-full text-[11px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.55)] ${ring}`} style={{ background: c || undefined, outline: value.toLowerCase() === c ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
+    <button key={c} type="button" role="radio" aria-checked={value.toLowerCase() === c} aria-label={`${label}: ${c || "as designed"}`} title={c || "As designed"} onClick={() => onChange(c)} className={`flex size-[19px] items-center justify-center rounded-full text-[11.5px] shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.55)] ${ring}`} style={{ background: c || undefined, outline: value.toLowerCase() === c ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
       {c ? "" : <Icon name="refresh" size={11} />}
     </button>
   );
@@ -194,7 +194,7 @@ function ColourPick({ value, onChange, label, own }: { value: string; onChange: 
         </button>
       </span>
       {mixing && (
-        <span className="grid grid-cols-[auto_auto] items-center gap-x-[9px] text-[11px]">
+        <span className="grid grid-cols-[auto_auto] items-center gap-x-[9px] text-[11.5px]">
           <span className="opacity-75">Hue</span>
           <Line label={`${label}, hue`} min={0} max={359} step={1} value={h} onChange={(v) => onChange(hex(fromHsl(v, Math.max(s, 0.25), Math.min(0.85, Math.max(0.12, l)))))} />
           <span className="opacity-75">Strength</span>
@@ -229,7 +229,7 @@ function fromHsl(h: number, s: number, l: number): [number, number, number] {
 
 function ShapeSection({ n }: SectionProps) {
   const card = (id: string, label: string, hint: string, on: boolean, choose: () => void, picture: ReactNode) => (
-    <button key={id} type="button" role="radio" aria-checked={on} aria-label={label} title={hint} onClick={choose} className={`flex min-w-0 flex-col gap-[3px] soft-10 p-[6px] pb-[5px] text-[11px] font-medium transition-[background,transform] active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_30%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--n-accent)_70%,transparent)]" : `${soft} ${softer}`}`}>
+    <button key={id} type="button" role="radio" aria-checked={on} aria-label={label} title={hint} onClick={choose} className={`flex min-w-0 flex-col gap-[3px] soft-10 p-[6px] pb-[5px] text-[11.5px] font-medium transition-[background,transform] active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_30%,transparent)] shadow-[inset_0_0_0_var(--line)_color-mix(in_srgb,var(--n-accent)_70%,transparent)]" : `${soft} ${softer}`}`}>
       {picture}
       <span className="w-full truncate text-center">{label}</span>
     </button>
@@ -339,7 +339,7 @@ function QuickSection({ n, live, focus, onFocus }: SectionProps) {
           const list = QUICK.filter((q) => q.group === g && !mine.includes(q));
           return list.length ? (
             <div key={g}>
-              <div className="px-[4px] pb-[4px] pt-[8px] text-[11px] font-semibold opacity-70">{g}</div>
+              <div className="px-[4px] pb-[4px] pt-[8px] text-[11.5px] font-semibold opacity-70">{g}</div>
               <div className="grid grid-cols-2 gap-[4px]">
                 {list.map((q) => (
                   <button
@@ -349,7 +349,7 @@ function QuickSection({ n, live, focus, onFocus }: SectionProps) {
                       save([...mine, q]);
                       setAdding(false);
                     }}
-                    className={`flex h-[30px] min-w-0 items-center gap-[8px] soft-10 px-[9px] text-left text-[12px] ${soft} ${softer} ${ring}`}
+                    className={`flex h-[30px] min-w-0 items-center gap-[8px] soft-10 px-[9px] text-left text-[12.5px] ${soft} ${softer} ${ring}`}
                   >
                     <Icon name={q.icon} size={15} />
                     <span className="truncate">{q.label}</span>
@@ -392,7 +392,7 @@ function EyesSection({ n }: SectionProps) {
         {EYES.map((e) => {
           const on = n.face.kind === e.id;
           return (
-            <button key={e.id} type="button" role="radio" aria-checked={on} onClick={() => setOverride(["notch", "face"], { ...n.face, kind: e.id, on: true })} className={`flex h-[62px] min-w-0 flex-col items-center justify-between soft-10 pb-[5px] pt-[9px] text-[11px] transition-[background,opacity] ${ring} ${soft} ${on ? "opacity-100 shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : "opacity-75 hover:opacity-100"}`}>
+            <button key={e.id} type="button" role="radio" aria-checked={on} onClick={() => setOverride(["notch", "face"], { ...n.face, kind: e.id, on: true })} className={`flex h-[62px] min-w-0 flex-col items-center justify-between soft-10 pb-[5px] pt-[9px] text-[11.5px] transition-[background,opacity] ${ring} ${soft} ${on ? "opacity-100 shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : "opacity-75 hover:opacity-100"}`}>
               <Buddy kind={e.id} height={27} mood="calm" look={[0, 0]} brows={n.face.brows} color={n.face.color} lively={!reduce && on} music={false} />
               <span className="w-full truncate text-center">{e.label}</span>
             </button>
@@ -442,7 +442,7 @@ function LookSection({ n }: SectionProps) {
           const on = n.paint.back === b.id;
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] soft-10 p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
-              <span aria-hidden className="block h-[27px] w-full soft-8 shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id) }} />
+              <span aria-hidden className="block h-[27px] w-full soft-8 shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id) }} />
               {b.id === "none" && !dark ? "Plain" : b.label}
             </button>
           );
@@ -454,7 +454,7 @@ function LookSection({ n }: SectionProps) {
           const on = b.sky ? n.paint.back === b.id : !skyOf(n.paint.back);
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} onClick={() => (b.sky || !on) && setOverride(["notch", "paint"], { ...n.paint, back: b.id, shut: b.sky ? "same" : skyOf(n.paint.shut) ? "" : n.paint.shut })} className={`flex flex-col items-center gap-[3px] soft-10 p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
-              <span aria-hidden className="relative block h-[27px] w-full overflow-hidden soft-8 shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]">
+              <span aria-hidden className="relative block h-[27px] w-full overflow-hidden soft-8 shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.35)]">
                 {b.sky ? <SkyBack kind={b.sky} moving={!reduce && on} veil={0} /> : <span className="absolute left-1/2 top-1/2 h-[1.5px] w-[16px] -translate-x-1/2 rounded-full bg-current opacity-50" />}
               </span>
               {b.label}
@@ -480,7 +480,7 @@ function LookSection({ n }: SectionProps) {
       <Row label="Gradient" hint="Text turns dark or white, whichever reads better on it.">
         <span className="flex gap-[7px]" role="radiogroup" aria-label="Gradient">
           {gradients.map((g) => (
-            <button key={g.id} type="button" role="radio" aria-checked={n.paint.gradient === g.id} aria-label={g.label} title={g.label} onClick={() => set(["paint", "gradient"], g.id)} className={`flex size-[21px] items-center justify-center rounded-full shadow-[inset_0_0_0_1px_rgba(128,128,128,.55)] ${ring}`} style={{ background: g.from ? `linear-gradient(115deg, ${g.from}, ${g.to})` : undefined, outline: n.paint.gradient === g.id ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
+            <button key={g.id} type="button" role="radio" aria-checked={n.paint.gradient === g.id} aria-label={g.label} title={g.label} onClick={() => set(["paint", "gradient"], g.id)} className={`flex size-[21px] items-center justify-center rounded-full shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.55)] ${ring}`} style={{ background: g.from ? `linear-gradient(115deg, ${g.from}, ${g.to})` : undefined, outline: n.paint.gradient === g.id ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
               {(g.id === "none" || g.id === "custom") && <Icon name={g.id === "none" ? "close" : "edit"} size={11} />}
             </button>
           ))}
@@ -502,7 +502,7 @@ function LookSection({ n }: SectionProps) {
           const on = (n.paint.shut || "none") === b.id;
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.label} onClick={() => set(["paint", "shut"], b.id)} className={`flex min-w-0 flex-col items-center gap-[3px] soft-10 p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
-              <span aria-hidden className="block h-[19px] w-full rounded-b-[8px] rounded-t-[2px] shadow-[inset_0_0_0_1px_rgba(128,128,128,.35)]" style={{ background: b.paint }} />
+              <span aria-hidden className="block h-[19px] w-full rounded-b-[8px] rounded-t-[2px] shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.35)]" style={{ background: b.paint }} />
               <span className="w-full truncate text-center">{b.label}</span>
             </button>
           );
@@ -569,7 +569,7 @@ function CutSection({ n }: SectionProps) {
   const off = n.style !== "mac";
   return (
     <>
-      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it under Shape and layout.</p>}
+      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12.5px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it under Shape and layout.</p>}
       <Row label="Closed, while a song plays" off={off}>
         <Pick label="Closed, while a song plays" value={n.mac.closed} options={[["song", "The song"], ["time", "The time"]]} onChange={(v) => set(["mac", "closed"], v)} />
       </Row>
@@ -683,8 +683,8 @@ function ClockSection({ n }: SectionProps) {
         {CLOCKS.map((c) => {
           const on = n.clock.face === c.id;
           return (
-            <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => set(["clock", "face"], c.id)} className={`flex h-[58px] min-w-0 flex-col items-center justify-between overflow-hidden soft-10 px-[4px] pb-[5px] pt-[7px] text-[11px] ${ring} ${soft} ${on ? "shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : softer}`}>
-              <span className="flex h-[27px] items-center text-[13px]"><TimeMark look={{ ...n.clock, face: c.id, seconds: false }} now={now} k={0.95} height={c.id === "tape" ? 27 : 31} /></span>
+            <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => set(["clock", "face"], c.id)} className={`flex h-[58px] min-w-0 flex-col items-center justify-between overflow-hidden soft-10 px-[4px] pb-[5px] pt-[7px] text-[11.5px] ${ring} ${soft} ${on ? "shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : softer}`}>
+              <span className="flex h-[27px] items-center text-[13.5px]"><TimeMark look={{ ...n.clock, face: c.id, seconds: false }} now={now} k={0.95} height={c.id === "tape" ? 27 : 31} /></span>
               <span>{c.label}</span>
             </button>
           );
@@ -694,7 +694,7 @@ function ClockSection({ n }: SectionProps) {
         <span role="radiogroup" aria-label="Colour of the date" className="flex gap-[5px]">
           {DATE_COLORS.map(([id, label, color]) => (
             <button key={label} type="button" role="radio" aria-checked={n.clock.color === id} aria-label={label} title={label} onClick={() => set(["clock", "color"], id)} className={`flex size-[24px] items-center justify-center rounded-full ${ring} ${n.clock.color === id ? "shadow-[inset_0_0_0_1.5px_currentColor]" : ""}`}>
-              <span className="size-[14px] rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,currentColor_25%,transparent)]" style={{ background: color }} />
+              <span className="size-[14px] rounded-full shadow-[inset_0_0_0_var(--line)_color-mix(in_srgb,currentColor_25%,transparent)]" style={{ background: color }} />
             </button>
           ))}
         </span>
@@ -794,9 +794,9 @@ function MessagesSection({ n, live }: SectionProps) {
   const [asking, setAsking] = useState(false);
   if (asking)
     return (
-      <div role="alertdialog" aria-label="Let the notch show your notifications?" className="px-[4px] text-[12px] leading-[1.45]">
+      <div role="alertdialog" aria-label="Let the notch show your notifications?" className="px-[4px] text-[12.5px] leading-[1.45]">
         <div className="sticky top-0 flex items-center justify-between gap-[8px]">
-          <span className="text-[13px] font-semibold">Let the notch show your notifications?</span>
+          <span className="text-[13.5px] font-semibold">Let the notch show your notifications?</span>
           <div className="flex shrink-0 items-center gap-[8px]">
             <Chip onClick={() => setAsking(false)}>Not now</Chip>
             <Solid

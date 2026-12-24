@@ -58,7 +58,7 @@ export function SearchPage() {
               <button key={r.key} type="button" onClick={() => void open(r)} className={row}>
                 {r.kind === "app" ? <AppIcon source={r.target!} size={22} /> : <span className="flex w-[22px] justify-center opacity-80"><Icon name={icon[r.kind]} size={18} /></span>}
                 <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{r.title}</span>
-                <span className="shrink-0 truncate text-[11px] opacity-70">{r.kind === "sum" && copied ? "Copied" : (r.sub ?? "")}</span>
+                <span className="shrink-0 truncate text-[11.5px] opacity-70">{r.kind === "sum" && copied ? "Copied" : (r.sub ?? "")}</span>
               </button>
             ))}
           </div>
@@ -74,7 +74,7 @@ export function SearchPage() {
             <button key={f.path} type="button" onClick={() => openFile(f.path)} className={row}>
               <AppIcon source={f.path} size={22} />
               <span className="min-w-0 flex-1 truncate text-[12.5px]">{f.name}</span>
-              <span className="shrink-0 text-[11px] tabular-nums opacity-70">{age(f.at, now)}</span>
+              <span className="shrink-0 text-[11.5px] tabular-nums opacity-70">{age(f.at, now)}</span>
             </button>
           ))}
         </div>
@@ -140,7 +140,7 @@ export function SystemPage() {
         ))}
         <div className="flex gap-[12px] pt-[1px]">
           {(d?.drives ?? []).slice(0, 3).map((x) => (
-            <button key={x.letter} type="button" onClick={() => void ipc.launch(`${x.letter}\\`)} title={x.name || x.letter} className={`min-w-0 flex-1 soft-8 text-left text-[11px] ${ring}`}>
+            <button key={x.letter} type="button" onClick={() => void ipc.launch(`${x.letter}\\`)} title={x.name || x.letter} className={`min-w-0 flex-1 soft-8 text-left text-[11.5px] ${ring}`}>
               <span className="flex justify-between tabular-nums">
                 <span className="font-medium">{x.letter}</span>
                 <span className="truncate opacity-70">{bytes(x.free)} free</span>
@@ -165,7 +165,7 @@ export function SystemPage() {
         </div>
         <div className="uis-scroll mt-[3px] min-h-0 flex-1 overflow-y-auto">
           {apps.map((a) => (
-            <div key={a.exe} className="flex h-[21px] items-center gap-[8px] px-[9px] text-[12px]">
+            <div key={a.exe} className="flex h-[21px] items-center gap-[8px] px-[9px] text-[12.5px]">
               <span className="min-w-0 flex-1 truncate">{a.name}</span>
               <span className="tabular-nums opacity-80">{by === "cpu" ? `${a.cpu.toFixed(1)} %` : bytes(a.memory)}</span>
             </div>
@@ -223,8 +223,8 @@ export function ScreenTimePage({ on }: { on: boolean }) {
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-[14px]">
       <div className="flex min-h-0 flex-col">
-        <span className="text-[12px] opacity-75">{back ? dateText(day, "short") : "Today"}</span>
-        <span className="text-[25px] font-semibold leading-[1.2] tabular-nums tracking-[-.02em]">{long(total(day))}</span>
+        <span className="text-[12.5px] opacity-75">{back ? dateText(day, "short") : "Today"}</span>
+        <span className="text-[24px] font-semibold leading-[1.2] tabular-nums tracking-[-.02em]">{long(total(day))}</span>
         <div className="mt-[8px] flex min-h-0 flex-1 items-stretch gap-[6px]">
           {week.map((d, i) => (
             <button key={key(d)} type="button" aria-label={`${dateText(d, "short")}: ${long(total(d))}`} aria-pressed={i === 6 - back} onClick={() => setBack(6 - i)} className={`flex flex-1 flex-col items-center justify-end gap-[4px] soft-8 ${ring}`}>
@@ -238,10 +238,10 @@ export function ScreenTimePage({ on }: { on: boolean }) {
       </div>
       <Tile className="flex min-h-0 flex-col px-[12px] py-[8px]">
         <div className="uis-scroll min-h-0 flex-1 space-y-[5px] overflow-y-auto">
-          {!apps.length && <p className="pt-[4px] text-[12px] opacity-70">Nothing counted yet.</p>}
+          {!apps.length && <p className="pt-[4px] text-[12.5px] opacity-70">Nothing counted yet.</p>}
           {apps.map(([name, s]) => (
             <div key={name}>
-              <span className="flex justify-between gap-[8px] text-[12px]">
+              <span className="flex justify-between gap-[8px] text-[12.5px]">
                 <span className="truncate">{name}</span>
                 <span className="shrink-0 tabular-nums opacity-75">{long(s)}</span>
               </span>

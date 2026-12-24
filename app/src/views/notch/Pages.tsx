@@ -135,7 +135,7 @@ function Leaves(p: PagesProps) {
     return (
       <button key={id} type="button" role="tab" tabIndex={active || (i === 0 && at < 0) ? 0 : -1} aria-selected={active} aria-label={t.label} title={t.label} onClick={() => go(i)} className={`relative flex h-[32px] items-center justify-center soft-10 transition-[opacity,transform] duration-150 active:scale-[.9] ${ring} ${active ? "opacity-100" : "opacity-60 hover:opacity-95"} ${more}`}>
         <Icon name={t.icon} size={19} fill={active} />
-        {named && active && <span className="whitespace-nowrap pl-[7px] text-[12px] font-semibold">{t.label.split(" ")[0]}</span>}
+        {named && active && <span className="whitespace-nowrap pl-[7px] text-[12.5px] font-semibold">{t.label.split(" ")[0]}</span>}
         {active && icons === "top" && dot}
         {id === "alerts" && count > 0 && !active && news}
       </button>
@@ -175,7 +175,7 @@ function Leaves(p: PagesProps) {
       </div>
   );
   // The page that is on: lit in the accent.
-  const on = "bg-[linear-gradient(180deg,color-mix(in_srgb,var(--n-accent)_46%,transparent),color-mix(in_srgb,var(--n-accent)_26%,transparent))] shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--n-accent)_60%,transparent),0_2px_8px_color-mix(in_srgb,var(--n-accent)_22%,transparent)]";
+  const on = "bg-[linear-gradient(180deg,color-mix(in_srgb,var(--n-accent)_46%,transparent),color-mix(in_srgb,var(--n-accent)_26%,transparent))] shadow-[inset_0_0_0_var(--hair)_color-mix(in_srgb,var(--n-accent)_60%,transparent),0_2px_8px_color-mix(in_srgb,var(--n-accent)_22%,transparent)]";
   if (icons === "arrows")
     return (
       <div className="size-full" onWheel={outer}>
@@ -201,8 +201,8 @@ function Leaves(p: PagesProps) {
     );
   if (icons === "side")
     return (
-      <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
-        <div className={`flex w-[74px] shrink-0 flex-col soft-16 p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+      <div className="flex size-full gap-[13px] text-[13.5px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
+        <div className={`flex w-[74px] shrink-0 flex-col soft-16 p-[4px] shadow-[inset_0_var(--line)_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           <div {...row} ref={strip} aria-orientation="vertical" className="uis-scroll grid min-h-0 flex-1 auto-rows-[minmax(23px,1fr)] grid-cols-2 overflow-y-auto">
             {tiles.map((id, i) => one(id, i, `!h-full ${id === tab ? on : ""}`))}
           </div>
@@ -226,8 +226,8 @@ function Leaves(p: PagesProps) {
       );
     };
     return (
-      <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
-        <div className={`flex w-[136px] shrink-0 flex-col gap-[2px] soft-16 p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+      <div className="flex size-full gap-[13px] text-[13.5px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
+        <div className={`flex w-[136px] shrink-0 flex-col gap-[2px] soft-16 p-[4px] shadow-[inset_0_var(--line)_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           {line("home", "Home", "home", false)}
           <div role="tablist" aria-label="Notch pages" aria-orientation="vertical" onKeyDown={keys} ref={strip} data-wheel className="uis-scroll flex min-h-0 flex-1 flex-col gap-[1px] overflow-y-auto">
             {tiles.map((id) => {
@@ -243,9 +243,9 @@ function Leaves(p: PagesProps) {
   }
   if (icons === "tiles")
     return tab === "grid" ? (
-      <div className="size-full text-[13px]" style={{ padding: "13px 14px 14px" }}><Safe name="grid"><GridPage p={p} /></Safe></div>
+      <div className="size-full text-[13.5px]" style={{ padding: "13px 14px 14px" }}><Safe name="grid"><GridPage p={p} /></Safe></div>
     ) : (
-      <div className="flex size-full flex-col text-[13px]" style={{ padding: "7px 16px 13px" }} onWheel={outer}>
+      <div className="flex size-full flex-col text-[13.5px]" style={{ padding: "7px 16px 13px" }} onWheel={outer}>
         <div className="flex h-[34px] shrink-0 items-center gap-[2px]">
           <button type="button" aria-label="All pages" onClick={() => onTab("grid")} className={`-ml-[4px] flex h-[32px] min-w-0 items-center gap-[8px] rounded-full pl-[8px] pr-[13px] text-[15px] font-semibold tracking-[-.01em] ${softer} ${ring}`}>
             <span className="flex text-[var(--n-accent)]"><Icon name="tiles" size={18} fill={false} /></span>
@@ -261,9 +261,9 @@ function Leaves(p: PagesProps) {
     );
   if (icons === "below")
     return (
-      <div className="flex size-full flex-col text-[13px]" style={{ padding: "13px 18px 9px" }} onWheel={outer}>
+      <div className="flex size-full flex-col text-[13.5px]" style={{ padding: "13px 18px 9px" }} onWheel={outer}>
         {panel}
-        <div className={`mx-auto flex h-[38px] max-w-full shrink-0 items-center rounded-full px-[5px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+        <div className={`mx-auto flex h-[38px] max-w-full shrink-0 items-center rounded-full px-[5px] shadow-[inset_0_var(--line)_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           {end("home", `!rounded-full ${tab === "home" ? on : ""}`)}
           <div {...pull.list} {...row} className="uis-scroll-x flex h-full min-w-0 items-center overflow-x-auto">
             {tiles.map((id, i) => one(id, i, `!h-[28px] shrink-0 !rounded-full ${id === tab ? `px-[10px] ${on}` : "w-[25px]"}`, true))}
@@ -274,9 +274,9 @@ function Leaves(p: PagesProps) {
     );
   if (icons === "board")
     return (
-      <div className="flex size-full flex-col text-[13px]" style={{ padding: "10px 24px 18px" }} onWheel={outer}>
+      <div className="flex size-full flex-col text-[13.5px]" style={{ padding: "10px 24px 18px" }} onWheel={outer}>
         <div className="flex h-[36px] shrink-0 items-center gap-[2px]">
-          <button type="button" aria-expanded={board} aria-label="All pages" onClick={() => setBoard(!board)} className={`-ml-[8px] flex h-[34px] min-w-0 items-center gap-[9px] rounded-full pl-[9px] pr-[13px] text-[16px] font-semibold tracking-[-.01em] ${softer} ${ring}`} title="All pages">
+          <button type="button" aria-expanded={board} aria-label="All pages" onClick={() => setBoard(!board)} className={`-ml-[8px] flex h-[34px] min-w-0 items-center gap-[9px] rounded-full pl-[9px] pr-[13px] text-[15px] font-semibold tracking-[-.01em] ${softer} ${ring}`} title="All pages">
             <span className="flex text-[var(--n-accent)]"><Icon name="tiles" size={19} fill={false} /></span>
             <span className="truncate">{board ? "All pages" : name}</span>
           </button>
@@ -291,7 +291,7 @@ function Leaves(p: PagesProps) {
             {tiles.map((id) => {
               const t = TILES.find((x) => x.id === id)!;
               return (
-                <button key={id} type="button" role="tab" aria-selected={id === tab} onClick={() => (id === tab ? setBoard(false) : onTab(id))} className={`relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-[4px] soft-16 px-[4px] text-[11px] transition-transform active:scale-[.95] ${ring} ${id === tab ? on : softer}`}>
+                <button key={id} type="button" role="tab" aria-selected={id === tab} onClick={() => (id === tab ? setBoard(false) : onTab(id))} className={`relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-[4px] soft-16 px-[4px] text-[11.5px] transition-transform active:scale-[.95] ${ring} ${id === tab ? on : softer}`}>
                   <Icon name={t.icon} size={20} fill={id === tab} />
                   <span className="w-full truncate text-center">{t.label.split(" and ")[0]}</span>
                   {id === "alerts" && count > 0 && <span className="absolute right-[calc(50%-15px)] top-[8px] size-[6px] rounded-full bg-[var(--n-accent)]" />}
@@ -305,7 +305,7 @@ function Leaves(p: PagesProps) {
       </div>
     );
   return (
-    <div className="flex size-full flex-col text-[13px]" style={{ padding: "5px 16px 13px" }} onWheel={outer}>
+    <div className="flex size-full flex-col text-[13.5px]" style={{ padding: "5px 16px 13px" }} onWheel={outer}>
       <div className="flex h-[36px] shrink-0 items-center">
         {end("home", "mr-[2px]")}
         <div {...pull.list} {...row} className="uis-scroll-x flex h-full min-w-0 flex-1 items-center justify-between overflow-x-auto">

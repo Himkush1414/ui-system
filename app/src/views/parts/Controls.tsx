@@ -124,7 +124,7 @@ export function FloatFrame({ dark, children, onClose, text = false, width }: { d
   return (
     <div
       ref={root}
-      className={`${dark ? "text-white" : "text-black/85"} [text-shadow:0_1px_2px_rgba(0,0,0,.2)]`}
+      className={`${dark ? "text-white" : "text-black/85"} [text-shadow:var(--lift-1)]`}
       style={{ padding: PAD, width, zoom: live?.settings.topbar.dropdown.size ?? 1 }}
       onScrollCapture={() => setTick((t) => t + 1)}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
@@ -151,7 +151,7 @@ function Piece({ c, children, editing, onRemove, onClick, drag }: { c: Ctl; chil
         {children}
       </button>
       {editing && onRemove && (
-        <button type="button" data-remove aria-label={`Remove ${c.label}`} onClick={onRemove} className="absolute -left-[5px] -top-[5px] flex size-[20px] items-center justify-center rounded-full bg-[#3a3a3e] text-white shadow-[0_1px_3px_rgba(0,0,0,.45)]">
+        <button type="button" data-remove aria-label={`Remove ${c.label}`} onClick={onRemove} className="absolute -left-[5px] -top-[5px] flex size-[20px] items-center justify-center rounded-full bg-[#3a3a3e] text-white shadow-[var(--lift-1)]">
           <Minus size={12} />
         </button>
       )}
@@ -173,7 +173,7 @@ export function NowPlaying() {
         <span className="flex size-[36px] shrink-0 items-center justify-center overflow-hidden soft-10 bg-white/[.14]">{art && <img src={art} width={26} height={26} alt="" draggable={false} />}</span>
         <div className="min-w-0 text-left">
           <div className="truncate text-[12.5px] font-semibold leading-tight">{m?.title ?? "Not Playing"}</div>
-          {m?.artist && <div className="truncate text-[11px] leading-tight opacity-60">{m.artist}</div>}
+          {m?.artist && <div className="truncate text-[11.5px] leading-tight opacity-60">{m.artist}</div>}
         </div>
       </div>
       <div className="flex items-center justify-around" onClick={stop}>
@@ -250,7 +250,7 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
             <GlassSlider dark={dark} label="Display brightness" value={bright.value} onChange={bright.set} wheel={false} icon={<Sun size={15} />} />
           </div>
         ) : (
-          <span className="text-[11px] opacity-60">Brightness: this display does not let apps change it</span>
+          <span className="text-[11.5px] opacity-60">Brightness: this display does not let apps change it</span>
         );
       default:
         return (
@@ -285,7 +285,7 @@ export function FloatControls({ dark, onRun, onClose }: Props & { onClose: () =>
       </div>
       {editing && missing.length > 0 && (
         <>
-          <div className="mb-[8px] mt-[14px] text-center text-[11px] font-medium opacity-70">Click to add</div>
+          <div className="mb-[8px] mt-[14px] text-center text-[11.5px] font-medium opacity-70">Click to add</div>
           <div className="grid grid-cols-4" style={{ gap: GAP, gridAutoRows: UNIT }}>
             {missing.map((c) => (
               <Piece key={c.id} c={{ ...c, size: c.size === "l" ? "m" : c.size }} editing={false} onClick={() => save({ items: [...ids, c.id] })}>
@@ -325,7 +325,7 @@ export function PrivacyPanel({ dark, onRun, state }: Props & { state: PrivacySta
   return (
     <div className="w-[272px] py-[8px]">
       <div className="px-[14px] pb-[4px] font-semibold">In use now</div>
-      {used.length === 0 && <div className={`px-[14px] pb-[6px] text-[12px] ${sub}`}>No app is using the microphone, camera or location.</div>}
+      {used.length === 0 && <div className={`px-[14px] pb-[6px] text-[12.5px] ${sub}`}>No app is using the microphone, camera or location.</div>}
       {used.map((k) => (
         <button
           key={k.key}

@@ -21,7 +21,7 @@ export function DockWidgetsPanel({ s, dark, onClose }: { s: Settings; dark: bool
         return (
           <button key={x.id} type="button" role="switch" aria-checked={on} aria-label={x.label} onClick={() => flip(x.id)} className={`flex h-[40px] w-full items-center gap-[11px] rounded-[var(--uis-row-r,8px)] px-[9px] text-left ${dark ? "hover:bg-white/10" : "hover:bg-black/[.06]"} ${ring}`}>
             <span className="flex size-[26px] shrink-0 items-center justify-center soft-8" style={{ background: on ? "var(--uis-accent-fill)" : dark ? "rgba(255,255,255,.13)" : "rgba(0,0,0,.08)", color: on ? "#fff" : undefined }}><Icon name={x.icon} size={15} fill={on} /></span>
-            <span className="min-w-0 flex-1 leading-[1.2]"><span className="block text-[13px] font-medium">{x.label}</span><span className="block truncate text-[11px] opacity-70">{x.hint}</span></span>
+            <span className="min-w-0 flex-1 leading-[1.2]"><span className="block text-[13.5px] font-medium">{x.label}</span><span className="block truncate text-[11.5px] opacity-70">{x.hint}</span></span>
             {on && <Icon name="check" size={15} />}
           </button>
         );
@@ -31,7 +31,7 @@ export function DockWidgetsPanel({ s, dark, onClose }: { s: Settings; dark: bool
         <span>Clock</span>
         <span role="radiogroup" aria-label="Clock" className={`flex soft-10 p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
           {([["flip", "Digital"], ["analog", "Hands"]] as const).map(([v, name]) => (
-            <button key={v} type="button" role="radio" aria-checked={w.clock === v} onClick={() => save({ clock: v })} className={`h-[22px] soft-8 px-[10px] text-[12px] font-medium ${ring} ${w.clock === v ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>{name}</button>
+            <button key={v} type="button" role="radio" aria-checked={w.clock === v} onClick={() => save({ clock: v })} className={`h-[22px] soft-8 px-[10px] text-[12.5px] font-medium ${ring} ${w.clock === v ? (dark ? "bg-white/20" : "bg-white shadow-[var(--lift-1)]") : "opacity-70 hover:opacity-100"}`}>{name}</button>
           ))}
         </span>
       </div>
@@ -76,8 +76,8 @@ export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings;
   };
   return (
     <div ref={box} role="dialog" aria-label={folderName} className="p-[14px]" style={{ width: Math.max(2, cols) * 86 + 28 }}>
-      <input aria-label="The folder's name" value={drag?.out ? "Let go: back in the dock" : name} readOnly={!!drag} maxLength={24} spellCheck={false} onChange={(e) => setName(e.target.value)} onBlur={() => save({ folderName: name.trim() || "Apps" })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className={`mb-[10px] w-full soft-8 bg-transparent px-[6px] py-[3px] text-center text-[14px] font-semibold outline-none ${dark ? "hover:bg-white/10 focus:bg-white/10" : "hover:bg-black/[.06] focus:bg-black/[.06]"}`} />
-      {!folder.length && <p className="px-[6px] pb-[8px] text-center text-[12px] leading-[1.4] opacity-75">Empty. Drag an app from the dock onto the folder.</p>}
+      <input aria-label="The folder's name" value={drag?.out ? "Let go: back in the dock" : name} readOnly={!!drag} maxLength={24} spellCheck={false} onChange={(e) => setName(e.target.value)} onBlur={() => save({ folderName: name.trim() || "Apps" })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className={`mb-[10px] w-full soft-8 bg-transparent px-[6px] py-[3px] text-center text-[13.5px] font-semibold outline-none ${dark ? "hover:bg-white/10 focus:bg-white/10" : "hover:bg-black/[.06] focus:bg-black/[.06]"}`} />
+      {!folder.length && <p className="px-[6px] pb-[8px] text-center text-[12.5px] leading-[1.4] opacity-75">Empty. Drag an app from the dock onto the folder.</p>}
       <div className="grid justify-center" style={{ gridTemplateColumns: `repeat(${cols}, 86px)` }}>
         {folder.map((p, i) => {
           const held = drag?.key === p.key ? drag : null;
@@ -111,7 +111,7 @@ export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings;
                 <Big pin={p} />
                 <span className="w-full truncate text-center text-[11.5px]">{p.name}</span>
               </button>
-              <button type="button" aria-label={`Take ${p.name} out of the folder`} title="Back to the dock" onClick={() => takeOut(p)} className={`absolute right-[7px] top-[4px] flex size-[18px] items-center justify-center rounded-full bg-[rgba(40,42,50,.92)] text-white opacity-0 shadow-[inset_0_0_0_.5px_rgba(255,255,255,.3)] transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${ring}`}><Icon name="close" size={9} /></button>
+              <button type="button" aria-label={`Take ${p.name} out of the folder`} title="Back to the dock" onClick={() => takeOut(p)} className={`absolute right-[7px] top-[4px] flex size-[18px] items-center justify-center rounded-full bg-[rgba(40,42,50,.92)] text-white opacity-0 shadow-[inset_0_0_0_var(--hair)_rgba(255,255,255,.3)] transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${ring}`}><Icon name="close" size={9} /></button>
             </div>
           );
         })}
@@ -122,5 +122,5 @@ export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings;
 
 function Big({ pin }: { pin: Pin }) {
   const src = useIcon(pin.icon);
-  return src ? <img src={src} alt="" width={46} height={46} draggable={false} className="block drop-shadow-[0_1px_2px_rgba(0,0,0,.3)]" /> : <span className="block size-[46px] rounded-[26%] bg-white/15" />;
+  return src ? <img src={src} alt="" width={46} height={46} draggable={false} className="block drop-shadow-[var(--lift-1)]" /> : <span className="block size-[46px] rounded-[26%] bg-white/15" />;
 }

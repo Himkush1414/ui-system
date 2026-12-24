@@ -24,11 +24,11 @@ export function ScreenPreview({ modules, width = 220, dark }: { modules: Modules
       role="img"
       aria-label={`Preview: ${parts.join(", ")}`}
       className="relative shrink-0 overflow-hidden"
-      style={{ width, height: h, ...soft(Math.round(width * 0.045)), background: "linear-gradient(135deg, #5A2DFF 0%, #2167FF 52%, #14D3E6 100%)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.18), 0 2px 8px rgba(0,0,0,.22)" }}
+      style={{ width, height: h, ...soft(Math.round(width * 0.045)), background: "linear-gradient(135deg, #5A2DFF 0%, #2167FF 52%, #14D3E6 100%)", boxShadow: "inset 0 0 0 var(--line) rgba(255,255,255,.18), var(--lift-2)" }}
     >
       <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 8% 98%, rgba(255,79,198,.5), transparent 60%)" }} />
       {/* a window */}
-      <div className="absolute soft-4" style={{ left: "18%", top: "22%", width: "48%", height: "44%", background: dark ? "rgba(30,30,36,.78)" : "rgba(255,255,255,.86)", boxShadow: "0 2px 6px rgba(0,0,0,.25)" }}>
+      <div className="absolute soft-4" style={{ left: "18%", top: "22%", width: "48%", height: "44%", background: dark ? "rgba(30,30,36,.78)" : "rgba(255,255,255,.86)", boxShadow: "var(--lift-1)" }}>
         <div className="h-[18%] rounded-t-[3px]" style={{ background: dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.05)" }} />
       </div>
       {on("topBar") && (
@@ -46,7 +46,7 @@ export function ScreenPreview({ modules, width = 220, dark }: { modules: Modules
       )}
       {on("rightPanel") && <div className="absolute right-[2%] soft-4" style={{ top: bar + 6, width: "16%", height: "52%", background: glass }} />}
       {on("dock") && (
-        <div className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center gap-[4%] px-[2%]" style={{ bottom: dockBottom, width: "46%", height: "13%", borderRadius: 4, background: glass, boxShadow: "inset 0 0.5px 0 rgba(255,255,255,.7)" }}>
+        <div className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center gap-[4%] px-[2%]" style={{ bottom: dockBottom, width: "46%", height: "13%", borderRadius: 4, background: glass, boxShadow: "inset 0 var(--hair) 0 rgba(255,255,255,.7)" }}>
           {["#FFB020", "#FF5A5F", "#30D158", "#64D2FF", "#BF5AF2"].map((c) => (
             <span key={c} className="aspect-square h-[62%] soft-2" style={{ background: c }} />
           ))}

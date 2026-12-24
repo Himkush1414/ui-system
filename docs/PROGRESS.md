@@ -42,6 +42,8 @@ README, last and shown to the owner before the push.
 * B1 DONE: one set of motion curves for the whole app, by name; a test refuses others.
 * B2 DONE: one corner for everything (pages, notch, native glass), glass on whole pixels. Live check of six
   notch types and eight dock styles PASS (also the one owed for #235), 4 late frames in 12 movements.
+* B3 DONE: lines on whole pixels at every scaling, four shadows, one type scale; `shape.test.mjs` refuses strays.
+  Part B is complete. Next: C1 app grid.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

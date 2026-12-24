@@ -71,7 +71,7 @@ function Time({ n, now, size, plain, className = "" }: { n: N; now: Date; size: 
     </span>
   );
 }
-const Day = ({ now, className = "" }: { now: Date; className?: string }) => <span className={`block whitespace-nowrap text-[14px] font-medium ${className}`}>{dateText(now, "long")}</span>;
+const Day = ({ now, className = "" }: { now: Date; className?: string }) => <span className={`block whitespace-nowrap text-[13.5px] font-medium ${className}`}>{dateText(now, "long")}</span>;
 
 /** The time glides in from one side and keeps drifting; the date the other way. */
 function Drift({ n, now, still, turn }: SceneProps) {
@@ -170,11 +170,11 @@ function Song({ n, now, media, still, turn }: SceneProps) {
   return (
     <span className="absolute inset-0 isolate flex items-center gap-[24px] px-[24px] text-white">
       <ArtGlow art={media?.art} />
-      {media?.art && <img src={media.art} alt="" draggable={false} className="size-[146px] shrink-0 soft-24 object-cover shadow-[0_14px_36px_rgba(0,0,0,.45)]" style={run(still, `uis-scene-tilt 8s ease-in-out infinite alternate ${turn % 2 ? "reverse" : ""}`)} />}
+      {media?.art && <img src={media.art} alt="" draggable={false} className="size-[146px] shrink-0 soft-24 object-cover shadow-[var(--lift-4)]" style={run(still, `uis-scene-tilt 8s ease-in-out infinite alternate ${turn % 2 ? "reverse" : ""}`)} />}
       <span className="min-w-0">
         <Time n={n} now={now} size={80} />
-        <span className="mt-[14px] block truncate pl-[3px] text-[16px] font-semibold">{media?.title}</span>
-        <span className="block truncate pl-[3px] text-[13px] opacity-85">{media?.artist}</span>
+        <span className="mt-[14px] block truncate pl-[3px] text-[15px] font-semibold">{media?.title}</span>
+        <span className="block truncate pl-[3px] text-[13.5px] opacity-85">{media?.artist}</span>
       </span>
     </span>
   );
@@ -211,9 +211,9 @@ function Sky({ n, now, still, weather }: SceneProps) {
         <SkyArt art={d.now.sky.art} size={124} dark={dark} still={still} />
         <span className="-mt-[4px] flex items-baseline gap-[8px]">
           <span className="text-[30px] font-semibold leading-none tabular-nums tracking-[-.03em]">{Math.round(d.now.temp)}°</span>
-          <span className="truncate text-[13px] font-medium opacity-85">{d.now.sky.text}</span>
+          <span className="truncate text-[13.5px] font-medium opacity-85">{d.now.sky.text}</span>
         </span>
-        <span className="mt-[4px] truncate text-[12px] opacity-75">{places(n.weather)[0]?.name}</span>
+        <span className="mt-[4px] truncate text-[12.5px] opacity-75">{places(n.weather)[0]?.name}</span>
       </span>
     </span>
   );

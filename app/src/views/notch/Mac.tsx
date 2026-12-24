@@ -40,7 +40,7 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
   const [first, ...more] = label.split(" ");
   const own = tab !== "setup" && !home ? PAGE_LIGHT[tab] : undefined;
   const status = (
-    <span className="flex shrink-0 items-center gap-[9px] whitespace-nowrap text-[13px]">
+    <span className="flex shrink-0 items-center gap-[9px] whitespace-nowrap text-[13.5px]">
       {p.power?.hasBattery && p.power.percent !== null && <BatteryRing power={p.power} size={16} />}
       <span className="font-medium opacity-80">{dateText(now, "short")}</span>
       <span className="pl-[7px] font-semibold tabular-nums">{clock(now, { hours: n.clock.hours })}</span>
@@ -53,12 +53,12 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
     </button>
   );
   return (
-    <div className="relative flex size-full flex-col text-[13px]" style={{ padding: "7px 30px 12px" }}>
+    <div className="relative flex size-full flex-col text-[13.5px]" style={{ padding: "7px 30px 12px" }}>
       {/* The song's own colour comes up from below. */}
       {home && !edit && media?.playing && n.paint.art && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-[linear-gradient(to_top,color-mix(in_srgb,var(--n-accent)_30%,transparent),transparent)]" />}
       <div className="relative flex h-[34px] shrink-0 items-center justify-between gap-[10px]">
         <span className="flex min-w-0 flex-1 items-center gap-[3px]">
-          <button type="button" aria-label="Home" title="Home" onClick={() => (onEdit(false), onTab("home"))} className={`-ml-[4px] mr-[8px] flex h-[30px] min-w-0 items-center gap-[9px] soft-10 px-[4px] text-[14.5px] font-semibold ${ring}`}>
+          <button type="button" aria-label="Home" title="Home" onClick={() => (onEdit(false), onTab("home"))} className={`-ml-[4px] mr-[8px] flex h-[30px] min-w-0 items-center gap-[9px] soft-10 px-[4px] text-[15px] font-semibold ${ring}`}>
             {home && <img src={logoAt(22)} alt="" draggable={false} width={22} height={22} className="soft-6" />}
             <span className="truncate">
               {home ? (edit ? "Edit Home" : "Home") : first}
@@ -133,7 +133,7 @@ function Home({ p, at, onBoard }: { p: PagesProps; at: number; onBoard: (i: numb
   return (
     <>
       <div ref={rowRef} data-tiles role="group" aria-label={`${board.name}: your tiles`} className={`relative mt-[7px] ${edit ? "h-[136px] shrink-0" : "min-h-0 flex-1"}`}>
-        {!list.length && <span className="flex h-full items-center justify-center text-[13px] opacity-70">No tiles. {edit ? "Add some below." : "The pencil adds some."}</span>}
+        {!list.length && <span className="flex h-full items-center justify-center text-[13.5px] opacity-70">No tiles. {edit ? "Add some below." : "The pencil adds some."}</span>}
         {list.map((t, i) => {
           const held = drag?.from === i;
           const x = held ? rest[i] : spots[order.indexOf(t)];
@@ -160,7 +160,7 @@ function Home({ p, at, onBoard }: { p: PagesProps; at: number; onBoard: (i: numb
                 transform: held ? `translateX(calc(${drag.dx}px / var(--zoom, 1))) scale(1.03)` : undefined,
                 zIndex: held ? 2 : undefined,
                 opacity: held ? 0.85 : 1,
-                boxShadow: edit ? `inset 0 0 0 1.5px color-mix(in srgb, ${t.color} 75%, transparent)${held ? ", 0 10px 26px rgba(0,0,0,.45)" : ""}` : undefined,
+                boxShadow: edit ? `inset 0 0 0 1.5px color-mix(in srgb, ${t.color} 75%, transparent)${held ? ", var(--lift-3)" : ""}` : undefined,
                 transition: reduce ? undefined : `box-shadow 200ms ease, opacity 160ms ease${held ? "" : ", left 250ms var(--ease-land)"}`,
               }}
             >
@@ -170,7 +170,7 @@ function Home({ p, at, onBoard }: { p: PagesProps; at: number; onBoard: (i: numb
               {edit && (
                 <>
                   <span aria-hidden className="absolute left-1/2 top-[3px] flex -translate-x-1/2 gap-[2.5px] opacity-70">{[0, 1, 2].map((d) => <span key={d} className="size-[3px] rounded-full bg-current" />)}</span>
-                  <button type="button" data-off aria-label={`Take away: ${t.label}`} title={`Take away: ${t.label}`} onClick={() => change(list.filter((x) => x !== t).map((x) => x.id))} className={`absolute -right-[7px] -top-[7px] flex size-[19px] items-center justify-center rounded-full bg-[#c8322b] text-white shadow-[0_1px_4px_rgba(0,0,0,.5)] transition-transform hover:scale-110 active:scale-95 ${ring}`}>
+                  <button type="button" data-off aria-label={`Take away: ${t.label}`} title={`Take away: ${t.label}`} onClick={() => change(list.filter((x) => x !== t).map((x) => x.id))} className={`absolute -right-[7px] -top-[7px] flex size-[19px] items-center justify-center rounded-full bg-[#c8322b] text-white shadow-[var(--lift-1)] transition-transform hover:scale-110 active:scale-95 ${ring}`}>
                     <Icon name="close" size={10} />
                   </button>
                 </>
@@ -223,7 +223,7 @@ function Chooser({ list, onChange }: { list: TileInfo[]; onChange: (tiles: strin
             <button key={t.id} type="button" aria-pressed={on} disabled={!on && !room} title={t.hint} onClick={() => onChange(on ? ids.filter((x) => x !== t.id) : [...ids, t.id])} className={`flex min-w-0 flex-col justify-between soft-13 p-[9px] text-left transition-[background,opacity,transform] active:scale-[.97] disabled:opacity-45 ${soft} ${softer} ${ring}`} style={{ boxShadow: on ? `inset 0 0 0 1.5px color-mix(in srgb, ${t.color} 70%, transparent)` : undefined }}>
               <span className="flex min-w-0 items-center gap-[7px]">
                 <span className="shrink-0" style={{ color: t.color }}><Icon name={t.icon} size={16} fill /></span>
-                <span className="truncate text-[12px] font-semibold">{t.label}</span>
+                <span className="truncate text-[12.5px] font-semibold">{t.label}</span>
               </span>
               <span className="truncate text-[10.5px] opacity-70">{t.hint}</span>
               <span className="flex items-center justify-between text-[10.5px]">
@@ -290,8 +290,8 @@ function Song({ media, onOpen }: { media: MediaState | null; onOpen: () => void 
       <button type="button" onClick={onOpen} className={`${body} ${whole} !flex-row items-center !justify-start gap-[14px]`}>
         <span className={`flex aspect-square h-full max-h-[104px] shrink-0 items-center justify-center soft-20 ${soft}`}><Icon name="music" size={34} fill /></span>
         <span className="min-w-0">
-          <span className="block text-[14.5px] font-semibold">Nothing plays</span>
-          <span className="mt-[3px] block text-[12px] leading-[1.35] opacity-70">Start a song in any app.</span>
+          <span className="block text-[15px] font-semibold">Nothing plays</span>
+          <span className="mt-[3px] block text-[12.5px] leading-[1.35] opacity-70">Start a song in any app.</span>
         </span>
       </button>
     );
@@ -325,7 +325,7 @@ function Outside({ n, onOpen, onPick }: { n: N; onOpen: () => void; onPick: () =
       <span className="text-[11.5px] opacity-65">Weather</span>
       <span className="mt-[6px] flex items-center gap-[8px]">
         <Icon name={data?.now.sky.icon ?? "weather"} size={29} fill />
-        <span className="text-[31px] font-bold leading-none tabular-nums tracking-[-.03em]">{data ? `${Math.round(data.now.temp)}°` : "--°"}</span>
+        <span className="text-[30px] font-bold leading-none tabular-nums tracking-[-.03em]">{data ? `${Math.round(data.now.temp)}°` : "--°"}</span>
       </span>
       <span className="mt-[9px] w-full truncate text-[12.5px] font-semibold">{data ? data.now.sky.text : set ? "Not here yet" : "Choose a city"}</span>
       <span className="w-full truncate text-[11.5px] opacity-65">{city?.name ?? "It is off"}</span>
@@ -342,19 +342,19 @@ function Days({ onOpen, color }: { onOpen: () => void; color: string }) {
   return (
     <div className={`${body} pl-[8px]`}>
       <button type="button" onClick={onOpen} aria-label={`${dateText(now, "long")}. Open the calendar`} className={`flex min-w-0 items-end gap-[10px] ${whole}`}>
-        <span className="pb-[7px] text-[16px] font-bold">{now.toLocaleDateString([], { month: "short" })}</span>
+        <span className="pb-[7px] text-[15px] font-bold">{now.toLocaleDateString([], { month: "short" })}</span>
         <span aria-hidden className="flex flex-1 items-end justify-center gap-[7px] tabular-nums">
           {[-2, -1, 0, 1, 2].map((d) => d === 0 ? (
             <span key={d} className="flex flex-col items-center leading-none" style={{ color: bright }}>
               <span className="text-[9px] font-semibold uppercase">{now.toLocaleDateString([], { weekday: "short" })}</span>
-              <span className="mt-[4px] text-[22px] font-bold">{now.getDate()}</span>
+              <span className="mt-[4px] text-[21px] font-bold">{now.getDate()}</span>
               <span className="mt-[3px] size-[3px] rounded-full bg-current" />
             </span>
           ) : <span key={d} className="pb-[7px] text-[13.5px]" style={{ opacity: Math.abs(d) === 1 ? 0.6 : 0.3 }}>{day(d).getDate()}</span>)}
         </span>
       </button>
-      <span className="mt-[11px] truncate text-[12px] opacity-75">{today[0] ? `${clock(new Date(today[0].at))}  ${today[0].text}` : "Nothing for today"}</span>
-      <button type="button" onClick={onOpen} className={`-ml-[6px] mt-[5px] h-[24px] self-start rounded-full px-[6px] text-[12px] font-semibold ${softer} ${ring}`} style={{ color: bright }}>+ Add a reminder</button>
+      <span className="mt-[11px] truncate text-[12.5px] opacity-75">{today[0] ? `${clock(new Date(today[0].at))}  ${today[0].text}` : "Nothing for today"}</span>
+      <button type="button" onClick={onOpen} className={`-ml-[6px] mt-[5px] h-[24px] self-start rounded-full px-[6px] text-[12.5px] font-semibold ${softer} ${ring}`} style={{ color: bright }}>+ Add a reminder</button>
     </div>
   );
 }
@@ -414,9 +414,9 @@ function Load({ onOpen }: { onOpen: () => void }) {
           <circle cx={27} cy={27} r={23.5} strokeOpacity={0.22} />
           <circle cx={27} cy={27} r={23.5} strokeDasharray={`${((v ?? 0) / 100) * 147.7} 147.7`} style={{ transition: "stroke-dasharray 500ms ease" }} />
         </svg>
-        <span className="text-[13px] font-semibold tabular-nums">{v === undefined ? "" : `${Math.round(v)}%`}</span>
+        <span className="text-[13.5px] font-semibold tabular-nums">{v === undefined ? "" : `${Math.round(v)}%`}</span>
       </span>
-      <span className="text-[11px] opacity-75">{name}</span>
+      <span className="text-[11.5px] opacity-75">{name}</span>
     </span>
   );
   return (
@@ -434,7 +434,7 @@ function Loud({ color }: { color: string }) {
     <div className={`${body} gap-[10px] px-[10px]`}>
       <span className="flex items-center justify-between">
         <RoundButton icon={audio?.muted ? "mute" : "volume"} label={audio?.muted ? "Unmute" : "Mute"} size={34} iconSize={20} onClick={() => void ipc.audioSet(undefined, !audio?.muted)} />
-        <span className="text-[22px] font-bold tabular-nums">{Math.round(level * 100)}</span>
+        <span className="text-[21px] font-bold tabular-nums">{Math.round(level * 100)}</span>
       </span>
       <span className="flex" style={{ ["--n-accent" as string]: color }}><LineSlider label="Volume" accent value={level} onChange={setLevel} /></span>
     </div>

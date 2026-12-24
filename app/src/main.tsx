@@ -70,7 +70,7 @@ for (const kind of ["error", "unhandledrejection"] as const)
 /** Settings, when it failed again and again. */
 function Broken() {
   return (
-    <div className="flex h-screen flex-col items-center justify-center gap-[12px] text-[14px] text-white">
+    <div className="flex h-screen flex-col items-center justify-center gap-[12px] text-[13.5px] text-white">
       Settings stopped working.
       <button type="button" className="h-[30px] soft-8 bg-white/15 px-[14px] hover:bg-white/25" onClick={() => location.reload()}>
         Open again

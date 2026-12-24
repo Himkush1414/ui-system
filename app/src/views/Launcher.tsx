@@ -113,7 +113,7 @@ export default function Launcher() {
           // Nearly solid: a page cannot blur what is behind its window, and
           // text from other windows must never show through.
           background: dark ? "linear-gradient(180deg, rgba(48,48,54,.985), rgba(34,34,38,.985))" : "linear-gradient(180deg, rgba(252,252,254,.985), rgba(242,242,246,.985))",
-          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 1px ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}, 0 14px 28px -14px rgba(0,0,0,.45), 0 2px 10px rgba(0,0,0,.16)`,
+          boxShadow: `inset 0 var(--line) 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 var(--line) ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}, 0 14px 28px -14px rgba(0,0,0,.45), var(--lift-2)`,
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -144,7 +144,7 @@ export default function Launcher() {
             aria-controls="uis-launch-results"
             aria-activedescendant={results[sel] ? `uis-r-${sel}` : undefined}
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[22px] font-light outline-none placeholder:text-current placeholder:opacity-55"
+            className="min-w-0 flex-1 bg-transparent text-[21px] font-light outline-none placeholder:text-current placeholder:opacity-55"
             style={{ color: text }}
           />
         </div>
@@ -158,7 +158,7 @@ export default function Launcher() {
             style={{ borderTop: `1px solid ${dark ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.08)"}` }}
           >
             {results.length === 0 && (
-              <div className="px-[10px] py-[14px] text-[13px]" style={{ color: sub }}>
+              <div className="px-[10px] py-[14px] text-[13.5px]" style={{ color: sub }}>
                 No results
               </div>
             )}
@@ -167,7 +167,7 @@ export default function Launcher() {
               return (
                 <div key={r.key}>
                   {head && (
-                    <div className="px-[10px] pb-[3px] pt-[9px] text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: sub }}>
+                    <div className="px-[10px] pb-[3px] pt-[9px] text-[11.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: sub }}>
                       {head}
                     </div>
                   )}
@@ -183,7 +183,7 @@ export default function Launcher() {
                   >
                     <ResultIcon r={r} src={r.kind === "app" ? icons[r.target!] : undefined} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px]">{r.title}</span>
+                      <span className="block truncate text-[13.5px]">{r.title}</span>
                       {r.sub && (
                         <span className="block truncate text-[11.5px]" style={{ color: i === sel ? "rgba(255,255,255,.8)" : sub }}>
                           {r.kind === "sum" && copied ? "Copied" : r.sub}
@@ -215,7 +215,7 @@ function ResultIcon({ r, src }: { r: Result; src?: string }) {
     return tile(page, PAGE_COLORS[page] ?? "#5E5CE6");
   }
   return (
-    <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center soft-8 text-[12px] font-bold text-white" style={{ background: "#0A84FF" }}>
+    <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center soft-8 text-[12.5px] font-bold text-white" style={{ background: "#0A84FF" }}>
       {(r.title[0] ?? "?").toUpperCase()}
     </span>
   );

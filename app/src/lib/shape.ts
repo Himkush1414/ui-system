@@ -19,3 +19,13 @@ export const soft = (r: number | string): CSSProperties => {
   const borderRadius = typeof r === "number" ? r * k : `${parseFloat(r) * k}%`;
   return can ? ({ borderRadius, cornerShape: `superellipse(${CURVE.toFixed(4)})` } as CSSProperties) : { borderRadius };
 };
+
+/** The type sizes of the app (px at 100 %); from 30 up a display size of its own. */
+export const TYPE = [9, 10.5, 11.5, 12.5, 13.5, 15, 17, 21, 24, 30];
+
+/** Lines on whole pixels at a scaling: "1 px" and the thinnest there is (CSS
+ *  px). Inside something zoomed by `k` they are that much smaller. */
+export function hairlines(dpr: number, k = 1): { "--line": string; "--hair": string } {
+  const one = 1 / Math.max(1, dpr) / k;
+  return { "--line": `${+(Math.max(1, Math.floor(dpr)) * one).toFixed(4)}px`, "--hair": `${+one.toFixed(4)}px` };
+}

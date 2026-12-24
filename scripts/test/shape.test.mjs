@@ -2,7 +2,7 @@
 // styles, in the notch's outline and in Windows' glass (shape.rs), and one scale.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { CORNERS, CURVE, REACH } from "../../app/src/lib/shape.ts";
+import { CORNERS, CURVE, REACH, TYPE, hairlines } from "../../app/src/lib/shape.ts";
 import { outline } from "../../app/src/lib/notch.ts";
 
 const read = (f) => readFileSync(new URL(`../../app/${f}`, import.meta.url), "utf8");
@@ -26,5 +26,15 @@ for (const f of readdirSync(src, { recursive: true }).map((x) => String(x).repla
   const s = readFileSync(new URL(f, src), "utf8");
   for (const [, v] of s.matchAll(/\brounded-\[([\d.]+)px\]/g)) assert.ok(Number(v) < 2, `${f}: rounded-[${v}px] (use soft-<n>)`);
   for (const [, v] of s.matchAll(/\bsoft-(\d+)\b/g)) assert.ok(CORNERS.includes(Number(v)) && ++used, `${f}: soft-${v} is not on the scale`);
+  // Type, lines and shadows come from their tables too.
+  for (const [, v] of s.matchAll(/\btext-\[([\d.]+)px\]/g)) assert.ok(TYPE.includes(Number(v)) || Number(v) > 30, `${f}: text-[${v}px] is not on the scale`);
+  assert.doesNotMatch(s, /0[ _]0[ _]0[ _](1|0?\.5)px[ _]|inset[ _]0[ _](1|0?\.5)px[ _]0[ _]/, `${f}: a line in px (use --line or --hair)`);
+  assert.doesNotMatch(s, /(?<!drop-shadow\()(?<![\d.])0[ _]\d+px[ _]\d+px[ _]rgba\(0,0,0,\.\d+\)(?!\))/, `${f}: a shadow of its own (use --lift-1 to 4)`);
+}
+// A line is a whole number of pixels at every scaling, zoomed or not.
+for (const dpr of [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3]) for (const k of [1, 0.9, 1.3]) {
+  const l = hairlines(dpr, k);
+  const px = (v) => parseFloat(v) * k * dpr;
+  assert.ok(Math.abs(px(l["--hair"]) - 1) < 1e-3 && Math.abs(px(l["--line"]) - Math.floor(dpr)) < 1e-3, `${dpr}, ${k}: ${JSON.stringify(l)}`);
 }
 console.log(`shape: one curve in three places, ${used} corners on a scale of ${CORNERS.length} PASS`);

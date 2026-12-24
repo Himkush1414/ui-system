@@ -62,14 +62,14 @@ export function MusicPage({ media, eyes, art, colours }: { media: MediaState | n
   const many = (media.players?.length ?? 0) > 1;
   return (
     <div className="flex h-full flex-col gap-[5px]">
-    <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden soft-24 px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
+    <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden soft-24 px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_var(--line)_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
       <ArtGlow art={media.art} />
       <div className="flex min-h-0 flex-1 items-center gap-[18px]">
         <Art media={media} />
         <div className="flex min-w-0 flex-1 flex-col gap-[9px]">
           <div>
-            <div className="truncate text-[16.5px] font-semibold leading-[1.25] tracking-[-.01em]">{media.title}</div>
-            <div className="mt-[2px] truncate text-[13px] font-medium opacity-85">{media.artist || " "}</div>
+            <div className="truncate text-[17px] font-semibold leading-[1.25] tracking-[-.01em]">{media.title}</div>
+            <div className="mt-[2px] truncate text-[13.5px] font-medium opacity-85">{media.artist || " "}</div>
           </div>
           <div className="flex items-center gap-[4px]">
             {media.canShuffle && <RoundButton icon="shuffle" label={media.shuffle ? "Shuffle is on" : "Shuffle"} size={32} iconSize={17} on={!!media.shuffle} onClick={() => void ipc.mediaDo("shuffle")} />}
@@ -221,8 +221,8 @@ function Quiet({ eyes }: { eyes: EyesKind }) {
       <Buddy kind={eyes} music={false} height={64} mood="calm" look={[0, 0]} brows lively={!reduce} />
       <div>
         <div className="text-[44px] font-semibold leading-none tabular-nums tracking-[-.03em]">{clock(now)}</div>
-        <div className="mt-[8px] text-[13px] opacity-80">{dateText(now, "long")}</div>
-        <div className="mt-[12px] text-[12px] opacity-70">Play something in any app and it shows here.</div>
+        <div className="mt-[8px] text-[13.5px] opacity-80">{dateText(now, "long")}</div>
+        <div className="mt-[12px] text-[12.5px] opacity-70">Play something in any app and it shows here.</div>
       </div>
     </div>
   );
@@ -233,7 +233,7 @@ function Art({ media }: { media: MediaState }) {
   return (
     <span className="relative block aspect-square h-full max-h-[132px] min-h-[72px] shrink-0">
       {media.art ? (
-        <img src={media.art} alt="" draggable={false} className="block size-full soft-16 object-cover shadow-[0_6px_18px_rgba(0,0,0,.35)]" />
+        <img src={media.art} alt="" draggable={false} className="block size-full soft-16 object-cover shadow-[var(--lift-3)]" />
       ) : (
         <Tile className="flex size-full items-center justify-center text-[var(--n-accent)]">
           <Icon name="music" size={36} fill />

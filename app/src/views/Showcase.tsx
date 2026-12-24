@@ -158,7 +158,7 @@ export default function Showcase() {
               height: g.rect[3],
               ...soft(g.radius),
               background: `rgba(${tr},${tg},${tb},${ta})`,
-              boxShadow: `inset 0 0 0 1px rgba(${sr},${sg},${sb},${sa}), 0 8px 30px rgba(0,0,0,.25)`,
+              boxShadow: `inset 0 0 0 var(--line) rgba(${sr},${sg},${sb},${sa}), var(--lift-3)`,
               backdropFilter: `blur(${g.look.blur}px) saturate(1.6)`,
             }}
           />
@@ -180,7 +180,7 @@ export default function Showcase() {
               height: it.h,
               ...soft(it.r),
               background: `rgba(${tr},${tg},${tb},${ta})`,
-              boxShadow: `inset 0 0 0 1px rgba(${sr},${sg},${sb},${sa}), 0 10px 32px rgba(0,0,0,.22)`,
+              boxShadow: `inset 0 0 0 var(--line) rgba(${sr},${sg},${sb},${sa}), var(--lift-4)`,
               backdropFilter: `blur(${p.look.blur}px) saturate(1.6)`,
             }}
           />
@@ -233,7 +233,7 @@ function DemoWindow({ dark }: { dark: boolean }) {
         height: H * 0.5,
         borderRadius: 10,
         background: dark ? "rgba(32,32,36,.96)" : "rgba(250,250,252,.97)",
-        boxShadow: "0 24px 60px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.12)",
+        boxShadow: "var(--lift-4), 0 0 0 var(--line) rgba(0,0,0,.12)",
         color: fg,
         fontFamily: "Segoe UI Variable Text, Segoe UI, sans-serif",
         overflow: "hidden",

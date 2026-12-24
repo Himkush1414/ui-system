@@ -52,13 +52,13 @@ export function TimersPage({ timers, focus, onFocus }: { timers: UiTimer[]; focu
           <Icon name="focus" size={19} />
           <span className="min-w-0 leading-[1.25]">
             <span className="block text-[12.5px] font-semibold">{focus ? "Focus is on" : "Focus"}</span>
-            <span className="block truncate text-[11px] opacity-85">{focus ? "Only timers and reminders speak" : "25 min, no messages here"}</span>
+            <span className="block truncate text-[11.5px] opacity-85">{focus ? "Only timers and reminders speak" : "25 min, no messages here"}</span>
           </span>
         </button>
       </div>
       <Tile className="min-h-0 p-[6px]">
         <div className="uis-scroll h-full overflow-y-auto">
-          {error && <p className="px-[10px] py-[8px] text-[12px]">{error}</p>}
+          {error && <p className="px-[10px] py-[8px] text-[12.5px]">{error}</p>}
           {!timers.length && !error && <p className="flex h-full items-center justify-center text-[12.5px] opacity-70">No timer is running</p>}
           {timers.map((t) => {
             const left = t.ends ? t.ends - now : t.left;
@@ -70,8 +70,8 @@ export function TimersPage({ timers, focus, onFocus }: { timers: UiTimer[]; focu
                   <circle cx={17} cy={17} r={14} fill="none" stroke="var(--n-accent)" strokeWidth={3.5} strokeLinecap="round" strokeDasharray={`${part * 88} 88`} style={{ transition: "stroke-dasharray 1s linear" }} />
                 </svg>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[16px] font-semibold leading-tight tabular-nums">{span(left)}</div>
-                  <div className="truncate text-[12px] opacity-75">{t.label}</div>
+                  <div className="text-[15px] font-semibold leading-tight tabular-nums">{span(left)}</div>
+                  <div className="truncate text-[12.5px] opacity-75">{t.label}</div>
                 </div>
                 <RoundButton icon={t.ends ? "pause" : "play"} label={t.ends ? "Pause" : "Go on"} size={28} iconSize={15} onClick={() => void ipc.timerDo(t.id, t.ends ? "pause" : "resume")} />
                 <RoundButton icon="close" label="Cancel the timer" size={28} iconSize={14} onClick={() => void ipc.timerDo(t.id, "cancel")} />
@@ -105,7 +105,7 @@ function Big({ icon, label, title, on, onClick, disabled, away }: { icon: IconNa
           <Icon name="external" size={12} />
         </span>
       )}
-      <span className="w-full truncate text-[12px] font-medium leading-[1.25]">{label}</span>
+      <span className="w-full truncate text-[12.5px] font-medium leading-[1.25]">{label}</span>
     </button>
   );
 }
@@ -167,7 +167,7 @@ export function DesktopsPage() {
             style={{
               backgroundImage: walls[i]?.image ? `url("${walls[i].image}")` : undefined,
               backgroundColor: walls[i]?.color ?? "color-mix(in srgb, currentColor 12%, transparent)",
-              boxShadow: d.current === i ? "0 0 0 2px var(--n-accent)" : "0 0 0 1px color-mix(in srgb, currentColor 18%, transparent)",
+              boxShadow: d.current === i ? "0 0 0 2px var(--n-accent)" : "0 0 0 var(--line) color-mix(in srgb, currentColor 18%, transparent)",
             }}
           />
           <span className={`mt-[9px] block truncate text-[12.5px] ${d.current === i ? "font-semibold" : "opacity-80"}`}>{x.name}</span>
@@ -225,7 +225,7 @@ export function AlertsPage({ notices, history, nameOnly, onClearHistory, onSetup
           <Tile key={items[0].aumid} className="pb-[4px]">
             <div className="flex h-[30px] items-center gap-[8px] pl-[12px] pr-[5px]">
               <AppIcon source={items[0].aumid} size={18} />
-              <span className="flex-1 truncate text-[12px] font-semibold">{items[0].app}</span>
+              <span className="flex-1 truncate text-[12.5px] font-semibold">{items[0].app}</span>
               <RoundButton icon="alerts-off" label={`Windows' settings for notifications`} size={24} iconSize={14} onClick={() => void ipc.openSettingsPage("ms-settings:notifications")} />
               <RoundButton icon="close" label={`Take ${items[0].app} off this list`} size={24} iconSize={12} onClick={() => void ipc.noticeHide(items.map((i) => i.id))} />
             </div>
@@ -233,7 +233,7 @@ export function AlertsPage({ notices, history, nameOnly, onClearHistory, onSetup
               <button key={i.id} type="button" aria-label={`Open ${i.app}`} onClick={() => void ipc.noticeOpen(i.id).then(close).catch(() => {})} className={`flex w-full items-center gap-[10px] soft-10 px-[12px] py-[4px] text-left ${ring} ${softer}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-medium">{nameOnly ? "Notification" : i.title || i.app}</span>
-                  {!nameOnly && i.body && <span className="block truncate text-[12px] opacity-75">{i.body.replace(/\n/g, "  ")}</span>}
+                  {!nameOnly && i.body && <span className="block truncate text-[12.5px] opacity-75">{i.body.replace(/\n/g, "  ")}</span>}
                 </span>
                 <span className="text-[11.5px] tabular-nums opacity-70">{age(i.at, now)}</span>
               </button>
@@ -278,7 +278,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
     <div className="grid h-full grid-cols-2 gap-[12px]">
       <Tile className="flex flex-col justify-between p-[13px]">
         <div>
-          <div className="mb-[2px] flex justify-between gap-[8px] text-[12px]">
+          <div className="mb-[2px] flex justify-between gap-[8px] text-[12.5px]">
             <span className="truncate opacity-80">{audio?.available ? audio.device : "No sound device"}</span>
             <span className="shrink-0 tabular-nums">{Math.round(volume * 100)} %</span>
           </div>
@@ -292,7 +292,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
           </div>
         </div>
         <div>
-          <div className="mb-[2px] flex justify-between text-[12px]">
+          <div className="mb-[2px] flex justify-between text-[12.5px]">
             <span className="opacity-80">Brightness</span>
             <span className="tabular-nums">{bright.state === undefined ? "" : percent === null ? "This display does not allow it" : bright.state?.refused ? "The display did not keep it" : `${Math.round(bright.value * 100)} %`}</span>
           </div>
@@ -308,7 +308,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
             />
           </div>
         </div>
-        <div className="flex h-[28px] items-center gap-[8px] text-[12px]">
+        <div className="flex h-[28px] items-center gap-[8px] text-[12.5px]">
           {power?.hasBattery && power.percent !== null ? (
             <>
               <BatteryPill percent={power.percent} charging={power.charging} saver={power.saver} height={13} />
@@ -318,7 +318,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
             <span className="truncate opacity-70">{error ?? "On mains power"}</span>
           )}
           <span className="flex-1" />
-          <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} title="Shut down, restart, sleep, lock, sign out" className={`flex h-[28px] shrink-0 items-center gap-[6px] rounded-full px-[11px] text-[12px] font-medium transition-[background,transform] duration-150 active:scale-[.95] ${ring} ${menu ? "bg-[color-mix(in_srgb,currentColor_24%,transparent)]" : `${soft} ${softer}`}`}>
+          <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} title="Shut down, restart, sleep, lock, sign out" className={`flex h-[28px] shrink-0 items-center gap-[6px] rounded-full px-[11px] text-[12.5px] font-medium transition-[background,transform] duration-150 active:scale-[.95] ${ring} ${menu ? "bg-[color-mix(in_srgb,currentColor_24%,transparent)]" : `${soft} ${softer}`}`}>
             <Icon name="power" size={15} /> Power
           </button>
         </div>
@@ -357,8 +357,8 @@ function Radio({ label, note, icon, on, disabled, onClick, onMore }: { label: st
       <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick} className={`flex min-w-0 flex-1 items-center gap-[9px] soft-13 pl-[11px] text-left ${ring}`}>
         {icon}
         <span className="min-w-0 leading-[1.25]">
-          <span className="block truncate text-[12px] font-medium">{label}</span>
-          <span className={`block truncate text-[11px] ${on ? "" : "opacity-85"}`}>{note}</span>
+          <span className="block truncate text-[12.5px] font-medium">{label}</span>
+          <span className={`block truncate text-[11.5px] ${on ? "" : "opacity-85"}`}>{note}</span>
         </span>
       </button>
       <button type="button" aria-label={`${label} settings`} onClick={onMore} className={`flex w-[26px] items-center justify-center border-l border-[color-mix(in_srgb,currentColor_18%,transparent)] ${ring}`}>

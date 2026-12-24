@@ -102,7 +102,7 @@ export function BatteryPill({ percent, charging, saver, height = 14, bolt = char
 
 /** Privacy indicator dots: microphone (orange), camera (green), location (violet). */
 export function PrivacyDots({ mic, cam, loc }: { mic: boolean; cam: boolean; loc: boolean }) {
-  const dot = (c: string) => <span className="size-[7px] rounded-full" style={{ background: c, boxShadow: "0 0 0 1px rgba(0,0,0,.25)" }} />;
+  const dot = (c: string) => <span className="size-[7px] rounded-full" style={{ background: c, boxShadow: "0 0 0 var(--line) rgba(0,0,0,.25)" }} />;
   return (
     <span className="flex items-center gap-[3px] rounded-full bg-black/25 px-[5px] py-[3px]">
       {mic && dot("#FF9F0A")}

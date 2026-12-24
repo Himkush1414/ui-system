@@ -132,11 +132,11 @@ export default function Overview() {
         <div
           key={w.hwnd}
           className="pointer-events-none absolute soft-8"
-          style={{ left: w.to[0], top: w.to[1], width: w.to[2], height: w.to[3], boxShadow: "0 14px 44px rgba(0,0,0,.42), 0 2px 8px rgba(0,0,0,.25)", opacity: shown ? 1 : 0, transition: shown ? `opacity ${Math.round(220 / speed)}ms ease ${Math.round(260 / speed)}ms` : "opacity 80ms ease" }}
+          style={{ left: w.to[0], top: w.to[1], width: w.to[2], height: w.to[3], boxShadow: "var(--lift-4)", opacity: shown ? 1 : 0, transition: shown ? `opacity ${Math.round(220 / speed)}ms ease ${Math.round(260 / speed)}ms` : "opacity 80ms ease" }}
         />
       ))}
       {shown && wins.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center text-[15px] font-medium text-white/80" style={{ textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>
+        <div className="absolute inset-0 flex items-center justify-center text-[15px] font-medium text-white/80" style={{ textShadow: "var(--lift-1)" }}>
           No windows on this desktop
         </div>
       )}
@@ -145,7 +145,7 @@ export default function Overview() {
         <>
           <div
             className="pointer-events-none absolute soft-13"
-            style={{ left: h.to[0] - 5, top: h.to[1] - 5, width: h.to[2] + 10, height: h.to[3] + 10, boxShadow: "0 0 0 3px var(--uis-accent, #0A84FF), 0 8px 30px rgba(0,0,0,.35)" }}
+            style={{ left: h.to[0] - 5, top: h.to[1] - 5, width: h.to[2] + 10, height: h.to[3] + 10, boxShadow: "0 0 0 3px var(--uis-accent, #0A84FF), var(--lift-3)" }}
           />
           <Label w={h} />
         </>
@@ -183,7 +183,7 @@ function Label({ w }: { w: Placed }) {
   if (!w.name) return null;
   return (
     <div className="pointer-events-none absolute flex justify-center" style={{ left: w.to[0] - 60, width: w.to[2] + 120, top: w.to[1] + w.to[3] + 12 }}>
-      <div className="flex h-[28px] items-center gap-[7px] rounded-full px-[12px] text-[13px] font-semibold text-white" style={{ background: "rgba(30,30,32,.62)", boxShadow: "inset 0 0.5px 0 rgba(255,255,255,.25), 0 4px 14px rgba(0,0,0,.3)", backdropFilter: "blur(20px)" }}>
+      <div className="flex h-[28px] items-center gap-[7px] rounded-full px-[12px] text-[13.5px] font-semibold text-white" style={{ background: "rgba(30,30,32,.62)", boxShadow: "inset 0 var(--hair) 0 rgba(255,255,255,.25), var(--lift-2)", backdropFilter: "blur(20px)" }}>
         {icon && <img src={icon} alt="" width={18} height={18} draggable={false} />}
         <span className="max-w-[260px] truncate">{w.name}</span>
       </div>

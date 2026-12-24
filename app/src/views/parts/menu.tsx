@@ -111,7 +111,7 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
           return (
             <div key={i} className="px-[14px] pb-[3px] pt-[4px]">
               <div className="font-semibold">{r.header}</div>
-              {r.sub && <div className={`text-[12px] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{r.sub}</div>}
+              {r.sub && <div className={`text-[12.5px] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{r.sub}</div>}
             </div>
           );
         const active = hi === i && !r.disabled && !!r.action;
@@ -123,10 +123,10 @@ export function Menu({ rows, dark, onRun }: { rows: Row[]; dark: boolean; onRun:
             onMouseEnter={() => setHi(i)}
             onClick={() => r.action && !r.disabled && onRun(r.action)}
           >
-            {marks && <span className="-mr-[14px] w-[10px] shrink-0 text-center text-[11px] leading-none">{r.mark === "check" ? "✓" : r.mark === "dot" ? "◆" : ""}</span>}
+            {marks && <span className="-mr-[14px] w-[10px] shrink-0 text-center text-[11.5px] leading-none">{r.mark === "check" ? "✓" : r.mark === "dot" ? "◆" : ""}</span>}
             {r.picture !== undefined && <Picture src={r.picture} size={16} className="-mr-[16px]" />}
             <span className="max-w-[360px] flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{r.label}</span>
-            {r.hint && <span className={`whitespace-nowrap text-[12px] ${active ? "text-white/75" : dark ? "text-white/40" : "text-black/40"}`}>{r.hint}</span>}
+            {r.hint && <span className={`whitespace-nowrap text-[12.5px] ${active ? "text-white/75" : dark ? "text-white/40" : "text-black/40"}`}>{r.hint}</span>}
           </div>
         );
   };

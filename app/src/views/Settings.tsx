@@ -339,7 +339,7 @@ export default function Settings() {
 
   return (
     <div className="h-full" style={{ padding: M }} onPointerDown={(e) => e.target === e.currentTarget && resizeFrom(e)}>
-    <div ref={frame} className="relative flex h-full select-none overflow-hidden text-[13px]" style={{ ...soft(R), color: t.text, fontSize: 13 * (devText ?? live.settings.appearance.textScale) }}>
+    <div ref={frame} className="relative flex h-full select-none overflow-hidden text-[13.5px]" style={{ ...soft(R), color: t.text, fontSize: 13 * (devText ?? live.settings.appearance.textScale) }}>
       {/* Sidebar: a glass panel floating inside the window, concentric with it.
           Narrow: a rail of icons; Search opens the full sidebar over the page. */}
       {narrow && railOpen && <div className="w-[69px] shrink-0" />}
@@ -351,7 +351,7 @@ export default function Settings() {
           background: narrow && railOpen
             ? (dark ? "rgba(38,38,42,.97)" : "rgba(246,246,248,.97)")
             : `linear-gradient(180deg, ${dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.55)"} 0%, ${t.sidebar} 40%)`,
-          boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.9)"}, inset 0 0 0 1px ${t.divider}, 0 4px 16px rgba(0,0,0,${narrow && railOpen ? 0.35 : dark ? 0.18 : 0.06})`,
+          boxShadow: `inset 0 var(--line) 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.9)"}, inset 0 0 0 var(--line) ${t.divider}, 0 4px 16px rgba(0,0,0,${narrow && railOpen ? 0.35 : dark ? 0.18 : 0.06})`,
         }}
       >
         <div className={`flex h-[44px] shrink-0 items-center ${rail ? "justify-center" : "gap-[8px] pl-[6px]"}`} data-tauri-drag-region>
@@ -364,12 +364,12 @@ export default function Settings() {
             title="Search settings"
             onClick={() => setRailOpen(true)}
             className="mb-[8px] flex h-[28px] shrink-0 items-center justify-center soft-8 outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-            style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}
+            style={{ background: t.field, boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}
           >
             <SearchGlyph color={t.secondary} />
           </button>
         ) : (
-          <label className="mb-[8px] flex h-[28px] shrink-0 items-center gap-[6px] soft-8 px-[8px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+          <label className="mb-[8px] flex h-[28px] shrink-0 items-center gap-[6px] soft-8 px-[8px]" style={{ background: t.field, boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
             <SearchGlyph color={t.secondary} />
             <input
               ref={search}
@@ -392,7 +392,7 @@ export default function Settings() {
         )}
         <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto" aria-label="Settings pages" onKeyDown={(e) => arrowNav(e, "button")}>
           {!rail && places.length === 0 && results.length === 0 && (
-            <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
+            <div className="px-[8px] py-[6px] text-[12.5px]" style={{ color: t.secondary }}>
               No results
             </div>
           )}
@@ -434,7 +434,7 @@ export default function Settings() {
           {place.pages.length > 1 && (
             <nav aria-label={`Pages of ${place.label}`} className="mb-[16px] flex flex-wrap gap-[2px] soft-10 p-[3px]" style={{ background: t.field, width: "fit-content" }} onKeyDown={(e) => arrowNav(e, "button", "both")}>
               {place.pages.map((id) => (
-                <button key={id} type="button" data-page={id} aria-current={id === page ? "page" : undefined} onClick={() => go(id)} className={`h-[26px] soft-8 px-[12px] text-[12.5px] font-medium outline-none transition-[background,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${id === page ? "" : "opacity-80 hover:opacity-100"}`} style={id === page ? { background: dark ? "rgba(255,255,255,.2)" : "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.18)" } : undefined}>
+                <button key={id} type="button" data-page={id} aria-current={id === page ? "page" : undefined} onClick={() => go(id)} className={`h-[26px] soft-8 px-[12px] text-[12.5px] font-medium outline-none transition-[background,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${id === page ? "" : "opacity-80 hover:opacity-100"}`} style={id === page ? { background: dark ? "rgba(255,255,255,.2)" : "#fff", boxShadow: "var(--lift-1)" } : undefined}>
                   {TAB[id] ?? pageOf(id).label}
                 </button>
               ))}
@@ -519,7 +519,7 @@ function TrafficLights({ gap = 8 }: { gap?: number }) {
       title={label}
       onClick={onClick}
       className="flex h-[12px] w-[12px] items-center justify-center rounded-full outline-none"
-      style={{ background: color, boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,.25)" }}
+      style={{ background: color, boxShadow: "inset 0 0 0 var(--hair) rgba(0,0,0,.25)" }}
     >
       <svg width="8" height="8" viewBox="0 0 8 8" stroke="rgba(0,0,0,.55)" strokeWidth="1.2" strokeLinecap="round" style={{ opacity: hover ? 1 : 0 }}>
         {glyph}
@@ -562,7 +562,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
           style={{ background: on ? "var(--uis-ok, #30D158)" : t.switchOff }}
         >
-          <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-200" style={{ left: on ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.3)" }} />
+          <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-200" style={{ left: on ? 18 : 2, boxShadow: "var(--lift-1)" }} />
         </button>
       </div>
     );
@@ -574,7 +574,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           <div className="text-[12.5px] font-semibold">
             {APP_NAME}
           </div>
-          <div className="text-[11px]" style={{ color: t.secondary }}>
+          <div className="text-[11.5px]" style={{ color: t.secondary }}>
             {safety ? (on ? "On" : "Off") : "…"}
           </div>
         </div>
@@ -588,7 +588,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
           className="relative h-[22px] w-[38px] shrink-0 rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-60"
           style={{ background: on ? "var(--uis-ok, #30D158)" : t.switchOff }}
         >
-          <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-200" style={{ left: on ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.3)" }} />
+          <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-200" style={{ left: on ? 18 : 2, boxShadow: "var(--lift-1)" }} />
         </button>
       </div>
     );
@@ -597,7 +597,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
       <img src={logoAt(52)} width={52} height={52} alt="" draggable={false} />
       <div className="min-w-0 flex-1">
         <div className="text-[17px] font-bold">{APP_NAME} is {safety ? (on ? "On" : "Off") : "…"}</div>
-        <div className="mt-[2px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>
+        <div className="mt-[2px] text-[12.5px] leading-[1.4]" style={{ color: t.secondary }}>
           {on
             ? "Turn it off to get your normal Windows back exactly as it was. Your settings are kept."
             : safety?.offReason === "crashed"
@@ -621,7 +621,7 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
       >
         <span
           className="absolute top-[3px] h-[30px] w-[30px] rounded-full bg-white transition-[left] duration-200"
-          style={{ left: on ? 31 : 3, boxShadow: "0 2px 5px rgba(0,0,0,.25)" }}
+          style={{ left: on ? 31 : 3, boxShadow: "var(--lift-1)" }}
         />
       </button>
     </section>
@@ -651,9 +651,9 @@ function Profile({ t }: { t: Theme }) {
           aria-label={me.picture ? "Change the picture" : "Choose a picture"}
           onClick={() => file.current?.click()}
           className="relative size-[72px] shrink-0 overflow-hidden rounded-full outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-2"
-          style={{ background: "linear-gradient(145deg, var(--uis-accent), color-mix(in srgb, var(--uis-accent) 55%, #7a3cff))", boxShadow: `0 0 0 1px ${t.divider}` }}
+          style={{ background: "linear-gradient(145deg, var(--uis-accent), color-mix(in srgb, var(--uis-accent) 55%, #7a3cff))", boxShadow: `0 0 0 var(--line) ${t.divider}` }}
         >
-          {me.picture ? <img src={me.picture} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-[28px] font-semibold text-white">{letter ?? <Icon name="people" size={32} fill />}</span>}
+          {me.picture ? <img src={me.picture} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-[30px] font-semibold text-white">{letter ?? <Icon name="people" size={32} fill />}</span>}
         </button>
         <input ref={file} type="file" accept="image/*" tabIndex={-1} aria-hidden className="hidden" onChange={(e) => {
           const f = e.target.files?.[0];
@@ -712,7 +712,7 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
           <img src={logoAt(56)} width={56} height={56} alt="" draggable={false} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-semibold">Made by {MAKER}</div>
-            <p className="mt-[2px] text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
+            <p className="mt-[2px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
               A dock, a top bar and a notch for Windows, each as you like it. Turned off, Windows is as it was. Version {version}.
             </p>
           </div>
@@ -772,11 +772,11 @@ function Presets({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
                 void ipc.setConfig({ modules: presetModules(p.id) });
               }}
               className="flex min-w-0 flex-col items-start soft-13 p-[10px] text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-              style={{ background: t.card, boxShadow: sel ? "0 0 0 2px var(--uis-accent)" : `inset 0 1px 0 ${t.edge}, 0 0 0 1px ${t.divider}` }}
+              style={{ background: t.card, boxShadow: sel ? "0 0 0 2px var(--uis-accent)" : `inset 0 var(--line) 0 ${t.edge}, 0 0 0 var(--line) ${t.divider}` }}
             >
               <PresetThumb id={p.id} dark={dark} />
               <span className="mt-[8px] text-[12.5px] font-semibold">{p.name}</span>
-              <span className="mt-[3px] text-[11px] leading-[1.35]" style={{ color: t.secondary }}>
+              <span className="mt-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
                 {p.summary}
               </span>
             </button>
@@ -838,13 +838,13 @@ function SearchResults({ q, results, t, pageLabel, onPick }: { q: string; result
         arrowNav(e, "button");
       }}
     >
-      <h1 className="text-[20px] font-bold">Results for “{q}”</h1>
+      <h1 className="text-[21px] font-bold">Results for “{q}”</h1>
       {results.length === 0 ? (
         <p className="mt-[8px] text-[12.5px]" style={{ color: t.secondary }}>
           Nothing matches. Try another word, like dock, clock, taskbar or contrast.
         </p>
       ) : (
-        <div className="mt-[12px] flex flex-col overflow-hidden soft-13" style={{ background: t.card, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}` }}>
+        <div className="mt-[12px] flex flex-col overflow-hidden soft-13" style={{ background: t.card, boxShadow: `inset 0 var(--line) 0 ${t.edge}, inset 0 0 0 var(--line) ${t.divider}` }}>
           {results.map((h, i) => (
             <button
               key={`${h.page}-${h.label}-${i}`}
@@ -860,7 +860,7 @@ function SearchResults({ q, results, t, pageLabel, onPick }: { q: string; result
                   <span className="block truncate text-[11.5px] opacity-70">{h.hint}</span>
                 )}
               </span>
-              <span className="shrink-0 text-[11px] opacity-70">{h.kind === "module" ? "Module" : pageLabel(h.page)}</span>
+              <span className="shrink-0 text-[11.5px] opacity-70">{h.kind === "module" ? "Module" : pageLabel(h.page)}</span>
             </button>
           ))}
         </div>
@@ -916,8 +916,8 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
   const preset = matchPreset(chosen);
   const turningOn = MODULES.filter((x) => isOn(chosen, x.id));
   const toggle = (id: ModuleId, v: boolean) => setChosen((m) => ({ ...m, [id]: { ...(m[id] ?? {}), enabled: v } }));
-  const btn = "h-[32px] soft-10 px-[16px] text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1 disabled:opacity-50";
-  const accentBtn = { background: "var(--uis-accent-fill)", color: "#fff", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.2)" };
+  const btn = "h-[32px] soft-10 px-[16px] text-[13.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1 disabled:opacity-50";
+  const accentBtn = { background: "var(--uis-accent-fill)", color: "#fff", boxShadow: "inset 0 var(--line) 0 rgba(255,255,255,.3), var(--lift-2)" };
   return (
     <div
       role="dialog"
@@ -950,7 +950,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
         )}
         {step === "choose" && (
           <>
-            <h1 className="text-[22px] font-bold">Choose a start</h1>
+            <h1 className="text-[21px] font-bold">Choose a start</h1>
             <p className="mt-[4px] text-[12.5px]" style={{ color: t.secondary }}>
               A preset sets every module at once. You can change any of them later under Modules.
             </p>
@@ -965,10 +965,10 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
                     setStep("review");
                   }}
                   className="flex min-w-0 flex-col items-start soft-13 p-[10px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-                  style={{ background: t.card, boxShadow: preset === p.id ? "0 0 0 2px var(--uis-accent)" : `inset 0 1px 0 ${t.edge}, 0 0 0 1px ${t.divider}` }}
+                  style={{ background: t.card, boxShadow: preset === p.id ? "0 0 0 2px var(--uis-accent)" : `inset 0 var(--line) 0 ${t.edge}, 0 0 0 var(--line) ${t.divider}` }}
                 >
                   <PresetThumb id={p.id} dark={dark} />
-                  <span className="mt-[8px] text-[13px] font-semibold">{p.name}</span>
+                  <span className="mt-[8px] text-[13.5px] font-semibold">{p.name}</span>
                   <span className="mt-[2px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
                     {p.summary}
                   </span>
@@ -978,10 +978,10 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
                 type="button"
                 onClick={() => setStep("custom")}
                 className="flex min-h-[120px] min-w-0 flex-col items-center justify-center soft-13 p-[10px] text-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-                style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}
+                style={{ background: t.field, boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}
               >
                 <PageTile id="home" color="#8E8E93" size={32} />
-                <span className="mt-[8px] text-[13px] font-semibold">Choose modules one by one</span>
+                <span className="mt-[8px] text-[13.5px] font-semibold">Choose modules one by one</span>
               </button>
             </div>
             <div className="mt-[16px] flex">
@@ -993,10 +993,10 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
         )}
         {step === "custom" && (
           <>
-            <h1 className="text-[22px] font-bold">Your modules</h1>
+            <h1 className="text-[21px] font-bold">Your modules</h1>
             <div className="sticky top-0 z-10 mt-[10px] flex flex-wrap items-center gap-[14px] py-[8px]" style={{ background: dark ? "#1E1E23" : "#F5F5F8" }}>
               <ScreenPreview modules={chosen} width={190} dark={dark} />
-              <div className="min-w-[160px] flex-1 text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
+              <div className="min-w-[160px] flex-1 text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
                 The picture follows your choices. Windows taskbar: <b style={{ color: t.text }}>{hidesTaskbar(chosen) ? "replaced by the Dock" : "kept"}</b>.
               </div>
             </div>
@@ -1025,7 +1025,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
         )}
         {step === "review" && (
           <div className="m-auto flex w-full max-w-[520px] flex-col items-center text-center">
-            <h1 className="text-[22px] font-bold">{preset === "custom" ? "Your own combination" : PRESETS.find((p) => p.id === preset)?.name}</h1>
+            <h1 className="text-[21px] font-bold">{preset === "custom" ? "Your own combination" : PRESETS.find((p) => p.id === preset)?.name}</h1>
             <div className="mt-[14px]">
               <ScreenPreview modules={chosen} width={260} dark={dark} />
             </div>
@@ -1034,7 +1034,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
               <br />
               Windows taskbar: <b style={{ color: t.text }}>{hidesTaskbar(chosen) ? `replaced by the Dock while ${APP_NAME} is on` : "kept, untouched"}</b>.
             </p>
-            <p className="mt-[10px] soft-10 px-[12px] py-[8px] text-[12px] leading-[1.45]" style={{ background: t.field, color: t.secondary }}>
+            <p className="mt-[10px] soft-10 px-[12px] py-[8px] text-[12.5px] leading-[1.45]" style={{ background: t.field, color: t.secondary }}>
               Nothing has changed yet. After Turn on you have 15 seconds to keep the changes; with no answer, Windows goes back exactly as it was. Ctrl+Alt+Shift+R also turns {APP_NAME} off at any time.
             </p>
             <div className="mt-[18px] flex flex-wrap justify-center gap-[10px]">
@@ -1066,17 +1066,17 @@ function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { inf
     <div
       data-row={info.name}
       className="flex min-w-0 flex-col gap-[6px] soft-13 p-[12px]"
-      style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}`, opacity: info.built ? 1 : 0.6 }}
+      style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, boxShadow: `inset 0 var(--line) 0 ${t.edge}, inset 0 0 0 var(--line) ${t.divider}`, opacity: info.built ? 1 : 0.6 }}
     >
       <div className="flex min-w-0 items-center gap-[10px]">
         <PageTile id={info.id} color={info.id === "launcher" ? "#5E5CE6" : PAGE_COLORS[icon] ?? "#8E8E93"} size={28} />
         <div className="min-w-0 flex-1 truncate font-semibold">{info.name}</div>
-        {info.built ? <Toggle value={on} onChange={onToggle} label={`${info.name} module`} /> : <span className="shrink-0 text-[11px]" style={{ color: t.secondary }}>Later</span>}
+        {info.built ? <Toggle value={on} onChange={onToggle} label={`${info.name} module`} /> : <span className="shrink-0 text-[11.5px]" style={{ color: t.secondary }}>Later</span>}
       </div>
       <div className="text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>
         {info.summary}
       </div>
-      <div className="mt-auto flex min-w-0 flex-wrap items-center gap-[6px] pt-[2px] text-[11px]" style={{ color: t.secondary }}>
+      <div className="mt-auto flex min-w-0 flex-wrap items-center gap-[6px] pt-[2px] text-[11.5px]" style={{ color: t.secondary }}>
         {info.taskbar === "option" && <span className="rounded-full px-[7px] py-[1px]" style={{ background: t.field }}>Taskbar: only if you choose</span>}
         {needs && <span className="rounded-full px-[7px] py-[1px]" style={{ background: t.field, color: waiting ? "var(--uis-accent)" : undefined }}>{waiting ? `Turn on ${needs} to see it` : `Inside ${needs}`}</span>}
         <span className="flex-1" />
@@ -1089,8 +1089,8 @@ function ModuleCard({ info, modules, settings, t, onToggle, onCustomize }: { inf
               const o = style.options.find((x) => x.id === e.target.value);
               if (o) void ipc.setConfig({ overrides: o.patch });
             }}
-            className="h-[26px] min-w-0 max-w-[150px] truncate soft-8 px-[6px] text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-            style={{ background: t.button, color: t.text, boxShadow: `inset 0 1px 0 ${t.edge}` }}
+            className="h-[26px] min-w-0 max-w-[150px] truncate soft-8 px-[6px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            style={{ background: t.button, color: t.text, boxShadow: `inset 0 var(--line) 0 ${t.edge}` }}
           >
             {style.options.map((o) => (
               <option key={o.id} value={o.id} style={{ color: "#111", background: "#fff" }}>
@@ -1159,7 +1159,7 @@ function Profiles({ t }: { t: Theme }) {
           </LinkButton>
         </Row>
         {(note || undo) && (
-          <div className="mx-[16px] flex flex-wrap items-center gap-[10px] py-[8px] text-[12px]" role="status" aria-live="polite">
+          <div className="mx-[16px] flex flex-wrap items-center gap-[10px] py-[8px] text-[12.5px]" role="status" aria-live="polite">
             <span className="min-w-0 flex-1" style={{ color: note?.bad ? "#FF453A" : t.secondary }}>
               {note?.text}
             </span>
@@ -1216,12 +1216,12 @@ function UpdateBanner({ st, now, t }: { st: UpdateState | null; now: UpdateProgr
     : `New version ${st.latest} available. Download?`;
   const why = err || (stage === "failed" ? now?.error : stage === "ready" ? "Windows comes back for a moment, then the new version opens. Your settings stay." : stage ? "This version keeps working." : st.canDownload ? "Signed by this app's maker and checked before anything changes." : "This copy opens the release page; it does not install anything itself.");
   return (
-    <section role="status" aria-live="polite" aria-label="Update" className="mb-[14px] overflow-hidden soft-13" style={{ background: t.card, boxShadow: "inset 0 0 0 1px var(--uis-accent)" }}>
+    <section role="status" aria-live="polite" aria-label="Update" className="mb-[14px] overflow-hidden soft-13" style={{ background: t.card, boxShadow: "inset 0 0 0 var(--line) var(--uis-accent)" }}>
       <div className="flex flex-wrap items-center gap-[12px] px-[16px] py-[12px]">
         <PageTile id="about" color="#0A84FF" size={30} />
         <div className="min-w-[200px] flex-1">
           <div className="font-semibold tabular-nums">{text}</div>
-          <div className="mt-[1px] text-[12px] leading-[1.4]" style={{ color: t.secondary }}>{why}</div>
+          <div className="mt-[1px] text-[12.5px] leading-[1.4]" style={{ color: t.secondary }}>{why}</div>
         </div>
         {stage === "downloading" || stage === "checking" ? (
           <Button t={t} disabled={stage === "checking"} onClick={() => run(ipc.updateStop())}>Stop</Button>
@@ -1245,7 +1245,7 @@ function UpdateBanner({ st, now, t }: { st: UpdateState | null; now: UpdateProgr
 
 function AccentButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="h-[28px] shrink-0 soft-8 px-[14px] text-[12.5px] font-semibold text-white outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1" style={{ background: "var(--uis-accent-fill)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.3)" }}>
+    <button type="button" onClick={onClick} className="h-[28px] shrink-0 soft-8 px-[14px] text-[12.5px] font-semibold text-white outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] focus-visible:ring-offset-1" style={{ background: "var(--uis-accent-fill)", boxShadow: "inset 0 var(--line) 0 rgba(255,255,255,.3)" }}>
       {children}
     </button>
   );
@@ -1355,7 +1355,7 @@ function Storage({ live, t }: { live: Live; t: Theme }) {
           )}
         </div>
         <Row label="Clear caches" hint="Copies the app can make again. Your settings, notes, clipboard and videos stay. Large caches are also emptied on their own." t={t}>
-          {note && <span role="status" className="text-[12px]" style={{ color: t.secondary }}>{note}</span>}
+          {note && <span role="status" className="text-[12.5px]" style={{ color: t.secondary }}>{note}</span>}
           <Button t={t} disabled={busy || !f} onClick={() => void clear()}>{busy ? "Clearing…" : f ? `Clear ${inMB(disk("webCache", "icons"))}` : "Clear"}</Button>
         </Row>
       </Card>
@@ -1446,9 +1446,9 @@ function Keys({ of, t }: { of: string; t: Theme }) {
     <span className="flex shrink-0 items-center gap-[4px]">
       {of.split(" ").map((k, i) =>
         k === "/" ? (
-          <span key={i} className="px-[2px] text-[12px]" style={{ color: t.secondary }}>or</span>
+          <span key={i} className="px-[2px] text-[12.5px]" style={{ color: t.secondary }}>or</span>
         ) : (
-          <kbd key={i} className="flex h-[22px] min-w-[22px] items-center justify-center soft-6 px-[6px] font-sans text-[12px] font-medium" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+          <kbd key={i} className="flex h-[22px] min-w-[22px] items-center justify-center soft-6 px-[6px] font-sans text-[12.5px] font-medium" style={{ background: t.field, boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
             {k}
           </kbd>
         ),
@@ -1554,7 +1554,7 @@ function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark 
   const clip = { clipPath: `path("${pathOf(shape)}")`, transition: "clip-path 260ms var(--ease-land)" };
   const bar = (x: number, y: number, w: number, h: number, r: number, o: number) => <span key={`${x},${y}`} className="absolute block" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: "currentColor", opacity: o }} />;
   return (
-    <div ref={box} onPointerEnter={() => shut && setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden soft-10" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, aspectRatio: 1.55 }}>
+    <div ref={box} onPointerEnter={() => shut && setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden soft-10" style={{ background: sky, boxShadow: `inset 0 0 0 var(--line) ${t.divider}`, aspectRatio: 1.55 }}>
       <div aria-hidden inert className="absolute left-1/2 top-0" style={{ width: win.w, height: win.h, zoom, translate: "-50%", color: white ? "#fff" : "rgba(0,0,0,.88)", ["--n-accent" as string]: "var(--uis-accent)" }}>
         <div className="absolute inset-0" style={{ filter: `drop-shadow(0 6px 14px rgba(0,0,0,${0.45 * n.shadow}))` }}>
           <div className="absolute inset-0" style={{ ...clip, background: `rgba(${tint.map(Math.round).join(",")},${alpha})` }}>
@@ -1618,7 +1618,7 @@ function Colour({ value, own, label, onChange, t }: { value: string; own?: strin
           timer.current = window.setTimeout(() => onChange(x), 120);
         }}
         className="uis-colour size-[26px] cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-        style={{ boxShadow: `0 0 0 1px ${t.divider}` }}
+        style={{ boxShadow: `0 0 0 var(--line) ${t.divider}` }}
       />
       {own !== undefined && value && (
         <Button t={t} onClick={() => onChange("")}>
@@ -1650,7 +1650,7 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
       <SectionTitle t={t}>1. Shape</SectionTitle>
       <div role="radiogroup" aria-label="Notch shape" className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
         {NOTCH_STYLES.map((x) => (
-          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+          <button key={x.id} type="button" role="radio" aria-checked={n.style === x.id} data-row={x.label} onClick={() => setOverride(["notch", "style"], x.id)} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: n.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
             <span className="block w-full"><NotchPreview s={live.settings} style={x.id} layout={n.layout} lively={n.style === x.id} t={t} dark={dark} /></span>
             <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
             <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
@@ -1662,7 +1662,7 @@ function NotchPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
         {ARRANGE.map((x) => {
           const chosen = (ARRANGE.some((a) => a.id === n.layout) ? n.layout : "own") === x.id;
           return (
-            <button key={x.id} type="button" role="radio" aria-checked={chosen} data-row={x.label} onClick={() => setOverride(["notch", "layout"], x.id)} className="flex flex-col soft-13 p-[7px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: chosen ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+            <button key={x.id} type="button" role="radio" aria-checked={chosen} data-row={x.label} onClick={() => setOverride(["notch", "layout"], x.id)} className="flex flex-col soft-13 p-[7px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: chosen ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
               <span className="block w-full"><NotchPreview s={live.settings} style={n.style} layout={x.id} shut={false} t={t} dark={dark} /></span>
               <span className="mt-[7px] block px-[3px] font-medium">{x.label}</span>
               <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
@@ -1728,19 +1728,19 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
       type="button"
       onClick={() => !active && ipc.setConfig({ theme: pack.id })}
       className="overflow-hidden soft-13 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-      style={{ background: t.card, boxShadow: active ? "0 0 0 2px var(--uis-accent)" : `0 0 0 1px ${t.divider}` }}
+      style={{ background: t.card, boxShadow: active ? "0 0 0 2px var(--uis-accent)" : `0 0 0 var(--line) ${t.divider}` }}
     >
       <div className="relative aspect-[16/9] w-full" style={{ background: t.field }}>
         {img && <img src={img} alt="" draggable={false} className="h-full w-full object-cover" />}
         {active && (
-          <span className="absolute right-[8px] top-[8px] rounded-full px-[8px] py-[2px] text-[11px] font-semibold text-white" style={{ background: "var(--uis-accent-fill)" }}>
+          <span className="absolute right-[8px] top-[8px] rounded-full px-[8px] py-[2px] text-[11.5px] font-semibold text-white" style={{ background: "var(--uis-accent-fill)" }}>
             In use
           </span>
         )}
       </div>
       <div className="px-[12px] py-[10px]">
         <div className="font-semibold">{th.name ?? pack.id}</div>
-        <div className="mt-[2px] line-clamp-2 text-[12px] leading-[1.35]" style={{ color: t.secondary }}>
+        <div className="mt-[2px] line-clamp-2 text-[12.5px] leading-[1.35]" style={{ color: t.secondary }}>
           {th.description}
         </div>
       </div>
@@ -1759,8 +1759,8 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
   const tile = style === "tiles";
   const own = style === "window";
   return (
-    <span aria-hidden className="relative block h-[70px] w-full overflow-hidden soft-10" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
-      {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 1px rgba(255,255,255,${dark ? 0.25 : 0.7}), 0 4px 10px rgba(0,0,0,.18)` }} />}
+    <span aria-hidden className="relative block h-[70px] w-full overflow-hidden soft-10" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
+      {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 var(--line) rgba(255,255,255,${dark ? 0.25 : 0.7}), var(--lift-2)` }} />}
       {own && (
         <span className="absolute left-1/2 flex w-[122px] -translate-x-1/2 items-center gap-[3px]" style={{ bottom: 11 }}>
           <span className="grid w-[8px] grid-cols-3 gap-[1px]">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-[1.8px] rounded-full" style={{ background: dark ? "#fff" : "#222" }} />)}</span>
@@ -1771,8 +1771,8 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
       <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={own ? { bottom: 16, marginLeft: 42, scale: "0.78" } : { bottom: base + 9 }}>
         {apps.slice(own ? 2 : 0).map((c, i) => (
           <span key={c} className="relative block size-[18px]">
-            {tile && <span className="absolute -inset-[1.5px] soft-6" style={{ background: dark ? "rgba(40,41,48,.7)" : "rgba(255,255,255,.75)", boxShadow: `inset 0 0 0 .5px rgba(255,255,255,${dark ? 0.3 : 0.8})` }} />}
-            <span className="absolute soft-6" style={{ inset: tile ? 2 : 0, background: c, boxShadow: "0 1px 2px rgba(0,0,0,.25)", WebkitBoxReflect: style === "shelf" ? "below 0 linear-gradient(transparent 58%, rgba(0,0,0,.4))" : undefined }} />
+            {tile && <span className="absolute -inset-[1.5px] soft-6" style={{ background: dark ? "rgba(40,41,48,.7)" : "rgba(255,255,255,.75)", boxShadow: `inset 0 0 0 var(--hair) rgba(255,255,255,${dark ? 0.3 : 0.8})` }} />}
+            <span className="absolute soft-6" style={{ inset: tile ? 2 : 0, background: c, boxShadow: "var(--lift-1)", WebkitBoxReflect: style === "shelf" ? "below 0 linear-gradient(transparent 58%, rgba(0,0,0,.4))" : undefined }} />
             {i < 2 && <span className="absolute left-1/2 top-[20.5px] h-[2px] -translate-x-1/2 rounded-full" style={{ width: mark === "line" ? (i ? 4 : 8) : 2, background: light ? "#fff" : "rgba(0,0,0,.75)" }} />}
           </span>
         ))}
@@ -1815,7 +1815,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
       <SectionTitle t={t}>Style</SectionTitle>
       <div role="radiogroup" aria-label="Dock style" className="grid grid-cols-[repeat(auto-fill,minmax(142px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
         {DOCK_STYLES.map((x) => (
-          <button key={x.id} type="button" role="radio" aria-checked={d.style === x.id} data-row={x.label} onClick={() => set(["style"], x.id)} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: d.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 1px ${t.divider}` }}>
+          <button key={x.id} type="button" role="radio" aria-checked={d.style === x.id} data-row={x.label} onClick={() => set(["style"], x.id)} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: d.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
             <DockPreview style={x.id} mark={d.mark} t={t} dark={dark} />
             <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
             <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
@@ -1885,7 +1885,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           <Toggle value={d.evenIcons} onChange={(v) => set(["evenIcons"], v)} />
         </Row>
         <Row label={`Per-app sizes${Object.keys(d.appScale).length ? ` (${Object.keys(d.appScale).length} set)` : ""}`} t={t}>
-          <span className="text-[12px]" style={{ color: t.secondary }}>Right-click an icon: Larger / Smaller Icon</span>
+          <span className="text-[12.5px]" style={{ color: t.secondary }}>Right-click an icon: Larger / Smaller Icon</span>
         </Row>
         <Row label="Corner curve" t={t}>
           <Slider t={t} min={0} max={0.5} step={0.01} value={d.radius} onChange={(v) => set(["radius"], v)} ends={["Square", "Round"]} />
@@ -1960,7 +1960,7 @@ function TopBarPreview({ s, dark }: { s: S; dark: boolean }) {
         {signs.map((n) => <Icon key={n} name={n} size={13} />)}
         <span className="whitespace-nowrap font-medium tabular-nums">{day} {time}</span>
       </div>
-      <span className="absolute bottom-[8px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px]" style={{ color: dark ? "rgba(255,255,255,.8)" : "rgba(0,0,0,.72)" }}>{off ? "Off" : b.away.on ? "Hidden: it comes from the top edge" : ""}</span>
+      <span className="absolute bottom-[8px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[11.5px]" style={{ color: dark ? "rgba(255,255,255,.8)" : "rgba(0,0,0,.72)" }}>{off ? "Off" : b.away.on ? "Hidden: it comes from the top edge" : ""}</span>
     </div>
   );
 }
@@ -2101,7 +2101,7 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
                   title={name}
                   onClick={() => set("accent", hex)}
                   className="h-[18px] w-[18px] rounded-full outline-none"
-                  style={{ background: hex, boxShadow: sel ? `0 0 0 2px ${t.card}, 0 0 0 4px ${hex}` : "inset 0 0 0 0.5px rgba(0,0,0,.2)" }}
+                  style={{ background: hex, boxShadow: sel ? `0 0 0 2px ${t.card}, 0 0 0 4px ${hex}` : "inset 0 0 0 var(--hair) rgba(0,0,0,.2)" }}
                 />
               );
             })}
@@ -2155,8 +2155,8 @@ function CornerPick({ value, onChange, label, dark }: { value: HotCorner; onChan
       aria-label={label}
       title={label}
       onChange={(e) => onChange(e.target.value as HotCorner)}
-      className="h-[26px] w-full min-w-0 truncate soft-8 px-[6px] text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-white"
-      style={{ background: dark ? "rgba(28,28,32,.78)" : "rgba(255,255,255,.86)", color: dark ? "#fff" : "#111", boxShadow: "0 1px 4px rgba(0,0,0,.25), inset 0 0 0 0.5px rgba(255,255,255,.35)", backdropFilter: "blur(8px)" }}
+      className="h-[26px] w-full min-w-0 truncate soft-8 px-[6px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-white"
+      style={{ background: dark ? "rgba(28,28,32,.78)" : "rgba(255,255,255,.86)", color: dark ? "#fff" : "#111", boxShadow: "var(--lift-1), inset 0 0 0 var(--hair) rgba(255,255,255,.35)", backdropFilter: "blur(8px)" }}
     >
       {CORNER_ACTIONS.map(([v, name]) => (
         <option key={v} value={v} style={{ color: "#111", background: "#fff" }}>
@@ -2206,7 +2206,7 @@ function CornersPage({ live, t }: { live: Live; t: Theme }) {
         <div className="p-[12px]">
           <div
             className="relative mx-auto w-full max-w-[480px] overflow-hidden soft-13"
-            style={{ aspectRatio: "16 / 10", minHeight: 168, background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 1px ${t.divider}, 0 2px 8px rgba(0,0,0,.25)` }}
+            style={{ aspectRatio: "16 / 10", minHeight: 168, background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", boxShadow: `inset 0 0 0 var(--line) ${t.divider}, var(--lift-2)` }}
           >
             <div className="absolute inset-x-0 top-0 h-[7px] bg-white/40" />
             <div className="absolute bottom-[7px] left-1/2 h-[12px] w-[34%] -translate-x-1/2 soft-6 bg-white/40" />
@@ -2289,21 +2289,21 @@ function WallTile({ name, hint, still, on, onPick, onRemove, t }: { name: string
   return (
     <div className="min-w-0">
       <button type="button" aria-pressed={on} onClick={onPick} aria-label={name} className="block w-full soft-10 p-[3px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ boxShadow: on ? "0 0 0 2px var(--uis-accent)" : undefined }}>
-        <span className="block aspect-video overflow-hidden soft-10" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+        <span className="block aspect-video overflow-hidden soft-10" style={{ background: t.field, boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
           {still && <img src={still} alt="" draggable={false} className="block size-full object-cover" />}
         </span>
       </button>
       <div className="flex min-h-[24px] items-center gap-[6px] px-[5px] pt-[3px]">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12px] font-medium">{name}</span>
+          <span className="block truncate text-[12.5px] font-medium">{name}</span>
           {hint && (
-            <span className="block truncate text-[11px]" style={{ color: t.secondary }}>
+            <span className="block truncate text-[11.5px]" style={{ color: t.secondary }}>
               {hint}
             </span>
           )}
         </span>
         {onRemove && (
-          <button type="button" onClick={() => (sure ? onRemove() : setSure(true))} className="h-[22px] shrink-0 soft-6 px-[8px] text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.button }}>
+          <button type="button" onClick={() => (sure ? onRemove() : setSure(true))} className="h-[22px] shrink-0 soft-6 px-[8px] text-[11.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.button }}>
             {sure ? "Remove?" : "Remove"}
           </button>
         )}
@@ -2385,7 +2385,7 @@ function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean 
         </Row>
       </Card>
       {(error || (on && st?.problem)) && (
-        <p role="alert" className="mt-[10px] soft-10 px-[14px] py-[9px] text-[12px] leading-[1.45]" style={{ background: t.field }}>
+        <p role="alert" className="mt-[10px] soft-10 px-[14px] py-[9px] text-[12.5px] leading-[1.45]" style={{ background: t.field }}>
           {error ?? st?.problem}
         </p>
       )}
@@ -2447,12 +2447,12 @@ function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean 
             type="button"
             disabled={adding !== null}
             onClick={() => void add(null)}
-            className="flex aspect-video w-full flex-col items-center justify-center gap-[4px] soft-10 border-[1.5px] border-dashed px-[8px] text-center text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            className="flex aspect-video w-full flex-col items-center justify-center gap-[4px] soft-10 border-[1.5px] border-dashed px-[8px] text-center text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
             style={{ borderColor: over ? "var(--uis-accent)" : t.divider, background: over ? t.button : "transparent", color: t.secondary }}
           >
             {adding === null ? (
               <>
-                <span className="text-[13px]" style={{ color: t.text }}>
+                <span className="text-[13.5px]" style={{ color: t.text }}>
                   Add a video
                 </span>
                 or drop one here
@@ -2557,7 +2557,7 @@ function AboutPage({ t }: { t: Theme }) {
       <div className="flex flex-col items-center pb-[6px] pt-[8px] text-center">
         <img src={logoAt(88)} width={88} height={88} alt="" draggable={false} />
         <div className="mt-[6px] text-[24px] font-bold leading-none tracking-[-0.02em]">{APP_NAME}</div>
-        <div className="mt-[6px] text-[12px]" style={{ color: t.secondary }}>
+        <div className="mt-[6px] text-[12.5px]" style={{ color: t.secondary }}>
           Version {version}. Made by {MAKER}.
         </div>
       </div>
@@ -2613,7 +2613,7 @@ function Header({ title, children, t }: { title: string; children: ReactNode; t:
     <div className="mb-[14px] flex items-start gap-[14px]">
       {pg && <PageTile id={pg.id} color={pg.color} size={44} shadow />}
       <div className="min-w-0">
-        <h1 className="text-[22px] font-bold leading-[1.2]">{title}</h1>
+        <h1 className="text-[21px] font-bold leading-[1.2]">{title}</h1>
         <p className="mt-[3px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
           {children}
         </p>
@@ -2637,7 +2637,7 @@ function OrderList({ ids, all, onChange, t }: { ids: string[]; all: { id: string
     [n[i], n[j]] = [n[j], n[i]];
     onChange(n);
   };
-  const btn = "flex size-[24px] items-center justify-center soft-6 text-[12px] disabled:opacity-25";
+  const btn = "flex size-[24px] items-center justify-center soft-6 text-[12.5px] disabled:opacity-25";
   return (
     <>
       {shown.map((id, i) => (
@@ -2673,7 +2673,7 @@ function DropPreview({ s, dark }: { s: S; dark: boolean }) {
     ...soft(r),
     backdropFilter: `blur(${(dd.blur / 24) * 14}px) saturate(1.5)`,
     background: `linear-gradient(180deg, rgba(255,255,255,${0.3 * dd.reflection}) 0%, rgba(255,255,255,0) 30%, rgba(255,255,255,0) 85%, rgba(255,255,255,${0.1 * dd.reflection}) 100%), ${tint}`,
-    boxShadow: `inset 0 1px 0 rgba(255,255,255,${0.7 * dd.edge}), inset 0 0 0 1px rgba(255,255,255,${0.1 + 0.14 * dd.edge}), 0 ${8 * dd.shadow}px ${22 * dd.shadow}px rgba(0,0,0,${0.35 * dd.shadow})`,
+    boxShadow: `inset 0 var(--line) 0 rgba(255,255,255,${0.7 * dd.edge}), inset 0 0 0 var(--line) rgba(255,255,255,${0.1 + 0.14 * dd.edge}), 0 ${8 * dd.shadow}px ${22 * dd.shadow}px rgba(0,0,0,${0.35 * dd.shadow})`,
   });
   const z = dd.size * k;
   return (
@@ -2691,11 +2691,11 @@ function DropPreview({ s, dark }: { s: S; dark: boolean }) {
       </div>
       {/* a glass box under the bar, the gap above it */}
       <div className="absolute right-[14px] w-[190px] p-[10px] text-white" style={{ top: 22 + dd.gap * k, zoom: z, ...glass(dd.radius) }}>
-        <div className="text-[12px] font-semibold">Sound</div>
+        <div className="text-[12.5px] font-semibold">Sound</div>
         <div className="mt-[8px] h-[16px] rounded-full" style={{ background: "rgba(255,255,255,.25)" }}>
           <div className="h-full w-[62%] rounded-full bg-white" />
         </div>
-        <div className="mt-[8px] rounded-[var(--r)] px-[6px] py-[4px] text-[11px]" style={{ ["--r" as string]: `${Math.max(4, dd.radius - 6)}px`, background: "var(--uis-accent-fill)" }}>
+        <div className="mt-[8px] rounded-[var(--r)] px-[6px] py-[4px] text-[11.5px]" style={{ ["--r" as string]: `${Math.max(4, dd.radius - 6)}px`, background: "var(--uis-accent-fill)" }}>
           Headphones
         </div>
       </div>
@@ -2782,7 +2782,7 @@ function PageReset({ page, live, t }: { page: Page; live: Live; t: Theme }) {
     for (const p of patches) await ipc.setConfig({ overrides: p });
   };
   return (
-    <div className="mt-[18px] flex min-h-[28px] flex-wrap items-center justify-end gap-[8px] text-[12px]" style={{ color: t.secondary }}>
+    <div className="mt-[18px] flex min-h-[28px] flex-wrap items-center justify-end gap-[8px] text-[12.5px]" style={{ color: t.secondary }}>
       {sure && parts ? (
         <>
           <span className="mr-[4px]">Put “{name}” back as designed?</span>
@@ -2821,7 +2821,7 @@ function Advanced({ children, title = "Advanced", t }: { children: ReactNode; ti
           setOpen(!open);
         }}
         className="flex h-[40px] w-full items-center gap-[8px] soft-13 px-[16px] text-left font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-        style={{ background: t.card, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}` }}
+        style={{ background: t.card, boxShadow: `inset 0 var(--line) 0 ${t.edge}, inset 0 0 0 var(--line) ${t.divider}` }}
       >
         <span className="flex-1">{title}</span>
         <span className="opacity-70 transition-transform duration-200" style={{ transform: open ? "rotate(90deg)" : undefined }}>
@@ -2835,7 +2835,7 @@ function Advanced({ children, title = "Advanced", t }: { children: ReactNode; ti
 
 function Tip({ children, t }: { children: ReactNode; t: Theme }) {
   return (
-    <p className="mt-[10px] px-[4px] text-[12px] leading-[1.45]" style={{ color: t.secondary }}>
+    <p className="mt-[10px] px-[4px] text-[12.5px] leading-[1.45]" style={{ color: t.secondary }}>
       {children}
     </p>
   );
@@ -2843,7 +2843,7 @@ function Tip({ children, t }: { children: ReactNode; t: Theme }) {
 
 function SectionTitle({ children, t }: { children: ReactNode; t: Theme }) {
   return (
-    <div data-row={typeof children === "string" ? children : undefined} className="mb-[6px] mt-[18px] px-[4px] text-[12px] font-semibold" style={{ color: t.secondary }}>
+    <div data-row={typeof children === "string" ? children : undefined} className="mb-[6px] mt-[18px] px-[4px] text-[12.5px] font-semibold" style={{ color: t.secondary }}>
       {children}
     </div>
   );
@@ -2853,7 +2853,7 @@ function Card({ children, t }: { children: ReactNode; t: Theme }) {
   return (
     <div
       className="mt-[14px] overflow-hidden soft-13 [&>*+*]:border-t"
-      style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, borderColor: t.divider, boxShadow: `inset 0 1px 0 ${t.edge}, inset 0 0 0 1px ${t.divider}` }}
+      style={{ background: `linear-gradient(180deg, ${t.cardTop} 0%, ${t.card} 36px)`, borderColor: t.divider, boxShadow: `inset 0 var(--line) 0 ${t.edge}, inset 0 0 0 var(--line) ${t.divider}` }}
     >
       {/* row dividers are inset; see Row */}
       {children}
@@ -2889,7 +2889,7 @@ function Row({ label, name, hint, children, t, disabled }: { label: string; name
 
 function LinkButton({ children, onClick, t }: { children: ReactNode; onClick: () => void; t: Theme }) {
   return (
-    <button type="button" onClick={onClick} className="h-[26px] shrink-0 soft-8 px-[12px] text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.button, boxShadow: `inset 0 1px 0 ${t.edge}` }}>
+    <button type="button" onClick={onClick} className="h-[26px] shrink-0 soft-8 px-[12px] text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.button, boxShadow: `inset 0 var(--line) 0 ${t.edge}` }}>
       {children}
     </button>
   );
@@ -2914,7 +2914,7 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: bool
           {value ? "I" : "O"}
         </span>
       )}
-      <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-150" style={{ left: value ? 18 : 2, boxShadow: "0 1px 3px rgba(0,0,0,.25)" }} />
+      <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white transition-[left] duration-150" style={{ left: value ? 18 : 2, boxShadow: "var(--lift-1)" }} />
     </button>
   );
 }
@@ -2922,15 +2922,15 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: bool
 function Segmented<T extends string>({ value, options, onChange, t }: { value: T; options: [T, string][]; onChange: (v: T) => void; t: Theme }) {
   const row = useContext(RowName);
   return (
-    <div role="group" aria-label={row} className="flex min-w-0 max-w-full soft-10 p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 1px ${t.divider}` }}>
+    <div role="group" aria-label={row} className="flex min-w-0 max-w-full soft-10 p-[2px]" style={{ background: t.field, boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
       {options.map(([v, label]) => (
         <button
           key={v}
           type="button"
           aria-pressed={v === value}
           onClick={() => onChange(v)}
-          className="h-[24px] min-w-0 truncate soft-8 px-[10px] text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
-          style={v === value ? { background: t.selected, boxShadow: `inset 0 1px 0 ${t.edge}, 0 1px 3px rgba(0,0,0,.2)` } : { color: t.secondary }}
+          className="h-[24px] min-w-0 truncate soft-8 px-[10px] text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+          style={v === value ? { background: t.selected, boxShadow: `inset 0 var(--line) 0 ${t.edge}, var(--lift-1)` } : { color: t.secondary }}
         >
           {label}
         </button>
@@ -2959,8 +2959,8 @@ function Slider(props: { value: number; min: number; max: number; step: number; 
   };
   const pct = ((v - props.min) / (props.max - props.min)) * 100;
   return (
-    <div className="flex w-[240px] min-w-[140px] max-w-full items-center gap-[8px] text-[11px]" style={{ color: props.t.secondary }}>
-      {props.ends && <span className={props.big ? "text-[10px]" : ""}>{props.ends[0]}</span>}
+    <div className="flex w-[240px] min-w-[140px] max-w-full items-center gap-[8px] text-[11.5px]" style={{ color: props.t.secondary }}>
+      {props.ends && <span className={props.big ? "text-[10.5px]" : ""}>{props.ends[0]}</span>}
       <input
         type="range"
         aria-label={row}
@@ -2992,7 +2992,7 @@ function Button({ children, onClick, disabled, t }: { children: ReactNode; onCli
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="h-[26px] shrink-0 soft-8 px-[12px] text-[12px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-40"
+      className="h-[26px] shrink-0 soft-8 px-[12px] text-[12.5px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-40"
       style={{ background: t.button }}
     >
       {children}

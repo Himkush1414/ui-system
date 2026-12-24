@@ -72,8 +72,8 @@ export function DesktopStrip(props: {
                   ? `center / cover no-repeat url("${wall.image}")`
                   : (wall?.color ?? (dark ? "linear-gradient(160deg, rgba(120,130,160,.45), rgba(40,44,60,.55))" : "linear-gradient(160deg, rgba(255,255,255,.75), rgba(210,215,230,.65))")),
                 boxShadow: current
-                  ? "0 0 0 2px rgba(255,255,255,.95), 0 2px 10px rgba(0,0,0,.25)"
-                  : `inset 0 0 0 1px ${dark ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)"}, 0 2px 8px rgba(0,0,0,.18)`,
+                  ? "0 0 0 2px rgba(255,255,255,.95), var(--lift-2)"
+                  : `inset 0 0 0 var(--line) ${dark ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)"}, var(--lift-2)`,
               }}
             />
             <span

@@ -457,8 +457,8 @@ function Confirm({ what, dark, onCancel, onOk }: { what: keyof typeof CONFIRM; d
   return (
     <div className="flex w-[326px] flex-col items-center px-[22px] pb-[18px] pt-[22px] text-center">
       <img src={logoAt(56)} width={56} height={56} alt="" draggable={false} />
-      <div className="mt-[12px] text-[14px] font-bold">{c.title}</div>
-      <div className={`mt-[4px] text-[12px] leading-[1.35] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{c.body}</div>
+      <div className="mt-[12px] text-[13.5px] font-bold">{c.title}</div>
+      <div className={`mt-[4px] text-[12.5px] leading-[1.35] ${dark ? "text-white/[.72]" : "text-black/[.72]"}`}>{c.body}</div>
       <div className="mt-[16px] flex w-full gap-[8px]">
         <Btn onClick={onCancel} dark={dark}>
           Cancel
@@ -477,7 +477,7 @@ function Btn(props: { children: ReactNode; onClick: () => void; primary?: boolea
       ref={props.r}
       type="button"
       onClick={props.onClick}
-      className={`h-[28px] flex-1 soft-8 text-[13px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/40 ${
+      className={`h-[28px] flex-1 soft-8 text-[13.5px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/40 ${
         props.primary ? "text-white" : props.dark ? "bg-white/[.14]" : "bg-black/[.07]"
       }`}
       style={props.primary ? { background: "var(--uis-accent)" } : undefined}

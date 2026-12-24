@@ -37,7 +37,7 @@ export function GlassSlider(props: { value: number; onChange: (v: number) => voi
       <div className="absolute inset-y-0 left-0 rounded-full bg-white" style={{ width: `calc(${h}px + (100% - ${h}px) * ${v})` }} />
       <div
         className="absolute top-0 rounded-full bg-white"
-        style={{ width: h, height: h, left: `calc((100% - ${h}px) * ${v})`, boxShadow: "0 0 0 .5px rgba(0,0,0,.12), 0 1px 4px rgba(0,0,0,.28)" }}
+        style={{ width: h, height: h, left: `calc((100% - ${h}px) * ${v})`, boxShadow: "0 0 0 var(--hair) rgba(0,0,0,.12), var(--lift-1)" }}
       />
       {props.icon && <div className="pointer-events-none absolute left-0 top-0 flex items-center justify-center text-black/55" style={{ width: h, height: h }}>{props.icon}</div>}
     </div>

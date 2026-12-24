@@ -115,7 +115,7 @@ export function ClipboardPage() {
               <button type="button" aria-label={`Copy ${c.kind === "image" ? "the picture" : c.kind === "files" ? base(c.files[0] ?? "files") : c.text.slice(0, 60)}`} onClick={() => run(ipc.clipDo("copy", c.id).then(() => setCopied(c.id)))} className={`min-h-0 flex-1 cursor-default overflow-hidden soft-13 text-left ${ring}`}>
                 <Preview c={c} />
               </button>
-              <div className="flex h-[27px] shrink-0 items-center gap-[5px] pl-[10px] pr-[3px] text-[11px]">
+              <div className="flex h-[27px] shrink-0 items-center gap-[5px] pl-[10px] pr-[3px] text-[11.5px]">
                 {copied === c.id ? (
                   <span className="flex flex-1 items-center gap-[4px] text-[var(--n-accent)]">
                     <Icon name="check" size={13} fill /> Copied
@@ -145,7 +145,7 @@ function Preview({ c }: { c: ClipCard }) {
       <span className="flex size-full flex-col items-center justify-center gap-[6px] px-[9px]">
         <AppIcon source={c.files[0]} size={38} />
         <span className="line-clamp-2 break-all text-center text-[11.5px] leading-[1.3]">{base(c.files[0])}</span>
-        {c.count > 1 && <span className="text-[11px] opacity-70">and {c.count - 1} more</span>}
+        {c.count > 1 && <span className="text-[11.5px] opacity-70">and {c.count - 1} more</span>}
       </span>
     );
   return <span className={`block size-full whitespace-pre-wrap break-words px-[10px] pt-[9px] text-[11.5px] leading-[1.42] ${c.kind === "link" ? "text-[var(--n-accent)]" : ""}`}>{c.text.trim()}</span>;
@@ -227,7 +227,7 @@ export function ShelfPage({ over }: { over: boolean }) {
         </span>
         <span className="text-center">
           <span className="block text-[17px] font-semibold">Drop here</span>
-          <span className="mt-[3px] block text-[12px] opacity-75">{error ?? "Held here until you drag them where you need them. Files stay where they are."}</span>
+          <span className="mt-[3px] block text-[12.5px] opacity-75">{error ?? "Held here until you drag them where you need them. Files stay where they are."}</span>
         </span>
         {writing ? (
           <span className="flex w-full max-w-[380px]">{field}</span>
@@ -397,7 +397,7 @@ export function LaunchPage() {
             </span>
           </div>
         ))}
-        {!pins.length && !links.length && <p className="col-span-full self-center text-center text-[12px] opacity-70">Pin apps in the dock, or add a web page below.</p>}
+        {!pins.length && !links.length && <p className="col-span-full self-center text-center text-[12.5px] opacity-70">Pin apps in the dock, or add a web page below.</p>}
       </div>
       <div className="flex shrink-0 items-center gap-[6px]">
         <Field

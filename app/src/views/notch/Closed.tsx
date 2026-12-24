@@ -280,7 +280,7 @@ function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: {
   if (look === "chip")
     return (
       <>
-        <span className="flex items-center rounded-full" style={{ background: "linear-gradient(180deg, color-mix(in srgb, currentColor 22%, transparent), color-mix(in srgb, currentColor 11%, transparent))", boxShadow: "inset 0 .5px 0 color-mix(in srgb, currentColor 34%, transparent), 0 1px 3px rgba(0,0,0,.22)", gap: 7 * k, height: height - 8 * k, padding: `0 ${10 * k}px` }}>
+        <span className="flex items-center rounded-full" style={{ background: "linear-gradient(180deg, color-mix(in srgb, currentColor 22%, transparent), color-mix(in srgb, currentColor 11%, transparent))", boxShadow: "inset 0 var(--hair) 0 color-mix(in srgb, currentColor 34%, transparent), var(--lift-1)", gap: 7 * k, height: height - 8 * k, padding: `0 ${10 * k}px` }}>
           {buddy?.(17 * k)}
           {time}
         </span>

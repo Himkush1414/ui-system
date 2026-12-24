@@ -1254,7 +1254,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       )}
       <div
         ref={tipEl}
-        className={`pointer-events-none absolute left-0 top-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-[10px] text-[13px] font-medium leading-[28px] ${dark ? "text-white/92" : "text-black/85"}`}
+        className={`pointer-events-none absolute left-0 top-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-[10px] text-[13.5px] font-medium leading-[28px] ${dark ? "text-white/92" : "text-black/85"}`}
         style={{
           height: g.tipH,
           maxWidth: TIP_MAX_W,
@@ -1262,7 +1262,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           transition: "opacity 120ms ease-out",
           // The name label: dark glass in Dark mode, light in Light (as macOS).
           background: dark ? "rgba(30,30,32,.82)" : "rgba(248,248,250,.9)",
-          boxShadow: dark ? "inset 0 0 0 0.5px rgba(255,255,255,.14), 0 4px 14px rgba(0,0,0,.25)" : "inset 0 0 0 0.5px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.18)",
+          boxShadow: dark ? "inset 0 0 0 var(--hair) rgba(255,255,255,.14), var(--lift-2)" : "inset 0 0 0 var(--hair) rgba(0,0,0,.12), var(--lift-2)",
           willChange: "transform, opacity",
         }}
       />
@@ -1389,7 +1389,7 @@ function DockIcon(props: {
             [props.upright ? "width" : "height"]: props.mark === "line" ? Math.max(3, props.markSize * 0.75) : props.markSize,
             background: props.markColor ?? (props.markLight ? "rgba(255,255,255,.92)" : "rgba(0,0,0,.78)"),
             // A thin rim of the other colour: seen on any wallpaper through clear glass.
-            boxShadow: props.markLight ? "0 0 0 .5px rgba(0,0,0,.35), 0 0 3px rgba(0,0,0,.35)" : "0 0 0 .5px rgba(255,255,255,.55), 0 0 3px rgba(255,255,255,.5)",
+            boxShadow: props.markLight ? "0 0 0 var(--hair) rgba(0,0,0,.35), 0 0 3px rgba(0,0,0,.35)" : "0 0 0 var(--hair) rgba(255,255,255,.55), 0 0 3px rgba(255,255,255,.5)",
             transition: "width 200ms var(--ease-move), height 200ms var(--ease-move)",
           }}
         />

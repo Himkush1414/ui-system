@@ -30,7 +30,7 @@ function Widget({ title, children, dark, className = "" }: { title?: string; chi
       className={`rounded-[var(--uis-card-r,12px)] p-[12px] ${className}`}
       style={{
         background: dark ? "linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.06) 40%)" : "linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.5) 40%)",
-        boxShadow: `inset 0 1px 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 1px ${dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.05)"}`,
+        boxShadow: `inset 0 var(--line) 0 ${dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.95)"}, inset 0 0 0 var(--line) ${dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.05)"}`,
       }}
     >
       {title && <div className="mb-[8px] text-[11.5px] font-semibold uppercase tracking-[.04em] opacity-[.72]">{title}</div>}
@@ -55,13 +55,13 @@ function Calendar({ dark }: { dark: boolean }) {
   return (
     <Widget dark={dark}>
       <div className="mb-[6px] flex items-center">
-        <div className="flex-1 text-[13px] font-semibold">
+        <div className="flex-1 text-[13.5px] font-semibold">
           {first.toLocaleDateString(undefined, { month: "long" })} <span className="opacity-[.72]">{first.getFullYear()}</span>
         </div>
         <button type="button" aria-label="Previous month" className={btn} onClick={() => setShift(shift - 1)}>
           <Icon name="left" size={14} />
         </button>
-        <button type="button" aria-label="This month" className={`${btn} w-auto px-[6px] text-[11px]`} onClick={() => setShift(0)}>
+        <button type="button" aria-label="This month" className={`${btn} w-auto px-[6px] text-[11.5px]`} onClick={() => setShift(0)}>
           Today
         </button>
         <button type="button" aria-label="Next month" className={btn} onClick={() => setShift(shift + 1)}>
@@ -106,13 +106,13 @@ function Clocks({ dark }: { dark: boolean }) {
   return (
     <Widget dark={dark}>
       <div className="text-[30px] font-semibold leading-none tabular-nums">{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
-      <div className="mt-[4px] text-[12px] opacity-[.72]">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div className="mt-[4px] text-[12.5px] opacity-[.72]">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
       <div className="mt-[10px] grid grid-cols-3 gap-[6px]">
         {CITIES.filter(([, tz]) => tz !== here).map(([name, tz]) => (
           <div key={tz} className="min-w-0">
-            <div className="truncate text-[11px] opacity-[.72]">{name}</div>
-            <div className="text-[14px] font-semibold tabular-nums">{fmt(tz)}</div>
-            <div className="text-[10px] opacity-[.72]">{dayDiff(tz)}</div>
+            <div className="truncate text-[11.5px] opacity-[.72]">{name}</div>
+            <div className="text-[13.5px] font-semibold tabular-nums">{fmt(tz)}</div>
+            <div className="text-[10.5px] opacity-[.72]">{dayDiff(tz)}</div>
           </div>
         ))}
       </div>
@@ -161,7 +161,7 @@ function Notes({ dark }: { dark: boolean }) {
         aria-label="Quick notes"
         placeholder="Jot something down…"
         spellCheck
-        className={`block w-full resize-none soft-8 px-[8px] py-[6px] text-[13px] leading-[1.4] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${dark ? "bg-black/20 placeholder:text-white/40" : "bg-white/60 placeholder:text-black/40"}`}
+        className={`block w-full resize-none soft-8 px-[8px] py-[6px] text-[13.5px] leading-[1.4] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${dark ? "bg-black/20 placeholder:text-white/40" : "bg-white/60 placeholder:text-black/40"}`}
       />
       <div className="mt-[4px] text-right text-[10.5px] opacity-[.6]" aria-live="polite">
         {saved ? "Saved on this PC" : "Saving…"}
@@ -176,7 +176,7 @@ export function NotificationCenter({ dark, onRun, notes = false }: { dark: boole
     <div className="flex w-[340px] flex-col gap-[10px] p-[10px]">
       <Clocks dark={dark} />
       <Widget title="Notifications" dark={dark}>
-        <div className="mb-[6px] text-[12px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; {APP_NAME} can open it for you.</div>
+        <div className="mb-[6px] text-[12.5px] leading-[1.35] opacity-[.72]">Windows shows notifications only in its own list; {APP_NAME} can open it for you.</div>
         <button type="button" className={row} onClick={() => onRun(sys("notifications"))}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
             <Icon name="alerts" size={16} fill />

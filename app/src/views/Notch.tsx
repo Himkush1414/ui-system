@@ -3,6 +3,7 @@
 // (notch.rs); this page draws the contents, cut to the same moving outline,
 // and decides when it is hidden, closed, saying something, or open. The rules
 // and the geometry are in lib/notch.ts. Nothing runs per frame.
+import { hairlines } from "../lib/shape";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { tonesFor } from "../lib/aurora";
@@ -719,7 +720,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           {/* Not quite 0 while it waits: at 0 the browser paints nothing, and its first picture would come late. */}
           <div style={{ ...box("open"), ...fade(state === "open", 120), ...(pages && state !== "open" && { opacity: 0.001 }) }}>
             {pages && (
-              <div style={{ width: opened.w / win.k, height: opened.h / win.k, zoom: win.k, ["--zoom" as string]: win.k }}>
+              <div style={{ width: opened.w / win.k, height: opened.h / win.k, zoom: win.k, ["--zoom" as string]: win.k, ...hairlines(devicePixelRatio, win.k) }}>
                 <Guard name="notch pages" again>
                 <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} edit={edit} onEdit={setEdit} homePlain={homePlain} onHomePlain={() => setHomePlain(true)} />
                 </Guard>

@@ -35,13 +35,13 @@ export function CalendarPage() {
           <span className="text-[38px] font-semibold leading-none tabular-nums tracking-[-.04em]">{shown.getDate()}</span>
           <span className="min-w-0 leading-[1.3]">
             <span className="block truncate font-semibold text-[var(--n-accent)]">{shown.toLocaleDateString([], { weekday: "long" })}</span>
-            <span className="block truncate text-[12px] opacity-75">
+            <span className="block truncate text-[12.5px] opacity-75">
               {same(shown, now) ? "Today" : shown.toLocaleDateString([], { month: "long", year: "numeric" })} · week {week(shown)}
             </span>
           </span>
         </div>
         <div className="uis-scroll my-[7px] min-h-0 flex-1 overflow-y-auto">
-          {!items.length && <p className="pt-[8px] text-[12px] opacity-65">No reminders{day && !same(day, now) ? " on this day" : ""}.</p>}
+          {!items.length && <p className="pt-[8px] text-[12.5px] opacity-65">No reminders{day && !same(day, now) ? " on this day" : ""}.</p>}
           {items.map((r) => (
             <div key={r.id} className="group flex items-center gap-[8px] py-[3px]">
               <button type="button" aria-label={r.done ? `Not done: ${r.text}` : `Done: ${r.text}`} onClick={() => save(list.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))} className={`flex size-[17px] shrink-0 items-center justify-center rounded-full border-[1.6px] ${ring} ${r.done ? "border-transparent bg-[var(--uis-accent-fill)] text-white" : "border-current opacity-70 hover:opacity-100"}`}>
@@ -57,7 +57,7 @@ export function CalendarPage() {
           <Field value={text} onChange={setText} onEnter={add} icon="alerts" placeholder="Call mum tomorrow 6pm" label="New reminder, with its time in words" />
           <RoundButton icon="plus" label="Add the reminder" size={30} solid={!!preview} disabled={!preview} onClick={add} />
         </div>
-        <div className="h-[15px] shrink-0 truncate pl-[2px] pt-[2px] text-[11px] opacity-75">{preview ? `${preview.text}, ${when(preview.at)}` : text.trim() ? "Add what it is about." : ""}</div>
+        <div className="h-[15px] shrink-0 truncate pl-[2px] pt-[2px] text-[11.5px] opacity-75">{preview ? `${preview.text}, ${when(preview.at)}` : text.trim() ? "Add what it is about." : ""}</div>
       </div>
       <Tile className="flex min-h-0 flex-col px-[10px] py-[8px]">
         <div className="mb-[2px] flex items-center">
@@ -90,7 +90,7 @@ function Month({ month, now, day, marks, onPick }: { month: Date; now: Date; day
   }, [month, start]);
   const marked = new Set(marks.filter((r) => !r.done).map((r) => new Date(r.at).toDateString()));
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-7 content-between text-center text-[11px] tabular-nums">
+    <div className="grid min-h-0 flex-1 grid-cols-7 content-between text-center text-[11.5px] tabular-nums">
       {cells.slice(0, 7).map((d) => (
         <span key={d.getDay()} aria-hidden className="opacity-65">
           {d.toLocaleDateString([], { weekday: "narrow" })}
@@ -153,7 +153,7 @@ export function NotesPage() {
           {notes.map((n) => (
             <button key={n.id} type="button" aria-current={n.id === note.id} onClick={() => setOpen(n.id)} className={`block w-full soft-10 px-[10px] py-[5px] text-left ${ring} ${n.id === note.id ? "bg-[color-mix(in_srgb,currentColor_16%,transparent)]" : softer}`}>
               <span className="block truncate text-[12.5px] font-medium">{title(n)}</span>
-              <span className="block text-[11px] opacity-65">{age(n.at, now)}</span>
+              <span className="block text-[11.5px] opacity-65">{age(n.at, now)}</span>
             </button>
           ))}
         </div>
@@ -162,7 +162,7 @@ export function NotesPage() {
         <div className="min-h-0 flex-1">
           <Field key={note.id} area focus={fresh && note.text === ""} value={note.text} placeholder="Write something" label="Note" onChange={(text) => save([{ ...note, text, at: Date.now() }, ...notes.filter((n) => n.id !== note.id)])} />
         </div>
-        <div className="flex h-[24px] shrink-0 items-center justify-between text-[11px]">
+        <div className="flex h-[24px] shrink-0 items-center justify-between text-[11.5px]">
           <span className="opacity-65">{note.text ? `Saved ${age(note.at, now) === "now" ? "just now" : `${age(note.at, now)} ago`}` : ""}</span>
           {asked ? (
             <span className="flex items-center gap-[4px]">

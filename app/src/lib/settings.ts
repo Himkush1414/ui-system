@@ -1,5 +1,6 @@
 // Effective settings = built-in defaults ← active UI pack ← user overrides.
 // Packs and overrides may leave anything out; the defaults always fill the gaps.
+import { hairlines } from "./shape.ts";
 import { NO_CITY, type City, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
@@ -353,10 +354,14 @@ export function useLive(): Live | null {
         return l ? { ...l } : l;
       });
     m.addEventListener("change", flip);
+    // Another scaling: the lines are whole pixels again.
+    const lines = () => Object.entries(hairlines(devicePixelRatio)).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
+    addEventListener("resize", lines);
     return () => {
       alive = false;
       un.then((f) => f());
       m.removeEventListener("change", flip);
+      removeEventListener("resize", lines);
     };
   }, []);
   return live;
@@ -369,6 +374,7 @@ export function applyCssVars(s: Settings) {
   // Behind white words: the same colour, only as much darker as they need.
   const c = rgb(s.appearance.accent);
   r.setProperty("--uis-accent-fill", c ? hex(readable(c, [255, 255, 255])) : s.appearance.accent);
+  for (const [k, v] of Object.entries(hairlines(devicePixelRatio))) r.setProperty(k, v);
   r.setProperty("--uis-text-scale", String(s.appearance.textScale));
   r.setProperty("--uis-speed", String(s.animations.reduceMotion ? 0 : 1 / s.animations.speed));
   const dark = s.appearance.mode === "dark" || (s.appearance.mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);

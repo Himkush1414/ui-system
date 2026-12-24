@@ -29,7 +29,7 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
       className="relative h-[20px] w-[34px] shrink-0 rounded-full outline-none transition-colors duration-200 disabled:opacity-40"
       style={{ background: on ? "var(--uis-accent)" : "rgba(127,127,127,.38)" }}
     >
-      <span className="absolute top-[2px] size-[16px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.3)] transition-[left] duration-200" style={{ left: on ? 16 : 2 }} />
+      <span className="absolute top-[2px] size-[16px] rounded-full bg-white shadow-[var(--lift-1)] transition-[left] duration-200" style={{ left: on ? 16 : 2 }} />
     </button>
   );
 }
@@ -43,7 +43,7 @@ export function glassIcon(on: boolean) {
     background: on
       ? "linear-gradient(180deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,0) 55%), var(--uis-accent)"
       : "linear-gradient(180deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.08) 55%, rgba(255,255,255,.14) 100%)",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.12), 0 0 0 .5px rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.22)",
+    boxShadow: "inset 0 var(--line) 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.12), 0 0 0 var(--hair) rgba(255,255,255,.22), var(--lift-1)",
   } as const;
 }
 
@@ -98,7 +98,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
         </span>
         {net?.wifiPresent && net.wifiOn !== null && <Switch on={wifiOn} label="Wi-Fi" onChange={(v) => guard(ipc.radioSet("wifi", v))} />}
       </div>
-      {err && <div className="px-[14px] pt-[4px] text-[12px] text-[#FF453A]">{err}</div>}
+      {err && <div className="px-[14px] pt-[4px] text-[12.5px] text-[#FF453A]">{err}</div>}
 
       {net && !net.wifiPresent && (
         <div className="flex items-center gap-[10px] px-[14px] pb-[8px] pt-[10px]">
@@ -107,7 +107,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
           </Circle>
           <div>
             <div>Ethernet</div>
-            <div className={`text-[12px] ${sub(dark)}`}>
+            <div className={`text-[12.5px] ${sub(dark)}`}>
               {net.connectivity === "internet" ? "Connected" : net.connectivity === "none" ? "Not connected" : "Connected, no internet"}
             </div>
           </div>
@@ -116,8 +116,8 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
 
       {net?.wifiPresent && wifiOn && (
         <div className="uis-scroll max-h-[300px] overflow-y-auto px-[5px] pb-[4px] pt-[8px]">
-          {nets === null && <div className={`px-[9px] py-[4px] text-[12px] ${sub(dark)}`}>Looking for networks…</div>}
-          {nets?.length === 0 && <div className={`px-[9px] py-[4px] text-[12px] ${sub(dark)}`}>No networks found</div>}
+          {nets === null && <div className={`px-[9px] py-[4px] text-[12.5px] ${sub(dark)}`}>Looking for networks…</div>}
+          {nets?.length === 0 && <div className={`px-[9px] py-[4px] text-[12.5px] ${sub(dark)}`}>No networks found</div>}
           {nets?.map((n) => (
             <button
               key={n.ssid}
@@ -130,7 +130,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
               </Circle>
               <span className="flex-1 truncate">{n.ssid}</span>
               {n.secure && <span aria-label="Secured" className={`flex ${sub(dark)}`}><Icon name="lock" size={12} /></span>}
-              {n.connected && <span className={`text-[11px] ${sub(dark)}`}>Disconnect</span>}
+              {n.connected && <span className={`text-[11.5px] ${sub(dark)}`}>Disconnect</span>}
             </button>
           ))}
         </div>
@@ -153,7 +153,7 @@ export function BluetoothPanel({ dark, onRun }: PanelProps) {
           <Switch on={net.bluetoothOn} label="Bluetooth" onChange={(v) => guard(ipc.radioSet("bluetooth", v))} />
         )}
       </div>
-      {err && <div className="px-[14px] pb-[6px] text-[12px] text-[#FF453A]">{err}</div>}
+      {err && <div className="px-[14px] pb-[6px] text-[12.5px] text-[#FF453A]">{err}</div>}
       <Hr dark={dark} />
       <Menu rows={[{ label: "Bluetooth & Devices Settings…", action: { do: "settings", page: "ms-settings:bluetooth" } }]} dark={dark} onRun={onRun} />
     </div>
@@ -169,7 +169,7 @@ export function SoundPanel({ dark, onRun }: PanelProps) {
     <div className="w-[286px] pb-[5px] pt-[10px]">
       <div className="flex items-baseline justify-between px-[14px]">
         <span className="font-semibold">Sound</span>
-        <span className={`text-[12px] tabular-nums ${sub(dark)}`}>{muted ? "Muted" : `${Math.round(a.level * 100)}%`}</span>
+        <span className={`text-[12.5px] tabular-nums ${sub(dark)}`}>{muted ? "Muted" : `${Math.round(a.level * 100)}%`}</span>
       </div>
       <div className="px-[14px] pb-[10px] pt-[8px]">
         <VolumeSlider dark={dark} />
@@ -218,8 +218,8 @@ function VolumeSlider({ dark, height }: { dark: boolean; height?: number }) {
  *  clear glass with a plain glyph when off (reference/zoom/ccopen.png). */
 function ccDisc(on: boolean, dark: boolean) {
   return on
-    ? { background: "#fff", color: "var(--uis-accent, #0A84FF)", boxShadow: "0 1px 4px rgba(0,0,0,.22)" }
-    : { background: dark ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.07)", color: dark ? "#fff" : "rgba(0,0,0,.78)", boxShadow: `inset 0 0 0 .5px ${dark ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.08)"}` };
+    ? { background: "#fff", color: "var(--uis-accent, #0A84FF)", boxShadow: "var(--lift-1)" }
+    : { background: dark ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.07)", color: dark ? "#fff" : "rgba(0,0,0,.78)", boxShadow: `inset 0 0 0 var(--hair) ${dark ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.08)"}` };
 }
 
 /** A capsule control (two columns): its own glass, a round switch and two lines. */
@@ -232,7 +232,7 @@ function CcPill(props: { dark: boolean; on: boolean; icon: ReactNode; title: str
       </button>
       <button type="button" onClick={props.onText ?? props.onDisc} className="min-w-0 flex-1 text-left outline-none" tabIndex={-1}>
         <div className="truncate text-[12.5px] font-semibold leading-tight">{props.title}</div>
-        {props.sub && <div className={`truncate text-[11px] leading-tight ${sub(dark)}`}>{props.sub}</div>}
+        {props.sub && <div className={`truncate text-[11.5px] leading-tight ${sub(dark)}`}>{props.sub}</div>}
       </button>
     </div>
   );
@@ -300,7 +300,7 @@ export function ControlCenter({ dark, onRun }: PanelProps) {
         <CcRound icon={<Gear size={19} />} label="Windows Settings" onClick={() => onRun({ do: "sys", name: "settings" })} />
         <CcRound icon={<Switches size={19} />} label="Windows quick settings" onClick={() => onRun({ do: "sys", name: "quick-settings" })} />
       </div>
-      {err && <div className="px-[4px] pt-[8px] text-[12px] text-[#FF453A]">{err}</div>}
+      {err && <div className="px-[4px] pt-[8px] text-[12.5px] text-[#FF453A]">{err}</div>}
     </div>
   );
 }

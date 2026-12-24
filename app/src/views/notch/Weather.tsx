@@ -62,10 +62,10 @@ export function CityField({ first, onPick, focus }: { first?: string; onPick: (c
           {found.map((c) => (
             <button key={`${c.name}${c.lat}${c.lon}`} type="button" onClick={() => onPick(c)} className={`flex h-[28px] min-w-0 items-baseline gap-[7px] soft-8 px-[9px] leading-[28px] text-left ${softer} ${ring}`}>
               <span className="truncate text-[12.5px] font-medium">{c.name}</span>
-              <span className="min-w-[40px] flex-1 truncate text-[11px] opacity-75">{cityPlace(c)}</span>
+              <span className="min-w-[40px] flex-1 truncate text-[11.5px] opacity-75">{cityPlace(c)}</span>
             </button>
           ))}
-          {!found.length && <span className="col-span-2 py-[6px] text-center text-[12px] opacity-75">No city of that name in the list. A larger one nearby has the same weather.</span>}
+          {!found.length && <span className="col-span-2 py-[6px] text-center text-[12.5px] opacity-75">No city of that name in the list. A larger one nearby has the same weather.</span>}
         </div>
       )}
     </div>
@@ -199,7 +199,7 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
   if (editing || !city)
     return (
       <div className="uis-scroll mx-auto flex h-full max-w-[440px] flex-col gap-[8px] overflow-y-auto pt-[2px]">
-        <span className="flex shrink-0 items-start gap-[10px] text-[12px] leading-[1.45]">
+        <span className="flex shrink-0 items-start gap-[10px] text-[12.5px] leading-[1.45]">
           <Icon name="weather" size={26} />
           <span className="flex-1 opacity-80">Pick a city from the list in the app. Only its position is then sent, to MET Norway, while the weather is on screen. Where you are is never read.</span>
           {city && <Chip on onClick={() => setEditing(false)}>Done</Chip>}
@@ -247,22 +247,22 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
           <SkyArt art={c.sky.art} size={68} dark={dark} still={reduce} />
           <span className="text-[50px] font-semibold leading-none tabular-nums tracking-[-.045em]">{deg(c.temp)}</span>
           {today && (
-            <span className="flex flex-col gap-[3px] text-[12px] font-medium leading-none tabular-nums">
+            <span className="flex flex-col gap-[3px] text-[12.5px] font-medium leading-none tabular-nums">
               <span className="flex items-center gap-[2px]"><Icon name="up" size={11} /><span className="sr-only">High </span>{deg(today.hi)}</span>
               <span className="flex items-center gap-[2px] opacity-75"><Icon name="down" size={11} /><span className="sr-only">Low </span>{deg(today.lo)}</span>
             </span>
           )}
         </div>
         <div>
-          <button type="button" onClick={() => setEditing(true)} className={`-ml-[6px] flex max-w-full items-center gap-[6px] soft-8 px-[6px] py-[1px] text-[14px] font-semibold ${softer} ${ring}`} title="Places">
+          <button type="button" onClick={() => setEditing(true)} className={`-ml-[6px] flex max-w-full items-center gap-[6px] soft-8 px-[6px] py-[1px] text-[13.5px] font-semibold ${softer} ${ring}`} title="Places">
             {at === 0 && list.length > 1 && <Icon name="home" size={13} fill />}
             <span className="truncate">{city.name}</span>
             <Icon name="edit" size={12} />
           </button>
-          <div className="truncate text-[12px] opacity-85">
+          <div className="truncate text-[12.5px] opacity-85">
             {c.sky.text}. Feels like {deg(c.feels)}
           </div>
-          <div className="mt-[4px] flex items-center gap-[11px] whitespace-nowrap text-[12px]">
+          <div className="mt-[4px] flex items-center gap-[11px] whitespace-nowrap text-[12.5px]">
             {data.soon && (
               <span className="flex min-w-0 items-center gap-[4px] font-medium">
                 <Icon name={data.soon.startsWith("Snow") ? "snow" : data.soon.startsWith("Dry") ? "leaf" : "rain"} size={14} /> <span className="truncate">{data.soon}</span>
@@ -286,11 +286,11 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
               <span className="opacity-75">{h.at}</span>
               <SkyArt art={h.sky.art} size={24} dark={dark} still />
               <span className="font-medium">{deg(h.temp)}</span>
-              {wet && <span className="h-[12px] whitespace-nowrap text-[10px] text-[var(--n-accent)]">{amount(h.rain, h.chance)}</span>}
+              {wet && <span className="h-[12px] whitespace-nowrap text-[10.5px] text-[var(--n-accent)]">{amount(h.rain, h.chance)}</span>}
             </span>
           ))}
         </Tile>
-        <Tile className="flex min-h-0 flex-1 flex-col justify-evenly px-[13px] py-[3px] text-[12px]">
+        <Tile className="flex min-h-0 flex-1 flex-col justify-evenly px-[13px] py-[3px] text-[12.5px]">
           {data.days.slice(0, wet ? 4 : 5).map((d) => (
             <div key={d.name} title={d.sky.text} className="flex items-center gap-[8px] leading-none tabular-nums">
               <span className="w-[40px] truncate leading-[1.3]">{d.name}</span>

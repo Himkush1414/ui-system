@@ -42,7 +42,7 @@ export function RoundButton({ icon, children, label, onClick, disabled, size = 3
 
 export function Chip({ children, on, onClick, label }: { children: ReactNode; on?: boolean; onClick: () => void; label?: string }) {
   return (
-    <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} className={`h-[24px] shrink-0 whitespace-nowrap rounded-full px-[10px] text-[12px] font-medium transition-colors ${ring} ${on ? "bg-[color-mix(in_srgb,currentColor_20%,transparent)]" : `opacity-75 ${softer}`}`}>
+    <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} className={`h-[24px] shrink-0 whitespace-nowrap rounded-full px-[10px] text-[12.5px] font-medium transition-colors ${ring} ${on ? "bg-[color-mix(in_srgb,currentColor_20%,transparent)]" : `opacity-75 ${softer}`}`}>
       {children}
     </button>
   );
@@ -63,8 +63,8 @@ export function Empty({ icon, title, children, action }: { icon: IconName; title
       <span className="mb-[2px] opacity-70">
         <Icon name={icon} size={30} />
       </span>
-      <span className="text-[14px] font-semibold">{title}</span>
-      {children && <span className="max-w-[400px] text-[12px] leading-[1.45] opacity-75">{children}</span>}
+      <span className="text-[13.5px] font-semibold">{title}</span>
+      {children && <span className="max-w-[400px] text-[12.5px] leading-[1.45] opacity-75">{children}</span>}
       {action && <span className="mt-[6px]">{action}</span>}
     </div>
   );
@@ -120,7 +120,7 @@ export function Field({ value, onChange, onEnter, placeholder, label, icon, area
       }
     },
   };
-  const look = `min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-current placeholder:opacity-70 select-text`;
+  const look = `min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-current placeholder:opacity-70 select-text`;
   if (area) return <textarea {...props} className={`uis-scroll size-full resize-none leading-[1.5] ${look}`} />;
   return (
     <div className={`flex h-[34px] min-w-0 flex-1 items-center gap-[8px] soft-10 px-[11px] focus-within:ring-2 focus-within:ring-[var(--uis-accent)] ${soft}`}>
@@ -168,7 +168,7 @@ export function LineSlider({ value, onChange, label, accent, wheel = true }: { v
     >
       <span className="absolute left-0 right-0 top-[8px] h-[4px] rounded-full bg-current opacity-20" />
       <span className="absolute left-0 top-[8px] h-[4px] rounded-full" style={{ background: accent ? "var(--n-accent)" : "currentColor", width: `calc(7px + (100% - 14px) * ${v})` }} />
-      <span className="absolute top-[3px] size-[14px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.45)]" style={{ left: `calc((100% - 14px) * ${v})` }} />
+      <span className="absolute top-[3px] size-[14px] rounded-full bg-white shadow-[var(--lift-1)]" style={{ left: `calc((100% - 14px) * ${v})` }} />
     </div>
   );
 }
@@ -253,8 +253,8 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
   const shapes = document.documentElement.dataset.shapes === "on";
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} className={`relative h-[20px] w-[34px] shrink-0 rounded-full transition-colors duration-150 disabled:opacity-40 ${ring} ${on ? "bg-[var(--uis-accent)]" : "bg-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
-      {shapes && <span aria-hidden className={`absolute top-1/2 -translate-y-1/2 text-[8.5px] font-bold leading-none text-white ${on ? "left-[7px]" : "right-[6px]"}`}>{on ? "I" : "O"}</span>}
-      <span className="absolute left-[2px] top-[2px] size-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.35)] transition-transform duration-150" style={{ transform: on ? "translateX(14px)" : undefined }} />
+      {shapes && <span aria-hidden className={`absolute top-1/2 -translate-y-1/2 text-[9px] font-bold leading-none text-white ${on ? "left-[7px]" : "right-[6px]"}`}>{on ? "I" : "O"}</span>}
+      <span className="absolute left-[2px] top-[2px] size-[16px] rounded-full bg-white shadow-[var(--lift-1)] transition-transform duration-150" style={{ transform: on ? "translateX(14px)" : undefined }} />
     </button>
   );
 }
