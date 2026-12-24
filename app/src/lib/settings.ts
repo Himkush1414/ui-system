@@ -137,10 +137,14 @@ export const DEFAULTS = {
       bead: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       mac: { w: 104, h: 40, openW: 760, openH: 224 } as NotchSize,
     },
+    /** The battery and the time, then "hello", once at every start; all types. */
+    hello: true,
+    /** Not used for `after` seconds: the closed notch shrinks to its eyes. */
+    shrink: { on: false, after: 90 },
     /** The cut-out notch alone (lib/names.ts, macNotch): the tiles of its Home,
-     *  hello at the start, what it shows closed while a song plays, and the
-     *  battery's ring beside the time. */
-    mac: { boards: BOARDS, hello: true, closed: "song" as "song" | "time", battery: true },
+     *  what it shows closed while a song plays, and the battery's ring beside the
+     *  time. */
+    mac: { boards: BOARDS, closed: "song" as "song" | "time", battery: true },
     /** Text and icons grow and shrink with it. */
     fit: true,
     /** 0 square, 1 as designed, 1.4 very round. */
@@ -294,6 +298,9 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
     const sky = `sky:${old}` as BackId;
     s = { ...s, notch: { ...s.notch, paint: { ...s.notch.paint, back: chose?.back === undefined ? sky : s.notch.paint.back, shut: chose?.shut === undefined ? sky : s.notch.paint.shut } } };
   }
+  // "hello" was the cut-out notch's alone: who switched it off there keeps it off.
+  const saved = (config.overrides as { notch?: { hello?: unknown; mac?: { hello?: unknown } } } | undefined)?.notch;
+  if (saved?.mac?.hello === false && saved.hello === undefined) s = { ...s, notch: { ...s.notch, hello: false } };
   // "On the closed notch too" became a choice of its own.
   if (s.notch.paint.gradientClosed && !s.notch.paint.shut) s = { ...s, notch: { ...s.notch, paint: { ...s.notch.paint, shut: "same" } } };
   // "Edge glow" and the looks before it became the aurora.

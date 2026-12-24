@@ -10,15 +10,15 @@ import { ARRANGE, NOTCH_STYLES, styleOf, CLOSING, LIMITS, PRESETS, OPENING, SIZE
 const idles = ["smart", "always", "sometimes", "hover"];
 let n = 0;
 for (const idle of idles)
-  for (let bits = 0; bits < 128; bits++) {
-    const f = { idle, covered: !!(bits & 1), fullscreen: !!(bits & 2), called: !!(bits & 4), open: !!(bits & 8), message: bits & 16 ? "message" : false, peek: !!(bits & 32), away: !!(bits & 64) };
+  for (let bits = 0; bits < 256; bits++) {
+    const f = { idle, covered: !!(bits & 1), fullscreen: !!(bits & 2), called: !!(bits & 4), open: !!(bits & 8), message: bits & 16 ? "message" : false, peek: !!(bits & 32), away: !!(bits & 64), compact: !!(bits & 128) };
     const s = stateFor(f);
     if (f.fullscreen) assert.equal(s, "hidden", "never over a full-screen app");
     else if (f.open) assert.equal(s, "open");
     else if (f.away && !f.called) assert.equal(s, "hidden", "sent away: only a call brings it");
     else if (f.message) assert.equal(s, "message");
     else if (f.called) assert.equal(s, "closed", "called: always there");
-    else assert.equal(s, { always: "closed", smart: f.covered ? "hidden" : "closed", sometimes: f.peek ? "closed" : "hidden", hover: "hidden" }[idle]);
+    else assert.equal(s, { always: f.compact ? "compact" : "closed", smart: f.covered ? "hidden" : f.compact ? "compact" : "closed", sometimes: f.peek ? "closed" : "hidden", hover: "hidden" }[idle]);
     // It can always be called back, and only then is the edge watched.
     assert.equal(watchesEdge(s, f), s === "hidden" && !f.fullscreen);
     n++;
@@ -95,7 +95,7 @@ for (const [pw, ph] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3
               const where = `${pw}x${ph} at ${scale}, ${style}`;
               assert.ok(w.w <= mon.width, `window ${w.w} wider than ${where}`);
               assert.ok(w.openH <= mon.height * 0.81, `open notch taller than ${where}`);
-              for (const st of ["closed", "badge", "message", "open", "hidden"]) {
+              for (const st of ["closed", "compact", "greet", "hello", "badge", "message", "open", "hidden"]) {
                 const sh = shapeFor(st, l, mon);
                 const pts = outline(sh);
                 const xs = pts.map((p) => p[0]);
@@ -112,6 +112,8 @@ for (const [pw, ph] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3
                 }
                 shapes++;
               }
+              const [tiny, full] = [shapeFor("compact", l, mon), shapeFor("closed", l, mon)];
+              assert.ok(tiny.w < full.w && tiny.h < full.h && tiny.y === full.y && tiny.cx === full.cx, `shrunk, it is smaller and in the same place: ${where}`);
               if (style === "bead") assert.ok(Math.abs(shapeFor("closed", l, mon).w - shapeFor("closed", l, mon).h) <= 2 / scale + 1e-6, "a bead is round, and reports no width of its own");
               else assert.ok(shapeFor("closed", l, mon).w >= Math.min(need, w.w - 2 * SIZE.shoulder - 20) - 1, "never narrower than what it shows");
             }

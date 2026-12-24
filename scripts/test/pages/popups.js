@@ -11,7 +11,9 @@ const esc = () => doc.defaultView.dispatchEvent(new KeyboardEvent("keydown", { k
 check("open, all of it seen", seen() === 1 && calls("glass_fade").at(-1)?.to === 1);
 check("the glass came with it, from nothing", calls("glass_fade")[0]?.to === 0 && calls("glass_fade")[0]?.ms === 0);
 esc();
-await wait(5);
+// At once: before two more pictures are drawn.
+const frame = () => new Promise((r) => doc.defaultView.requestAnimationFrame(r));
+for (let i = 0; i < 2 && !calls("popup_close").length; i++) await frame();
 const shut = calls("popup_close").at(-1);
 check("closing: told at once, the window later", shut?.after >= 100 && calls("glass_fade").at(-1).to === 0 && calls("glass_fade").at(-1).ms <= shut.after);
 await wait(70);

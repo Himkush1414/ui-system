@@ -175,13 +175,13 @@ try {
   # ---------------------------------------------------------- start with Windows + logon recovery
   $runValues = @()
   $want = @{ 'UISystem' = "`"$Exe`" --autostart"; 'UISystemRecover' = "`"$Watchdog`" --recover-if-dirty" }
-  foreach ($name in $want.Keys) {
-    $cur = (Get-ItemProperty $RunKey -Name $name -ErrorAction SilentlyContinue).$name
-    if ($cur -and ($cur -notlike "*$Dir*")) { Say "kept your existing Run value $name (not replaced)"; continue }
+  foreach ($entry in $want.Keys) {
+    $cur = (Get-ItemProperty $RunKey -Name $entry -ErrorAction SilentlyContinue).$entry
+    if ($cur -and ($cur -notlike "*$Dir*")) { Say "kept your existing Run value $entry (not replaced)"; continue }
     # The Settings toggle "Start with Windows" may have turned autostart off: keep that choice.
-    if ($name -eq 'UISystem' -and $old -and -not $cur -and ($old.runValues -contains 'UISystem')) { $runValues += $name; continue }
-    New-ItemProperty $RunKey -Name $name -Value $want[$name] -PropertyType String -Force | Out-Null
-    $runValues += $name
+    if ($entry -eq 'UISystem' -and $old -and -not $cur -and ($old.runValues -contains 'UISystem')) { $runValues += $entry; continue }
+    New-ItemProperty $RunKey -Name $entry -Value $want[$entry] -PropertyType String -Force | Out-Null
+    $runValues += $entry
   }
 
   # ---------------------------------------------------------- Apps & features

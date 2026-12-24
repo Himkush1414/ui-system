@@ -8,7 +8,7 @@ import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { tonesFor } from "../lib/aurora";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
 import { pageFor,
-  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, styleOf, under, watchesEdge, windowSize,
+  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, SIZE, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, styleOf, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchShape, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
@@ -17,6 +17,7 @@ import { useMonitor, usePower } from "../lib/shellHooks";
 import { Backdrop, gradientOf, paintAt } from "./notch/Backdrop";
 import { GREET, Greeting, Hello } from "./notch/Hello";
 import { SongAurora, hasLine, songKey } from "./notch/SongLine";
+import { Buddy } from "./notch/Buddy";
 import { ClosedNotch, MessageLine, type Message, type Mood } from "./notch/Closed";
 import { isReminders } from "./notch/Days";
 import { useArtAccent, useArtColours } from "./notch/Music";
@@ -74,7 +75,7 @@ const BLACK: Rgb = [14, 14, 18];
 
 const demo = new URLSearchParams(DEMO ? location.search : "");
 
-/** Once each time this page starts: the battery and the time, then "hello". */
+/** Every type, once each time this page starts: the battery and the time, then "hello". */
 const SAID = "uis-hello";
 function useHello(on: boolean, ready: boolean, open: boolean): false | "greet" | "hello" {
   const fixed = demo.get("hello");
@@ -155,7 +156,15 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     if (!open || tab !== "home") (setHomePlain(false), setEdit(false));
   }, [open, tab]);
   const view: NotchLayout["view"] = !styleOf(n.style).own ? undefined : !cut || tab !== "home" ? "page" : edit ? "edit" : "home";
-  const hello = useHello(cut && n.mac.hello && !reduce && !n.away.on, !!power, open);
+  const hello = useHello(n.hello && !reduce && !n.away.on, !!power, open);
+  // Nobody touched it for a while and there is nothing to say: only its eyes.
+  const calm = n.shrink.on && !called && !open && !message && !peek && !hello;
+  const [shrunk, setShrunk] = useState(false);
+  useEffect(() => {
+    if (!calm) return setShrunk(false);
+    const t = window.setTimeout(() => setShrunk(true), Math.min(600, Math.max(30, n.shrink.after)) * 1000);
+    return () => clearTimeout(t);
+  }, [calm, n.shrink.after]);
   const layout: NotchLayout = useMemo(() => ({ style: n.style, arrange: n.layout, size, fit: n.fit, curves: n.curves, need, extra, view, greet, scale: mon.scale }), [n.style, n.layout, size, n.fit, n.curves, need, extra, view, greet, mon.scale]);
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
@@ -165,7 +174,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // finished page: building one takes up to some 140 ms, and nothing moves then.
   const [built, setBuilt] = useState<NotchTab | null>(open ? page : null);
   const shownOpen = useRef(open);
-  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open: open && (built === page || shownOpen.current), message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on, hello };
+  const facts: NotchFacts = { idle: n.idle, covered, fullscreen, called, open: open && (built === page || shownOpen.current), message: message ? (phase === "message" ? "message" : "badge") : false, peek, away: n.away.on, hello, compact: (calm && shrunk) || demo.get("notch") === "compact" };
   // What it should be now, and what is on the screen: the second follows as
   // soon as the window has room for it (lib/notch.ts, stage).
   const wanted = stateFor(facts);
@@ -611,6 +620,19 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     return { position: "absolute" as const, left: b.cx - b.w / 2, top: b.y, width: b.w, height: b.h };
   };
   const greets = state === "greet" || state === "hello";
+  // The closed background reaches as far as the greeting while there is one,
+  // and until the glass is small again: cut to the closed size, its edge showed.
+  const [greeted, setGreeted] = useState(false);
+  useEffect(() => {
+    if (greets) return setGreeted(true);
+    const t = window.setTimeout(() => setGreeted(false), 900);
+    return () => clearTimeout(t);
+  }, [greets]);
+  const small0 = around(closed);
+  const rest = !greets && !greeted ? small0 : [around(shapeFor("greet", layout, room)), around(shapeFor("hello", layout, room))].reduce((a, b) => {
+    const [left, top] = [Math.min(a.left, b.left), Math.min(a.top, b.top)];
+    return { left, top, width: Math.max(a.left + a.width, b.left + b.width) - left, height: Math.max(a.top + a.height, b.top + b.height) - top };
+  }, small0);
   const small = state === "closed" || state === "badge" || state === "hidden";
   const still = state === "hidden" || !!power?.saver;
   const hour = new Date().getHours();
@@ -635,7 +657,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             n={n}
             open={wide}
             soon={called}
-            boxes={{ open: around(cut ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened, 10), closed: around(closed) }}
+            boxes={{ open: around(cut ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened, 10), closed: rest }}
             rate={speed}
             art={songColour}
             page={state === "open" ? page : undefined}
@@ -667,10 +689,15 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               onOpen={openUp}
             />
           </div>
+          {(n.shrink.on || state === "compact") && (
+            <button type="button" aria-label="Open the notch" tabIndex={state === "compact" ? 0 : -1} aria-hidden={state !== "compact"} onClick={openUp} className="flex cursor-default items-center justify-center overflow-hidden outline-none" style={{ ...box("compact"), ...fade(state === "compact", 90) }}>
+              <Buddy kind={n.face.kind} music={false} height={Math.min(19 * n.face.size, 22) * SIZE.compact * win.kc} mood={n.face.moods ? mood : "calm"} look={[0, 0]} brows={false} color={n.face.color} lively={state === "compact" && !still && !reduce} />
+            </button>
+          )}
           {greets && (
             <>
               <div style={{ ...box("greet"), ...fade(state === "greet", 60), transitionDuration: state === "greet" ? undefined : "70ms" }}><Greeting n={n} power={power} k={win.kc} onNeed={setGreet} /></div>
-              <div className="flex items-center justify-center" style={{ ...box("hello"), padding: `${7 * win.kc}px ${19 * win.kc}px ${9 * win.kc}px`, opacity: state === "hello" ? 1 : 0 }}><Hello writes={state === "hello" && demo.get("hello") !== "hello"} still={demo.get("hello") === "hello"} /></div>
+              <div className="flex items-center justify-center" style={{ ...box("hello"), padding: [7, 19, 9].map((v) => `${(v / 58) * shapeFor("hello", layout, room).h}px`).join(" "), opacity: state === "hello" ? 1 : 0 }}><Hello writes={state === "hello" && demo.get("hello") !== "hello"} still={demo.get("hello") === "hello"} /></div>
             </>
           )}
           <div style={{ ...box("message"), ...fade(state === "message", 90) }}>

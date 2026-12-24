@@ -12,6 +12,14 @@ README, last and shown to the owner before the push.
   `styles-live.ps1`, all PASS; Windows normal after it.
 * The two videos were the right ones: "side section.mp4" is the side strip, "top bar section.mp4"
   the Full Notch and the status wings. What they show: `reference/video-spec-2.md` (local).
+* A3 and A4 DONE: "Shrink when nobody uses it" (off at first; 1, 1½ or 2 minutes) and "Say hello
+  at the start" (on at first) for every notch type, both under the gear, "When it shows".
+  Page tests `rest-<type>`: the word fits, the eyes fit, the cursor brings all back at once.
+* Checked in the real app: hello grows and closes, the notch shrinks after its wait, back 68 ms
+  after the cursor touches it (`notch-live.ps1 -Rest`); styles-live and notch-live (Bead, Deck) PASS.
+  notch-live had wrong sizes for Side, Deck and Bead ("beside it" was on the Bead): corrected.
+* The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
+  `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while
   2 GB of memory stay free; a name takes its whole group (`pages.mjs layouts`). Nothing was left out.
 

@@ -1,4 +1,4 @@
-// The start of the cut-out notch: for a moment the battery (on a laptop) and the
+// The start of the notch, whatever its type: for a moment the battery (on a laptop) and the
 // time, then "hello", written by hand. The word is one line of our own drawing;
 // no font is in it.
 import { useLayoutEffect, useRef } from "react";

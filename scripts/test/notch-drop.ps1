@@ -80,7 +80,7 @@ $snips = Join-Path $dir "notch\snippets.bin"; $hadSnips = Test-Path $snips
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
 $off.notch = @{ enabled = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; clipboard = @{ on = $true }; messages = @{ song = $false; battery = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ hello = $false; idle = 'always'; clipboard = @{ on = $true }; messages = @{ song = $false; battery = $false } } } }
 $p = $null; $target = $null; $stage = $null; $stageStop = Join-Path $env:TEMP "uis-stage-stop-$PID"; $mine = @()
 $cursor = [M]::Cursor()
 $dropText = "Dropped by the Dream UI test $([char]0x2013) $([char]0xE9)$([char]0x20AC)"

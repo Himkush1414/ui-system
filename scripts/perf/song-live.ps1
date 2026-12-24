@@ -46,7 +46,7 @@ $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllByte
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $mods = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $mods[$m] = @{ enabled = $false } }
 $mods.notch = @{ enabled = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $mods; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; style = 'attached'; face = @{ on = $true }; messages = @{ song = $false; battery = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $mods; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ hello = $false; idle = 'always'; style = 'attached'; face = @{ on = $true }; messages = @{ song = $false; battery = $false } } } }
 $p = $null; $stage = $null; $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 try {
   $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here '..\test\stage.ps1') + '"'), '-Seconds', '118', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden

@@ -95,7 +95,7 @@ $file = Join-Path $tmp "Test picture.png"; $b = New-Object System.Drawing.Bitmap
 $hash = (Get-FileHash $file).Hash
 $file2 = Join-Path $tmp "Test notes.txt"; [IO.File]::WriteAllText($file2, "made by the test"); $hash2 = (Get-FileHash $file2).Hash
 $made = $false
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; messages = @{ song = $false; battery = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ hello = $false; idle = 'always'; messages = @{ song = $false; battery = $false } } } }
 $p = $null; $stage = $null; $source = $null; $stop = Join-Path $tmp "stop"; $cursor = [M]::Cursor(); $down = $false
 try {
   $made = $true

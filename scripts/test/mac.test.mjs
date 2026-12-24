@@ -17,6 +17,13 @@ const hello = shapeFor("hello", l, hd);
 near(hello.w / hello.h, 3, 0.02, "hello, width to height");
 near(hello.r / hello.h, 0.3, 0.04, "hello, corners");
 near(hello.h / closed.h, 1.45, 0.02, "hello, how much taller");
+// The other types say it too: as high and wide against their own closed shape.
+for (const { id, own } of NOTCH_STYLES.filter((s) => !s.own)) {
+  const at = { ...l, style: id, size: presetsOf(id)[1].size };
+  const h = shapeFor("hello", at, hd);
+  near(h.w / h.h, 3, 0.02, `${id}: hello, width to height`);
+  assert.ok(!own && h.h > shapeFor("closed", at, hd).h * 1.25, `${id}: it grows for the word`);
+}
 const home = shapeFor("open", { ...l, view: "home" }, hd);
 near(home.w / home.h, 3.4, 0.01, "Home, width to height");
 near(home.r / home.h, 0.14, 0.02, "Home, corners");

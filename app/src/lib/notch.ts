@@ -20,8 +20,9 @@ export const EYES: { id: EyesKind; label: string }[] = [
  *  yet is "normal". */
 export const eyesOf = (kind: string): EyesKind => EYES.find((e) => e.id === kind)?.id ?? "normal";
 /** badge: the closed notch with an app's small icon, before and after a message.
- *  greet and hello: once at the start of the cut-out notch (views/notch/Hello.tsx). */
-export type NotchState = "hidden" | "closed" | "badge" | "message" | "open" | "greet" | "hello";
+ *  compact: only the eyes, after nobody has used it for a while.
+ *  greet and hello: once at the start (views/notch/Hello.tsx). */
+export type NotchState = "hidden" | "closed" | "compact" | "badge" | "message" | "open" | "greet" | "hello";
 
 /** The pages of the open notch, in the order they come with. */
 export const TILES: { id: NotchTile; label: string; icon: IconName }[] = [
@@ -61,6 +62,10 @@ export const SIZE = {
   shoulder: 12,
   /** Room around the open shape for its shadow. */
   margin: 44,
+  /** "hello" at the start (width, height, corner), for the types without one of
+   *  their own, and how much of the closed height is left when it shrinks. */
+  hello: [132, 44, 17] as [number, number, number],
+  compact: 0.74,
   /** An attached notch goes on this far above the screen's edge, so no line
    *  of the desktop can show between the two. */
   over: 2,
@@ -211,7 +216,8 @@ export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchSha
   const view = own && l.view && l.view !== "home" ? viewSize(own.views[l.view], look.more, win.k, win.openW, mon) : null;
   const [bw, bh, br] =
     state === "open" && view ? [view[0], Math.min(view[1] + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
-    : state === "hello" && own ? [own.hello[0] * win.kc, own.hello[1] * win.kc, own.hello[2] * win.kc]
+    : state === "hello" ? (own?.hello ?? SIZE.hello).map((v) => v * win.kc)
+    : state === "compact" ? [small * SIZE.compact * (bead ? 1 : 2.4), small * SIZE.compact, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h)) * SIZE.compact]
     : state === "greet" ? [Math.max(closedW, l.greet ?? 0), small, (own?.r ?? SIZE.closed.r) * (small / (own?.h ?? SIZE.closed.h))]
     : state === "open" ? [win.openW, Math.min(win.openH + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]
     : state === "message" ? [SIZE.message.w * win.k, SIZE.message.h * win.k, SIZE.message.r * win.k]
@@ -348,6 +354,8 @@ export type NotchFacts = {
   away?: boolean;
   /** Saying hello at the start. */
   hello?: false | "greet" | "hello";
+  /** Nobody has used it for a while, and it may shrink then. */
+  compact?: boolean;
 };
 
 export function stateFor(f: NotchFacts): NotchState {
@@ -358,8 +366,9 @@ export function stateFor(f: NotchFacts): NotchState {
   if (f.away && !f.called) return "hidden";
   if (f.message) return f.message;
   if (f.called) return "closed";
-  if (f.idle === "always") return "closed";
-  if (f.idle === "smart") return f.covered ? "hidden" : "closed";
+  const rest = f.compact ? "compact" : "closed";
+  if (f.idle === "always") return rest;
+  if (f.idle === "smart") return f.covered ? "hidden" : rest;
   if (f.idle === "sometimes") return f.peek ? "closed" : "hidden";
   return "hidden";
 }

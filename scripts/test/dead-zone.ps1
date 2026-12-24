@@ -87,7 +87,7 @@ $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllByte
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $on = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch') { $on[$m] = @{ enabled = $true } }
 $on.dock = @{ enabled = $true; replaceTaskbar = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $on; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always' }; hotCorners = @{ tl = 'screensaver'; tr = 'start'; br = 'overview' } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $on; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ hello = $false; idle = 'always' }; hotCorners = @{ tl = 'screensaver'; tr = 'start'; br = 'overview' } } }
 $p = $null; $stage = $null; $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 try {
   $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden

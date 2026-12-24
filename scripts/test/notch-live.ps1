@@ -14,8 +14,11 @@
   our stage for about 3 seconds and put back. Shots are taken only when no
   foreign window is above the stage. config.json and the Off marker are
   written back byte for byte. Burst: under 2 minutes.
+
+  -Rest (attached): instead of all that, "hello" at the start, shrinking to the
+  eyes after the shortest wait (30 s), and the cursor bringing it back at once.
 #>
-param([string]$Out = '', [string]$Bin = "target\debug", [string]$Style = 'attached', [string]$Layout = 'own', [string]$Mode = 'dark', [string]$Look = 'dark', [int]$Measure = 0)
+param([string]$Out = '', [string]$Bin = "target\debug", [string]$Style = 'attached', [string]$Layout = 'own', [string]$Mode = 'dark', [string]$Look = 'dark', [int]$Measure = 0, [switch]$Rest)
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -24,7 +27,7 @@ $marker = Join-Path $dir "suspended"; $cfg = Join-Path $dir "config.json"
 $log = Join-Path $env:LOCALAPPDATA "UISystem\logs\app.log"
 if (-not (Test-Path $marker)) { throw "UI is On; turn it Off first" }
 if (@(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { throw "UI is already running" }
-Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
 public static class N {
@@ -109,13 +112,32 @@ $cursor = [N]::Cursor()
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
 $off.notch = @{ enabled = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; layout = $Layout; look = $Look; face = @{ on = $true }; songSign = $false; mac = @{ hello = $false; closed = 'time' }; messages = @{ song = $false; battery = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ hello = [bool]$Rest; shrink = @{ on = [bool]$Rest; after = 30 }; idle = 'always'; style = $Style; layout = $Layout; look = $Look; face = @{ on = $true }; songSign = $false; mac = @{ hello = $false; closed = 'time' }; messages = @{ song = $false; battery = $false } } } }
+$middle = [int]([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width / 2)
 $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
 try {
   Start-Sleep -Seconds 3
   [IO.File]::WriteAllText($cfg, ($start | ConvertTo-Json -Depth 8))
   Remove-Item $marker
+  if ($Rest) { [void][N]::SetCursorPos($middle, 600) }
   $p = Start-Process $app -ArgumentList '--autostart', '--dev-dry-apply' -PassThru
+  if ($Rest) {
+    # Closed: 74 px to each side and 30 high. The word: 66 and 44. Small: 27 and 22 or so.
+    function Mine($x, $y) { [N]::PidAt($middle + $x, $y) -eq $p.Id }
+    function Within($ms, [scriptblock]$is) { $sw = [Diagnostics.Stopwatch]::StartNew(); while ($sw.ElapsedMilliseconds -lt $ms) { if (& $is) { return [int]$sw.ElapsedMilliseconds }; Start-Sleep -Milliseconds 15 }; -1 }
+    Check "hello: the notch grows for the word" ((Within 15000 { (Mine 0 39) -and -not (Mine 0 60) }) -ge 0) ""
+    Start-Process $app -ArgumentList '--dev-confirm', 'keep' -Wait
+    Check "hello: closed again after it" ((Within 8000 { -not (Mine 0 39) -and (Mine 66 12) }) -ge 0) ""
+    Check "still its full size while the wait runs" ((Within 20000 { -not (Mine 66 12) }) -lt 0) ""
+    Check "then only the eyes" ((Within 20000 { -not (Mine 66 12) -and (Mine 0 10) }) -ge 0) ""
+    Start-Sleep -Milliseconds 500; $fg = [N]::GetForegroundWindow()
+    [void][N]::SetCursorPos($middle, 10); [void][N]::SetCursorPos($middle + 2, 11)
+    $ms = Within 1500 { Mine 66 12 }
+    Check "the cursor brings it back at once ($ms ms)" ($ms -ge 0 -and $ms -lt 400) ""
+    Check "the focus never moved" ([N]::GetForegroundWindow() -eq $fg) ""
+    [void][N]::SetCursorPos($middle, 600)
+    exit $fails
+  }
   Start-Sleep -Seconds 4
   Start-Process $app -ArgumentList '--dev-confirm', 'keep' -Wait
   Start-Sleep -Milliseconds 700
@@ -134,16 +156,22 @@ try {
   "  scale $k, window $($w -join ',')"
   $wide0 = 340 + $more / 2
   $area = @([int]($cx - $wide0 * $k), 0, [int](2 * $wide0 * $k), [int](330 * $k))
-  $gap = if ($Style -eq 'floating') { 8 } else { 0 }
+  $gap = if ($Style -in 'floating', 'deck', 'bead') { 8 } else { 0 }
   # Half as wide as it is open, as high as it is open, and as it is closed.
-  $half, $deep, $low = if ($Style -eq 'mac') { (340 + $more / 2), 282, 40 } else { (280 + $more / 2), 250, 30 }
+  # (lib/notch.ts, shapeFor, at the sizes it has at first; 16 px further is beside it.)
+  $half, $deep, $low = switch ($Style) {
+    'mac' { 340, 282, 40 } 'side' { 322, 250, 30 } 'deck' { 280, 264, 30 } 'bead' { 280, 256, 34 } default { 280, 250, 30 }
+  }
+  $half += $more / 2
   function At($x, $y) { [N]::PidAt([int]($cx + $x * $k), [int]($y * $k)) }
+  # Who answered, in words: ours, the stage, or the name of a program above it.
+  function Who($q) { if ($q -eq $p.Id) { 'ours' } elseif ($q -eq $stage.Id) { 'stage' } else { "$((Get-Process -Id $q -ErrorAction SilentlyContinue).ProcessName)" } }
   # The cursor away from the notch, wherever it was.
   [void][N]::SetCursorPos([int]$cx, [int](600 * $k)); Start-Sleep -Milliseconds 600
   $fg = [N]::GetForegroundWindow()
   Hold 'closed'; Start-Sleep -Milliseconds 700
   Check "closed: clicks on it are its own" ((At 0 ($gap + 15)) -eq $p.Id) "pid $(At 0 ($gap + 15))"
-  Check "closed: clicks beside it go through" ((At 130 15) -eq $stage.Id -and (At -130 15) -eq $stage.Id -and (At 0 ($gap + $low + 6)) -eq $stage.Id) "$(At 130 15) $(At -130 15) $(At 0 ($gap + $low + 6))"
+  Check "closed: clicks beside it go through" ((At 130 15) -eq $stage.Id -and (At -130 15) -eq $stage.Id -and (At 0 ($gap + $low + 6)) -eq $stage.Id) "$(Who (At 130 15)) $(Who (At -130 15)) $(Who (At 0 ($gap + $low + 6)))"
   Shot "closed"
   # Opening, picture by picture (as fast as the screen can be copied).
   if ($Out -and [N]::Clean([uint32]$p.Id, [uint32]$stage.Id, $area)) {
@@ -155,7 +183,7 @@ try {
   } else { Hold 'open:calendar' }
   Start-Sleep -Milliseconds 900
   Check "open: clicks on it are its own" ((At 0 130) -eq $p.Id -and (At 270 ($gap + 60)) -eq $p.Id) "$(At 0 130) $(At 270 60)"
-  Check "open: clicks beside it go through, the shadow too" ((At ($half + 16) 130) -eq $stage.Id -and (At (-$half - 16) 130) -eq $stage.Id -and (At 0 ($gap + $deep + 16)) -eq $stage.Id) "$(At ($half + 16) 130) $(At (-$half - 16) 130) $(At 0 ($gap + $deep + 16))"
+  Check "open: clicks beside it go through, the shadow too" ((At ($half + 16) 130) -eq $stage.Id -and (At (-$half - 16) 130) -eq $stage.Id -and (At 0 ($gap + $deep + 16)) -eq $stage.Id) "$(Who (At ($half + 16) 130)) $(Who (At (-$half - 16) 130)) $(Who (At 0 ($gap + $deep + 16)))"
   # Pages that show nothing of the person's (no songs, recent files or apps).
   foreach ($t in 'timers', 'tools', 'notes', 'clipboard', 'weather', 'screentime') { Hold "open:$t"; Start-Sleep -Milliseconds 450; Shot $t }
   # The others are only opened, one after the other: none may fail.

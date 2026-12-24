@@ -11,7 +11,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { freemem, tmpdir } from "node:os";
+import { cpus, freemem, tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -60,6 +60,8 @@ const RUNS = {
   sky: { size: "1000x420", script: "sky", scenes: ["closed~&notch=closed", "open~&notch=open&tab=weather", "mac~&notch=open&tab=home&cfg=style:mac"], bad: (r) => r.bad },
   // Every shape with every way to arrange its pages.
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  // "hello", and shrinking to the eyes, in every shape.
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
@@ -112,7 +114,17 @@ try {
   // (a browser needs about 350 MB; 2 GB stay free for whoever uses this PC). Asked
   // again before each run: the others on this PC come first.
   const queue = [...todo];
-  const room = () => (freemem() - 2 * 2 ** 30) / (350 * 2 ** 20) >= 1;
+  // How busy the processor was since the last look: with others at work on this
+  // PC more browsers only make every one of them late.
+  let last = cpus();
+  const busy = () => {
+    const now = cpus();
+    const sum = (f) => now.reduce((n, c, i) => n + f(c.times) - f(last[i].times), 0);
+    const [idle, all] = [sum((t) => t.idle), sum((t) => t.user + t.nice + t.sys + t.irq + t.idle)];
+    if (all > 0) last = now;
+    return all > 0 ? 1 - idle / all : 0;
+  };
+  const room = () => (freemem() - 2 * 2 ** 30) / (350 * 2 ** 20) >= 1 && busy() < 0.85;
   await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async (n) => {
     await new Promise((r) => setTimeout(r, n * 400));
     while (queue.length) {

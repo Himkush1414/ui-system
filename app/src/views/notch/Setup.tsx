@@ -566,17 +566,10 @@ function MotionSection({ n }: SectionProps) {
 
 /** Only of the type shaped like a camera's cut-out. */
 function CutSection({ n }: SectionProps) {
-  const { close, reduce } = useHost();
   const off = n.style !== "mac";
   return (
     <>
       {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.macNotch}". Choose it under Shape and layout.</p>}
-      <Row label="Say hello at the start" hint={reduce ? "Not while movement is reduced." : "Battery and time, then a word written by hand. Once each time Dream UI starts."} off={off}>
-        <span className="flex items-center gap-[8px]">
-          <Chip onClick={() => (close(), window.dispatchEvent(new Event("uis-hello")))}>Play it now</Chip>
-          <Switch label="Say hello at the start" on={n.mac.hello} onChange={(v) => set(["mac", "hello"], v)} />
-        </span>
-      </Row>
       <Row label="Closed, while a song plays" off={off}>
         <Pick label="Closed, while a song plays" value={n.mac.closed} options={[["song", "The song"], ["time", "The time"]]} onChange={(v) => set(["mac", "closed"], v)} />
       </Row>
@@ -616,6 +609,7 @@ const IDLE: Record<N["idle"], string> = {
   hover: "Hidden until the cursor rests at the top centre.",
 };
 function WhenSection({ n }: SectionProps) {
+  const { close, reduce } = useHost();
   return (
     <>
       <Row label="At rest" hint={IDLE[n.idle]}>
@@ -629,6 +623,18 @@ function WhenSection({ n }: SectionProps) {
       </Row>
       <Row label="It goes after" hint={`${(n.away.leave / 1000).toFixed(2)} s without the cursor.`} off={!n.away.on}>
         <Line label="It goes after" min={200} max={2000} step={50} value={n.away.leave} onChange={(v) => set(["away", "leave"], v)} />
+      </Row>
+      <Row label="Shrink when nobody uses it" hint={n.shrink.on ? "Then only its eyes are left. The cursor brings everything back at once." : "The closed notch stays as it is."}>
+        <span className="flex items-center gap-[8px]">
+          {n.shrink.on && <Pick label="Shrink after" value={String(n.shrink.after)} options={[["60", "1 min"], ["90", "1½ min"], ["120", "2 min"]]} onChange={(v) => set(["shrink", "after"], Number(v))} />}
+          <Switch label="Shrink when nobody uses it" on={n.shrink.on} onChange={(v) => set(["shrink", "on"], v)} />
+        </span>
+      </Row>
+      <Row label="Say hello at the start" hint={reduce ? "Not while movement is reduced." : "Battery and time, then a word written by hand. Once each time Dream UI starts."}>
+        <span className="flex items-center gap-[8px]">
+          <Chip onClick={() => (close(), window.dispatchEvent(new Event("uis-hello")))}>Play it now</Chip>
+          <Switch label="Say hello at the start" on={n.hello} onChange={(v) => set(["hello"], v)} />
+        </span>
       </Row>
       <Row label="Wait before it opens" hint={`${(n.hoverMs / 1000).toFixed(2)} s with the cursor on it. A click opens it at once.`}>
         <Line label="Wait before it opens" min={80} max={1000} step={20} value={n.hoverMs} onChange={(v) => set(["hoverMs"], v)} />

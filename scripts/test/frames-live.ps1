@@ -53,7 +53,7 @@ $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
 foreach ($m in 'notch', 'topBar', 'clock', 'controlCentre', 'windowOverview') { $off[$m] = @{ enabled = $true } }
 $off.dock = @{ enabled = $true; replaceTaskbar = $false }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; messages = @{ song = $false; battery = $false }; mac = @{ hello = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; messages = @{ song = $false; battery = $false }; hello = $false } } }
 $p = $null; $stage = $null; $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 try {
   $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
