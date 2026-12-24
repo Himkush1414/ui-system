@@ -46,6 +46,8 @@ export const TILES: { id: NotchTile; label: string; icon: IconName }[] = [
 /** The sizes someone can set, for each style on its own (CSS px). */
 export type NotchSize = { w: number; h: number; openW: number; openH: number };
 export const LIMITS: Record<keyof NotchSize, [number, number]> = { w: [96, 360], h: [24, 56], openW: [440, 900], openH: [210, 460] };
+/** The wide one goes further. */
+export const limitsOf = (id: NotchStyle): typeof LIMITS => (id === "full" ? { ...LIMITS, w: [240, 440], openW: [640, 1100] } : LIMITS);
 export const PRESETS: { id: string; label: string; size: NotchSize }[] = [
   { id: "compact", label: "Compact", size: { w: 124, h: 26, openW: 500, openH: 232 } },
   { id: "normal", label: "Normal", size: { w: 148, h: 30, openW: 560, openH: 260 } },
@@ -87,15 +89,16 @@ export const PEEK_EVERY_MIN = 15;
 
 /** The types of notch. Each is a shape, a way to be closed, and a place for the
  *  icons of its pages; the pages themselves are the same in all of them. */
-export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead" | "mac";
+export type NotchStyle = "attached" | "floating" | "side" | "deck" | "bead" | "mac" | "full";
 /** What the cut-out notch shows open: each has a size of its own. */
 export type NotchView = "home" | "page" | "edit";
 /** Where the icons of the pages are: along the top, two columns at the side, a
  *  dock below, a title with a board of all pages behind it, arrows and a Home of
- *  tiles, a list with names, or a grid of tiles that opens first. */
-export type NotchIcons = "top" | "side" | "below" | "board" | "arrows" | "list" | "tiles";
+ *  tiles, a list with names, a grid of tiles that opens first, or one bar of
+ *  buttons with a line that says what goes on. */
+export type NotchIcons = "top" | "side" | "below" | "board" | "arrows" | "list" | "tiles" | "bar";
 /** How the content is arranged: as the shape came with it, or one of these. */
-export type NotchArrange = "own" | Exclude<NotchIcons, "arrows">;
+export type NotchArrange = "own" | Exclude<NotchIcons, "arrows" | "bar">;
 export const ARRANGE: { id: NotchArrange; label: string; hint: string }[] = [
   { id: "own", label: "Its own", hint: "The way this shape was designed." },
   { id: "top", label: "Icon row", hint: "All icons along the top." },
@@ -106,7 +109,7 @@ export const ARRANGE: { id: NotchArrange; label: string; hint: string }[] = [
   { id: "tiles", label: "Tile grid", hint: "Opens on a grid of all pages." },
 ];
 /** What each needs beyond the size someone set (CSS px at size 1). */
-const MORE: Record<NotchIcons, [number, number]> = { top: [0, 0], side: [84, 0], below: [0, 14], board: [0, 6], arrows: [0, 0], list: [144, 0], tiles: [0, 0] };
+const MORE: Record<NotchIcons, [number, number]> = { top: [0, 0], side: [84, 0], below: [0, 14], board: [0, 6], arrows: [0, 0], list: [144, 0], tiles: [0, 0], bar: [0, 0] };
 export type NotchLook = {
   id: NotchStyle;
   label: string;
@@ -115,8 +118,8 @@ export type NotchLook = {
   hangs: boolean;
   icons: NotchIcons;
   /** Closed: a line, spread out with the eyes in the middle, the time on a
-   *  chip, a small round clock, or like a camera's cut-out. */
-  closed: "line" | "spread" | "chip" | "bead" | "camera";
+   *  chip, a small round clock, like a camera's cut-out, or wide with the four faces. */
+  closed: "line" | "spread" | "chip" | "bead" | "camera" | "wide";
   shoulder: number;
   openR: number;
   /** What its icons need beyond the size someone set (CSS px at size 1). */
@@ -134,6 +137,7 @@ export const NOTCH_STYLES: NotchLook[] = [
   // The proportions of a camera's cut-out: a very small curve at the screen's
   // edge, straight sides, and a corner of about a quarter of its height.
   { id: "mac", label: NAMES.macNotch, hint: "Cut into the screen edge like a camera, and taller. A Home of your own tiles.", hangs: true, icons: "arrows", closed: "camera", shoulder: 4, openR: 31, more: [0, 0], own: { h: 40, r: 10.8, views: { home: [760, 224], page: [680, 282], edit: [760, 604] }, shoulder: 10, hello: [174, 58, 17] } },
+  { id: "full", label: NAMES.fullNotch, hint: "Short and very wide: a row of buttons, what is going on, and four small faces that open.", hangs: true, icons: "bar", closed: "wide", shoulder: 6, openR: 30, more: [0, 0], own: { h: 30, r: 13, views: { home: [900, 210], page: [760, 292], edit: [900, 210] }, shoulder: 11, hello: [144, 48, 18] } },
 ];
 /** The three sizes to pick from, for a type. */
 export const presetsOf = (id: NotchStyle): typeof PRESETS =>
@@ -143,7 +147,13 @@ export const presetsOf = (id: NotchStyle): typeof PRESETS =>
         { id: "normal", label: "Normal", size: { w: 104, h: 40, openW: 760, openH: 224 } },
         { id: "large", label: "Large", size: { w: 124, h: 48, openW: 900, openH: 266 } },
       ]
-    : PRESETS;
+    : id === "full"
+      ? [
+          { id: "compact", label: "Compact", size: { w: 300, h: 26, openW: 800, openH: 210 } },
+          { id: "normal", label: "Normal", size: { w: 340, h: 30, openW: 900, openH: 210 } },
+          { id: "large", label: "Large", size: { w: 400, h: 36, openW: 1080, openH: 252 } },
+        ]
+      : PRESETS;
 /** A type, with its content arranged as someone chose (unknown: its own way). */
 export function styleOf(id: NotchStyle, arrange: string = "own"): NotchLook {
   const look = NOTCH_STYLES.find((s) => s.id === id) ?? NOTCH_STYLES[0];
@@ -191,8 +201,8 @@ export function windowSize(l: NotchLayout, mon: Room): NotchWindow {
   const { more, own, icons } = styleOf(l.style, l.arrange);
   const [baseW, baseH] = own?.views.home ?? [SIZE.open.w, SIZE.open.h];
   const [leastW, leastH] = own ? [baseW * 0.94, baseH * 0.94] : [480, 220];
-  const grow = Math.min(1.6, l.fit ? clamp(l.size.openW, LIMITS.openW) / baseW : 1);
-  const openW = even(Math.min(clamp(l.size.openW, LIMITS.openW) + more[0] * grow, mon.width - 40), l.scale);
+  const grow = Math.min(1.6, l.fit ? clamp(l.size.openW, limitsOf(l.style).openW) / baseW : 1);
+  const openW = even(Math.min(clamp(l.size.openW, limitsOf(l.style).openW) + more[0] * grow, mon.width - 40), l.scale);
   const openH = whole(Math.min(clamp(l.size.openH, LIMITS.openH) + more[1] * grow, mon.height * 0.8), l.scale);
   // The pages need 480 x 220; less than that and they shrink, whatever `fit` says.
   const k = l.fit ? Math.min(openW / (baseW + more[0]), openH / (baseH + more[1])) : Math.min(1, openW / (leastW + more[0]), openH / (leastH + more[1]));
@@ -212,7 +222,7 @@ export function shapeFor(state: NotchState, l: NotchLayout, mon: Room): NotchSha
   const bead = look.closed === "bead";
   const small = clamp(l.size.h, LIMITS.h) * (bead ? 1.12 : 1);
   // A bead is as wide as it is high.
-  const closedW = bead ? small : Math.max(clamp(l.size.w, LIMITS.w), l.need);
+  const closedW = bead ? small : Math.max(clamp(l.size.w, limitsOf(l.style).w), l.need);
   const view = own && l.view && l.view !== "home" ? viewSize(own.views[l.view], look.more, win.k, win.openW, mon) : null;
   const [bw, bh, br] =
     state === "open" && view ? [view[0], Math.min(view[1] + Math.min(l.extra ?? 0, TALLER) * win.k, mon.height - 2 * SIZE.gap), look.openR * win.k]

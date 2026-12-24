@@ -48,7 +48,12 @@ README, last and shown to the owner before the push.
   hot corner, dock dots, the bar's Windows sign, a shortcut of one's choice. The Windows key and the real Start
   button are left alone: Windows has no supported way for an app to take them. Folders and moving icons: not built.
   Live check PASS. Small icons no longer come in Windows' empty frame (`icons.rs`, everywhere). The test of all
-  module combinations takes 3 s instead of 83. Next: C2 Full Notch.
+  module combinations takes 3 s instead of 83. (#240)
+* C2 DONE: notch type "Full Notch" (`lib/full.ts`, `notch/Full.tsx`): short and wide, a row of buttons (Home,
+  Messages, Plus, Settings, microphone, sound), lines about what goes on, four small faces that grow into tiles.
+  Only what this PC knows already, no network. The microphone button mutes: there is no voice assistant. The
+  services and a Claude/terminal view are not built (`FULL-NOTCH-SERVICES.md`, `AGENTS-PLAN.md`). Live: it looks right; its open width is measured again with C3.
+  Next: C3 status wings.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

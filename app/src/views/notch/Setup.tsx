@@ -11,11 +11,12 @@ import { BOARDS } from "../../lib/macTiles";
 import { NAMES } from "../../lib/names";
 import { ipc, on } from "../../lib/ipc";
 import { isOn, type ModuleId } from "../../lib/modules";
-import { useClock } from "../../lib/shellHooks";
+import { useClock, usePower } from "../../lib/shellHooks";
+import { WATCH, chosen, pick } from "../../lib/full";
 import { Safe } from "./Safe";
 import { usePowerAsk } from "./Power";
 import { TimeMark } from "./Clocks";
-import { ARRANGE, CLOCKS, LIMITS, NOTCH_STYLES, presetsOf, styleOf, SCENES, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
+import { ARRANGE, CLOCKS, limitsOf, NOTCH_STYLES, presetsOf, styleOf, SCENES, TILES, EYES, type DateLook, type EyesKind, type NotchSize, type NotchTile } from "../../lib/notch";
 import { QUICK, QUICK_GROUPS, QUICK_MAX, quickList, type Quick } from "../../lib/quick";
 import { setOverride, useLive, type Live, type Settings } from "../../lib/settings";
 import { APP_NAME } from "../../lib/brand";
@@ -41,6 +42,7 @@ const SECTIONS: { id: string; label: string; icon: IconName; view: (p: SectionPr
   { id: "when", label: "When it shows", icon: "cursor", view: (p) => <WhenSection {...p} /> },
   { id: "clock", label: "Time and date", icon: "clock", view: (p) => <ClockSection {...p} /> },
   { id: "mac", label: NAMES.macNotch, icon: "desktops", view: (p) => <CutSection {...p} /> },
+  { id: "full", label: NAMES.fullNotch, icon: "smile", view: (p) => <FullSection {...p} /> },
   { id: "pages", label: "Pages", icon: "tiles", view: (p) => <PagesSection {...p} /> },
   { id: "clip", label: "Clipboard", icon: "clipboard", view: (p) => <ClipSection {...p} /> },
   { id: "weather", label: "Weather, screen time", icon: "weather", view: (p) => <WeatherSection {...p} /> },
@@ -583,9 +585,26 @@ function CutSection({ n }: SectionProps) {
   );
 }
 
+/** Only of the short, very wide type. */
+function FullSection({ n }: SectionProps) {
+  const has = !!usePower()?.hasBattery;
+  const off = n.style !== "full";
+  const four = chosen(n.full.faces, has).map((w) => w.id);
+  return (
+    <>
+      {off && <p className="px-[4px] pb-[4px] pt-[6px] text-[12.5px] leading-[1.4] opacity-75">These belong to the notch type "{NAMES.fullNotch}". Choose it under Shape and layout.</p>}
+      <Row label="The four faces" hint="A new one takes the last one's place." off={off}>
+        <span className="flex flex-wrap gap-[5px]">
+          {WATCH.filter((w) => w.id !== "battery" || has).map((w) => <Chip key={w.id} on={four.includes(w.id)} onClick={() => set(["full", "faces"], pick(four, w.id))}>{w.label}</Chip>)}
+        </span>
+      </Row>
+    </>
+  );
+}
+
 function SizeSection({ n }: SectionProps) {
   const size = n.sizes[n.style];
-  const px = (k: keyof NotchSize, label: string) => <Line late label={label} min={LIMITS[k][0]} max={LIMITS[k][1]} step={2} value={size[k]} onChange={(v) => set(["sizes", n.style, k], v)} />;
+  const px = (k: keyof NotchSize, label: string) => <Line late label={label} min={limitsOf(n.style)[k][0]} max={limitsOf(n.style)[k][1]} step={2} value={size[k]} onChange={(v) => set(["sizes", n.style, k], v)} />;
   return (
     <>
       <Row label="Closed width" hint={`${size.w} px. Never narrower than what it shows.`}>{px("w", "Closed width")}</Row>

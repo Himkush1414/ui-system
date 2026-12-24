@@ -4,7 +4,7 @@ Every finished feature of the 22 December feedback, and the way to it. "Gear" is
 the gear at the end of the notch's icons (Notch > Settings). All of it is on
 `main`.
 
-**Newest installed copy (2026-12-24):** everything up to #230. What is left, and in which
+**Newest installed copy (2026-12-24):** everything up to #236. What is left, and in which
 order: the top of `docs/PROGRESS.md`.
 
 **Is it in the build I am running?** Every part is in a build made after its
@@ -19,7 +19,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 
 | Part | What | Click path | Merged |
 |---|---|---|---|
-| C1 | App grid: every app of the Start menu on pages of icons, in a box or over the screen | Settings > Modules > App Grid (off at first); then the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut | after #239 |
+| C2 | Full Notch: short and very wide, a row of buttons, what goes on, four small faces that open | Settings > Notch > Shape > Full Notch; which faces: Gear > The four faces | after #240 |
+| C1 | App grid: every app of the Start menu on pages of icons, in a box or over the screen | Settings > Modules > App Grid (off at first); then the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut | #240 |
 | P0-A | The notch no longer goes blank | Gear > Eyes > any design | #192 |
 | P0-B | Files dropped on the notch | Drag a file to the top centre > Drop here | #190 |
 | P1 | Shut down, restart, sleep, lock, sign out | Notch > Controls > Power | #193 |

@@ -34,7 +34,7 @@ const RUNS = {
   song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
   // The background is there in every frame of opening and closing.
-  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`motion-${s}`, { size: "1000x420", script: "motion", scenes: [`${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`motion-${s}`, { size: "1000x420", script: "motion", scenes: [`${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`], bad: (r) => r.bad }])),
   popups: { view: "popup", size: "1200x800", script: "popups", scenes: ["volume", "control-center", "notification-center"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
@@ -61,11 +61,12 @@ const RUNS = {
   "app-grid-small": { view: "appgrid", size: "1024x700", scale: 1.25, modes: "light", script: "appgrid", scenes: ["grid~"], bad: (r) => r.bad },
   overview: { view: "overview", size: "1600x900", script: "overview", scenes: ["overview~"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
+  full: { size: "1000x700", script: "full", scenes: ["full~&notch=open&tab=home&cfg=style:full;messages.song:false;face.on:true"], bad: (r) => r.bad },
   sky: { size: "1000x420", script: "sky", scenes: ["closed~&notch=closed", "open~&notch=open&tab=weather", "mac~&notch=open&tab=home&cfg=style:mac"], bad: (r) => r.bad },
   // Every shape with every way to arrange its pages.
-  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   // "hello", and shrinking to the eyes, in every shape.
-  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   // Dots under what runs, and under nothing else.
   ...Object.fromEntries(["window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
@@ -78,7 +79,7 @@ const wanted = process.argv.slice(2);
 const todo = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
 if (!todo.length) throw new Error(`no such test: ${wanted.join(", ")}`);
 // The long ones first, so that none of them is left alone at the end.
-const LONG = ["settings", "layouts", "pixels", "eyes", "rest", "mac", "away", "idle", "motion", "song", "notch"];
+const LONG = ["settings", "layouts", "pixels", "eyes", "rest", "mac", "full", "away", "idle", "motion", "song", "notch"];
 const rank = ([n]) => (LONG.findIndex((l) => n.startsWith(l)) + 1 || 99);
 todo.sort((a, b) => rank(a) - rank(b));
 const out = mkdtempSync(join(tmpdir(), "dream-pages-"));

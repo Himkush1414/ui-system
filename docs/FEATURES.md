@@ -105,7 +105,7 @@ A small clock at the top centre that opens into 15 pages: music, search, calenda
 
 * **Status:** Off by default.
 * **Touches the Windows taskbar:** Never.
-* **Quick style on its card (Shape):** Attached, Floating, Side rail, Deck, Bead, Mac Notch.
+* **Quick style on its card (Shape):** Attached, Floating, Side rail, Deck, Bead, Mac Notch, Full Notch.
 * **Options:**
   * Attached to the screen edge or a floating pill
   * Hides from windows, always there, now and then, or only when called

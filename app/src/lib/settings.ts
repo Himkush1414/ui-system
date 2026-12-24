@@ -139,6 +139,7 @@ export const DEFAULTS = {
       deck: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       bead: { w: 148, h: 30, openW: 560, openH: 260 } as NotchSize,
       mac: { w: 104, h: 40, openW: 760, openH: 224 } as NotchSize,
+      full: { w: 340, h: 30, openW: 900, openH: 210 } as NotchSize,
     },
     /** The battery and the time, then "hello", once at every start; all types. */
     hello: true,
@@ -148,6 +149,8 @@ export const DEFAULTS = {
      *  what it shows closed while a song plays, and the battery's ring beside the
      *  time. */
     mac: { boards: BOARDS, closed: "song" as "song" | "time", battery: true },
+    /** The wide notch alone (lib/full.ts): which four faces it has. */
+    full: { faces: ["music", "timers", "alerts", "battery"] as string[] },
     /** Text and icons grow and shrink with it. */
     fit: true,
     /** 0 square, 1 as designed, 1.4 very round. */

@@ -2,7 +2,7 @@
   styles-live.ps1: every notch type and every dock style in the running app,
   over our own stage, and the notch's brightness slider (debug builds only).
 
-    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid]
+    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid] [-Styles full]
 
   The Dock keeps the taskbar and the app runs with --dev-dry-apply. Checks for
   each notch type: closed and open it is its own window, what is beside it is
@@ -13,7 +13,7 @@
   this PC. The app grid: open it has the screen, a click beside it closes it, and
   the window that was in use is in use again. config.json and the Off marker are written back byte for byte.
 #>
-param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"))
+param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"), [string[]]$Styles = @("attached", "floating", "side", "deck", "bead", "mac", "full"))
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -112,15 +112,15 @@ try {
   [void][M]::SetCursorPos($cx, [int](600 * $k)); Start-Sleep -Milliseconds 500
   $fg = [M]::GetForegroundWindow()
   function Mine($x, $y) { [M]::PidAt([int]($cx + $x * $k), [int]($y * $k)) -eq $p.Id }
-  if ($Part -contains 'notch') { foreach ($s in 'attached', 'floating', 'side', 'deck', 'bead', 'mac') {
+  if ($Part -contains 'notch') { foreach ($s in $Styles) {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
-    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340 }[$s]; $y = if ($s -in 'attached', 'side', 'mac') { 15 } else { 24 }
+    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340; full = 380 }[$s]; $y = if ($s -in 'attached', 'side', 'mac', 'full') { 15 } else { 24 }; $past = if ($s -eq 'full') { 200 } else { 170 }
     Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 600
-    Check "$s closed: its own, and only as wide as it is" ((Mine 0 $y) -and -not (Mine 170 $y) -and -not (Mine 0 62)) "$(Mine 0 $y) $(Mine 170 $y) $(Mine 0 62)"
+    Check "$s closed: its own, and only as wide as it is" ((Mine 0 $y) -and -not (Mine $past $y) -and -not (Mine 0 62)) "$(Mine 0 $y) $(Mine $past $y) $(Mine 0 62)"
     Shot "notch-$s-closed" ([int]($cx - 200 * $k)) 0 ([int](400 * $k)) ([int](70 * $k))
     Tell '--dev-notch' 'open:timers'; Start-Sleep -Milliseconds 900
     Check "$s open: its own, beside it not" ((Mine 0 130) -and (Mine ($half - 12) 130) -and -not (Mine ($half + 16) 130) -and -not (Mine 0 296)) "$(Mine 0 130) $(Mine ($half - 12) 130) $(Mine ($half + 16) 130) $(Mine 0 296)"
-    Shot "notch-$s-open" ([int]($cx - 360 * $k)) 0 ([int](720 * $k)) ([int](320 * $k))
+    Shot "notch-$s-open" ([int]($cx - 480 * $k)) 0 ([int](960 * $k)) ([int](320 * $k))
   }
   Check "the focus never moved" ([M]::GetForegroundWindow() -eq $fg) "" }
   if ($Bright) {

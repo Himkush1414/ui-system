@@ -34,7 +34,7 @@ const PAGE_FNS: Record<string, string> = {
 /** Sections of the notch's own settings (views/notch/Setup.tsx). */
 const NOTCH_FNS: Record<string, string> = {
   ShapeSection: "notch:shape", QuickSection: "notch:quick", EyesSection: "notch:eyes", LookSection: "notch:look", MotionSection: "notch:motion", SizeSection: "notch:size", WhenSection: "notch:when",
-  ClockSection: "notch:clock", PagesSection: "notch:pages", ClipSection: "notch:clip", WeatherSection: "notch:weather", MessagesSection: "notch:messages", ResetSection: "notch:reset", CutSection: "notch:mac",
+  ClockSection: "notch:clock", PagesSection: "notch:pages", ClipSection: "notch:clip", WeatherSection: "notch:weather", MessagesSection: "notch:messages", ResetSection: "notch:reset", CutSection: "notch:mac", FullSection: "notch:full",
 };
 Object.assign(PAGE_FNS, NOTCH_FNS);
 

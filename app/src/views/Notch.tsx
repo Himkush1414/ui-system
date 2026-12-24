@@ -149,14 +149,15 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const [homePlain, setHomePlain] = useState(false);
   const cut = styleOf(n.style, n.layout).icons === "arrows";
   const grid = styleOf(n.style, n.layout).icons === "tiles";
+  const bar = styleOf(n.style, n.layout).icons === "bar";
   const [edit, setEdit] = useState(demo.get("edit") === "1");
   const [greet, setGreet] = useState(0);
-  const songHome = !cut && tab === "home" && !!media?.title && (n.home.scene === "classic" || homePlain);
+  const songHome = !cut && !bar && tab === "home" && !!media?.title && (n.home.scene === "classic" || homePlain);
   const extra = songHome ? ROW + ((media.players?.length ?? 0) > 1 ? DOTS : 0) : 0;
   useEffect(() => {
     if (!open || tab !== "home") (setHomePlain(false), setEdit(false));
   }, [open, tab]);
-  const view: NotchLayout["view"] = !styleOf(n.style).own ? undefined : !cut || tab !== "home" ? "page" : edit ? "edit" : "home";
+  const view: NotchLayout["view"] = !styleOf(n.style).own ? undefined : bar ? (tab === "home" || tab === "grid" ? "home" : "page") : !cut || tab !== "home" ? "page" : edit ? "edit" : "home";
   const hello = useHello(n.hello && !reduce && !n.away.on, !!power, open);
   // Nobody touched it for a while and there is nothing to say: only its eyes.
   const calm = n.shrink.on && !called && !open && !message && !peek && !hello;
@@ -170,7 +171,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const room = useMemo(() => ({ width: mon.width, height: mon.height }), [mon.width, mon.height]);
   const win = windowSize(layout, room);
   const tiles = n.tiles.length ? n.tiles : (["music"] as NotchTile[]);
-  const page: NotchTab = tab === "grid" ? (grid ? "grid" : "home") : tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
+  const page: NotchTab = tab === "grid" ? (grid || bar ? "grid" : "home") : tab === "setup" || tab === "home" || tiles.includes(tab) ? tab : tiles[0];
   // Which page has been built and painted, out of sight. The notch opens onto a
   // finished page: building one takes up to some 140 ms, and nothing moves then.
   const [built, setBuilt] = useState<NotchTab | null>(open ? page : null);
@@ -415,6 +416,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     return () => void un.then((f) => f());
   }, [n.messages.timer, say]);
 
+  const waiting = notices.items.length + history.length;
+  const closedFacts = useMemo(() => ({ timers, alerts: waiting }), [timers, waiting]);
   const [reminders, saveReminders] = useKept<Reminder[]>("reminders", [], isReminders);
   useEffect(() => {
     const waiting = reminders.filter((r) => !r.done && !r.said);
@@ -658,7 +661,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             n={n}
             open={wide}
             soon={called}
-            boxes={{ open: around(cut ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened, 10), closed: rest }}
+            boxes={{ open: around(cut || bar ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened, 10), closed: rest }}
             rate={speed}
             art={songColour}
             page={state === "open" ? page : undefined}
@@ -685,6 +688,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
               badge={state === "badge" ? message : null}
               media={media}
               power={power}
+              facts={bar ? closedFacts : undefined}
               height={closed.h}
               onNeed={setNeed}
               onOpen={openUp}

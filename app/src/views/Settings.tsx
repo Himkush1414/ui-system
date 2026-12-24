@@ -10,7 +10,7 @@ import { soft } from "../lib/shape";
 import { Icon, type IconName } from "./parts/Icon";
 import { Glyph } from "./parts/StatusIcons";
 import { useClock } from "../lib/shellHooks";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
@@ -22,6 +22,7 @@ import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type
 import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
+import { WATCH } from "../lib/full";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
@@ -1523,6 +1524,29 @@ function Shortcuts({ t }: { t: Theme }) {
   );
 }
 
+function WideSketch({ w, h, bar }: { w: number; h: number; bar: (x: number, y: number, w: number, h: number, r: number, o: number) => ReactNode }) {
+  // Its row of buttons, what goes on at the left, four small faces at the right (views/notch/Full.tsx).
+  const mid = 14 + (w - 36) * 0.55 + 8;
+  const cell = (w - 14 - mid - 8) / 2;
+  const tall = (h - 48 - 13 - 8) / 2;
+  return (
+    <>
+      {[0, 1, 2].map((i) => bar(24 + i * 42, 15, 18, 18, 6, i ? 0.5 : 0.95))}
+      {bar(160, 18, 96, 11, 5, 0.4)}
+      {[0, 1, 2].map((i) => bar(w - 42 - i * 42, 15, 18, 18, 6, 0.5))}
+      {bar(14, 48, mid - 22, h - 61, 18, 0.1)}
+      {bar(38, 74, 74, 74, 24, 0.3)}
+      {[0, 1, 2].map((i) => <Fragment key={i}>{bar(140, 74 + i * 30, 12, 12, 6, i ? 0.4 : 0.95)}{bar(164, 75 + i * 30, [190, 140, 168][i], 10, 5, i ? 0.4 : 0.85)}</Fragment>)}
+      {WATCH.slice(0, 4).map((x, i) => (
+        <span key={x.id} className="absolute flex items-center justify-center gap-[9px] soft-20" style={{ left: mid + (i % 2) * (cell + 8), top: 48 + Math.floor(i / 2) * (tall + 8), width: cell, height: tall, background: x.color }}>
+          <span className="h-[17px] w-[11px] rounded-full bg-white" />
+          <span className="h-[17px] w-[11px] rounded-full bg-white" />
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** The notch as it is set, with its own parts, on a small piece of screen. */
 /** `shut`: it closes while the cursor is on it. `lively`: its sky may move. */
 function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark }: { s: S; style: S["notch"]["style"]; layout: S["notch"]["layout"]; shut?: boolean; lively?: boolean; t: Theme; dark: boolean }) {
@@ -1540,7 +1564,7 @@ function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark 
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const layout: NotchLayout = { style, arrange, view: icons === "arrows" ? "home" : "page", size: n.sizes[style], fit: n.fit, curves: n.curves, need, scale: devicePixelRatio };
+  const layout: NotchLayout = { style, arrange, view: icons === "arrows" || icons === "bar" ? "home" : "page", size: n.sizes[style], fit: n.fit, curves: n.curves, need, scale: devicePixelRatio };
   // A stretch of an ordinary screen, never cut at the largest open size.
   const room = { width: 1920, height: 1080 };
   const win = windowSize(layout, room);
@@ -1568,7 +1592,7 @@ function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark 
               <ClosedNotch k={win.kc} n={{ ...n, face: { ...n.face, follow: false } }} cx={closed.cx} mood="calm" awake={false} playing={n.songSign} bars={n.songSign} still={false} reduce={s.animations.reduceMotion} badge={null} height={closed.h} onNeed={setNeed} onOpen={() => {}} />
             </div>
             <div className="absolute origin-top-left" style={{ left: page.cx - page.w / 2, top: page.y, width: win.openW / win.k, height: win.openH / win.k, scale: String(win.k), opacity: open ? 1 : 0, transition: "opacity 160ms ease" }}>
-              {icons === "arrows"
+              {icons === "bar" ? <WideSketch w={win.openW / win.k} h={win.openH / win.k} bar={bar} /> : icons === "arrows"
                 ? [bar(26, 13, 20, 20, 6, 0.95), bar(55, 17, 52, 12, 6, 0.85), bar(win.openW / win.k - 170, 18, 86, 10, 5, 0.4), bar(win.openW / win.k - 72, 17, 42, 12, 6, 0.9), bar(270, 62, 50, 9, 5, 0.35), bar(270, 82, 84, 30, 9, 0.85), bar(270, 126, 70, 10, 5, 0.6), bar(410, 82, 120, 22, 8, 0.7), bar(410, 122, 100, 10, 5, 0.4), bar(566, 78, 42, 42, 12, 0.5), bar(566, 132, 42, 10, 5, 0.6), bar(662, 78, 42, 42, 12, 0.5), bar(662, 132, 42, 10, 5, 0.6), bar(28, 188, 60, 24, 12, 0.35)]
                 : icons === "board"
                 ? [bar(26, 20, 16, 16, 5, 0.95), bar(50, 22, 96, 13, 6, 0.85), bar(win.openW / win.k - 60, 21, 13, 13, 4, 0.35), bar(win.openW / win.k - 88, 21, 13, 13, 4, 0.35)]
@@ -1584,7 +1608,7 @@ function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark 
                     if (icons === "side") return bar(24 + (i % 2) * 30, 24 + Math.floor(i / 2) * 27, 14, 14, 4, i ? 0.35 : 0.95);
                     return bar((icons === "below" ? 84 : 24) + i * step, icons === "below" ? win.openH / win.k - 34 : 16, 13, 13, 4, i ? 0.35 : 0.95);
                   })}
-              {icons !== "tiles" && <div className="absolute" style={{ left: icons === "side" ? 82 : icons === "list" ? 142 : 0, top: icons === "side" || icons === "list" || icons === "below" ? -34 : 0, right: 0, height: "100%" }}>
+              {icons !== "tiles" && icons !== "bar" && <div className="absolute" style={{ left: icons === "side" ? 82 : icons === "list" ? 142 : 0, top: icons === "side" || icons === "list" || icons === "below" ? -34 : 0, right: 0, height: "100%" }}>
                 {bar(18, 56, 92, 92, 16, 0.24)}
                 {bar(128, 66, icons === "arrows" ? 116 : 170, 13, 6, 0.8)}
                 {bar(128, 88, 110, 10, 5, 0.4)}
@@ -2226,7 +2250,7 @@ function GridPage({ live, t }: { live: Live; t: Theme }) {
             value={g.hotkey}
             aria-label="Shortcut"
             onChange={(e) => set("hotkey", e.target.value)}
-            className="h-[28px] soft-6 px-[8px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            className="h-[28px] soft-8 px-[8px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
             style={{ background: t.button, color: t.text, boxShadow: `inset 0 var(--line) 0 ${t.edge}` }}
           >
             {[["", "None"], ["alt+space", "Alt+Space"], ["ctrl+space", "Ctrl+Space"], ["ctrl+alt+space", "Ctrl+Alt+Space"], ["ctrl+shift+space", "Ctrl+Shift+Space"]].map(([v, name]) => (

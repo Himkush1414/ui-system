@@ -159,6 +159,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* The pen of "hello" (views/notch/Hello.tsx). */
 @keyframes uis-notch-write { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
 @keyframes uis-notch-fade { from { opacity: 0; } to { opacity: 1; } }
+/* The wide notch (views/notch/Full.tsx): a line comes up from below, its petals
+   breathe, and a light wanders through it while something is being done. */
+@keyframes uis-full-line { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes uis-full-spark { 0%, 100% { transform: scale(.72) rotate(0); opacity: .7; } 50% { transform: scale(1.08) rotate(45deg); opacity: 1; } }
+@keyframes uis-full-shine { from { background-position: 130% 0; } to { background-position: -60% 0; } }
+.uis-full-shine { background: linear-gradient(100deg, currentColor 38%, color-mix(in srgb, currentColor 45%, transparent) 50%, currentColor 62%) 130% 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: uis-full-shine 3.2s linear infinite; }
 /* The drawn sky (views/parts/SkyArt.tsx). */
 .uis-sky-turn { animation: uis-turn 40s linear infinite; }
 .uis-sky-rock { animation: uis-sky-rock 7s ease-in-out infinite alternate; }

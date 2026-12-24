@@ -11,6 +11,7 @@ import { Icon, type IconName } from "../parts/Icon";
 import { AppIcon } from "./ui";
 import { Buddy } from "./Buddy";
 import { DateMark, TimeMark } from "./Clocks";
+import { ClosedWide, type ClosedFacts } from "./Full";
 import { BatteryRing } from "./Hello";
 
 export type Message = {
@@ -145,7 +146,7 @@ function useActivity(level: Activity, rest: boolean, { eyes, date, sides }: Has)
   return [quiet ? "" : scene, count];
 }
 
-export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, media = null, power = null, height, onNeed, onOpen }: {
+export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduce, badge, media = null, power = null, facts, height, onNeed, onOpen }: {
   k: number;
   n: Settings["notch"];
   cx: number;
@@ -161,6 +162,8 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   /** For the cut-out notch: the song, and the battery. */
   media?: MediaState | null;
   power?: PowerState | null;
+  /** For the wide notch: what else is going on. */
+  facts?: ClosedFacts;
   height: number;
   onNeed: (px: number) => void;
   onOpen: () => void;
@@ -175,7 +178,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const room = look2 === "chip" ? height - 8 * k : height;
   const plain = look2 === "line" || look2 === "spread" || look2 === "camera";
   const song = look2 === "camera" && n.mac.closed === "song" && playing && media?.title ? media : null;
-  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || !!song || look2 === "bead", { eyes: n.face.on, date: !!date, sides: plain });
+  const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || !!song || look2 === "bead" || look2 === "wide", { eyes: n.face.on, date: !!date, sides: plain });
   // Where each mark goes, from where it is now; nothing is laid out again.
   const [moves, setMoves] = useState<Record<string, Move>>({});
   useLayoutEffect(() => {
@@ -229,6 +232,8 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
             {bars && playing && <Bars k={k} moving={!still && !reduce} />}
             <Lens k={k} />
           </>
+        ) : look2 === "wide" ? (
+          <ClosedWide n={n} k={k} media={media} power={power} facts={facts} time={timeMark} date={dateMark()} buddy={n.face.on && buddy(21 * k)} bars={bars && playing && <Bars k={k} moving={!still && !reduce} />} moving={!still && !reduce} />
         ) : look2 !== "line" ? (
           <NewClosed look={look2} time={timeMark} date={dateMark} now={now} k={k} height={height} playing={playing} buddy={n.face.on ? buddy : null} bars={bars && playing ? <Bars k={k} moving={!still && !reduce} /> : null} />
         ) : (

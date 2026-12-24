@@ -26,7 +26,7 @@ scene().click();
 await pause(150);
 check("a tap brings the classic Home", !scene() && /\d+:\d\d/.test(doc.body.textContent));
 const button = () => doc.querySelector('button[aria-label$="Open the notch"]');
-for (const style of ["attached", "floating", "side", "nonsense", "deck", "bead", "mac"])
+for (const style of ["attached", "floating", "side", "nonsense", "deck", "bead", "mac", "full"])
   for (const face of ["text", "big", "analog", "compass", "tape", "ring", "flip", "minimal"]) {
     await set({ style, clock: { face } }, 40);
     const inner = button()?.querySelector(":scope > span:last-child");
