@@ -198,6 +198,10 @@ export const DEFAULTS = {
       back: "none" as BackId,
       pages: true,
       solid: false,
+      /** The see-through materials (lib/material.ts): their tint ("" none, or a
+       *  colour) and how foggy they are, 0 to 1. */
+      hue: "",
+      haze: 0.2,
       closed: "",
       open: "",
       gradient: "none",

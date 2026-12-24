@@ -68,7 +68,12 @@ README, last and shown to the owner before the push.
   repository is public. Our own shader instead, same look and the same default values.
 * E2 DONE: eyes "Halo", softer light and lids for the normal eyes, idle scene "Only the eyes" (3 to 10 s, every type),
   playful reactions (`lib/poke.ts`, `Reactive.tsx`): they look at a click, give, blink; six fast clicks make them dizzy for
-  3.4 s. The click is only watched, never held. Next: E3, materials of the notch.
+  3.4 s. The click is only watched, never held. (#244)
+* E3 part 1 DONE: notch backgrounds "Frosted" and "Matte fog", eight tints or a colour of one's own, "Fog"
+  (`lib/material.ts`). What lies behind is never looked at, so text is made for the worst case: open, the glass thickens
+  until white on it has 4.5:1 over pure white; closed, it stays clear and the letters get a rim. Live check PASS over
+  stripes and a white window. Next: the shared shader engine (`lib/liquid`), clear glass that bends our own
+  background, and a picture of one's own (E8).
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

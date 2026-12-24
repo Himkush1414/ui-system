@@ -17,6 +17,7 @@ import type { NotchNow } from "../lib/wings";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
 import { pointAt, poke } from "../lib/poke";
+import { glassOf, groundOf, isGlass, materialOf } from "../lib/material";
 import { Backdrop, gradientOf, paintAt } from "./notch/Backdrop";
 import { GREET, Greeting, Hello } from "./notch/Hello";
 import { SongAurora, hasLine, songKey } from "./notch/SongLine";
@@ -112,6 +113,7 @@ export function ground(n: Settings["notch"], dark: boolean, open: boolean, art: 
   const g = gradientOf(n.paint, open);
   // Glass is no colour of its own: what is under the text stays the same.
   const chosen = paintAt(n.paint, open).back;
+  if (!g && !n.paint.solid && glassOf(chosen)) return groundOf(n.paint.hue, !dark);
   const back = !g && chosen !== "glass" ? backColors(chosen, art) : null;
   if (back && n.motion.kind === "none") return backGround(back);
   const base = g ? mix(rgb(g.from) ?? [14, 14, 18], rgb(g.to) ?? [14, 14, 18], 0.5) : (rgb(open ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249]));
@@ -215,21 +217,23 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const light = !wantsWhite(under0);
   // "Soft glass" lets more of the desktop through, softly.
   const glassy = paintAt(n.paint, wide).back === "glass" && !n.paint.solid;
-  const tintAt = n.paint.solid ? 1 : glassy ? Math.min(n.tint, light ? 0.6 : 0.66) : light ? Math.max(0.55, n.tint) : n.tint;
+  const matter = !n.paint.solid && !gradientOf(n.paint, wide) ? glassOf(paintAt(n.paint, wide).back) : null;
+  const stuff = useMemo(() => (matter ? materialOf(matter, { open: wide, light, hue: n.paint.hue, haze: n.paint.haze }) : null), [matter, wide, light, n.paint.hue, n.paint.haze]);
+  const tintAt = n.paint.solid ? 1 : stuff ? stuff.alpha : glassy ? Math.min(n.tint, light ? 0.6 : 0.66) : light ? Math.max(0.55, n.tint) : n.tint;
   const looked = useRef(false);
   // Under a chosen background the glass has its ground colour, never black.
   const ahead = wide || called;
   const under1 = paintAt(n.paint, ahead).back;
-  const own = under1 !== "glass" && !gradientOf(n.paint, ahead) ? backColors(under1, songColour)?.[0] : null;
-  const [r0, g0, b0] = (own ?? rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
+  const own = !isGlass(under1) && !gradientOf(n.paint, ahead) ? backColors(under1, songColour)?.[0] : null;
+  const [r0, g0, b0] = (stuff?.tint ?? own ?? rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
   useEffect(() => {
-    const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, n.edge]);
-    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : glassy ? Math.max(20, n.blur) : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? (own ? 60 : 180) : 0);
+    const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, Math.max(stuff?.edge ?? 0, n.edge)]);
+    void ipc.notchLook({ tint: g.tint, stroke: g.stroke, blur: n.paint.solid ? 0 : stuff ? Math.max(stuff.blur, n.blur) : glassy ? Math.max(20, n.blur) : n.blur, edge: 0, reflection: 0, shadow: n.shadow }, looked.current && !reduce ? (own ? 60 : 180) : 0);
     looked.current = true;
-  }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, glassy, reduce]);
+  }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, glassy, stuff, reduce]);
   const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
   // Readable on the glass and on the slightly lighter (or darker) tiles on it.
-  const tile = mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
+  const tile = stuff?.under ?? mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
   const fromArt = useArtAccent(media?.art, tile, n.paint.art);
   // The aurora is on the closed notch, whatever is under it there.
   const closedGround = ground(n, dark, false, songColour);
@@ -662,8 +666,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     <Host.Provider value={host}>
       <div
         data-ink={light ? "dark" : "light"}
+        data-halo={stuff?.halo ? "" : undefined}
         className="fixed inset-0 select-none overflow-hidden"
-        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419", ["--n-bloom" as string]: light ? 0 : 1 }}
+        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419", ["--n-bloom" as string]: light ? 0 : 1, ["--n-halo" as string]: stuff?.halo ? `rgba(${light ? "255,255,255" : "0,0,0"},${stuff.halo})` : undefined }}
         onPointerMove={(e) => {
           if (n.face.on && n.face.playful && !reduce) pointAt([e.clientX, e.clientY]);
           if (!called && state !== "hidden" && Date.now() - leaving.current > 800) setCalled(true);

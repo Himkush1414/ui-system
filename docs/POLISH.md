@@ -60,3 +60,5 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 * 12-24, eyes, looked at 4 times enlarged: the first Halo was thick metal, its rings all but touching; now a rim of
   0.85, clear in the middle, light at its foot, room between the two. The light of the normal eyes falls off in six
   steps, without a rim, and swells once after a blink; nothing runs while they rest.
+* 12-24, frosted glass, looked at over pure white: the blue date did not read (about 2:1). Colours of their own now have
+  the same rule as the text. The grain of the fog was too strong; it is one screen pixel at every scaling.

@@ -250,7 +250,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
           </span>
         )}
       </span>
-      <span ref={inner} data-scene={scene || undefined} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
+      <span ref={inner} data-closed-row data-scene={scene || undefined} className="relative flex h-full shrink-0 items-center whitespace-nowrap" style={{ gap: (look2 === "spread" ? 20 : 8) * k, fontSize: 13.5 * k }}>
         {song ? (
           <Now media={song} k={k} height={height} moving={!still && !reduce} />
         ) : look2 === "camera" ? (

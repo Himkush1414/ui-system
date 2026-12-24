@@ -6,11 +6,13 @@ import { GROUND, SKY_KINDS, type SkyId } from "./skies.ts";
 
 type MovingSky = Exclude<SkyId, "none">;
 /** One of BACKS, or a moving sky (lib/skies.ts). */
-export type BackId = "none" | "glass" | "graphite" | "aurora" | "album" | "stars" | "lagoon" | "ember" | "plum" | "moss" | `sky:${MovingSky}`;
+export type BackId = "none" | "glass" | "frost" | "fog" | "graphite" | "aurora" | "album" | "stars" | "lagoon" | "ember" | "plum" | "moss" | `sky:${MovingSky}`;
 /** `ground` first, then the lights on it. */
 export const BACKS: { id: BackId; label: string; hint: string; colors: string[] }[] = [
   { id: "none", label: "Black", hint: "The look it comes with.", colors: [] },
   { id: "glass", label: "Soft glass", hint: "Clearer glass with a light from above.", colors: ["#0e0e12", "#3a3c46"] },
+  { id: "frost", label: "Frosted", hint: "Nearly nothing: blurred, with a fine bright edge.", colors: ["#0f1015", "#3c414d"] },
+  { id: "fog", label: "Matte fog", hint: "Thicker and quiet, with a fine grain.", colors: ["#16181e", "#343944"] },
   { id: "graphite", label: "Graphite", hint: "Black that is a little lighter at the top.", colors: ["#0b0c0f", "#2a2d36"] },
   { id: "aurora", label: "Aurora", hint: "Northern lights that drift while you look.", colors: ["#060a14", "#0c5f58", "#3d2f8f", "#124a86"] },
   { id: "album", label: "Album", hint: "The colour of the song's picture while music plays; black without.", colors: [] },
@@ -63,6 +65,10 @@ export function backPaint(id: BackId, c: Rgb[]): string {
   switch (id) {
     case "glass":
       return `linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.03) 34%, transparent 62%, rgba(255,255,255,.05))`;
+    case "frost":
+      return `linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 22%, transparent 55%, rgba(255,255,255,.08))`;
+    case "fog":
+      return `linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.03) 60%, rgba(255,255,255,.06))`;
     case "graphite":
       return `linear-gradient(180deg, ${hex(a)}, ${base} 78%)`;
     case "aurora":

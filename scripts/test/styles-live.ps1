@@ -13,7 +13,7 @@
   this PC. The app grid: open it has the screen, a click beside it closes it, and
   the window that was in use is in use again. config.json and the Off marker are written back byte for byte.
 #>
-param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"), [string[]]$Styles = @("attached", "floating", "side", "deck", "bead", "mac", "full"))
+param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"), [string]$Back = '', [string[]]$Styles = @("attached", "floating", "side", "deck", "bead", "mac", "full"))
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -112,6 +112,7 @@ try {
   [void][M]::SetCursorPos($cx, [int](600 * $k)); Start-Sleep -Milliseconds 500
   $fg = [M]::GetForegroundWindow()
   function Mine($x, $y) { [M]::PidAt([int]($cx + $x * $k), [int]($y * $k)) -eq $p.Id }
+  if ($Back) { Patch ('{"overrides":{"notch":{"paint":{"back":"' + $Back + '","shut":"same"}}}}') }
   if ($Part -contains 'notch') { foreach ($s in $Styles) {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
     $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340; full = 380 }[$s]; $y = if ($s -in 'attached', 'side', 'mac', 'full') { 15 } else { 24 }; $past = if ($s -eq 'full') { 200 } else { 170 }

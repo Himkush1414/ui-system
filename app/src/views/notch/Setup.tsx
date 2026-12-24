@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { BACKS, SKIES, backColors, backPaint, skyOf, type BackId } from "../../lib/backgrounds";
 import { gradientOf } from "./Backdrop";
+import { glassOf, groundOf, TINTS } from "../../lib/material";
 import { BOARDS } from "../../lib/macTiles";
 import { NAMES } from "../../lib/names";
 import { ipc, on } from "../../lib/ipc";
@@ -430,8 +431,11 @@ function EyesSection({ n }: SectionProps) {
 }
 
 /** A small picture of a background. */
-function swatch(id: BackId): string {
+function swatch(id: BackId, hue = ""): string {
   const c = backColors(id, "#c2466b")!;
+  // Glass is shown over something, or there is nothing to see.
+  const m = glassOf(id);
+  if (m) return `${backPaint(id, c)}, linear-gradient(rgba(${groundOf(hue, false)},${m === "fog" ? 0.62 : hue ? 0.4 : 0.22}), rgba(${groundOf(hue, false)},${m === "fog" ? 0.62 : hue ? 0.4 : 0.22})), linear-gradient(120deg, #6f86b8, #b98ba6 55%, #d8a878)`;
   return id === "glass" ? `${backPaint("glass", c)}, linear-gradient(120deg, #4a5670, #6a5570)` : id === "aurora" ? `radial-gradient(70% 120% at 12% 0%, ${hex(c[1])}, transparent), radial-gradient(70% 120% at 92% 8%, ${hex(c[2])}, transparent), radial-gradient(60% 90% at 50% 110%, ${hex(c[3])}, transparent), ${hex(c[0])}` : backPaint(id, c);
 }
 
@@ -447,12 +451,31 @@ function LookSection({ n }: SectionProps) {
           const on = n.paint.back === b.id;
           return (
             <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] soft-10 p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
-              <span aria-hidden className="block h-[27px] w-full soft-8 shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id) }} />
+              <span aria-hidden className="block h-[27px] w-full soft-8 shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id, n.paint.hue) }} />
               {b.id === "none" && !dark ? "Plain" : b.label}
             </button>
           );
         })}
       </div>
+      {(glassOf(n.paint.back) || glassOf(n.paint.shut)) && (
+        <>
+          <Row label="Glass tint" off={n.paint.solid}>
+            <span className="flex items-center gap-[7px]" role="radiogroup" aria-label="Glass tint">
+              {TINTS.map((t) => (
+                <button key={t.id} type="button" role="radio" aria-checked={n.paint.hue === t.id} aria-label={t.label} title={t.label} onClick={() => set(["paint", "hue"], t.id)} className={`flex size-[21px] items-center justify-center rounded-full shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.55)] transition-transform active:scale-90 ${ring}`} style={{ background: t.id ? `linear-gradient(160deg, color-mix(in srgb, ${t.id} 70%, #fff), ${t.id})` : undefined, outline: n.paint.hue === t.id ? "2px solid var(--n-accent)" : undefined, outlineOffset: 2 }}>
+                  {!t.id && <Icon name="close" size={11} />}
+                </button>
+              ))}
+            </span>
+          </Row>
+          <Row label="Tint of your own" off={n.paint.solid}>
+            <ColourPick own label="Tint of your own" value={n.paint.hue} onChange={(v) => set(["paint", "hue"], v)} />
+          </Row>
+          <Row label="Fog" hint="Text stays readable over anything: opened, the glass thickens as far as it must; closed, the letters get a soft rim." off={n.paint.solid}>
+            <Line label="Fog" min={0} max={1} step={0.05} value={n.paint.haze} onChange={(v) => set(["paint", "haze"], v)} />
+          </Row>
+        </>
+      )}
       <Row label="Moving sky" hint="Behind every page and the closed notch. It rests while nobody looks." />
       <div role="radiogroup" aria-label="Moving sky" className="grid grid-cols-5 gap-[6px] pb-[7px]">
         {[{ id: "none" as BackId, sky: null, label: "None" }, ...SKIES].map((b) => {
@@ -476,10 +499,10 @@ function LookSection({ n }: SectionProps) {
       <Row label="Material">
         <Pick label="Material" value={n.paint.solid ? "solid" : "glass"} options={[["glass", "Glass"], ["solid", "Solid"]]} onChange={(v) => set(["paint", "solid"], v === "solid")} />
       </Row>
-      <Row label="Tint" off={n.paint.solid}>
+      <Row label="Tint" off={n.paint.solid || !!glassOf(n.paint.back)}>
         <Line label="Tint" min={0.4} max={1} step={0.02} value={n.tint} onChange={(v) => set(["tint"], v)} />
       </Row>
-      <Row label="Blur" off={n.paint.solid}>
+      <Row label="Blur" off={n.paint.solid || !!glassOf(n.paint.back)}>
         <Line label="Blur" min={0} max={24} step={1} value={n.blur} onChange={(v) => set(["blur"], v)} />
       </Row>
       <Row label="Gradient" hint="Text turns dark or white, whichever reads better on it.">

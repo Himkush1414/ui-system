@@ -59,10 +59,33 @@ function Back({ n, moving, seen, art, page }: { n: Settings["notch"]; moving: bo
         </>
       )}
       {skyOf(back) && <SkyBack kind={skyOf(back)!} moving={seen} />}
+      {back === "fog" && <Grain />}
       {back === "stars" && <Stars />}
       {Object.entries(PAGE_LIGHT).map(([id, l]) => (light && id === page ? <div key={id} className="absolute inset-0" style={{ background: `radial-gradient(58% 92% at 100% 100%, ${l}, transparent)`, opacity: 0.17, animation: "uis-notch-in 420ms ease backwards" }} /> : null))}
     </div>
   );
+}
+
+let grain = "";
+/** A fine grain, one screen pixel each: drawn once for the whole notch. */
+function Grain() {
+  if (!grain) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    const px = g.createImageData(128, 128);
+    // The same every time: a small generator of its own.
+    let v = 7;
+    for (let i = 0; i < px.data.length; i += 4) {
+      v = (v * 1103515245 + 12345) & 0x7fffffff;
+      const n = (v >> 16) & 255;
+      px.data[i] = px.data[i + 1] = px.data[i + 2] = n > 127 ? 255 : 0;
+      px.data[i + 3] = Math.abs(n - 127) * 0.12;
+    }
+    g.putImageData(px, 0, 0);
+    grain = c.toDataURL();
+  }
+  return <div data-grain className="absolute inset-0" style={{ backgroundImage: `url(${grain})`, backgroundSize: `${128 / devicePixelRatio}px`, imageRendering: "pixelated" }} />;
 }
 
 // Always the same sky: places in %, size in px, how bright.

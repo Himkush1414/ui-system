@@ -197,6 +197,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-notch-in { from { opacity: 0; } }
 @keyframes uis-notch-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
 @keyframes uis-notch-roll { from { transform: translateX(0); } to { transform: translateX(-25%); } }
+/* The closed notch on see-through glass (lib/material.ts): what reads over
+   anything is the letter with its rim. Open, the glass is thick enough. */
+[data-halo] [data-closed-row] { text-shadow: 0 0 1px var(--n-halo), 0 0 2px var(--n-halo), 0 0 6px var(--n-halo); }
+[data-halo] [data-closed-row] svg { filter: drop-shadow(0 0 1.2px var(--n-halo)); }
 /* Only the eyes (lib/idle.ts "eyes"): all else in the closed notch steps aside. */
 [data-aside] { transition: opacity 160ms ease; }
 [data-scene="eyes"] [data-aside] { opacity: 0 !important; transition: opacity 420ms ease; }
