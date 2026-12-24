@@ -35,7 +35,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | N1 | Buttons above the song, and Shut down | Notch > Home; choose the buttons: Gear > Quick actions | #202 |
 | N2 | Two players: dots, pull the song aside | Notch > Home or Music, while two apps play | Music: earlier; Home: #202 |
 | N3 | Every settings page opens at the first click | Gear > any page | #192, #202 |
-| Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Hot Corners | #211 |
+| Q1 | Hot Corners: every action can be picked, also while they are off | Settings > Modules > Hot Corners | #211 |
 | Q4 | Updates: Check for updates, the banner "New version ... available. Download?", progress, "Restart to finish", and a badge. The Download button appears once the owner has made the update key | Settings > General; the banner also on Home | #216 |
 | Q3 | Memory and disk space by part, with an exact total; Clear caches | Settings > General, "Memory and storage" | #216 |
 | Q5, A4 | How icons arrive: At once, Rise, Drop, Pop, Fade; now seen at the start, when an app opens and when you pick one | Settings > Dock > Advanced > Icons (click the picture to see it again) | #218 |
@@ -49,8 +49,10 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | 24-12 A3 | The closed notch shrinks to its eyes when nobody uses it (1, 1½ or 2 minutes); the cursor brings it back at once. Off at first | Gear > When it shows | #232 |
 | 24-12 A4 | "Hello" at the start in every notch type; on or off | Gear > When it shows | #232 |
 | 24-12 A5 | After a restart everything you had on is on again; the Top Bar and the Dock in the taskbar's place ask once, or never with "Bring everything back at the start" | Settings > General, "Start with Windows" and the row under it | #234 |
-| 24-12 A6 | Dock "Mac x Window": every browser window with the picture and name of its profile | Settings > Dock > Style: Mac x Window, then point at a browser window | next |
-| 24-12 A6 | The "i" on the left of that dock: always there, or it goes when a window needs its place (smart hide) | The dock itself, its left end | next |
+| 24-12 A6 | Dock "Mac x Window": every browser window with the picture and name of its profile | Settings > Dock > Style: Mac x Window, then point at a browser window | #235 |
+| 24-12 A6 | The "i" on the left of that dock: always there, or it goes when a window needs its place (smart hide) | The dock itself, its left end | #235 |
+| 24-12 A7 | Settings in six places: Home, Notch, Dock, Top Bar, Modules, General. A place with several pages has them as tabs on top; nothing was removed | Settings, the sidebar | next |
+| 24-12 A7 | "Reset this page": asks once, and Undo brings back exactly what was there | The foot of a Settings page | next |
 | B1 | New notch type "Mac Notch": a camera cut-out, hello at the start, a Home of tiles you choose (pencil), arrows between pages | Settings > Notch > Type; then the pencil on its Home | #219 |
 | B1 | Hello on or off, "Play it now", the song or the time while closed, the battery ring | Gear in the notch > Mac Notch | #219 |
 | B4 | Working names in one file | app/src/lib/names.ts | #219 |
@@ -68,11 +70,11 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Logo | The new logo in the program itself, its shortcuts and its windows | Desktop, Start, taskbar | the wrap-up PR after #227 |
 | A1 | Shape and content layout of the notch, two choices with live pictures; two new layouts: Named list and Tile grid | Settings > Notch, or Gear > Shape and layout | #230 |
 | Q2 | Home: your name and picture (only on this PC), About with "Made by", setup, the emergency keys | Settings > Home | #215 |
-| Q2 | Every feature with its switch: a page of its own | Settings > Features | #215 |
+| Q2 | Every feature with its switch: a page of its own | Settings > Modules | #215 |
 | Q2 | Presets | Settings > General; Settings > Home, "Run setup again" | #215 |
 | Q7, P4-B | Hide or Show the dock: it slides away and comes from its screen edge | Settings > Dock, "Dock on the screen"; or right-click the dock | #214 |
 | Q7, P4-B | Hide or Show the top bar: it comes from the top edge | Settings > Top Bar, "Top bar on the screen"; or right-click the bar | #214 |
-| Q6 | Small live preview strips in place of the big picture; the Windows sign is always at the left | Settings > Top Bar; Settings > Top Right | #214 |
+| Q6 | Small live preview strips in place of the big picture; the Windows sign is always at the left | Settings > Top Bar; Settings > Top Bar > Drop-downs | #214 |
 | | Every keyboard shortcut (new) | Settings > General > Keyboard shortcuts | #206 |
 | | Icons in the search launcher (new) | Switch on Home > Extras > Search launcher, then Alt+Space | #205 |
 | | Types of notch | Settings > Notch | earlier |

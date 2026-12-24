@@ -25,6 +25,7 @@ import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit }
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
 import { NAMES } from "../lib/names";
+import { PAGE_SETTINGS, pageReset } from "../lib/pageReset";
 import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { ARRANGE, NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
@@ -38,19 +39,34 @@ type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "not
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: PAGE_COLORS.home },
-  { id: "features", label: "Features", color: PAGE_COLORS.features },
+  { id: "features", label: "Modules", color: PAGE_COLORS.features },
   { id: "general", label: "General", color: PAGE_COLORS.general },
   { id: "packs", label: "UI Packs", color: PAGE_COLORS.packs },
   { id: "dock", label: "Dock", color: PAGE_COLORS.dock },
   { id: "topbar", label: "Top Bar", color: PAGE_COLORS.topbar },
   { id: "notch", label: "Notch", color: PAGE_COLORS.notch },
-  { id: "topright", label: "Top Right", color: PAGE_COLORS.topright },
+  { id: "topright", label: "Drop-downs", color: PAGE_COLORS.topright },
   { id: "corners", label: "Hot Corners", color: PAGE_COLORS.corners },
   { id: "appearance", label: "Appearance", color: PAGE_COLORS.appearance },
   { id: "wallpaper", label: "Live Wallpaper", color: PAGE_COLORS.wallpaper },
   { id: "motion", label: "Animations", color: PAGE_COLORS.motion },
   { id: "about", label: "About", color: PAGE_COLORS.about },
 ];
+
+/** The sidebar: seven places at most. A place with several pages has them as
+ *  tabs on top of its page. (Voice comes here when there is one.) */
+const PLACES: { label: string; pages: [Page, ...Page[]] }[] = [
+  { label: "Home", pages: ["home"] },
+  { label: "Notch", pages: ["notch"] },
+  { label: "Dock", pages: ["dock"] },
+  { label: "Top Bar", pages: ["topbar", "topright"] },
+  { label: "Modules", pages: ["features", "corners", "wallpaper"] },
+  { label: "General", pages: ["general", "appearance", "motion", "packs", "about"] },
+];
+const pageOf = (id: Page) => PAGES.find((p) => p.id === id)!;
+const placeOf = (id: Page) => PLACES.find((p) => p.pages.includes(id))!;
+/** A page's name on its tab: the first one is not the place's name again. */
+const TAB: Partial<Record<Page, string>> = { topbar: "The bar", features: "All modules", general: "This app", packs: "Packs" };
 
 const FRAME_MARGIN = 18;
 /** Below this frame width (CSS px) the sidebar is a rail of icons. */
@@ -60,7 +76,7 @@ const FRAME_RADIUS = 24; // the video (DESIGN_SPEC §7)
 /** Words each page answers to in the sidebar search. */
 const KEYWORDS: Record<Page, string> = {
   home: "home profile name picture photo about made by setup emergency restore",
-  features: "features modules on off taskbar " + MODULES.map((m) => `${m.name} ${m.summary}`).join(" ").toLowerCase(),
+  features: "features feature modules on off taskbar " + MODULES.map((m) => `${m.name} ${m.summary}`).join(" ").toLowerCase(),
   general: "memory ram storage disk space cache clear presets full mac top bar only dock only windows extras minimal custom replace on off start login startup safety files uninstall restore mouse trackpad pointer cursor scrolling",
   packs: "theme pack look wallpaper style",
   dock: "dock icons size magnification blur glass frost edge reflection shadow trash recycle position autohide",
@@ -314,7 +330,9 @@ export default function Settings() {
   const more = live.settings.appearance.increaseContrast;
   const t: Theme = more ? { ...(dark ? DARK : LIGHT), secondary: dark ? "rgba(255,255,255,.86)" : "rgba(0,0,0,.82)", divider: dark ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.2)" } : dark ? DARK : LIGHT;
   const q = query.trim().toLowerCase();
-  const pages = q ? PAGES.filter((p) => `${p.label} ${KEYWORDS[p.id]}`.toLowerCase().includes(q)) : PAGES;
+  const answers = (id: Page) => `${pageOf(id).label} ${KEYWORDS[id]}`.toLowerCase().includes(q);
+  const places = q ? PLACES.filter((p) => p.pages.some(answers)) : PLACES;
+  const place = placeOf(page);
   const pageLabel = pageName;
   const results = q ? searchIndex(settingsIndex(), q, pageLabel).slice(0, 40) : [];
 
@@ -357,7 +375,7 @@ export default function Settings() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") results[0] ? jump(results[0]) : pages[0] && go(pages[0].id);
+                if (e.key === "Enter") results[0] ? jump(results[0]) : places[0] && go(places[0].pages.find(answers)!);
                 if (e.key === "ArrowDown" && results.length) {
                   e.preventDefault();
                   document.querySelector<HTMLElement>('[aria-label="Search results"] button')?.focus();
@@ -372,27 +390,28 @@ export default function Settings() {
           </label>
         )}
         <nav className="uis-scroll flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto" aria-label="Settings pages" onKeyDown={(e) => arrowNav(e, "button")}>
-          {!rail && pages.length === 0 && results.length === 0 && (
+          {!rail && places.length === 0 && results.length === 0 && (
             <div className="px-[8px] py-[6px] text-[12px]" style={{ color: t.secondary }}>
               No results
             </div>
           )}
-          {(rail ? PAGES : pages).map((p) => {
-            const sel = p.id === page;
+          {(rail ? PLACES : places).map((p) => {
+            const sel = p === place;
+            const first = pageOf(p.pages[0]);
             return (
               <button
-                key={p.id}
+                key={p.label}
                 type="button"
-                onClick={() => go(p.id)}
+                onClick={() => sel && !q ? go(p.pages[0]) : go((q && p.pages.find(answers)) || p.pages[0])}
                 aria-label={p.label}
                 aria-current={sel ? "page" : undefined}
                 title={rail ? p.label : undefined}
                 className={`relative flex h-[32px] shrink-0 items-center rounded-[8px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${rail ? "justify-center" : "gap-[9px] px-[8px]"}`}
                 style={{ background: sel ? "var(--uis-accent-fill)" : undefined, color: sel ? "#fff" : undefined }}
               >
-                <PageTile id={p.id} color={p.color} size={20} />
+                <PageTile id={first.id} color={first.color} size={20} />
                 {!rail && <span className="min-w-0 flex-1 truncate font-medium">{p.label}</span>}
-                {p.id === "general" && update.st?.newer && <span role="img" aria-label="Update available" className={`shrink-0 rounded-full bg-[#ff3b30] ${rail ? "absolute right-[2px] top-[2px] size-[8px]" : "flex h-[16px] min-w-[16px] items-center justify-center px-[4px] text-[10.5px] font-semibold text-white"}`}>{rail ? "" : "1"}</span>}
+                {first.id === "general" && update.st?.newer && <span role="img" aria-label="Update available" className={`shrink-0 rounded-full bg-[#ff3b30] ${rail ? "absolute right-[2px] top-[2px] size-[8px]" : "flex h-[16px] min-w-[16px] items-center justify-center px-[4px] text-[10.5px] font-semibold text-white"}`}>{rail ? "" : "1"}</span>}
               </button>
             );
           })}
@@ -411,6 +430,15 @@ export default function Settings() {
         <div ref={scroller} className={`uis-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-[28px] ${narrow ? "px-[18px]" : "px-[28px]"}`}>
           {q && <SearchResults q={query.trim()} results={results} t={t} pageLabel={pageLabel} onPick={jump} />}
           <div hidden={Boolean(q)}>
+          {place.pages.length > 1 && (
+            <nav aria-label={`Pages of ${place.label}`} className="mb-[16px] flex flex-wrap gap-[2px] rounded-[11px] p-[3px]" style={{ background: t.field, width: "fit-content" }} onKeyDown={(e) => arrowNav(e, "button", "both")}>
+              {place.pages.map((id) => (
+                <button key={id} type="button" data-page={id} aria-current={id === page ? "page" : undefined} onClick={() => go(id)} className={`h-[26px] rounded-[8px] px-[12px] text-[12.5px] font-medium outline-none transition-[background,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${id === page ? "" : "opacity-80 hover:opacity-100"}`} style={id === page ? { background: dark ? "rgba(255,255,255,.2)" : "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.18)" } : undefined}>
+                  {TAB[id] ?? pageOf(id).label}
+                </button>
+              ))}
+            </nav>
+          )}
           {(page === "home" || page === "general") && <UpdateBanner st={update.st} now={update.now} t={t} />}
           {page === "home" && <PowerCard safety={safety} t={t} />}
           <div className={page === "home" ? "mt-[22px]" : ""}>
@@ -427,6 +455,7 @@ export default function Settings() {
             {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
+            <PageReset key={page} page={page} live={live} t={t} />
           </div>
           </div>
         </div>
@@ -693,7 +722,7 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
       <Card t={t}>
         <Row label="Choose features" hint={on.length ? `On now: ${on.slice(0, 4).join(", ")}${on.length > 4 ? ` and ${on.length - 4} more` : ""}.` : "Nothing is on yet."} t={t}>
           <Button t={t} onClick={onSetup}>Run setup again</Button>
-          <LinkButton t={t} onClick={() => go("features")}>Open Features</LinkButton>
+          <LinkButton t={t} onClick={() => go("features")}>Open Modules</LinkButton>
         </Row>
         <Row label="If anything looks wrong" hint={`Turns ${APP_NAME} off and brings Windows back, from anywhere.`} t={t}>
           <Keys of="Ctrl Alt Shift R" t={t} />
@@ -771,8 +800,8 @@ function FeaturesPage({ live, t, go }: { live: Live; t: Theme; go: (p: Page) => 
   const m = live.config.modules;
   return (
     <>
-      <Header title="Features" t={t}>
-        Every feature is its own module: turn each on or off, in any combination. {STORE ? "The Windows taskbar is never touched." : "Only the Dock, with its own option, ever hides the Windows taskbar."}
+      <Header title="Modules" t={t}>
+        Every feature has a switch of its own: turn each on or off, in any combination. {STORE ? "The Windows taskbar is never touched." : "Only the Dock, with its own option, ever hides the Windows taskbar."}
       </Header>
       {CATEGORIES.map((cat) => {
         const mods = MODULES.filter((x) => x.category === cat);
@@ -922,7 +951,7 @@ function FirstRun({ start, live, t, dark, radius, onDone }: { start: Step; live:
           <>
             <h1 className="text-[22px] font-bold">Choose a start</h1>
             <p className="mt-[4px] text-[12.5px]" style={{ color: t.secondary }}>
-              A preset sets every module at once. You can change any of them later under Features.
+              A preset sets every module at once. You can change any of them later under Modules.
             </p>
             <div className="mt-[14px] grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-[12px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
               {PRESETS.map((p, i) => (
@@ -1438,7 +1467,7 @@ function KeyboardShortcuts({ launcher, t }: { launcher: boolean; t: Theme }) {
       <SectionTitle t={t}>From anywhere</SectionTitle>
       <Card t={t}>
         <Row label="Turn everything off and bring Windows back" t={t}><Keys of="Ctrl Alt Shift R" t={t} /></Row>
-        <Row label="Open the search" hint={!launcher ? "Works while the Search launcher is on (Features, Extras)." : search && !search.registered ? "Another app uses this key now. Choose another on the Search launcher's card." : "Another key can be chosen on the Search launcher's card."} t={t}>
+        <Row label="Open the search" hint={!launcher ? "Works while the Search launcher is on (Modules, Extras)." : search && !search.registered ? "Another app uses this key now. Choose another on the Search launcher's card." : "Another key can be chosen on the Search launcher's card."} t={t}>
           <span className={launcher ? "" : "opacity-50"}><Keys of={hotkey} t={t} /></span>
         </Row>
       </Card>
@@ -1761,7 +1790,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         Your apps along the edge of the screen. Drag icons to reorder them, drag one off to remove it, right-click for more.
       </Header>
       <Card t={t}>
-        <Row label="Dock module" hint="Off: no dock, and the Windows taskbar is not touched." t={t}>
+        <Row label="Use the dock" hint="Off: no dock, and the Windows taskbar is not touched." t={t}>
           <Toggle value={isOn(modules, "dock")} onChange={(v) => ipc.setConfig({ modules: { dock: { enabled: v } } })} />
         </Row>
         {!STORE && (
@@ -1833,7 +1862,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
       </Card>
       <SectionTitle t={t}>Glass</SectionTitle>
       <Card t={t}>
-        <Row label="Glass" t={t}>
+        <Row label="Glass tint" t={t}>
           <Slider t={t} min={0} max={1} step={0.01} value={d.opacity} onChange={(v) => set(["opacity"], v)} ends={["Ultraclear", "Tinted"]} />
         </Row>
         <Row label="Frost" t={t}>
@@ -1988,20 +2017,20 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
           <Toggle value={s.reveal.rightEdge} onChange={(v) => setOverride(["reveal", "rightEdge"], v)} />
         </Row>
       </Card>
-      <Tip t={t}>Right-click an empty part of the bar for its quick settings. Its icons, and all that drops down from it, are on the Top Right page.</Tip>
+      <Tip t={t}>Right-click an empty part of the bar for its quick settings. Its icons, and all that drops down from it, are under Drop-downs, above.</Tip>
       <Advanced t={t}>
       <SectionTitle t={t}>Showing and hiding</SectionTitle>
       <Card t={t}>
-        <Row label="Reveal zone" hint={`${s.reveal.zonePx} px from the edge, at any scaling. Corners stay free.`} t={t}>
+        <Row label="How near the edge to rest" hint={`${s.reveal.zonePx} px from the edge, at any scaling. Corners stay free.`} t={t}>
           <Slider t={t} min={2} max={20} step={1} value={s.reveal.zonePx} onChange={(v) => setOverride(["reveal", "zonePx"], v)} ends={["2 px", "20 px"]} />
         </Row>
-        <Row label="Top bar reveal delay" hint={`${(s.reveal.topbarDelayMs / 1000).toFixed(2)} s at the top edge.`} t={t} disabled={mode === "hidden"}>
+        <Row label="Wait before the top bar comes" hint={`${(s.reveal.topbarDelayMs / 1000).toFixed(2)} s at the top edge.`} t={t} disabled={mode === "hidden"}>
           <Slider t={t} min={0} max={1500} step={25} value={s.reveal.topbarDelayMs} onChange={(v) => setOverride(["reveal", "topbarDelayMs"], v)} ends={["Now", "1.5 s"]} />
         </Row>
-        <Row label="Then drop the desktops strip from the top centre" hint={`${(s.reveal.desktopsDelayMs / 1000).toFixed(2)} s longer.`} t={t} disabled={mode !== "macbook"}>
+        <Row label="Wait before the desktops drop down" hint={`${(s.reveal.desktopsDelayMs / 1000).toFixed(2)} s longer.`} t={t} disabled={mode !== "macbook"}>
           <Slider t={t} min={100} max={2000} step={50} value={s.reveal.desktopsDelayMs} onChange={(v) => setOverride(["reveal", "desktopsDelayMs"], v)} ends={["Soon", "2 s"]} />
         </Row>
-        <Row label="Dock reveal delay" hint={`${(s.reveal.dockDelayMs / 1000).toFixed(2)} s at its edge; the top bar comes with it.`} t={t}>
+        <Row label="Wait before the dock comes" hint={`${(s.reveal.dockDelayMs / 1000).toFixed(2)} s at its edge; the top bar comes with it.`} t={t}>
           <Slider t={t} min={0} max={1000} step={25} value={s.reveal.dockDelayMs} onChange={(v) => setOverride(["reveal", "dockDelayMs"], v)} ends={["Now", "1 s"]} />
         </Row>
         <Row label="Hide again after the cursor leaves" hint={`After ${(s.reveal.hideDelayMs / 1000).toFixed(2)} s, when it came out over a window.`} t={t}>
@@ -2089,7 +2118,7 @@ function AppearancePage({ s, t }: { s: S; t: Theme }) {
         <Row label="Reduce transparency" hint={`${APP_NAME}'s glass becomes nearly solid.`} t={t}>
           <Toggle value={a.reduceTransparency} onChange={(v) => set("reduceTransparency", v)} />
         </Row>
-        <Row label="Differentiate without colour" hint="Switches also show on and off with a mark, not only with colour." t={t}>
+        <Row label="Show more than colour" hint="Switches also show on and off with a mark, not only with colour." t={t}>
           <Toggle value={a.differentiateWithoutColor} onChange={(v) => set("differentiateWithoutColor", v)} />
         </Row>
         <Row label="Reduce motion" hint="On the Animations page." t={t}>
@@ -2683,15 +2712,9 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
   const dd = s.topbar.dropdown;
   const set = (k: string, v: unknown) => setOverride(["topbar", "dropdown", k], v);
   const sizeName = SIZES.reduce((a, b) => (Math.abs(b[1] - dd.size) < Math.abs(a[1] - dd.size) ? b : a))[0];
-  const reset = async () => {
-    await setOverride(["topbar", "dropdown"], null);
-    await setOverride(["topbar", "controls"], null);
-    await setOverride(["topbar", "items"], null);
-    await setOverride(["topbar", "window"], null);
-  };
   return (
     <>
-      <Header title="Top Right" t={t}>
+      <Header title="Drop-downs" t={t}>
         Everything that drops down from the top bar: the glass boxes, the floating Controls and the desktops strip, and the icons on the right.
       </Header>
       <DropPreview s={s} dark={dark} />
@@ -2722,16 +2745,16 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         <Row label="Gap from the top bar" hint={`${Math.round(dd.gap)} px, also kept from the screen edges.`} t={t}>
           <Slider t={t} min={0} max={24} step={1} value={dd.gap} onChange={(v) => set("gap", v)} ends={["None", "Wide"]} />
         </Row>
-        <Row label="Blur" t={t}>
+        <Row label="Frost" t={t}>
           <Slider t={t} min={0} max={24} step={1} value={dd.blur} onChange={(v) => set("blur", v)} ends={["Clear", "Frosted"]} />
         </Row>
-        <Row label="Transparency" hint={dd.opacity < 0.75 ? "Below 75 % small grey text can be hard to read on busy wallpapers." : undefined} t={t}>
+        <Row label="Glass tint" hint={dd.opacity < 0.75 ? "Below 75 % small grey text can be hard to read on busy wallpapers." : undefined} t={t}>
           <Slider t={t} min={0.15} max={0.95} step={0.01} value={dd.opacity} onChange={(v) => set("opacity", v)} ends={["Clear", "Tinted"]} />
         </Row>
-        <Row label="Edge shine" t={t}>
+        <Row label="Edge light" t={t}>
           <Slider t={t} min={0} max={1} step={0.01} value={dd.edge} onChange={(v) => set("edge", v)} ends={["None", "Bright"]} />
         </Row>
-        <Row label="Reflections" t={t}>
+        <Row label="Reflection" t={t}>
           <Slider t={t} min={0} max={1} step={0.01} value={dd.reflection} onChange={(v) => set("reflection", v)} ends={["None", "Strong"]} />
         </Row>
         <Row label="Shadow" t={t}>
@@ -2742,12 +2765,38 @@ function TopRightPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
         </Row>
       </Card>
       </Advanced>
-      <div className="mt-[16px] flex justify-end">
-        <button type="button" className="h-[28px] rounded-[8px] px-[14px] text-[13px] font-medium" style={{ background: t.button }} onClick={reset}>
-          Reset to Default
-        </button>
-      </div>
     </>
+  );
+}
+
+/** The last thing on every page with a look of its own: what was changed there
+ *  is taken back after a second press, and Undo brings it back exactly. */
+function PageReset({ page, live, t }: { page: Page; live: Live; t: Theme }) {
+  const [sure, setSure] = useState(false);
+  const [undo, setUndo] = useState<object[] | null>(null);
+  if (!PAGE_SETTINGS[page]) return null;
+  const parts = pageReset(page, live.config.overrides);
+  const name = pageOf(page).label;
+  const write = async (patches: object[]) => {
+    for (const p of patches) await ipc.setConfig({ overrides: p });
+  };
+  return (
+    <div className="mt-[18px] flex min-h-[28px] flex-wrap items-center justify-end gap-[8px] text-[12px]" style={{ color: t.secondary }}>
+      {sure && parts ? (
+        <>
+          <span className="mr-[4px]">Put “{name}” back as designed?</span>
+          <Button t={t} onClick={() => setSure(false)}>Keep mine</Button>
+          <Button t={t} onClick={() => (setSure(false), setUndo(parts.map((x) => x.undo)), void write(parts.map((x) => x.patch)))}>Reset</Button>
+        </>
+      ) : undo && !parts ? (
+        <>
+          <span className="mr-[4px]" role="status">As designed again.</span>
+          <Button t={t} onClick={() => (setUndo(null), void write(undo))}>Undo</Button>
+        </>
+      ) : (
+        <Button t={t} disabled={!parts} onClick={() => setSure(true)}>Reset this page…</Button>
+      )}
+    </div>
   );
 }
 

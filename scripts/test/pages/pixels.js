@@ -91,9 +91,18 @@ function look(page) {
 }
 const nameOf = (b) => (b.getAttribute("aria-label") || b.textContent).trim();
 if (q.get("view") === "settings") {
-  for (const b of doc.querySelectorAll("nav button")) {
-    b.click();
-    await settled(220);
+  const pages = [];
+  for (const place of doc.querySelectorAll("aside nav button")) {
+    place.click();
+    await settled(120);
+    const tabs = [...doc.querySelectorAll("nav [data-page]")];
+    pages.push(...(tabs.length ? tabs.map((x) => [place, x.dataset.page]) : [[place, null]]));
+  }
+  for (const [place, id] of pages) {
+    place.click();
+    await settled(id ? 60 : 220);
+    const b = id ? doc.querySelector(`nav [data-page="${id}"]`) : place;
+    if (id) b.click(), await settled(220);
     for (const f of doc.querySelectorAll('[data-fold] > button[aria-expanded="false"]')) f.click();
     await settled(120);
     look(nameOf(b));

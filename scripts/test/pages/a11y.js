@@ -82,11 +82,21 @@ function look(page) {
     if (got < need - 0.05) problems.set(`${page}: contrast ${got.toFixed(1)} of ${need}: "${text.slice(0, 44)}" (${s.color} on ${bg.map(Math.round)}, ${px} px${fade < 1 ? `, opacity ${fade.toFixed(2)}` : ""})`, got);
   }
 }
-const nav = [...doc.querySelectorAll("nav button")];
 if (q.get("view") === "settings") {
-  for (const b of nav) {
-    b.click();
+  // Every place in the sidebar, and every page of it.
+  const pages = [];
+  for (const place of doc.querySelectorAll("aside nav button")) {
+    place.click();
     await wait(260);
+    const tabs = [...doc.querySelectorAll("nav [data-page]")];
+    pages.push(...(tabs.length ? tabs.map((x) => [place, x.dataset.page]) : [[place, null]]));
+  }
+  if (pages.length !== 13) problems.set(`settings: ${pages.length} pages of 13`, 0);
+  for (const [place, id] of pages) {
+    place.click();
+    await wait(id ? 60 : 260);
+    const b = id ? doc.querySelector(`nav [data-page="${id}"]`) : place;
+    if (id) b.click(), await wait(260);
     for (const f of doc.querySelectorAll('[data-fold] > button[aria-expanded="false"]')) f.click();
     await wait(120);
     look(nameOf(b));

@@ -35,6 +35,9 @@ README, last and shown to the owner before the push.
   no match, the plain icon; a profile without a picture has its first letter. The "i" at its left end: pinned or
   smart hide, remembered, always pinned again after a recovery. Added on our own: a light plate
   behind the window in use, the music tile in the colours of the cover, tiles on whole pixels.
+* A7 DONE: Settings has six places instead of thirteen (Home, Notch, Dock, Top Bar, Modules,
+  General), their pages as tabs; plain names; "Reset this page" with an exact Undo
+  (`pageReset.ts`; what someone made or allowed is never reset). No page for Voice: there is none yet.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

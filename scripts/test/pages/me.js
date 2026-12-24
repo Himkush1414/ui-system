@@ -43,7 +43,7 @@ check("a broken file is refused, in words", !!doc.querySelector('[role="alert"]'
 [...doc.querySelectorAll("button")].find((b) => b.textContent === "Remove picture").click();
 await pause(150);
 check("removed", wrote().picture === "" && wrote().name === "Test Person");
-await go("Features");
+await go("Modules");
 check("every feature has its switch", doc.querySelectorAll('[aria-label$=" module"]').length >= 12);
 await go("General");
 check("presets are on General", !!doc.querySelector('[aria-label="Presets"]'));
