@@ -71,6 +71,8 @@ const RUNS = {
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   // "hello", and shrinking to the eyes, in every shape.
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  // A picture of one's own and clear glass, with and without a graphics card.
+  ...Object.fromEntries([["own", ""], ["own-plain", "&nogl=1"]].map(([name, q]) => [name, { size: "1100x460", script: "own", scenes: [`${name}~&notch=closed&cfg=messages.song:false${q}`], bad: (r) => r.bad }])),
   react: { size: "1000x420", script: "react", scenes: ["react~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   // Dots under what runs, and under nothing else.

@@ -15,7 +15,7 @@ const MAX_BYTES: usize = 1 << 20;
 /// Settings that stay on this PC (never exported, kept on import): paths, apps
 /// and places, and every choice to record or to ask the network. Someone
 /// else's profile can never switch those on.
-const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale"), ("notch", "clipboard"), ("notch", "weather"), ("notch", "screentime"), ("wallpaper", "source"), ("side", "apps")];
+const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale"), ("notch", "clipboard"), ("notch", "weather"), ("notch", "screentime"), ("notch", "picture"), ("wallpaper", "source"), ("side", "apps")];
 
 /// The profile for a config.
 pub fn to_profile(cfg: &Value) -> Value {

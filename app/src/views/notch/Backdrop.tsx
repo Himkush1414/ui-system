@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 import { ipc } from "../../lib/ipc";
 import type { Settings } from "../../lib/settings";
 import { GRADIENTS } from "../../lib/colour";
-import type { NotchStyle } from "../../lib/notch";
+import type { NotchShape, NotchStyle } from "../../lib/notch";
+import { isGlass } from "../../lib/material";
+import { OwnBack } from "./OwnBack";
 import { PAGE_LIGHT, backColors, backOf, backPaint, skyOf } from "../../lib/backgrounds";
 import { SkyBack } from "./SkyBack";
 import { hex } from "../../lib/colour";
@@ -114,17 +116,23 @@ type BackdropProps = {
   /** The notch is on the screen and may move: a sky does, closed too. */
   seen?: boolean;
   playing: boolean;
+  /** The outlines, open and closed: for a picture and for clear glass. */
+  shapes?: { open: NotchShape; closed: NotchShape; /** The open notch at its largest. */ widest: NotchShape };
+  light?: boolean;
   /** The song's colour, while one plays. */
   art?: string | null;
   page?: string;
 };
-export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, seen = moving, playing, art = null, page }: BackdropProps) {
+export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, seen = moving, playing, art = null, page, shapes, light: pale = false }: BackdropProps) {
   const wide = open || soon;
   const lastPage = useRef(page);
   if (page) lastPage.current = page;
   const part = (big: boolean) => {
     const on = big === wide;
     const g = gradientOf(n.paint, big);
+    const chosen = paintAt(n.paint, big).back;
+    const lens = !!shapes && !!boxes && n.paint.lens && !n.paint.solid && (!!g || !isGlass(chosen));
+    const drawn = !!shapes && !!boxes && (lens || (!g && chosen === "picture" && !!n.picture.id));
     const light = LIGHT[n.style];
     // Opening: the large one is there with the first frames, the small one goes
     // under it. Closing: the large one stays until the glass is small.
@@ -132,8 +140,9 @@ export function Backdrop({ n, open, soon = false, boxes, rate = 1, moving, seen 
     const transition = big ? (on ? `opacity ${ms(open ? 40 : 170)} linear` : `opacity ${ms(130)} ease ${ms(170)}`) : on ? "none" : `opacity 0ms linear ${ms(180)}`;
     return (
       <div key={big ? "open" : "closed"} data-part={big ? "open" : "closed"} className={`absolute overflow-hidden ${boxes ? "" : "inset-0"}`} style={{ ...(big ? boxes?.open : boxes?.closed), opacity: on ? 1 : 0, transition }}>
-        <Back n={{ ...n, paint: paintAt(n.paint, big) }} moving={moving && on} seen={seen && on} art={art} page={big ? lastPage.current : undefined} />
-        {g && <div className="absolute inset-0" style={{ background: `linear-gradient(115deg, ${g.from}, ${g.to})`, opacity: n.paint.solid ? 1 : 0.86 }} />}
+        {drawn && <OwnBack n={n} back={chosen} gradient={g} lens={lens} shape={big ? shapes.open : shapes.closed} area={big ? shapes.widest : shapes.closed} frame={shapes.widest.w / shapes.widest.h} box={big ? boxes.open : boxes.closed} light={pale} art={art} moving={seen && on} />}
+        {!drawn && <Back n={{ ...n, paint: paintAt(n.paint, big) }} moving={moving && on} seen={seen && on} art={art} page={big ? lastPage.current : undefined} />}
+        {g && !drawn && <div className="absolute inset-0" style={{ background: `linear-gradient(115deg, ${g.from}, ${g.to})`, opacity: n.paint.solid ? 1 : 0.86 }} />}
         {light && <div className="absolute inset-0" style={{ background: light, opacity: big ? 1 : 0.55 }} />}
         {(big || n.motion.closed) && <Motion n={n} moving={moving && on} playing={playing} />}
       </div>

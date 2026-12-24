@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { BACKS, SKIES, backColors, backPaint, skyOf, type BackId } from "../../lib/backgrounds";
 import { gradientOf } from "./Backdrop";
-import { glassOf, groundOf, TINTS } from "../../lib/material";
+import { glassOf, groundOf, isGlass, TINTS } from "../../lib/material";
+import { PictureRows } from "./Picture";
 import { BOARDS } from "../../lib/macTiles";
 import { NAMES } from "../../lib/names";
 import { ipc, on } from "../../lib/ipc";
@@ -450,13 +451,31 @@ function LookSection({ n }: SectionProps) {
         {BACKS.map((b) => {
           const on = n.paint.back === b.id;
           return (
-            <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => set(["paint", "back"], b.id)} className={`flex flex-col items-center gap-[3px] soft-10 p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
+            <button key={b.id} type="button" role="radio" aria-checked={on} title={b.hint} onClick={() => (b.id === "picture" ? setOverride(["notch", "paint"], { ...n.paint, back: b.id, shut: "same", gradient: "none" }) : set(["paint", "back"], b.id))} className={`flex flex-col items-center gap-[3px] soft-10 p-[3px] pb-[4px] text-[10.5px] font-medium transition-transform active:scale-[.97] ${ring} ${on ? "bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)]" : softer}`}>
               <span aria-hidden className="block h-[27px] w-full soft-8 shadow-[inset_0_0_0_var(--line)_rgba(128,128,128,.35)]" style={{ background: b.id === "none" ? (dark ? "#0b0b0e" : "#f4f4f7") : swatch(b.id, n.paint.hue) }} />
               {b.id === "none" && !dark ? "Plain" : b.label}
             </button>
           );
         })}
       </div>
+      {n.paint.back === "picture" && (
+        <>
+          <Row label="Picture behind the notch" hint={n.picture.id ? "Inside the frame is what the open notch shows; the dashed strip is the closed one." : "Choose one with +."} />
+          <PictureRows n={n} />
+          <Row label="Picture blur" off={!n.picture.id}>
+            <Line label="Picture blur" min={0} max={1} step={0.05} value={n.picture.blur} onChange={(v) => set(["picture", "blur"], v)} />
+          </Row>
+          <Row label="Picture dim" hint="Where the picture is bright it is dimmed more by itself, so that text always reads." off={!n.picture.id}>
+            <Line label="Picture dim" min={0} max={0.9} step={0.05} value={n.picture.dim} onChange={(v) => set(["picture", "dim"], v)} />
+          </Row>
+          <Row label="Picture tint" off={!n.picture.id}>
+            <ColourPick own label="Picture tint" value={n.picture.tint} onChange={(v) => set(["picture", "tint"], v)} />
+          </Row>
+          <Row label="Reset the picture" off={!n.picture.id}>
+            <Chip onClick={() => setOverride(["notch", "picture"], { id: n.picture.id })}>Reset</Chip>
+          </Row>
+        </>
+      )}
       {(glassOf(n.paint.back) || glassOf(n.paint.shut)) && (
         <>
           <Row label="Glass tint" off={n.paint.solid}>
@@ -497,7 +516,22 @@ function LookSection({ n }: SectionProps) {
         <Pick label="Look" value={n.look} options={[["dark", "Dark"], ["auto", "Automatic"]]} onChange={(v) => set(["look"], v)} />
       </Row>
       <Row label="Material">
-        <Pick label="Material" value={n.paint.solid ? "solid" : "glass"} options={[["glass", "Glass"], ["solid", "Solid"]]} onChange={(v) => set(["paint", "solid"], v === "solid")} />
+        <Pick
+          label="Material"
+          value={n.paint.solid ? "solid" : n.paint.lens ? "lens" : "glass"}
+          options={[["glass", "Glass"], ["lens", "Clear glass"], ["solid", "Solid"]]}
+          // Clear glass needs something of ours to bend.
+          onChange={(v) => {
+            set(["paint", "solid"], v === "solid");
+            set(["paint", "lens"], v === "lens");
+            if (v !== "lens") return;
+            if (isGlass(n.paint.back) || n.paint.back === "none") set(["paint", "back"], "aurora");
+            if (!n.paint.shut || isGlass(n.paint.shut)) set(["paint", "shut"], "same");
+          }}
+        />
+      </Row>
+      <Row label="How much it bends" hint="Clear glass bends the background you chose, at its rim. What is behind the window is not bent: that would need a look at your screen, and this app never takes one." off={n.paint.solid || !n.paint.lens}>
+        <Line label="How much it bends" min={0} max={1} step={0.05} value={n.paint.bend} onChange={(v) => set(["paint", "bend"], v)} />
       </Row>
       <Row label="Tint" off={n.paint.solid || !!glassOf(n.paint.back)}>
         <Line label="Tint" min={0.4} max={1} step={0.02} value={n.tint} onChange={(v) => set(["tint"], v)} />

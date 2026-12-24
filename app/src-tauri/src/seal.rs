@@ -31,6 +31,11 @@ pub fn wrap(plain: &[u8]) -> Option<Vec<u8>> {
     wrap_as(plain, cfg!(feature = "store"))
 }
 
+/// Sealed in every flavour: for what goes with the app at an uninstall.
+pub fn always(plain: &[u8]) -> Option<Vec<u8>> {
+    wrap_as(plain, true)
+}
+
 fn wrap_as(plain: &[u8], sealed: bool) -> Option<Vec<u8>> {
     if sealed { protect(plain, true).map(|b| [MARK, &b].concat()) } else { Some(plain.to_vec()) }
 }

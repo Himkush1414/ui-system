@@ -228,6 +228,11 @@ export const ipc = {
   /** Bytes that are free now. */
   clearCaches: () => invoke<number>("caches_clear"),
   /** The profile on Settings > Home: on this PC only. */
+  /** Pictures behind the notch (backs.rs): the notch's own window only. */
+  backAdd: (data: string) => invoke<string>("back_add", { data }),
+  backList: () => invoke<string[]>("back_list"),
+  back: (id: string) => invoke<string | null>("back_read", { id }),
+  backRemove: (id: string) => invoke<null>("back_remove", { id }),
   me: () => invoke<Me>("me_read"),
   setMe: (me: Me) => invoke<Me>("me_write", { me }),
   kept: <T,>(name: KeptName) => invoke<T | null>("kept_read", { name }),

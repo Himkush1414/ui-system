@@ -62,3 +62,5 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
   steps, without a rim, and swells once after a blink; nothing runs while they rest.
 * 12-24, frosted glass, looked at over pure white: the blue date did not read (about 2:1). Colours of their own now have
   the same rule as the text. The grain of the fog was too strong; it is one screen pixel at every scaling.
+* 12-24, clear glass: its light was a grey band at first; a thin bright line, a breath of shadow inside it and an even
+  distance to the rim make it thick. A picture was dimmed as a whole; now only what is too bright gives way.

@@ -72,8 +72,13 @@ README, last and shown to the owner before the push.
 * E3 part 1 DONE: notch backgrounds "Frosted" and "Matte fog", eight tints or a colour of one's own, "Fog"
   (`lib/material.ts`). What lies behind is never looked at, so text is made for the worst case: open, the glass thickens
   until white on it has 4.5:1 over pure white; closed, it stays clear and the letters get a rim. Live check PASS over
-  stripes and a white window. Next: the shared shader engine (`lib/liquid`), clear glass that bends our own
-  background, and a picture of one's own (E8).
+  stripes and a white window. (#245)
+* E3 part 2 and E8 DONE: clear glass (`lib/liquid`: one WebGL context for all our glass, distance field, lens) bends our
+  own background at its rim, never the screen; a picture of one's own (`backs.rs`: a smaller copy, sealed, at most four,
+  3 MB each; uninstall removes them) with a frame in the notch's outline. One crop for both: the closed notch shows the
+  middle strip of the same frame over its whole width. Bright places are calmed pixel by pixel, so that text always has
+  4.5:1 and colours keep their hue. Without a graphics card: a plain rim. Page tests `own`, `own-plain`; live PASS.
+  The ReactDrops code is not used: its licence forbids passing its parts on, and this repository is public.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

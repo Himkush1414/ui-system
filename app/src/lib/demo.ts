@@ -161,7 +161,7 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean; grid?: boolean; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean; grid?: boolean; backs?: string[]; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
 Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
@@ -302,6 +302,14 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       }
       case "update_progress":
         return { stage: "", done: 0, size: 0, version: "", error: null };
+      case "back_list":
+        return bench.backs ?? [];
+      case "back_read":
+        return demoPicture(String(args.id));
+      case "back_add":
+        return (bench.backs = [...(bench.backs ?? []), "00000000000000a" + (bench.backs?.length ?? 0)]).at(-1);
+      case "back_remove":
+        return void (bench.backs = (bench.backs ?? []).filter((b) => b !== args.id));
       case "me_read":
         return (me ??= { name: q.get("me") ?? "", picture: "" });
       case "me_write":
@@ -386,3 +394,29 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
 
 /** In demo mode an icon or pack file is already a page URL. */
 export const demoUrl = (path: string) => path;
+
+/** A picture for the notch: hills under an evening sky, or (…1) all white. */
+function demoPicture(id: string): string {
+  const c = document.createElement("canvas");
+  [c.width, c.height] = [1280, 800];
+  const g = c.getContext("2d")!;
+  const sky = g.createLinearGradient(0, 0, 0, 800);
+  [["#1c2f6b", 0], ["#c0567e", 0.45], ["#ffc27a", 0.72], ["#ffe9b8", 1]].forEach(([c, at]) => sky.addColorStop(at as number, c as string));
+  g.fillStyle = id.endsWith("1") ? "#ffffff" : sky;
+  g.fillRect(0, 0, 1280, 800);
+  if (!id.endsWith("1")) {
+    g.fillStyle = "#fff4d6";
+    g.beginPath();
+    g.arc(860, 430, 74, 0, 7);
+    g.fill();
+    ["#6b3f74", "#43305f", "#241f44"].forEach((c, i) => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(0, 800);
+      for (let x = 0; x <= 1280; x += 8) g.lineTo(x, 520 + i * 80 + Math.sin(x / (150 - i * 26) + i * 2) * (54 - i * 10) + Math.sin(x / 47 + i) * 9);
+      g.lineTo(1280, 800);
+      g.fill();
+    });
+  }
+  return c.toDataURL("image/jpeg", 0.9);
+}

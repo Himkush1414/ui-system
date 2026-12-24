@@ -128,6 +128,12 @@ if (Test-Path $Config) {
     foreach ($f in 'clipboard.bin', 'screentime.json') { Remove-Item -LiteralPath (Join-Path $notch $f) -Force -ErrorAction SilentlyContinue }
     if (-not (Get-ChildItem $notch -Force)) { Remove-Item -LiteralPath $notch -Force }
   }
+  # Pictures behind the notch: our own smaller copies, by our own names only.
+  $backs = Join-Path $Config 'pictures'
+  if (Test-Path $backs) {
+    Get-ChildItem -LiteralPath $backs -File | Where-Object { $_.Name -match '^[0-9a-f]{16}\.bin$' } | Remove-Item -Force -ErrorAction SilentlyContinue
+    if (-not (Get-ChildItem $backs -Force)) { Remove-Item -LiteralPath $backs -Force }
+  }
   $lock = Join-Path $Config 'lockscreen'
   if ((Test-Path $lock) -and -not $lockKept -and -not (Test-Path (Join-Path $lock 'before.json'))) {
     foreach ($f in 'before.jpg', 'before.png') { Remove-Item -LiteralPath (Join-Path $lock $f) -Force -ErrorAction SilentlyContinue }

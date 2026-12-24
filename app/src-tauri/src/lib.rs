@@ -22,6 +22,7 @@ pub mod drops;
 pub mod http;
 pub mod footprint;
 pub mod kept;
+pub mod backs;
 pub mod me;
 pub mod picture;
 pub mod screentime;
@@ -576,6 +577,10 @@ pub fn run() {
             drops::drop_area,
             footprint::footprint,
             footprint::caches_clear,
+            backs::back_add,
+            backs::back_list,
+            backs::back_read,
+            backs::back_remove,
             me::me_read,
             me::me_write,
             kept::kept_read,

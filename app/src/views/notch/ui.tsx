@@ -1,4 +1,5 @@
 // The small parts every page of the notch is made of.
+import type { NotchShape } from "../../lib/notch";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, type KeptName } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
@@ -16,6 +17,8 @@ export const Host = createContext<{
   hold: (on: boolean) => void;
   close: () => void;
   reduce: boolean;
+  /** The outlines of this notch: open at its largest, and closed. */
+  shapes?: { open: NotchShape; closed: NotchShape };
 }>({ dark: true, hold: () => {}, close: () => {}, reduce: false });
 export const useHost = () => useContext(Host);
 

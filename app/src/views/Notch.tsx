@@ -233,7 +233,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   }, [s, r0, g0, b0, tintAt, light, n.edge, n.blur, n.shadow, n.paint.solid, glassy, stuff, reduce]);
   const accent = rgb(getComputedStyle(document.documentElement).getPropertyValue("--uis-accent").trim()) ?? [125, 92, 245];
   // Readable on the glass and on the slightly lighter (or darker) tiles on it.
-  const tile = stuff?.under ?? mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
+  const pictured = !!n.picture.id && paintAt(n.paint, wide).back === "picture" && !gradientOf(n.paint, wide);
+  const tile: Rgb = stuff ? stuff.under : pictured && !light ? (wide ? [74, 74, 78] : [104, 104, 108]) : mix(under0, light ? [0, 0, 0] : [255, 255, 255], 0.18);
   const fromArt = useArtAccent(media?.art, tile, n.paint.art);
   // The aurora is on the closed notch, whatever is under it there.
   const closedGround = ground(n, dark, false, songColour);
@@ -610,7 +611,11 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   );
   // Gone: the eyes look ahead again.
   useEffect(() => void (called || pointAt(null)), [called]);
-  const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on) }), [light, reduce, close]);
+  // As large as the open notch gets, whatever page it shows.
+  const widest = cut || bar ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened;
+  const openKey = JSON.stringify([widest, closed]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on), shapes: { open: widest, closed } }), [light, reduce, close, openKey]);
 
   // The page is built as soon as the cursor is on the notch, and stays until it
   // is closed and has faded.
@@ -690,7 +695,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             n={n}
             open={wide}
             soon={called}
-            boxes={{ open: around(cut || bar ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened, 10), closed: rest }}
+            boxes={{ open: around(widest, 10), closed: rest }}
+            shapes={{ open: opened, closed, widest }}
+            light={light}
             rate={speed}
             art={songColour}
             page={state === "open" ? page : undefined}

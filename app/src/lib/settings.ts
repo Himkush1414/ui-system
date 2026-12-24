@@ -202,6 +202,9 @@ export const DEFAULTS = {
        *  colour) and how foggy they are, 0 to 1. */
       hue: "",
       haze: 0.2,
+      /** Clear glass: the background bends at the rim (lib/liquid), and how much. */
+      lens: false,
+      bend: 0.5,
       closed: "",
       open: "",
       gradient: "none",
@@ -215,6 +218,9 @@ export const DEFAULTS = {
       /** Accent of the music page: from the song's picture, or the accent. */
       art: true,
     },
+    /** The picture behind it (backs.rs keeps it), which part of it, and how it
+     *  is shown. Stays on this PC, also when a profile is exported. */
+    picture: { id: "", x: 0.5, y: 0.5, zoom: 1, blur: 0, dim: 0.25, tint: "" },
     /** Moving background. */
     motion: { kind: "none" as "none" | "waves" | "flow" | "glow" | "beat", speed: 1, strength: 0.6, colors: ["#7d5cf5", "#2fb5e8", "#ef6bb1"], closed: false },
     /** Clipboard history: only when switched on, in memory unless `remember`. */
