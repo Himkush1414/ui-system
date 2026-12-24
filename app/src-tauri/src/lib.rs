@@ -547,6 +547,7 @@ pub fn run() {
             system::actions::sys_action,
             system::actions::sys_open_settings,
             system::power::power_state,
+            system::wireless::wireless_state,
             system::audio::audio_state,
             system::audio::audio_set,
             system::net::net_state,

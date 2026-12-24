@@ -1,5 +1,7 @@
 // The closed notch: the time, the date and the little face; an app's small
 // icon before and after a message; and the message itself.
+import { Around, Ring } from "../parts/Rings";
+import type { Cell } from "../../lib/batteries";
 import { soft } from "../../lib/shape";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Settings } from "../../lib/settings";
@@ -24,6 +26,8 @@ export type Message = {
   tab: NotchTile;
   /** An app, for its icon. */
   icon?: string;
+  /** A battery, as a ring around whose it is. */
+  cell?: Cell;
   /** The notification it is about. */
   notice?: number;
 };
@@ -256,6 +260,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
         ) : look2 === "camera" ? (
           <>
             {n.face.on && buddy(21 * k)}
+            {n.mac.battery && <Around size={16 * k} />}
             {n.mac.battery && power?.hasBattery && power.percent !== null && <span data-aside className="flex"><BatteryRing power={power} size={16 * k} /></span>}
             {timeMark}
             {dateMark()}
@@ -373,6 +378,7 @@ function Bars({ k, moving, five }: { k: number; moving: boolean; five?: boolean 
 
 const SIGNS: Record<Message["kind"], IconName> = { song: "music", timer: "timer", battery: "bolt", notice: "alerts", reminder: "alerts" };
 export function Sign({ m, size }: { m: Message; size: number }) {
+  if (m.cell) return <Ring cell={m.cell} size={size} reduce={false} />;
   return m.icon ? <AppIcon source={m.icon} size={size} /> : <Icon name={SIGNS[m.kind]} size={size} fill />;
 }
 

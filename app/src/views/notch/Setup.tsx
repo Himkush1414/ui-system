@@ -915,6 +915,9 @@ function MessagesSection({ n, live }: SectionProps) {
       <Row label="Battery low, or charging">
         <Switch label="Battery low, or charging" on={n.messages.battery} onChange={(v) => set(["messages", "battery"], v)} />
       </Row>
+      <Row label="Headphones and other devices" hint="When one connects or leaves, with its battery if it tells it.">
+        <Switch label="Headphones and other devices" on={n.messages.devices} onChange={(v) => set(["messages", "devices"], v)} />
+      </Row>
       <Row label="Notifications of your apps" hint={reading ? "Shown in the notch as they arrive. Turning this off forgets them at once." : "Off. Nothing is read until you allow it."}>
         <Switch label="Notifications of your apps" on={reading} onChange={(v) => (v ? setAsking(true) : void ipc.setConfig({ general: { readNotifications: false } }))} />
       </Row>

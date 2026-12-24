@@ -2,6 +2,7 @@
 // Left: glyph (Start), bold active app name. Right: status items and clock.
 // Every item does the real thing or opens the matching Windows page.
 
+import { Ring, useCells } from "./parts/Rings";
 import { MOTION, css, timed } from "../lib/motion";
 import { Icon } from "./parts/Icon";
 import { APP_NAME } from "../lib/brand";
@@ -123,6 +124,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const h = barHeight(s, height);
   const { apps, fg } = useApps();
   const power = usePower();
+  const cells = useCells(null, s.wireless.on, false);
   const audio = useAudio();
   const net = useNet();
   const popup = usePopupState();
@@ -511,7 +513,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const items = barItems(t)
     .filter((i) => i !== "language" || language)
     .filter((i) => AVAILABLE.includes(i))
-    .filter((i) => i !== "battery" || power?.hasBattery)
+    .filter((i) => i !== "battery" || power?.hasBattery || cells.length)
     .filter((i) => i !== "volume" || audio?.available)
     .filter((i) => i !== "bluetooth" || net?.bluetoothPresent)
     .filter((i) => i !== "wifi" || net)
@@ -620,11 +622,14 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           </Item>
         ) : null;
       case "battery":
-        return power ? (
-          <Item key={it} pressed={popup.open === "battery"} label={`Battery ${power.percent ?? ""}%`} onClick={(el) => popup.toggle("battery", el, power)}>
+        return power || cells.length ? (
+          <span key={it} className="flex h-full items-center">
+          {cells.length > 0 && <span className="flex items-center" style={{ paddingInline: 5 }}>{cells.map((c, i) => <Ring key={c.id} cell={c} size={own ? 20 : 18} gap={i < cells.length - 1 ? 6 : 0} reduce={s.animations.reduceMotion} />)}</span>}
+          {power?.hasBattery && <Item pressed={popup.open === "battery"} label={`Battery ${power.percent ?? ""}%`} onClick={(el) => popup.toggle("battery", el, power)}>
             {own && <span className="mr-[6px] font-semibold tabular-nums">{power.percent ?? "–"}%</span>}
             <BatteryPill percent={power.percent ?? 0} charging={power.charging || own && (power.percent ?? 0) >= 15 && !power.saver} bolt={power.charging} saver={power.saver} height={own ? 14 : 13} />
-          </Item>
+          </Item>}
+          </span>
         ) : null;
       case "controlCenter":
         return (

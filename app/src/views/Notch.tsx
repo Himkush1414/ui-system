@@ -3,11 +3,13 @@
 // (notch.rs); this page draws the contents, cut to the same moving outline,
 // and decides when it is hidden, closed, saying something, or open. The rules
 // and the geometry are in lib/notch.ts. Nothing runs per frame.
+import { useWireless } from "./parts/Rings";
+import { cellsOf, news } from "../lib/batteries";
 import { hairlines } from "../lib/shape";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { hex, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { tonesFor } from "../lib/aurora";
-import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor } from "../lib/ipc";
+import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor, type Wireless } from "../lib/ipc";
 import { pageFor,
   BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, SIZE, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, styleOf, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchShape, type NotchLayout, type NotchState, type NotchTile,
@@ -467,6 +469,27 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     else if (!power.charging) for (const at of [20, 10]) if (was.percent > at && power.percent <= at) say({ kind: "battery", title: "Battery low", text: `${power.percent} % left`, tab: "controls" });
   }, [power, n.messages.battery, focus, say]);
 
+  // Headphones and the like: what came, what left. Not what was there before.
+  const wireless = useWireless(s.wireless.on);
+  const had = useRef<Wireless[] | null>(null);
+  useEffect(() => {
+    if (!wireless) return;
+    const { came, left } = news(had.current, wireless);
+    had.current = wireless;
+    if (!n.messages.devices || focus) return;
+    // Its battery is known a moment after it came: that is waited for.
+    const t = window.setTimeout(() => {
+      for (const w of came) {
+        const cell = cellsOf(null, (latest.current ?? []).filter((x) => x.id === w.id))[0];
+        if (cell) say({ kind: "battery", title: cell.name, text: cell.percent === null ? "Connected" : `Connected, ${cell.percent} %`, tab: "controls", cell }, false);
+      }
+    }, 1400);
+    for (const w of left) say({ kind: "battery", title: w.name, text: "Disconnected", tab: "controls", cell: { ...cellsOf(null, [w])[0], percent: null } }, false);
+    if (!came.length) clearTimeout(t);
+  }, [wireless, n.messages.devices, focus, say]);
+  const latest = useRef(wireless);
+  latest.current = wireless;
+
   // Notifications of other apps: only new ones, only those Windows would show.
   const seen = useRef<{ access: Notices["access"]; ids: Set<number> }>({ access: "off", ids: new Set() });
   useEffect(() => {
@@ -615,7 +638,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const widest = cut || bar ? { ...opened, w: win.openW, h: edit ? opened.h : Math.max(win.openH, shapeFor("open", { ...layout, view: "page" }, room).h) } : opened;
   const openKey = JSON.stringify([widest, closed]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on), shapes: { open: widest, closed } }), [light, reduce, close, openKey]);
+  const host = useMemo(() => ({ dark: !light, reduce, wireless: s.wireless.on, close, hold: (on: boolean) => void (holding.current = on), shapes: { open: widest, closed } }), [light, reduce, s.wireless.on, close, openKey]);
 
   // The page is built as soon as the cursor is on the notch, and stays until it
   // is closed and has faded.

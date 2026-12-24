@@ -210,7 +210,7 @@ export const DEFAULTS = {
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
     quick: ["snip", "screensaver", "desktop", "off"] as string[],
     /** What may bring out a message, and "Notifications: the app's name only". */
-    messages: { song: true, timer: true, battery: true, notices: true, nameOnly: false },
+    messages: { song: true, timer: true, battery: true, /** A device connects or leaves. */ devices: true, notices: true, nameOnly: false },
     /** Colours: "" keeps the look's own. Solid leaves no glass. */
     paint: {
       /** One of lib/backgrounds.ts, and a light of its own for each page on it. */
@@ -286,6 +286,8 @@ export const DEFAULTS = {
   side: { edge: "right" as "left" | "right", show: "always" as "always" | "hide", width: 300, quick: ["mic", "play", "snip", "desktop", "task-view", "lock"] as string[], apps: [] as { name: string; target: string }[] },
   /** Status wings module (lib/wings.ts). show: with the notch, always, or only
    *  while the cursor rests at the top edge. */
+  /** Batteries of connected Bluetooth devices: only looked at (wireless.rs). */
+  wireless: { on: true },
   wings: { show: "auto" as "auto" | "always" | "hide", left: ["mic", "sound"] as string[], right: ["network", "battery", "controls"] as string[], size: 1, gap: 10 },
   /** System monitor module: what it shows in the top bar. */
   monitor: { show: "both" as "both" | "cpu" | "memory" },

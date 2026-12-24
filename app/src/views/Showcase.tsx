@@ -216,7 +216,7 @@ export default function Showcase() {
             key={f.id}
             ref={(el) => void (refs.current[f.id] = el)}
             title={f.id}
-            src={`index.html?view=${f.view}&demo=1&frame=${f.id}&w=${W}&h=${H}&mode=${MODE}&preset=${PRESET}${f.extra ?? ""}`}
+            src={`index.html?view=${f.view}&demo=1&frame=${f.id}&w=${W}&h=${H}&mode=${MODE}&preset=${PRESET}${f.extra ?? ""}${["wireless", "battery"].map((k) => (q.get(k) ? `&${k}=${q.get(k)}` : "")).join("")}`}
             style={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, border: 0, background: "transparent", colorScheme: "dark", visibility: r.visible === false ? "hidden" : "visible" }}
           />
         );

@@ -90,6 +90,10 @@ README, last and shown to the owner before the push.
   have no field for lyrics, so there is no other source without the network. The page asks by title and artist and
   never sees a path; the folder's path is sealed, and removing the app removes it. The ground moves in the cover's
   colours at 10 pictures a second, 48 x 27 px, only while seen. Online lyrics: a plan only (`LYRICS-PLAN.md`).
+* E5 DONE: battery rings (`wireless.rs`, `Rings.tsx`, `lib/batteries.ts`). Only devices already paired are listened to
+  (asking for those starts no search); nothing is connected or changed, no name is logged. The charge is the documented
+  property System.Devices.BatteryLife; many headphones tell Windows none, then the ring has their sign only. No
+  battery, no device: no ring and no gap. THIS PC HAS NO BATTERY: all tests use invented devices.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

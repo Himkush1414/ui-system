@@ -17,6 +17,8 @@ export const Host = createContext<{
   hold: (on: boolean) => void;
   close: () => void;
   reduce: boolean;
+  /** Batteries of connected devices may be shown. */
+  wireless?: boolean;
   /** The outlines of this notch: open at its largest, and closed. */
   shapes?: { open: NotchShape; closed: NotchShape };
 }>({ dark: true, hold: () => {}, close: () => {}, reduce: false });

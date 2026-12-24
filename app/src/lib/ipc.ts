@@ -21,6 +21,8 @@ export type Pin = { key: string; name: string; target: string; icon: string };
 export type PackInfo = { id: string; builtin: boolean; dir: string; theme: Record<string, unknown> };
 export type ViewMonitor = { index: number; id: string; primary: boolean; scale: number; width: number; height: number };
 export type PowerState = { hasBattery: boolean; percent: number | null; charging: boolean; pluggedIn: boolean; saver: boolean; secondsLeft: number | null };
+/** A connected Bluetooth device. `percent` null: it tells Windows none. */
+export type Wireless = { id: string; name: string; kind: "headphones" | "speaker" | "mouse" | "keyboard" | "gamepad" | "phone" | "other"; percent: number | null };
 /** One display's brightness. percent null: it cannot be read or changed by apps.
  *  refused: it took a value but did not keep it (HDR, its own settings). */
 export type Brightness = { display: string; percent: number | null; refused: boolean };
@@ -118,6 +120,7 @@ export const ipc = {
   /** Debug builds only: the app has no such command otherwise. */
   devStuck: () => invoke("dev_stuck"),
   power: () => invoke<PowerState>("power_state"),
+  wireless: (on: boolean) => invoke<Wireless[]>("wireless_state", { on }),
   audio: () => invoke<AudioState>("audio_state"),
   audioSet: (level?: number, muted?: boolean) => invoke("audio_set", { level, muted }),
   net: () => invoke<NetState>("net_state"),

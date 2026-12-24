@@ -106,6 +106,7 @@ the watchdog too, and nothing of ours runs afterwards.
 |---|---|---|
 | `runFullTrust` (restricted, justified in Submission options) | A desktop program that draws over the desktop, reads window positions and places bars | "Dream UI is a Win32 desktop app. It needs full trust to show a dock and bars beside other apps' windows, follow the foreground window, and register app bars." |
 | `userNotificationListener` | Shows notifications in the notch, only after our own consent screen and Windows' question | Off by default; in memory only |
+| `bluetooth` (not declared yet) | Battery rings of connected devices | An ordinary device capability, not a restricted one, so it needs no special approval and should not block certification; policy 10.6 asks that it is really used. Without it the package may show no devices, and nothing else changes. To be tried with a test package |
 | `radios` | Wi-Fi and Bluetooth switches in Control Centre | Used when pressed |
 | `internetClient` | Weather, off until a city is picked | api.met.no only |
 

@@ -1,6 +1,8 @@
 // The widgets at the left of the floating dock (lib/dock.ts, "window"): our
 // start button and "+", a clock, the song, the battery and a folder. Each is a
 // tile of dark glass, as high as the icons' slab allows.
+import { Ring } from "./Rings";
+import type { Shown } from "../../lib/batteries";
 import { soft } from "../../lib/shape";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { ipc, on, type MediaState, type Pin, type PowerState } from "../../lib/ipc";
@@ -28,9 +30,11 @@ type Props = {
   folderRef: Ref<HTMLButtonElement>;
   /** The Pro dock: apps that were closed a moment ago. */
   recent?: Pin[];
+  /** This PC's battery and those of connected devices. */
+  cells: Shown[];
 };
 
-export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, onPanel, onStay, folderRef, recent = [] }: Props) {
+export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, onPanel, onStay, folderRef, recent = [], cells }: Props) {
   const dpr = window.devicePixelRatio || 1;
   const pro = d.style === "pro";
   const own = partsOf(d);
@@ -52,7 +56,7 @@ export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, on
       case "quick": return <Quick key={id} h={h} style={tile(id)} />;
       case "recent": return <Recent key={id} h={h} style={tile(id)} items={recent} />;
       case "music": return <span key={id} className="block" style={tile(id)}><Player h={h} reduce={reduce} /></span>;
-      case "battery": return <span key={id} className="block" style={tile(id)}><Charge h={h} power={power} /></span>;
+      case "battery": return <span key={id} className="block" style={tile(id)}>{cells.length === 1 && cells[0].id === "pc" ? <Charge h={h} power={power} /> : <Cells h={h} cells={cells} reduce={reduce} />}</span>;
       case "folder": return <Folder key={id} h={h} style={tile(id)} items={own.folder} name={own.folderName} elRef={folderRef} onOpen={(el) => onPanel("dock-folder", el)} />;
     }
   };
@@ -266,6 +270,16 @@ function Charge({ h, power }: { h: number; power: PowerState | null }) {
         <circle cx={20} cy={20} r={14.6} strokeDasharray={`${(part / 100) * 91.7} 91.7`} style={{ transition: "stroke-dasharray 600ms ease" }} />
       </svg>
       {part}
+    </span>
+  );
+}
+
+/** One of them large, two to four in the tile's corners. */
+function Cells({ h, cells, reduce }: { h: number; cells: Shown[]; reduce: boolean }) {
+  const few = cells.slice(0, 4);
+  return (
+    <span className="flex size-full flex-wrap content-center items-center justify-center" style={{ gap: h * 0.06 }}>
+      {few.map((c) => <Ring key={c.id} cell={c} size={Math.round(h * (few.length === 1 ? 0.62 : few.length === 2 ? 0.38 : 0.32))} reduce={reduce} />)}
     </span>
   );
 }

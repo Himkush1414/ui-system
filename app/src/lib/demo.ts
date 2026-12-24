@@ -177,6 +177,7 @@ function firstConfig() {
 }
 
 /** An invented record cover (vector). */
+const DEMO_WIRELESS = [{ id: "w1", name: "Demo Headphones", kind: "headphones", percent: 74 }, { id: "w2", name: "Demo Mouse", kind: "mouse", percent: 15 }, { id: "w3", name: "Demo Speaker", kind: "speaker", percent: null }];
 /** Our own lines, for a song that does not exist. */
 const DEMO_LYRICS = ["Window open, city sleeping", "Kettle hums a quiet tune", "All the promises worth keeping", "Fold themselves beneath the moon", "", "Morning light, come find the table", "Paint the corners one by one", "I will stay as long as I'm able", "Counting shadows till they run", "Slow the river, slow the hour", "Leave the door a little wide", "Every street a sleeping flower", "Every color on our side"].map((l, i) => `[01:${String(8 + i * 4).padStart(2, "0")}.00]${l}`).join("\n");
 const DEMO_ART =
@@ -218,7 +219,11 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "input_language":
         return "ENG";
       case "power_state":
+        if (q.get("battery") === "0") return { hasBattery: false, percent: null, charging: false, pluggedIn: true, saver: false, secondsLeft: null };
         return { hasBattery: true, percent: 82, charging: false, pluggedIn: false, saver: false, secondsLeft: 5 * 3600 };
+      case "wireless_state":
+        // Invented devices, only where a test or picture asks for them.
+        return args.on && q.get("wireless") ? DEMO_WIRELESS.slice(0, Number(q.get("wireless"))) : [];
       case "audio_state":
         return { available: true, level: 0.6, muted: false, device: "Speakers" };
       case "net_state":

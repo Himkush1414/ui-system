@@ -7,6 +7,8 @@
 // (hover, the enter/exit ramp, a bounce). React re-renders only when the item
 // list changes.
 
+import { useCells } from "./parts/Rings";
+import type { Shown } from "../lib/batteries";
 import { soft } from "../lib/shape";
 import { MOTION, css } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -174,6 +176,7 @@ export default function Dock() {
   const [pins, setPins] = useState<Pin[] | null>(null);
   const recycle = useRecycle();
   const power = usePower();
+  const cells = useCells(power, !!live?.settings.wireless.on);
 
   useEffect(() => {
     ipc.tracker().then(([a, f]) => {
@@ -205,8 +208,8 @@ export default function Dock() {
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
   if (live.settings.dock.style === "aura") return <AuraDock settings={live.settings} mon={mon} apps={apps} pins={pins} fg={fg} power={power} trashItems={recycle?.items ?? 0} />;
-  const widgets = widgetsOf(live.settings.dock, !!power?.hasBattery && power.percent !== null);
-  return <DockSurface recent={recent} settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
+  const widgets = widgetsOf(live.settings.dock, cells.length > 0);
+  return <DockSurface cells={cells} recent={recent} settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
 type Drag = {
@@ -216,7 +219,7 @@ type Drag = {
   active: boolean; outside: boolean; /** Held over the folder. */ into: boolean; slot: number;
 };
 
-function DockSurface(props: { recent: Pin[]; settings: Settings; mon: ViewMonitor; items: Item[]; widgets: DockWidget[]; power: PowerState | null; apps: RunningApp[]; pins: Pin[]; fg: Foreground | null; trashItems: number }) {
+function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings; mon: ViewMonitor; items: Item[]; widgets: DockWidget[]; power: PowerState | null; apps: RunningApp[]; pins: Pin[]; fg: Foreground | null; trashItems: number }) {
   const { settings, mon, items, widgets, power, apps, pins, fg, trashItems } = props;
   const iconCount = items.filter((i) => i.kind !== "separator").length;
   const sepCount = items.length - iconCount;
@@ -1226,7 +1229,7 @@ function DockSurface(props: { recent: Pin[]; settings: Settings; mon: ViewMonito
             panel(settings.dock.style === "pro" ? "dock-own" : "dock-widgets", plus);
           }}
         >
-          <DockWidgets recent={props.recent} d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
+          <DockWidgets cells={props.cells} recent={props.recent} d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
         </div>
       )}
       {items.map((it, i) =>

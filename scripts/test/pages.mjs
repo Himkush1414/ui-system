@@ -27,6 +27,11 @@ const RUNS = {
     [`settings-${modes}`, { view: "settings", size: "900x800", modes, script: "a11y", scenes: ["settings~"], bad: seen }],
     [`notch-${modes}`, { size: "1000x420", modes, script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen }],
   ])),
+  // Batteries of invented devices: they come, tell their charge, and leave.
+  "rings-bar": { view: "topbar", size: "1600x900", script: "rings", scenes: ["bar~&battery=0", "bar-pc~", "bar-window~&barcfg=look:window&battery=0"], bad: (r) => r.bad },
+  "rings-home": { view: "settings", size: "1000x760", script: "rings", scenes: ["home~&battery=0"], bad: (r) => r.bad },
+  "rings-notch": { size: "1000x420", script: "rings", scenes: ["controls~&notch=open&tab=controls&battery=0&cfg=messages.devices:false", "mac~&notch=open&tab=controls&style=mac&battery=0&cfg=messages.devices:false"], bad: (r) => r.bad },
+  "rings-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "rings", scenes: ["dock~&dockcfg=style:window&battery=0", "dock~&dockcfg=style:pro&battery=0"], bad: (r) => r.bad },
   lyrics: { size: "1000x420", script: "lyrics", scenes: ["lyrics~&notch=open&tab=music", "lyrics-mac~&notch=open&tab=music&style=mac"], bad: (r) => r.bad },
   eyes: { size: "1000x420", script: "eyes", scenes: ["eyes~&notch=open"], bad: (r) => r.bad },
   power: { size: "1000x420", script: "power", scenes: ["power~&notch=open&live=1&tab=controls"], bad: (r) => r.bad },

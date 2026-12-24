@@ -2,12 +2,12 @@
 
 <!-- Made by scripts/icons/build.mjs from scripts/icons/family.json and app/src/icons/own. Do not edit. -->
 
-113 icons, 61 of them also filled for the active state.
+118 icons, 61 of them also filled for the active state.
 
 * **Main family:** [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) 1.1.348,
   Microsoft Corporation, **MIT**, from the npm package `@fluentui/svg-icons` (exact version pinned, a build tool
   only; the notice is in THIRD_PARTY_NOTICES.txt). Every icon has an outline and a filled form of the same shape.
-* **Ours**, where it has nothing: cpu, memory, network. Also drawn by us, in code: the song's
+* **Ours**, where it has nothing: cpu, memory, mouse, network. Also drawn by us, in code: the song's
   wave, the notch's eyes, the battery with its charge, the Recycle Bin of the dock, the app's logo.
 
 ![The set in Dark](images/icons-dark.png)
@@ -78,12 +78,15 @@ maintainer, and the two morphs we want are a few lines of our own.
 | focus | Fluent `target_arrow` |  | MIT |
 | fog | Fluent `weather_fog` |  | MIT |
 | folder | Fluent `folder` | yes | MIT |
+| gamepad | Fluent `xbox_controller` |  | MIT |
 | globe | Fluent `globe` |  | MIT |
 | grip | Fluent `re_order_dots_vertical` |  | MIT |
+| headphones | Fluent `headphones` |  | MIT |
 | history | Fluent `history` |  | MIT |
 | home | Fluent `home` | yes | MIT |
 | image | Fluent `image` | yes | MIT |
 | keyboard | Fluent `keyboard` |  | MIT |
+| laptop | Fluent `laptop` |  | MIT |
 | launch | Fluent `rocket` | yes | MIT |
 | leaf | Fluent `leaf_two` | yes | MIT |
 | left | Fluent `chevron_left` | yes | MIT |
@@ -96,6 +99,7 @@ maintainer, and the two morphs we want are a few lines of our own.
 | moon | Fluent `weather_moon` | yes | MIT |
 | more | Fluent `more_horizontal` |  | MIT |
 | motion | Fluent `fast_acceleration` | yes | MIT |
+| mouse | ours |  | ours |
 | music | Fluent `music_note_2` | yes | MIT |
 | mute | Fluent `speaker_mute` |  | MIT |
 | network | ours |  | ours |
@@ -106,6 +110,7 @@ maintainer, and the two morphs we want are a few lines of our own.
 | panel | Fluent `panel_right` | yes | MIT |
 | pause | Fluent `pause` | only | MIT |
 | people | Fluent `people` | yes | MIT |
+| phone | Fluent `phone` |  | MIT |
 | pin | Fluent `pin` | yes | MIT |
 | play | Fluent `play` | only | MIT |
 | plus | Fluent `add` | yes | MIT |

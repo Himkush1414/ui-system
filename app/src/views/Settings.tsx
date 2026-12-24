@@ -6,10 +6,11 @@
 // follow live. Changes to a pack are stored as `overrides`, so switching packs
 // or resetting never loses the pack itself.
 
+import { Ring, useCells } from "./parts/Rings";
 import { soft } from "../lib/shape";
 import { Icon, type IconName } from "./parts/Icon";
 import { Glyph } from "./parts/StatusIcons";
-import { useClock } from "../lib/shellHooks";
+import { useClock, usePower } from "../lib/shellHooks";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -732,6 +733,7 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
           <LinkButton t={t} onClick={() => go("about")}>More</LinkButton>
         </div>
       </Card>
+      <Batteries live={live} t={t} />
       <SectionTitle t={t}>Useful</SectionTitle>
       <Card t={t}>
         <Row label="Choose features" hint={on.length ? `On now: ${on.slice(0, 4).join(", ")}${on.length > 4 ? ` and ${on.length - 4} more` : ""}.` : "Nothing is on yet."} t={t}>
@@ -743,6 +745,31 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
         </Row>
       </Card>
     </>
+  );
+}
+
+/** This PC's battery and those of connected devices. Without any: nothing. */
+function Batteries({ live, t }: { live: Live; t: Theme }) {
+  const cells = useCells(usePower(), live.settings.wireless.on);
+  if (!cells.length) return null;
+  const title = "Batteries";
+  return (
+    <div data-batteries>
+      <SectionTitle t={t}>{title}</SectionTitle>
+      <Card t={t}>
+        <div className="flex flex-wrap gap-x-[26px] gap-y-[14px] px-[16px] py-[14px]">
+          {cells.map((c) => (
+            <span key={c.id} className="flex items-center gap-[11px]" style={{ opacity: c.gone ? 0 : 1, transition: "opacity 240ms ease" }}>
+              <Ring cell={c} size={44} reduce={live.settings.animations.reduceMotion} />
+              <span className="leading-[1.3]">
+                <span className="block max-w-[170px] truncate font-medium">{c.name}</span>
+                <span className="block text-[12.5px]" style={{ color: t.secondary }}>{c.percent === null ? "Connected" : `${c.percent} %`}{c.charging ? ", charging" : ""}</span>
+              </span>
+            </span>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -1400,6 +1427,9 @@ function GeneralPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean })
             options={[["all", "All displays"], ["primary", "Main display"]]}
             onChange={(v) => setGeneral("monitors", v)}
           />
+        </Row>
+        <Row label="Batteries of connected devices" hint="Rings for headphones, mice and the like in the notch, docks, top bar and on Home. Only looked at: nothing is searched, connected or changed. Many headphones tell Windows no charge; then only their name shows." t={t}>
+          <Toggle value={live.settings.wireless.on} onChange={(v) => setOverride(["wireless", "on"], v)} />
         </Row>
         {!STORE && (
         <Row

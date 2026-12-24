@@ -1,5 +1,6 @@
 // Pages that do things: timers and focus, tools, desktops, notifications and
 // the controls. Every switch is real or opens the Windows page that has it.
+import { Around, useWireless } from "../parts/Rings";
 import { useEffect, useMemo, useState } from "react";
 import { ipc, type Notices, type PowerState, type UiTimer } from "../../lib/ipc";
 import { age, span } from "../../lib/notch";
@@ -260,6 +261,7 @@ function remaining(seconds: number): string {
 }
 
 export function ControlsPage({ power }: { power: PowerState | null }) {
+  const devices = useWireless(!!useHost().wireless);
   const audio = useAudio();
   const net = useNet();
   const bright = useBrightness();
@@ -315,8 +317,9 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
               <span className="truncate opacity-80">{error ?? (power.charging ? "Charging" : power.secondsLeft ? `${remaining(power.secondsLeft)} left` : power.pluggedIn ? "Plugged in" : "On battery")}</span>
             </>
           ) : (
-            <span className="truncate opacity-70">{error ?? "On mains power"}</span>
+            (error || !devices?.length) && <span className="truncate opacity-70">{error ?? "On mains power"}</span>
           )}
+          <Around size={22} />
           <span className="flex-1" />
           <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} title="Shut down, restart, sleep, lock, sign out" className={`flex h-[28px] shrink-0 items-center gap-[6px] rounded-full px-[11px] text-[12.5px] font-medium transition-[background,transform] duration-150 active:scale-[.95] ${ring} ${menu ? "bg-[color-mix(in_srgb,currentColor_24%,transparent)]" : `${soft} ${softer}`}`}>
             <Icon name="power" size={15} /> Power

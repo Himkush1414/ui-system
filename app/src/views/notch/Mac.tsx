@@ -1,6 +1,7 @@
 // The open notch shaped like a camera cut-out (lib/notch.ts, "mac"): its Home is
 // one row of tiles that someone chooses and arranges (lib/macTiles.ts); every
 // other page is the same as in the other types, between two arrows.
+import { Around } from "../parts/Rings";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { logoAt } from "../../lib/brand";
 import { PAGE_LIGHT } from "../../lib/backgrounds";
@@ -41,6 +42,7 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
   const own = tab !== "setup" && !home ? PAGE_LIGHT[tab] : undefined;
   const status = (
     <span className="flex shrink-0 items-center gap-[9px] whitespace-nowrap text-[13.5px]">
+      <Around size={18} />
       {p.power?.hasBattery && p.power.percent !== null && <BatteryRing power={p.power} size={16} />}
       <span className="font-medium opacity-80">{dateText(now, "short")}</span>
       <span className="pl-[7px] font-semibold tabular-nums">{clock(now, { hours: n.clock.hours })}</span>
