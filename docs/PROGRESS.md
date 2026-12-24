@@ -61,7 +61,14 @@ README, last and shown to the owner before the push.
 * C4 DONE: module "Side panel" (`SidePanel.tsx`, `lib/side.ts`, off by default): a dot of 7 px in the middle of the left or
   right edge; it grows into a panel with sound, brightness, quick actions and the owner's apps, and its own settings. It
   reserves no room and takes no click beside itself. Live check PASS; now also in `dead-zone.ps1`. PART C IS DONE.
-  Next: E2.
+  (#243)
+* NEW ORDERS (local: work-orders 18 and 19, liquid glass): they replace the Aura Dock of E6, extend E3, add E8 (a picture
+  of one's own behind the notch), E9 (new notch types, orb eyes) and an animated logo (with the README, last).
+  The two sample components are NOT used: their licence forbids passing the source on as components, and this
+  repository is public. Our own shader instead, same look and the same default values.
+* E2 DONE: eyes "Halo", softer light and lids for the normal eyes, idle scene "Only the eyes" (3 to 10 s, every type),
+  playful reactions (`lib/poke.ts`, `Reactive.tsx`): they look at a click, give, blink; six fast clicks make them dizzy for
+  3.4 s. The click is only watched, never held. Next: E3, materials of the notch.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

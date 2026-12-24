@@ -30,7 +30,7 @@ const wide = row().offsetWidth;
 w.Math.random = () => 0.31 + 0.68 * dice();
 await set({ activity: "lively" }, 0);
 const seen = new Set();
-for (let i = 0; i < 9 && seen.size < 4; i++) {
+for (let i = 0; i < 12 && seen.size < 5; i++) {
   if (!(await until(scene, 2500))) {
     bad.push("no scene came");
     break;
@@ -40,7 +40,8 @@ for (let i = 0; i < 9 && seen.size < 4; i++) {
   await pause(720);
   const m = marks();
   if (scene() === s) {
-    if (s === "time" || s === "date") check(`${s}: it is still there`, !m[s].seen);
+    if (s === "eyes") check("eyes: not alone in the middle", m.eyes.seen && !m.time.seen && !m.date.seen && Math.abs(m.eyes.box.x + m.eyes.box.width / 2 - row().getBoundingClientRect().x - row().getBoundingClientRect().width / 2) < 1.5);
+    else if (s === "time" || s === "date") check(`${s}: it is still there`, !m[s].seen);
     else {
       check(`${s}: the date is still there`, !m.date.seen);
       check(`${s}: the time is not at that side`, s === "left" ? m.time.box.x < m.eyes.box.x : m.time.box.x > m.eyes.box.x);
@@ -52,6 +53,27 @@ for (let i = 0; i < 9 && seen.size < 4; i++) {
   await until(() => !scene(), 3500);
 }
 check(`only ${[...seen].join(", ")}`, seen.size >= 3);
+// Only the eyes, in every type: nothing else is seen, and all is back after.
+// With these dice another scene lasts 5250 ms: cut short; the eyes have 3350.
+w.setTimeout = (f, ms, ...a) => later(f, ms > 10_500 ? 150 : ms > 5000 && ms < 5300 ? 300 : ms, ...a);
+for (const style of ["bead", "full", "deck", "floating"]) {
+  await set({ activity: "off", style, face: { kind: "halo" } }, 300);
+  w.Math.random = () => 0.05;
+  await set({ activity: "lively" }, 0);
+  const came = await until(() => scene() === "eyes", 5000); // Another scene may come first.
+  check(`${style}: the eyes are never alone`, came);
+  await pause(720);
+  if (came) {
+    check(`${style}: more than the eyes`, [...row().querySelectorAll("[data-aside]")].every((e) => +w.getComputedStyle(e).opacity < 0.05) && Object.entries(marks()).every(([id, v]) => (id === "eyes") === v.seen));
+    const [e, r] = [marks().eyes.box, row().getBoundingClientRect()];
+    check(`${style}: the eyes are not in the middle`, Math.abs(e.x + e.width / 2 - r.x - r.width / 2) < 1.5);
+  }
+  await set({ activity: "off" }, 500);
+  check(`${style}: not everything is back`, [...row().querySelectorAll("[data-mark]")].every((e) => +w.getComputedStyle(e).opacity > 0.95));
+}
+w.setTimeout = (f, ms, ...a) => later(f, ms > 10_500 ? 150 : ms, ...a);
+w.Math.random = dice;
+await set({ ...base, style: "attached", activity: "lively" }, 200);
 // The cursor comes: everything is back at once.
 await until(scene, 2500);
 doc.querySelector('button[aria-label$="Open the notch"]').dispatchEvent(new w.PointerEvent("pointermove", { bubbles: true }));
@@ -74,7 +96,7 @@ await set({ activity: "off" }, 100);
 w.setTimeout = later;
 w.Math.random = () => 0.99;
 await pause(3600); // What was still going on ends.
-for (const kind of ["wide", "robot", "cat", "smiley", "glasses", "ghost", "pixel", "ninja", "dragon", "visor", "astro", "alien", "fox", "panda"]) {
+for (const kind of ["wide", "robot", "cat", "smiley", "glasses", "ghost", "pixel", "ninja", "dragon", "visor", "astro", "alien", "fox", "panda", "halo"]) {
   await set({ face: { kind } }, 60);
   check(`${kind} is not there`, !!doc.querySelector(`[data-eyes="${kind}"]`));
   check(`${kind}: hands at rest`, [...doc.querySelectorAll("[data-hand-at]")].every((h) => h.dataset.handAt === ""));

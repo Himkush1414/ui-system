@@ -395,7 +395,7 @@ function EyesSection({ n }: SectionProps) {
           const on = n.face.kind === e.id;
           return (
             <button key={e.id} type="button" role="radio" aria-checked={on} onClick={() => setOverride(["notch", "face"], { ...n.face, kind: e.id, on: true })} className={`flex h-[62px] min-w-0 flex-col items-center justify-between soft-10 pb-[5px] pt-[9px] text-[11.5px] transition-[background,opacity] ${ring} ${soft} ${on ? "opacity-100 shadow-[inset_0_0_0_1.5px_var(--n-accent)]" : "opacity-75 hover:opacity-100"}`}>
-              <Buddy kind={e.id} height={27} mood="calm" look={[0, 0]} brows={n.face.brows} color={n.face.color} lively={!reduce && on} music={false} />
+              <Buddy kind={e.id} height={27} mood="calm" look={[0, 0]} brows={n.face.brows} color={n.face.color} lively={!reduce && on} playful={n.face.playful} music={false} />
               <span className="w-full truncate text-center">{e.label}</span>
             </button>
           );
@@ -412,6 +412,9 @@ function EyesSection({ n }: SectionProps) {
       </Row>
       <Row label="Moods" hint="Surprised by a message, happy with music, sleepy at night and while you focus." off={off}>
         <Switch label="Moods" on={n.face.moods} onChange={(v) => set(["face", "moods"], v)} />
+      </Row>
+      <Row label="Playful reactions" hint="They look where you click and blink; many fast clicks make them dizzy. The click does what it always does." off={off || reduce}>
+        <Switch label="Playful reactions" on={n.face.playful} onChange={(v) => set(["face", "playful"], v)} />
       </Row>
       <Row label="Follow the cursor" hint="Looks where the cursor is, a few times a second." off={off}>
         <Switch label="Follow the cursor" on={n.face.follow} onChange={(v) => set(["face", "follow"], v)} />

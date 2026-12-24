@@ -19,7 +19,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 
 | Part | What | Click path | Merged |
 |---|---|---|---|
-| C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | after #242 |
+| C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
+| E2 | Eyes: Halo (two rings of glass that fill with light), softer light, only the eyes for a moment, reactions to clicks | Notch > gear > Eyes; Activity; Playful reactions | after #243 |
 | C3 | Status wings: two glass pills beside the notch with the signs you choose | Settings > Notch > Status Wings (off at first) | #242 |
 | C2 | Full Notch: short and very wide, a row of buttons, what goes on, four small faces that open | Settings > Notch > Shape > Full Notch; which faces: Gear > The four faces | #241 |
 | C1 | App grid: every app of the Start menu on pages of icons, in a box or over the screen | Settings > Modules > App Grid (off at first); then the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut | #240 |

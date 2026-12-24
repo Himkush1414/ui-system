@@ -1,11 +1,12 @@
 // What every design of the little fellow is made of (Buddy.tsx, Creatures.tsx).
 import type { CSSProperties } from "react";
 import type { Mood } from "./Closed";
+import { spiral } from "../../lib/poke";
 
 export type Act = "" | "wave" | "wave2" | "up" | "special";
 /** With music: eyes closed, a hand on one headphone or both, notes in the air. */
 export type Listen = "" | "shut" | "left" | "right" | "both" | "notes";
-export type Part = { lx: number; ly: number; lid: number; shut: boolean; mood: Mood; brows: boolean; act: Act; listen: Listen; id: string; own: boolean };
+export type Part = { lx: number; ly: number; lid: number; shut: boolean; mood: Mood; brows: boolean; act: Act; listen: Listen; id: string; own: boolean; bright: boolean; dizzy: boolean };
 
 export const ease = (ms: number, extra?: CSSProperties): CSSProperties => ({ transition: `transform ${ms}ms var(--ease-spring), opacity 160ms ease`, transformBox: "fill-box", transformOrigin: "center", ...extra });
 /** Pupils are the colour of what is behind the eyes (Notch.tsx: dark, or white on a light notch). */
@@ -22,6 +23,16 @@ export function Brows({ mood, ly, y = 4 }: { mood: Mood; ly: number; y?: number 
         <path key={s} d={`M${17 + s * 5.9 - 3} ${y}q3 -1.7 6 0`} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" style={ease(260, { transform: `translateY(${lift + ly * 0.7}px) rotate(${mood === "sleepy" ? s * 9 : mood === "surprised" ? s * -5 : 0}deg)` })} />
       ))}
     </>
+  );
+}
+
+const SPIRAL = spiral(1);
+/** A dizzy eye: a spiral that turns while they are (a few seconds). */
+export function Dizzy({ x, y, r, color = "currentColor", width = 1.35 }: { x: number; y: number; r: number; color?: string; width?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${r})`}>
+      <path d={SPIRAL} fill="none" stroke={color} strokeWidth={width / r} strokeLinecap="round" strokeLinejoin="round" style={{ animation: "uis-buddy-spin 900ms linear infinite" }} />
+    </g>
   );
 }
 

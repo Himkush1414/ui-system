@@ -57,3 +57,6 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
   by half a pixel to one; measured again at 100, 125, 150 and 200 %: nothing cut.
 * 12-24, side by side with the reference recording (kept on this PC): the Home of the cut-out
   notch has its proportions, corners and rhythm; ours is a little brighter in the tiles.
+* 12-24, eyes, looked at 4 times enlarged: the first Halo was thick metal, its rings all but touching; now a rim of
+  0.85, clear in the middle, light at its foot, room between the two. The light of the normal eyes falls off in six
+  steps, without a rim, and swells once after a blink; nothing runs while they rest.

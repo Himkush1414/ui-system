@@ -142,6 +142,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-buddy-bar { from { transform: scaleY(.22); } to { transform: none; } }
 @keyframes uis-buddy-blinklight { from { opacity: .3; } to { opacity: 1; } }
 @keyframes uis-buddy-pass { from { transform: none; } to { transform: translateX(-14px); } }
+@keyframes uis-buddy-orbit { 0%, 100% { transform: translate(-11px, 0) scale(.75); } 25% { transform: translate(0, 1.7px) scale(1); } 50% { transform: translate(11px, 0) scale(.75); } 75% { transform: translate(0, -1.7px) scale(.45); opacity: .5; } }
+@keyframes uis-buddy-spin { to { transform: rotate(-360deg); } }
 @keyframes uis-buddy-tail { from { transform: rotate(-7deg); } to { transform: rotate(10deg); } }
 @keyframes uis-buddy-float { from { transform: none; } to { transform: translateY(-1.6px); } }
 @keyframes uis-buddy-read { from { translate: -1.3px 0; } to { translate: 1.3px 0; } }
@@ -195,6 +197,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-notch-in { from { opacity: 0; } }
 @keyframes uis-notch-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
 @keyframes uis-notch-roll { from { transform: translateX(0); } to { transform: translateX(-25%); } }
+/* Only the eyes (lib/idle.ts "eyes"): all else in the closed notch steps aside. */
+[data-aside] { transition: opacity 160ms ease; }
+[data-scene="eyes"] [data-aside] { opacity: 0 !important; transition: opacity 420ms ease; }
+[data-chip] { transition: background-color 160ms ease; }
+[data-scene="eyes"] [data-chip] { background: none !important; box-shadow: none !important; }
 @keyframes uis-notch-breathe { from { transform: scale(.82); opacity: .55; } to { transform: scale(1.08); opacity: 1; } }
 @keyframes uis-notch-drift-a { from { transform: translate(-6%, -4%) scale(1); } to { transform: translate(34%, 16%) scale(1.25); } }
 @keyframes uis-notch-drift-b { from { transform: translate(6%, 10%) scale(1.15); } to { transform: translate(-38%, -14%) scale(.9); } }

@@ -3,7 +3,7 @@
 // that moves is a short transition between two poses or a few turns of a
 // keyframe; no code runs per frame.
 import type { CSSProperties, ReactNode } from "react";
-import { Brows, Closed, INK, PUPIL, SIDES, ease, type Part } from "./buddyParts";
+import { Brows, Closed, Dizzy, INK, PUPIL, SIDES, ease, type Part } from "./buddyParts";
 
 /** The outline as a style, so that one shape flows into the next. Shapes that
  *  change into each other have the same commands in the same order. */
@@ -579,3 +579,65 @@ export function Panda({ lx, ly, lid, shut, mood, act, listen, id }: Part) {
 }
 
 export type Draw = (p: Part) => ReactNode;
+
+// ---------------------------------------------------------------- Halo
+
+/** Two rings of glass. Now and then they fill with light (both at once, or one
+ *  after the other), and are only glass again; with a song the light comes on
+ *  the beat (data-pulse, Buddy.tsx). */
+export function Halo({ lx, ly, lid, shut, mood, act, listen, id, own, bright, dizzy }: Part) {
+  const full = !shut && !dizzy && (act === "special" || act === "up" || mood === "happy" || listen === "notes");
+  const light = own ? "var(--n-accent)" : "currentColor";
+  const wide = mood === "surprised" ? 1.12 : 1;
+  const [r, fast] = [4.75, lid < 0.2];
+  return (
+    <>
+      <defs>
+        <radialGradient id={`lit${id}`} cx="0.42" cy="0.36" r="0.72">
+          <stop offset="0" style={{ stopColor: `color-mix(in srgb, ${light} 22%, #fff)` }} />
+          <stop offset="0.5" style={{ stopColor: `color-mix(in srgb, ${light} 72%, #fff)` }} />
+          <stop offset="1" style={{ stopColor: light }} />
+        </radialGradient>
+        <radialGradient id={`aura${id}`}>
+          {[[0, 0.55], [0.5, 0.4], [0.68, 0.17], [0.85, 0.05], [1, 0]].map(([at, o]) => <stop key={at} offset={at} style={{ stopColor: light }} stopOpacity={o} />)}
+        </radialGradient>
+        <linearGradient id={`rim${id}`} x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0" stopColor="currentColor" />
+          <stop offset="0.42" stopColor="currentColor" stopOpacity={0.62} />
+          <stop offset="0.7" stopColor="currentColor" stopOpacity={0.4} />
+          <stop offset="1" stopColor="currentColor" stopOpacity={0.95} />
+        </linearGradient>
+        {/* Glass is clear in the middle and gathers light towards its foot. */}
+        <radialGradient id={`body${id}`} cx="0.5" cy="0.22" r="0.82">
+          <stop offset="0.35" stopColor="currentColor" stopOpacity={0.03} />
+          <stop offset="0.8" stopColor="currentColor" stopOpacity={0.16} />
+          <stop offset="1" stopColor="currentColor" stopOpacity={0.42} />
+        </radialGradient>
+      </defs>
+      {SIDES.map((s) => {
+        const x = 17 + s * 6.2;
+        // One after the other, towards the right.
+        const wait = act === "up" && s > 0 ? "220ms" : "0ms";
+        const glow: CSSProperties = { transition: `opacity ${full ? 420 : 900}ms ease-in-out ${wait}, transform ${full ? 460 : 900}ms var(--ease-out) ${wait}`, transformBox: "fill-box", transformOrigin: "center" };
+        return (
+          <g key={s} style={ease(240, { transform: `translate(${lx * 1.7}px, ${ly * 1.5}px)` })}>
+            <circle cx={x} cy={12.2} r={8.4} fill={`url(#aura${id})`} data-pulse style={{ ...glow, opacity: `calc(var(--n-bloom, 1) * ${full ? 0.95 : bright ? 0.45 : 0})`, transform: `scale(${full ? 1 : 0.84})` }} />
+            <g style={{ ...ease(170, { transform: `scale(${wide}, ${wide * lid})`, opacity: shut ? 0 : 1 }), transition: `transform ${fast ? 95 : 260}ms ${fast ? "var(--ease-dip)" : "var(--ease-out)"}, opacity 160ms ease` }}>
+              <circle cx={x} cy={12.2} r={r} fill={`url(#body${id})`} />
+              <circle cx={x} cy={12.2} r={r - 0.15} fill={`url(#lit${id})`} data-pulse style={{ ...glow, opacity: full ? 1 : 0, transform: `scale(${full ? 1 : 0.55})` }} />
+              <circle cx={x} cy={12.2} r={r} fill="none" stroke={`url(#rim${id})`} strokeWidth={0.85} />
+              <path d={`M${x - 3.15} 11.1a3.4 3.4 0 0 1 2.3 -2.2`} fill="none" stroke="#fff" strokeOpacity={own ? 0.85 : 0.6} strokeWidth={0.7} strokeLinecap="round" />
+              <path d={`M${x + 1.5} 15.1a3.4 3.4 0 0 0 1.55 -1.7`} fill="none" stroke="#fff" strokeOpacity={0.35} strokeWidth={0.55} strokeLinecap="round" />
+              {/* Where it looks: a drop of light in the glass. */}
+              <g style={ease(220, { transform: `translate(${lx * 1.5}px, ${ly * 1.3}px)`, opacity: full || dizzy ? 0 : 1 })}>
+                <circle cx={x} cy={12.2} r={mood === "surprised" ? 1.15 : 1.55} fill="currentColor" style={{ transition: "r 200ms ease" }} />
+              </g>
+            </g>
+            {dizzy && <Dizzy x={x} y={12.2} r={3.5} width={0.95} />}
+            <Closed x={x} y={12} w={3.4} shown={shut} color="currentColor" />
+          </g>
+        );
+      })}
+    </>
+  );
+}

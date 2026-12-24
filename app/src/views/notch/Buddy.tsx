@@ -1,4 +1,4 @@
-// The notch's little fellow in fifteen designs. "Normal" is Face (Closed.tsx) as it
+// The notch's little fellow in sixteen designs. "Normal" is Face (Closed.tsx) as it
 // always was, and "Wide" and "Robot" are as they were; all are plain vectors of
 // our own (the ones with a character: Creatures.tsx). They blink, glance and do small things at random. While music plays
 // they wear headphones, nod on the beat (beat.rs: the output level only; a
@@ -12,11 +12,12 @@ import { onBeat, type Beat } from "../../lib/beat";
 import type { EyesKind } from "../../lib/notch";
 import { Guard } from "../parts/Guard";
 import { Face, type Mood } from "./Closed";
-import { Brows, Closed, INK, PUPIL, SIDES, ease, type Act, type Listen, type Part } from "./buddyParts";
-import { Alien, Astro, Dragon, Fox, Ghost, Glasses, Ninja, Panda, Smiley, Visor } from "./Creatures";
+import { Brows, Closed, Dizzy, INK, PUPIL, SIDES, ease, type Act, type Listen, type Part } from "./buddyParts";
+import { Alien, Astro, Dragon, Fox, Ghost, Glasses, Halo, Ninja, Panda, Smiley, Visor } from "./Creatures";
+import { Reactive } from "./Reactive";
 import { HandShape, type HandKind, type HandPose } from "./Hands";
 
-export type BuddyProps = { kind: EyesKind; height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; music: boolean; /** Do something of your own now (the notch's idle scenes). */ cue?: number };
+export type BuddyProps = { kind: EyesKind; height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; music: boolean; /** Alone in the notch: a little more light. */ bright?: boolean; /** They take notice of clicks (Reactive.tsx). */ playful?: boolean; /** Do something of your own now (the notch's idle scenes). */ cue?: number };
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 /** The demo's pictures can ask for a pose. */
@@ -130,6 +131,8 @@ function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
         const mine = Number(h.dataset.hand) === side;
         if (mine) h.animate([{ transform: "none" }, { transform: `translateY(${-3.6 * s}px)`, offset: 0.3 }, { transform: "none" }], { duration: length, easing: "ease-out" });
       });
+      // Light that comes with the beat (Halo).
+      el.current?.querySelectorAll<SVGElement>("[data-pulse]").forEach((t) => t.animate([{}, { opacity: 0.45 + 0.4 * Math.min(1, s), offset: 90 / length, easing: EASE.out }, {}], { duration: length }));
       el.current?.querySelectorAll<SVGElement>("[data-swing]").forEach((t) => t.animate([{ transform: "none" }, { transform: `rotate(${side * 11 * s}deg)`, offset: 0.35 }, { transform: "none" }], { duration: length, easing: "ease-in-out" }));
     };
     const deaf = onBeat((b) => {
@@ -149,8 +152,10 @@ function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
 /** A design that cannot be drawn (or is not known here) is Normal instead. */
 export function Buddy(p: BuddyProps) {
   return (
-    <Guard name={`eyes "${p.kind}"`} reset={p.kind} fallback={<Face height={p.height} mood={p.mood} look={p.look} brows={p.brows} color={p.color} lively={p.lively} />}>
-      <Drawn {...p} music={p.music || wears} />
+    <Guard name={`eyes "${p.kind}"`} reset={p.kind} fallback={<Face height={p.height} mood={p.mood} look={p.look} brows={p.brows} color={p.color} lively={p.lively} bright={p.bright} />}>
+      <Reactive on={p.lively && !!p.playful}>
+        {(t) => <Drawn {...p} music={p.music || wears} mood={t.mood ?? p.mood} look={t.look ?? p.look} closed={t.closed} dizzy={t.dizzy} />}
+      </Reactive>
     </Guard>
   );
 }
@@ -184,9 +189,10 @@ const DESIGNS: Record<EyesKind, Design> = {
   alien: { draw: Alien, hands: { ...HAND, fill: "skin", special: pair(12.6, 11, 6, "open") }, gear: { half: 11.6, ear: 12, top: -1.4, shell: ["#ffe14d", "#d99a00"], band: "#f2c230" } },
   fox: { draw: Fox, hands: { x: 9, y: 20.5, kind: "paw", fill: "fur", special: [null, [7, 17.5, -10, "open"]] }, gear: { half: 11.2, ear: 13.6, top: 0.6, shell: ["#8fe0ff", "#2a8fd0"], band: "#4bb3e8" } },
   panda: { draw: Panda, hands: { x: 9, y: 20.5, kind: "paw", special: [null, [8.6, 19.6, -30, "hold"]] }, gear: { half: 11.4, ear: 13.4, top: -0.8, shell: ["#a8f0b0", "#36a854"], band: "#58c46c" } },
+  halo: { draw: Halo, hands: { ...HAND, special: [null, null] }, gear: { half: 13.1, ear: 12.6, top: -1.4, shell: ACCENT, band: METAL } },
 };
 
-function Drawn({ kind, height, mood, look, brows, color, lively, music, cue = 0 }: BuddyProps) {
+function Drawn({ kind, height, mood, look, brows, color, lively, music, bright, cue = 0, closed = false, dizzy = false }: BuddyProps & { closed?: boolean; dizzy?: boolean }) {
   const id = useId().replace(/[^\w]/g, "");
   const head = useRef<SVGSVGElement>(null);
   const { blink, glance, act } = useIdle(lively && kind !== "normal", kind === "ghost" ? 3300 : kind === "ninja" ? 2080 : 1600, cue);
@@ -195,12 +201,12 @@ function Drawn({ kind, height, mood, look, brows, color, lively, music, cue = 0 
   const d = DESIGNS[kind];
   const [lx, ly] = mood === "surprised" ? [0, 0] : look[0] || look[1] ? look : listen === "left" || listen === "right" ? [listen === "left" ? -0.7 : 0.7, -0.2] : glance;
   const shut = listen === "shut" || listen === "both";
-  const lid = blink || shut ? 0.08 : mood === "sleepy" ? 0.45 : 1;
+  const lid = blink || shut || closed ? 0.08 : mood === "sleepy" ? 0.45 : 1;
   // The headband goes where the brows are.
   const seen = brows && !music;
   // The one it always had, exactly as it was.
-  if (kind === "normal" && !music) return <Face height={height} mood={mood} look={look} brows={brows} color={color} lively={lively} />;
-  const p: Part = { lx, ly, lid, shut, mood, brows: seen, act, listen, id, own: !color };
+  if (kind === "normal" && !music) return <Face height={height} mood={mood} look={look} brows={brows} color={color} lively={lively} bright={bright} shut={closed} dizzy={dizzy} />;
+  const p: Part = { lx, ly, lid, shut, mood, brows: seen, act, listen, id, own: !color, bright: !!bright, dizzy };
   // Drawn 34 x 24 around the same middle as Face, with room for hands beside it.
   const wide = kind !== "normal";
   return (
@@ -209,7 +215,7 @@ function Drawn({ kind, height, mood, look, brows, color, lively, music, cue = 0 
         {kind === "normal" ? (
           // The very same drawing: Face is an svg of its own, 22 x 22 at (6, 0).
           <g transform="translate(6 0)">
-            <Face height={22} mood={shut ? "calm" : mood} look={look[0] || look[1] ? look : [lx, ly]} brows={seen} lively={lively} shut={shut} />
+            <Face height={22} mood={shut ? "calm" : mood} look={look[0] || look[1] ? look : [lx, ly]} brows={seen} lively={lively} shut={shut || closed} dizzy={dizzy} />
           </g>
         ) : (
           d.draw(p)
@@ -293,7 +299,7 @@ function Hands({ act, listen, hand, gear, id, own }: { act: Act; listen: Listen;
 }
 
 /** Big white eyes whose pupils really look somewhere. */
-function Wide({ lx, ly, lid, mood, brows }: Part) {
+function Wide({ lx, ly, lid, mood, brows, dizzy }: Part) {
   const pupil = mood === "surprised" ? 1.7 : mood === "happy" ? 3 : 2.6;
   return (
     <>
@@ -301,7 +307,8 @@ function Wide({ lx, ly, lid, mood, brows }: Part) {
       {SIDES.map((s) => (
         <g key={s} style={ease(lid < 0.2 ? 70 : 170, { transform: `scaleY(${lid})` })}>
           <circle cx={17 + s * 5.9} cy={12.4} r={5.3} fill="currentColor" />
-          <g style={ease(200, { transform: `translate(${lx * 2.2}px, ${ly * 2}px)` })}>
+          {dizzy && <Dizzy x={17 + s * 5.9} y={12.4} r={4} color={PUPIL} />}
+          <g style={ease(200, { transform: `translate(${lx * 2.2}px, ${ly * 2}px)`, opacity: dizzy ? 0 : 1 })}>
             <circle cx={17 + s * 5.9} cy={12.4} r={pupil} fill={PUPIL} style={{ transition: "r 200ms ease" }} />
             <circle cx={17 + s * 5.9 + 0.9} cy={11.4} r={0.85} fill="currentColor" />
           </g>

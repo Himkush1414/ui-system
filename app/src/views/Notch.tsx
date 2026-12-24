@@ -16,6 +16,7 @@ import type { Reminder } from "../lib/remind";
 import type { NotchNow } from "../lib/wings";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
+import { pointAt, poke } from "../lib/poke";
 import { Backdrop, gradientOf, paintAt } from "./notch/Backdrop";
 import { GREET, Greeting, Hello } from "./notch/Hello";
 import { SongAurora, hasLine, songKey } from "./notch/SongLine";
@@ -603,6 +604,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     },
     [wasAway, close],
   );
+  // Gone: the eyes look ahead again.
+  useEffect(() => void (called || pointAt(null)), [called]);
   const host = useMemo(() => ({ dark: !light, reduce, close, hold: (on: boolean) => void (holding.current = on) }), [light, reduce, close]);
 
   // The page is built as soon as the cursor is on the notch, and stays until it
@@ -660,9 +663,17 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
       <div
         data-ink={light ? "dark" : "light"}
         className="fixed inset-0 select-none overflow-hidden"
-        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419" }}
-        onPointerMove={() => !called && state !== "hidden" && Date.now() - leaving.current > 800 && setCalled(true)}
-        onPointerDown={() => (pressed.current = true)}
+        style={{ color: light ? "rgba(0,0,0,.88)" : "#fff", ["--n-accent" as string]: accentNow, ["--n-pupil" as string]: light ? "#fff" : "#141419", ["--n-bloom" as string]: light ? 0 : 1 }}
+        onPointerMove={(e) => {
+          if (n.face.on && n.face.playful && !reduce) pointAt([e.clientX, e.clientY]);
+          if (!called && state !== "hidden" && Date.now() - leaving.current > 800) setCalled(true);
+        }}
+        onPointerDown={(e) => {
+          pressed.current = true;
+          // The eyes look on; a control of its own is not for them.
+          const other = (e.target as Element).closest?.('button, a, input, textarea, [role="slider"], [role="tab"]');
+          if (n.face.on && n.face.playful && !reduce && (!other || /open the notch$/i.test(other.getAttribute("aria-label") ?? ""))) poke([e.clientX, e.clientY]);
+        }}
         onPointerUp={() => (pressed.current = false)}
         onPointerCancel={() => (pressed.current = false)}
         onKeyDown={(e) => e.key === "Escape" && close()}
@@ -709,7 +720,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
           </div>
           {(n.shrink.on || state === "compact") && (
             <button type="button" aria-label="Open the notch" tabIndex={state === "compact" ? 0 : -1} aria-hidden={state !== "compact"} onClick={openUp} className="flex cursor-default items-center justify-center overflow-hidden outline-none" style={{ ...box("compact"), ...fade(state === "compact", 90) }}>
-              <Buddy kind={n.face.kind} music={false} height={Math.min(19 * n.face.size, 22) * SIZE.compact * win.kc} mood={n.face.moods ? mood : "calm"} look={[0, 0]} brows={false} color={n.face.color} lively={state === "compact" && !still && !reduce} />
+              <Buddy kind={n.face.kind} music={false} height={Math.min(19 * n.face.size, 22) * SIZE.compact * win.kc} mood={n.face.moods ? mood : "calm"} look={[0, 0]} brows={false} color={n.face.color} playful={n.face.playful} lively={state === "compact" && !still && !reduce} />
             </button>
           )}
           {greets && (

@@ -5,16 +5,18 @@
 
 export type Activity = "off" | "calm" | "normal" | "lively";
 export const ACTIVITIES: [Activity, string][] = [["off", "Off"], ["calm", "Calm"], ["normal", "Normal"], ["lively", "Lively"]];
-export type IdleScene = "" | "time" | "date" | "left" | "right";
+/** "eyes": the time, the date and all else are away; only the eyes, in the middle. */
+export type IdleScene = "" | "time" | "date" | "left" | "right" | "eyes";
 
 /** Seconds of rest between two, from and to. */
 const REST: Record<Exclude<Activity, "off">, [number, number]> = { calm: [120, 260], normal: [45, 110], lively: [14, 36] };
 
-export type Has = { eyes: boolean; date: boolean; /** The time can move to a side (not on Bead). */ sides: boolean };
+export type Has = { eyes: boolean; date: boolean; /** The time can move to a side (not on Bead). */ sides: boolean; /** Nothing but "eyes" can be done here (Bead, the Full Notch). */ only?: boolean };
 
 /** What there is to choose from: the notch is never left empty. */
-export function choices({ eyes, date, sides }: Has): IdleScene[] {
-  return [...(eyes || date ? (["time"] as const) : []), ...(date ? (["date"] as const) : []), ...(sides && eyes ? (["left", "right"] as const) : [])];
+export function choices({ eyes, date, sides, only }: Has): IdleScene[] {
+  if (only) return eyes ? ["eyes"] : [];
+  return [...(eyes ? (["eyes"] as const) : []), ...(date ? (["time"] as const) : []), ...(date ? (["date"] as const) : []), ...(sides && eyes ? (["left", "right"] as const) : [])];
 }
 
 /** The next scene: how long until it, what, and for how long (ms). */
@@ -26,10 +28,9 @@ export function next(level: Activity, has: Has, last: IdleScene, lot = Math.rand
   const from = fresh.length ? fresh : all;
   const scene = from[Math.min(from.length - 1, Math.floor(lot() * from.length))];
   const [a, b] = REST[level];
-  // Two to three seconds, now and then five to ten; the time is never away long
-  // without a date beside it.
-  const long = lot() < 0.3 && (scene !== "time" || has.date);
-  const ms = long ? 5000 + 5000 * lot() : 2000 + 1000 * lot();
+  // Two to three seconds, now and then five to ten; only the eyes: three to ten.
+  const long = lot() < 0.3;
+  const ms = scene === "eyes" ? 3000 + 7000 * lot() : long ? 5000 + 5000 * lot() : 2000 + 1000 * lot();
   return { wait: Math.round((a + (b - a) * lot()) * 1000), scene, ms: Math.round(ms) };
 }
 
@@ -41,13 +42,18 @@ const LARGE = 1.18;
 
 /** Where each mark goes in a scene. Only moves and sizes that need no new
  *  layout: the row keeps its width, so the notch does too. */
-export function lay(scene: IdleScene, boxes: Box[], width: number, gap: number): Record<string, Move> {
+export function lay(scene: IdleScene, boxes: Box[], width: number, gap: number, big = LARGE): Record<string, Move> {
   const out: Record<string, Move> = {};
   const put = (b: Box, left: number, scale: number) => (out[b.id] = { dx: left + (b.w * scale) / 2 - (b.x + b.w / 2), scale, shown: true });
   for (const b of boxes) out[b.id] = { dx: 0, scale: 1, shown: true };
   if (!scene) return out;
   const eyes = boxes.find((b) => b.id === "eyes");
   const time = boxes.find((b) => b.id === "time");
+  if (scene === "eyes" && eyes) {
+    for (const b of boxes) if (b !== eyes) out[b.id].shown = false;
+    put(eyes, (width - eyes.w * big) / 2, big);
+    return out;
+  }
   if ((scene === "left" || scene === "right") && eyes && time) {
     for (const b of boxes) if (b.id === "date") out[b.id].shown = false;
     const small = time.w * SMALL;

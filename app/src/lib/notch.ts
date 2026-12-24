@@ -11,10 +11,10 @@ export type NotchTile =
   | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
 /** The eyes to choose from. "normal" are the ones it always had. */
-export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda";
+export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda" | "halo";
 export const EYES: { id: EyesKind; label: string }[] = [
   { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" }, { id: "ghost", label: "Ghost" }, { id: "pixel", label: "Pixel" }, { id: "ninja", label: "Ninja" },
-  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" },
+  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" }, { id: "halo", label: "Halo" },
 ];
 /** The eyes a saved name means: a design that is gone (the owl) or not known
  *  yet is "normal". */

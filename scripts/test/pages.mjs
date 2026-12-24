@@ -71,6 +71,7 @@ const RUNS = {
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`layouts-${s}`, { size: "1000x700", script: "layouts", scenes: [`${s}~&notch=open&tab=music&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   // "hello", and shrinking to the eyes, in every shape.
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
+  react: { size: "1000x420", script: "react", scenes: ["react~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   // Dots under what runs, and under nothing else.
   ...Object.fromEntries(["window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
@@ -83,7 +84,7 @@ const wanted = process.argv.slice(2);
 const todo = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
 if (!todo.length) throw new Error(`no such test: ${wanted.join(", ")}`);
 // The long ones first, so that none of them is left alone at the end.
-const LONG = ["settings", "layouts", "pixels", "eyes", "rest", "mac", "full", "away", "idle", "motion", "song", "notch"];
+const LONG = ["settings", "layouts", "pixels", "eyes", "rest", "mac", "full", "away", "idle", "react", "motion", "song", "notch"];
 const rank = ([n]) => (LONG.findIndex((l) => n.startsWith(l)) + 1 || 99);
 todo.sort((a, b) => rank(a) - rank(b));
 const out = mkdtempSync(join(tmpdir(), "dream-pages-"));

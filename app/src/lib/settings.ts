@@ -177,7 +177,7 @@ export const DEFAULTS = {
     /** The closed notch's time and date. */
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
-    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, color: "", /** Before the skies became backgrounds of the whole notch (paint.back): read once, below. */ back: "none" as SkyId },
+    face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, /** They take notice of clicks and the mouse. */ playful: true, color: "", /** Before the skies became backgrounds of the whole notch (paint.back): read once, below. */ back: "none" as SkyId },
     /** While nobody touches it: the time or the date is gone for a moment, or
      *  the time moves aside for the eyes (lib/idle.ts). */
     activity: "normal" as Activity,

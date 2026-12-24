@@ -83,7 +83,7 @@ function Line({ n, k, time, date, buddy, bars, moving, faces, line }: Omit<Close
       <span className="flex min-w-0 items-center" style={{ gap: 9 * k }}>
         {buddy}
         {line ? (
-          <span key={line.id} className="flex min-w-0 items-baseline" style={{ gap: 6 * k, animation: moving ? "uis-notch-fade 260ms ease both" : undefined }}>
+          <span key={line.id} data-aside className="flex min-w-0 items-baseline" style={{ gap: 6 * k, animation: moving ? "uis-notch-fade 260ms ease both" : undefined }}>
             <span className="truncate font-semibold" style={{ maxWidth: 128 * k, fontSize: 12.5 * k }}>{line.text}</span>
             {line.id.startsWith("timer") && <span className="tabular-nums opacity-75" style={{ fontSize: 12.5 * k }}>{line.note}</span>}
           </span>
@@ -91,7 +91,7 @@ function Line({ n, k, time, date, buddy, bars, moving, faces, line }: Omit<Close
         {bars}
       </span>
       <span className="flex items-center" style={{ gap: 10 * k }}>
-        <span className="flex items-center" style={{ gap: 3.5 * k }}>
+        <span data-aside className="flex items-center" style={{ gap: 3.5 * k }}>
           {faces.map(({ w, mood }, i) => <MiniFace key={w.id} color={w.color} mood={mood} size={12 * k} shut={blink === i} />)}
         </span>
         {time}
@@ -202,7 +202,7 @@ function Company({ n, lines, playing, saver, onOpen }: { n: Settings["notch"]; l
     <div className={`${panel} flex items-center gap-[16px] pl-[12px] pr-[16px]`}>
       <span aria-hidden className="pointer-events-none absolute -left-[50px] -top-[40px] size-[260px] rounded-full opacity-45" style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--n-accent) 55%, transparent), transparent 68%)" }} />
       <button type="button" aria-label="Say hello" title="Say hello" onClick={() => setCue((c) => c + 1)} className={`relative flex h-full w-[136px] shrink-0 items-center justify-center soft-16 ${ring}`}>
-        <Buddy kind={n.face.kind} music={n.face.music && playing} height={80} mood={n.face.moods ? mood : "calm"} look={[0, 0]} brows={n.face.brows} color={n.face.color} lively={!reduce && !saver} cue={cue} />
+        <Buddy kind={n.face.kind} music={n.face.music && playing} height={80} mood={n.face.moods ? mood : "calm"} look={[0, 0]} brows={n.face.brows} color={n.face.color} playful={n.face.playful} lively={!reduce && !saver} cue={cue} />
       </button>
       <span className="relative flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[15px] font-semibold tracking-[-.01em]">{hour < 5 ? "Up late?" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</span>

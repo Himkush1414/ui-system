@@ -463,7 +463,7 @@ function Eyes({ n, playing }: { n: N; playing: boolean }) {
   const { reduce } = useHost();
   return (
     <div className={`${body} items-center`}>
-      <Buddy kind={n.face.kind} music={n.face.music && playing} height={72} mood={playing ? "happy" : "calm"} look={[0, 0]} brows={n.face.brows} color={n.face.color} lively={!reduce} />
+      <Buddy kind={n.face.kind} music={n.face.music && playing} height={72} mood={playing ? "happy" : "calm"} look={[0, 0]} brows={n.face.brows} color={n.face.color} playful={n.face.playful} lively={!reduce} />
     </div>
   );
 }

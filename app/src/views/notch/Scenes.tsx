@@ -186,7 +186,7 @@ function Friend({ n, now, media, still, turn }: SceneProps) {
   return (
     <span className={`absolute inset-0 flex items-center justify-center gap-[36px] ${right ? "flex-row-reverse" : ""}`}>
       <span style={{ ["--from" as string]: right ? "120px" : "-120px", ...run(still, "uis-scene-in 900ms var(--ease-spring) both") }}>
-        <Buddy kind={n.face.kind} music={n.face.music && !!media?.playing} height={104} mood={media?.playing ? "happy" : "calm"} look={[right ? -0.5 : 0.5, 0]} brows={n.face.brows} color={n.face.color} lively={!still} />
+        <Buddy kind={n.face.kind} music={n.face.music && !!media?.playing} height={104} mood={media?.playing ? "happy" : "calm"} look={[right ? -0.5 : 0.5, 0]} brows={n.face.brows} color={n.face.color} playful={n.face.playful} lively={!still} />
       </span>
       <span>
         <Time n={n} now={now} size={78} />
