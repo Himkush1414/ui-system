@@ -128,6 +128,8 @@ if (Test-Path $Config) {
     foreach ($f in 'clipboard.bin', 'screentime.json') { Remove-Item -LiteralPath (Join-Path $notch $f) -Force -ErrorAction SilentlyContinue }
     if (-not (Get-ChildItem $notch -Force)) { Remove-Item -LiteralPath $notch -Force }
   }
+  # Where the lyrics are: only the note of the folder; the folder is yours.
+  Remove-Item -LiteralPath (Join-Path $Config 'lyrics-folder.bin') -Force -ErrorAction SilentlyContinue
   # Pictures behind the notch: our own smaller copies, by our own names only.
   $backs = Join-Path $Config 'pictures'
   if (Test-Path $backs) {

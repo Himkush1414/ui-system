@@ -203,6 +203,8 @@ export const DEFAULTS = {
     /** How much of the song has played: "aurora", soft light along the closed
      *  notch's bottom edge (views/notch/SongLine), or "wave", the player's line
      *  in flowing colours. */
+    /** The words of the song, from a folder of one's own (lyrics.rs). */
+    lyrics: true,
     songLine: { on: true, style: "aurora" as "aurora" | "wave" },
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */

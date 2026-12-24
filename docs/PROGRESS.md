@@ -86,6 +86,10 @@ README, last and shown to the owner before the push.
 * E6, Pro Dock DONE: the floating dock's parts and more (`DOCK_WIDGETS`, `PRO_WIDGETS`); the nine dots open its own
   settings there and then (`DockOwn.tsx`), never the Settings app. The Mac x Window Dock is as it was. No badges:
   Windows gives them to nobody but the taskbar. Page tests at 100, 125, 150 and 200 %. Owed: its live check.
+* E4 DONE: lyrics (`lyrics.rs`, `Lyrics.tsx`, `lib/lyrics.ts`): only from a folder of one's own; Windows' media sessions
+  have no field for lyrics, so there is no other source without the network. The page asks by title and artist and
+  never sees a path; the folder's path is sealed, and removing the app removes it. The ground moves in the cover's
+  colours at 10 pictures a second, 48 x 27 px, only while seen. Online lyrics: a plan only (`LYRICS-PLAN.md`).
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

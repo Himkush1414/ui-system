@@ -23,6 +23,7 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
   and seen so in the real app over stripes and a white window, dark and light.
 * 12-24, Pro Dock: seen at 100, 125, 150 and 200 %, light and dark. The quick and recent tiles stood off the
   middle of their slab and are in it now.
+* 12-24, lyrics: white text on every mood ground has at least 7.5:1; between two lines the page does not change at all.
 * 12-22, notch, Home: "Hide" stood over the weather and the song title; it is
   beside the date now, and on a pill of its own in the corner of a scene.
 * 12-22, notch, scenes: the rings were cut at the top and bottom; they fit now,

@@ -89,7 +89,7 @@ fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>, many: bool) 
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, SIGDN_FILESYSPATH};
+    use windows::Win32::UI::Shell::{FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, SIGDN_FILESYSPATH};
     use windows::core::Interface;
     const CANCELLED: i32 = 0x800704C7u32 as i32; // HRESULT_FROM_WIN32(ERROR_CANCELLED)
     unsafe {
@@ -102,7 +102,11 @@ fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>, many: bool) 
         let kind: Vec<u16> = only.map_or(format!("{APP_NAME} profile (*.json)\0"), |(_, k, _)| format!("{k}\0")).encode_utf16().collect();
         let spec: Vec<u16> = only.map_or("*.json\0".into(), |(_, _, s)| format!("{s}\0")).encode_utf16().collect();
         let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(kind.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }];
-        let _ = d.SetFileTypes(&filters);
+        // No file types: a folder is wanted.
+        let folder = only.is_some_and(|(_, _, s)| s.is_empty());
+        if !folder {
+            let _ = d.SetFileTypes(&filters);
+        }
         if let Some((title, _, _)) = only {
             let _ = d.SetTitle(&HSTRING::from(title));
         } else if save {
@@ -114,6 +118,7 @@ fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>, many: bool) 
         }
         let opts = d.GetOptions().map_err(|e| e.to_string())?;
         let extra = if save { FOS_OVERWRITEPROMPT } else { FOS_FILEMUSTEXIST };
+        let extra = if folder { FOS_PICKFOLDERS } else { extra };
         let extra = if many { extra | FOS_ALLOWMULTISELECT } else { extra };
         let _ = d.SetOptions(opts | FOS_FORCEFILESYSTEM | extra);
         let owner = (owner != 0).then_some(HWND(owner as *mut _));
@@ -141,6 +146,11 @@ fn pick(owner: isize, save: bool, only: Option<(&str, &str, &str)>, many: bool) 
 async fn ask(app: &AppHandle, save: bool) -> Result<Option<std::path::PathBuf>, String> {
     let owner = settings_window(app);
     dialog(move || pick(owner, save, None, false)).await.map(|p| p.into_iter().next())
+}
+
+/// A folder instead of a file.
+pub async fn pick_folder(app: &AppHandle, title: &str) -> Result<Option<std::path::PathBuf>, String> {
+    pick_file(app, title, "", "").await
 }
 
 /// Windows' Open dialog for other parts of the app.

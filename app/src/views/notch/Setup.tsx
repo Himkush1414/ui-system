@@ -792,6 +792,12 @@ function ClockSection({ n }: SectionProps) {
       <Row label="Moving bars while something plays" hint="They rest after a few seconds, so an idle notch costs nothing.">
         <Switch label="Moving bars while something plays" on={n.songSign} onChange={(v) => set(["songSign"], v)} />
       </Row>
+      <Row label="Lyrics" hint="A button beside the player. The words come from .lrc or .txt files of your own.">
+        <Switch label="Lyrics" on={n.lyrics} onChange={(v) => set(["lyrics"], v)} />
+      </Row>
+      <Row label="Folder with lyrics" hint="Only read, never changed. Nothing is looked up on the internet. Files named “Artist - Title.lrc” fit best." off={!n.lyrics}>
+        <LyricsFolder />
+      </Row>
       <Chips label="Song progress" value={!n.songLine.on ? "off" : n.songLine.style} options={[["aurora", "Aurora"], ["wave", "Wave"], ["off", "Off"]]} onChange={(v) => set(["songLine"], v === "off" ? { on: false } : { on: true, style: v })} />
     </>
   );
@@ -962,4 +968,24 @@ export function useSetupTarget(onAsk: () => void): [SetupTarget | null, (section
     return () => void un.then((f) => f());
   }, [show]);
   return [target, show];
+}
+
+/** Whose words are shown: the folder's name alone, its path stays private. */
+function LyricsFolder() {
+  const { dark } = useHost();
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    const load = () => void ipc.lyricsFolder().then(setName, () => setName(null));
+    load();
+    const un = on("lyrics-folder", load);
+    return () => void un.then((f) => f());
+  }, []);
+  const button = `h-[25px] soft-8 px-[11px] text-[12.5px] font-medium ${dark ? "bg-white/15" : "bg-black/[.08]"}`;
+  return (
+    <span className="flex items-center gap-[6px]">
+      {name && <span className="max-w-[110px] truncate text-[11.5px] opacity-75" title={name}>{name}</span>}
+      {name && <button type="button" onClick={() => void ipc.lyricsForget()} className={button}>Forget</button>}
+      <button type="button" onClick={() => void ipc.lyricsChoose()} className={button}>{name ? "Change" : "Choose"}</button>
+    </span>
+  );
 }

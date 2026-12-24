@@ -10,6 +10,7 @@ import { useAudio, useClock, useHeld, volumeWaves } from "../../lib/shellHooks";
 import { Icon } from "../parts/Icon";
 import { AppIcon, LineSlider, RoundButton, Tile, ring, useHost } from "./ui";
 import { Buddy } from "./Buddy";
+import { LyricsView } from "./Lyrics";
 
 const NONE: Rgb[] = [];
 /** The liveliest colours of the song's picture, at most `most`. */
@@ -53,12 +54,18 @@ export function ArtGlow({ art }: { art: string | null | undefined }) {
   );
 }
 
-export function MusicPage({ media, eyes, art, colours }: { media: MediaState | null; eyes: EyesKind; art: boolean; /** The played part in flowing colours. */ colours: boolean }) {
+/** Someone who reads along finds the words again when the notch opens next. */
+let reads = false;
+
+export function MusicPage({ media, eyes, art, colours, lyrics }: { /** The button for the words. */ lyrics: boolean; media: MediaState | null; eyes: EyesKind; art: boolean; /** The played part in flowing colours. */ colours: boolean }) {
   const { reduce } = useHost();
   const swipe = usePlayers(media);
   // On its own dark, blurred picture, whatever the notch's colours are.
   const accent = useArtAccent(media?.art, TILE_GROUND, art);
+  const [words, setWords] = useState(reads);
+  const read = (v: boolean) => setWords((reads = v));
   if (!media?.title) return <Quiet eyes={eyes} />;
+  if (words && lyrics) return <LyricsView media={media} onClose={() => read(false)} />;
   const many = (media.players?.length ?? 0) > 1;
   return (
     <div className="flex h-full flex-col gap-[5px]">
@@ -77,6 +84,7 @@ export function MusicPage({ media, eyes, art, colours }: { media: MediaState | n
             <RoundButton icon={media.playing ? "pause" : "play"} label={media.playing ? "Pause" : "Play"} size={46} iconSize={33} onClick={() => void ipc.mediaDo("play-pause")} />
             <RoundButton icon="next" label="Next" size={40} iconSize={27} disabled={!media.canNext} onClick={() => void ipc.mediaDo("next")} />
             {media.canRepeat && <RoundButton icon={media.repeat === "track" ? "repeat-one" : "repeat"} label={{ none: "Repeat", list: "Repeating all", track: "Repeating this song" }[media.repeat ?? "none"]} size={32} iconSize={17} on={!!media.repeat && media.repeat !== "none"} onClick={() => void ipc.mediaDo("repeat")} />}
+            {lyrics && <RoundButton icon="captions" label="Lyrics" size={32} iconSize={17} onClick={() => read(true)} />}
             <Volume />
           </div>
         </div>

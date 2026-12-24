@@ -27,6 +27,7 @@ const RUNS = {
     [`settings-${modes}`, { view: "settings", size: "900x800", modes, script: "a11y", scenes: ["settings~"], bad: seen }],
     [`notch-${modes}`, { size: "1000x420", modes, script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen }],
   ])),
+  lyrics: { size: "1000x420", script: "lyrics", scenes: ["lyrics~&notch=open&tab=music", "lyrics-mac~&notch=open&tab=music&style=mac"], bad: (r) => r.bad },
   eyes: { size: "1000x420", script: "eyes", scenes: ["eyes~&notch=open"], bad: (r) => r.bad },
   power: { size: "1000x420", script: "power", scenes: ["power~&notch=open&live=1&tab=controls"], bad: (r) => r.bad },
   weather: { size: "1000x420", script: "weather", scenes: ["weather~&notch=open&tab=weather"], bad: (r) => r.bad },

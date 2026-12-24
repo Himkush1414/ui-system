@@ -259,6 +259,11 @@ export const ipc = {
   /** `beat` events (strength 0-1) for this window while music plays: from the output meter only. */
   audioBeat: (on: boolean) => invoke("audio_beat", { on }).catch(() => {}),
   audioPeak: () => invoke<number>("audio_peak"),
+  /** The name of the folder with someone's own lyrics; null: none chosen. */
+  lyricsFolder: () => invoke<string | null>("lyrics_folder"),
+  lyricsChoose: () => invoke<boolean>("lyrics_choose"),
+  lyricsForget: () => invoke("lyrics_forget"),
+  lyricsFind: (title: string, artist: string) => invoke<string | null>("lyrics_find", { title, artist }),
   /** Has someone used the PC in the last minutes? */
   someoneThere: () => invoke<boolean>("someone_there"),
   mic: () => invoke<boolean | null>("mic_state"),

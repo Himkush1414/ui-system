@@ -44,6 +44,7 @@ pub mod safety;
 pub mod shortcuts;
 pub mod grid;
 pub mod launcher;
+pub mod lyrics;
 pub mod shape;
 pub mod notes;
 pub mod popup;
@@ -577,6 +578,10 @@ pub fn run() {
             drops::drop_area,
             footprint::footprint,
             footprint::caches_clear,
+            lyrics::lyrics_folder,
+            lyrics::lyrics_choose,
+            lyrics::lyrics_forget,
+            lyrics::lyrics_find,
             backs::back_add,
             backs::back_list,
             backs::back_read,

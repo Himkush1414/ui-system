@@ -161,7 +161,7 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean; grid?: boolean; backs?: string[]; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; /** The song's words; null: none, and no folder. */ lyrics?: string | null; idle?: boolean; grid?: boolean; backs?: string[]; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
 Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
@@ -177,6 +177,8 @@ function firstConfig() {
 }
 
 /** An invented record cover (vector). */
+/** Our own lines, for a song that does not exist. */
+const DEMO_LYRICS = ["Window open, city sleeping", "Kettle hums a quiet tune", "All the promises worth keeping", "Fold themselves beneath the moon", "", "Morning light, come find the table", "Paint the corners one by one", "I will stay as long as I'm able", "Counting shadows till they run", "Slow the river, slow the hour", "Leave the door a little wide", "Every street a sleeping flower", "Every color on our side"].map((l, i) => `[01:${String(8 + i * 4).padStart(2, "0")}.00]${l}`).join("\n");
 const DEMO_ART =
   "data:image/svg+xml," +
   encodeURIComponent(
@@ -351,6 +353,13 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         };
       case "mic_state":
         return false;
+      case "lyrics_folder":
+        return bench.lyrics === null || q.get("lyrics") === "0" ? null : "My lyrics";
+      case "lyrics_choose":
+        bench.lyrics = undefined;
+        return true;
+      case "lyrics_find":
+        return bench.lyrics !== undefined ? bench.lyrics : q.get("lyrics") === "0" ? null : DEMO_LYRICS;
       case "audio_peak":
         // A page test plays its own loudness (uisDemo.peak).
         return bench.peak?.() ?? 0.3 + 0.5 * Math.random();
