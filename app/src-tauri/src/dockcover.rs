@@ -22,6 +22,9 @@ static TIMER: AtomicUsize = AtomicUsize::new(0);
 /// Debug builds only (`--dev-uncover on|off`): treat the bars as never covered,
 /// so screenshots can show them over a test backdrop whatever windows are open.
 static IGNORE: AtomicBool = AtomicBool::new(false);
+pub fn dev_uncovered() -> bool {
+    cfg!(debug_assertions) && IGNORE.load(Ordering::SeqCst)
+}
 
 #[cfg(debug_assertions)]
 pub fn dev_ignore(on: bool) {

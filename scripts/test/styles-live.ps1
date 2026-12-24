@@ -201,11 +201,17 @@ try {
     Patch '{"modules":{"appGrid":{"enabled":false}}}'
     Check "app grid off: no window is left" ([M]::Find([uint32]$p.Id, "", "Dream UI apps") -eq [IntPtr]::Zero) ""
   }
+  $auraSaid = @(Select-String -Path (Join-Path $env:LOCALAPPDATA 'UISystem\logs\ui.log') -Pattern 'aura: an icon' -SimpleMatch -ErrorAction SilentlyContinue).Count
   if ($Part -contains 'dock') { foreach ($mode in 'dark', 'light') {
-    foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window' } else { 'glass', 'shelf', 'window' })) {
+    foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window', 'aura' } else { 'glass', 'shelf', 'window', 'aura' })) {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }
+      if ($s -eq 'aura') {
+        # Clicks tell nothing about pictures: the page says when one is missing.
+        Start-Sleep -Milliseconds 900; $said = @(Select-String -Path (Join-Path $env:LOCALAPPDATA 'UISystem\logs\ui.log') -Pattern 'aura: an icon' -SimpleMatch).Count
+        Check "dock aura ${mode}: every icon has its picture" ($said -eq $auraSaid) "$($said - $auraSaid) without"
+      }
       Shot "dock-$s-$mode" ([int]($W0 / 2 - 700)) ($foot - 170) 1400 170
     }
   } }

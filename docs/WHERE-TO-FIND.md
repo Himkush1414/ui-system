@@ -20,9 +20,10 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Part | What | Click path | Merged |
 |---|---|---|---|
 | C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
+| E6 | Aura Dock: two halves of liquid glass around an orb, with its own settings, groups and an edit mode | Settings > Dock > Style > Aura Dock; then the nine dots on the dock itself | after #246 |
 | E2 | Eyes: Halo (two rings of glass that fill with light), softer light, only the eyes for a moment, reactions to clicks | Notch > gear > Eyes; Activity; Playful reactions | #244 |
 | E3 | See-through notch: Frosted and Matte fog, tints, fog | Notch > gear > Colour and glass > Background | #245 |
-| E3, E8 | Clear glass that bends our own background; a picture of yours behind the notch, with a frame to place it | Notch > gear > Colour and glass > Material, and Background > Picture | after #245 |
+| E3, E8 | Clear glass that bends our own background; a picture of yours behind the notch, with a frame to place it | Notch > gear > Colour and glass > Material, and Background > Picture | #246 |
 | C3 | Status wings: two glass pills beside the notch with the signs you choose | Settings > Notch > Status Wings (off at first) | #242 |
 | C2 | Full Notch: short and very wide, a row of buttons, what goes on, four small faces that open | Settings > Notch > Shape > Full Notch; which faces: Gear > The four faces | #241 |
 | C1 | App grid: every app of the Start menu on pages of icons, in a box or over the screen | Settings > Modules > App Grid (off at first); then the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut | #240 |

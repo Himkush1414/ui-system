@@ -63,6 +63,10 @@ fn today() -> String {
 /// moves on it for an empty chair.
 #[tauri::command]
 pub fn someone_there() -> bool {
+    // Measured as if someone were there (debug builds, --dev-uncover).
+    if crate::dockcover::dev_uncovered() {
+        return true;
+    }
     let mut i = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, ..Default::default() };
     !crate::hub::away() && unsafe { GetLastInputInfo(&mut i).as_bool() && GetTickCount().wrapping_sub(i.dwTime) < IDLE_MS }
 }

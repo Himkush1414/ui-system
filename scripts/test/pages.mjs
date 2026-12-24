@@ -77,6 +77,8 @@ const RUNS = {
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   // Dots under what runs, and under nothing else.
   ...Object.fromEntries(["window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
+  // The dock of liquid glass, at each edge.
+  ...Object.fromEntries(["bottom", "left", "right"].map((p) => [`aura-${p}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "aura", scenes: [`aura~&dockcfg=style:aura;position:${p}`], bad: (r) => r.bad }])),
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };

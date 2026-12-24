@@ -137,6 +137,7 @@ export const ipc = {
   profileUndo: (before: Config) => invoke("profile_undo", { before }),
   /** Search launcher: every Start app; its hotkey state; hide it; open a UI setting. */
   launcherApps: () => invoke<{ name: string; target: string }[]>("launcher_apps"),
+  pinFor: (name: string, target: string) => invoke<Pin | null>("pin_for", { name, target }),
   launcherState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("launcher_state"),
   launcherHide: () => invoke("launcher_hide"),
   /** "ENG": the input language of the window in front; null when there is only one. */
@@ -181,6 +182,8 @@ export const ipc = {
   brightness: () => invoke<Brightness | null>("brightness_get"),
   /** Only ever because the person moved a slider; the answer is `brightness-changed`. */
   brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
+  /** Blur inside these outlines (CSS px of the window) and nowhere else. */
+  glassOutlines: (outlines: [number, number][][], opacity: number, tint: [number, number, number, number]) => invoke("glass_outlines", { outlines, opacity, tint }),
   glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
   /** `curve`: the same as the page's own transition (lib/motion.ts). */
   glassSlide: (dx: number, dy: number, ms: number, curve: Curve, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, curve, panel, from }),
@@ -202,6 +205,8 @@ export const ipc = {
   grab: (holdMs: number | null) => invoke("grab_set", { holdMs }),
   /** Tell every view (the dock tells the top bar on its monitor when it is out). */
   broadcast: <T,>(event: string, payload: T) => (DEMO ? Promise.resolve() : emit(event, payload)),
+  /** Something of ours went well or did not: the Aura Dock's orb shows it. */
+  orbNote: (ok: boolean): void => void ipc.broadcast("orb-note", ok ? "success" : "error").catch(() => {}),
   /** Browser profile of each window (name and picture only; profiles.rs). */
   windowProfiles: (hwnds: number[]) => invoke<(BrowserProfile | null)[]>("window_profiles", { hwnds }),
   media: () => invoke<MediaState>("media_state"),

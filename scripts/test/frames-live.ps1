@@ -11,8 +11,11 @@
   many came late (over 1.5 refreshes). The Dock keeps the taskbar and the app
   runs with --dev-dry-apply. No mouse or keyboard input, no pictures taken.
   config.json and the Off marker are written back byte for byte. Under 2 minutes.
+
+  -Dock aura (or another style): only that dock. It hides and shows, then rests
+  for 12 s while its processor, graphics and memory use is read.
 #>
-param([string]$Bin = "target\debug", [int]$WaitSeconds = 200)
+param([string]$Bin = "target\debug", [int]$WaitSeconds = 200, [string]$Dock = '')
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -63,6 +66,23 @@ try {
   Start-Sleep -Seconds 5
   Tell '--dev-confirm' 'keep'; Start-Sleep -Milliseconds 700
   Tell '--dev-uncover' 'on'; Start-Sleep -Milliseconds 1500
+  if ($Dock) {
+    # No notch: what is measured is the dock.
+    Patch ('{"modules":{"notch":{"enabled":false},"topBar":{"enabled":false}},"overrides":{"dock":{"style":"' + $Dock + '"}}}'); Start-Sleep -Milliseconds 2500
+    foreach ($n in 1, 2) {
+      Time "$Dock hides" 'dock' { Patch '{"overrides":{"dock":{"away":true}}}' }
+      Time "$Dock shows" 'dock' { Patch '{"overrides":{"dock":{"away":false}}}' }
+    }
+    Start-Sleep -Seconds 2
+    $all_ = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId); $ids = @($p.Id)
+    do { $had = $ids.Count; $ids += @($all_ | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId }) } while ($ids.Count -gt $had)
+    $job = Start-Job { param($ids) $s = Get-Counter '\GPU Engine(*)\Utilization Percentage' -SampleInterval 2 -MaxSamples 4 -ErrorAction SilentlyContinue
+      $s | ForEach-Object { ($_.CounterSamples | Where-Object { $i = $_.InstanceName; @($ids | Where-Object { $i -like "pid_${_}_*" }).Count } | Measure-Object CookedValue -Sum).Sum } } -ArgumentList (,$ids)
+    '  at rest: ' + (& (Join-Path (Split-Path -Parent $here) 'perf\measure.ps1') -AppPid $p.Id -Seconds 12 -Label "$Dock dock")
+    $g = @($job | Wait-Job -Timeout 20 | Receive-Job); Remove-Job $job -Force
+    '  graphics at rest, percent of one engine: ' + (($g | ForEach-Object { '{0:n2}' -f [double]$_ }) -join ' ')
+    return
+  }
   Time 'at rest' 'notch' { }
   foreach ($s in 'attached', 'mac') {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}'); Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 1200

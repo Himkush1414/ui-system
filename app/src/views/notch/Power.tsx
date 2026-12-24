@@ -54,14 +54,16 @@ export function Countdown({ id, onDone }: { id: PowerId; onDone: () => void }) {
     hold(false);
     ipc.action(id).then(
       () => {
+        ipc.orbNote(true);
         onDone();
         close();
       },
-      (e) => setError(String(e)),
+      (e) => (ipc.orbNote(false), setError(String(e))),
     );
   };
   const stop = () => {
     over.current = true;
+    ipc.orbNote(false);
     onDone();
   };
   const now = useRef(go);

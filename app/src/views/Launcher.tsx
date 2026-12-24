@@ -50,6 +50,8 @@ export default function Launcher() {
     // A click anywhere else: hide (as Spotlight does).
     const w = getCurrentWindow();
     const blur = w.onFocusChanged(({ payload }) => {
+      // The orb of the dock takes part.
+      void ipc.broadcast("orb-busy", ["launcher", payload]);
       if (!payload) void ipc.launcherHide();
     });
     return () => {

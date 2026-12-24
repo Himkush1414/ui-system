@@ -130,6 +130,33 @@ pub fn pinned_defaults() -> Vec<Pin> {
     pins
 }
 
+/// An app of the shell's Apps list as a pin: by the program it starts, as it is
+/// known once it runs, else by its own id.
+#[tauri::command(async)]
+pub fn pin_for(name: String, target: String) -> Option<Pin> {
+    use windows::Win32::Storage::EnhancedStorage::PKEY_Link_TargetParsingPath;
+    use windows::Win32::UI::Shell::{IShellItem2, SHCreateItemFromParsingName};
+    let id = target.strip_prefix("shell:AppsFolder\\")?.to_string();
+    let exe = unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(target.as_str()), None).ok()?;
+        item.GetString(&PKEY_Link_TargetParsingPath).ok().and_then(|p| {
+            let s = p.to_string().ok();
+            windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
+            s
+        })
+    };
+    Some(pin_of(name, target, &id, exe))
+}
+fn pin_of(name: String, target: String, id: &str, exe: Option<String>) -> Pin {
+    let distinct = id.contains('!') || id.contains("_crx_");
+    let key = match exe {
+        Some(e) if !distinct && e.to_lowercase().ends_with(".exe") => e.to_lowercase(),
+        _ => id.to_string(),
+    };
+    Pin { key, name, icon: target.clone(), target }
+}
+
 fn pin_from_shortcut(lnk: &std::path::Path) -> Option<Pin> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -151,5 +178,19 @@ fn pin_from_shortcut(lnk: &std::path::Path) -> Option<Pin> {
         let key = if distinct { aumid.clone()? } else if !target.is_empty() { target.to_lowercase() } else { aumid.clone()? };
         let icon = if !target.is_empty() && std::path::Path::new(&target).exists() && !distinct { target.clone() } else { lnk.to_string_lossy().into_owned() };
         Some(Pin { key, name, target: lnk.to_string_lossy().into_owned(), icon })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A new pin has the key the app has once it runs, or it would show twice.
+    #[test]
+    fn a_pin_is_known_by_what_it_starts() {
+        let of = |id: &str, exe: Option<&str>| pin_of("App".into(), format!("shell:AppsFolder\\{id}"), id, exe.map(Into::into)).key;
+        assert_eq!(of("{1AC14E77}\\notepad.exe", Some("C:\\Windows\\System32\\Notepad.exe")), "c:\\windows\\system32\\notepad.exe");
+        assert_eq!(of("Maker.App_8wekyb!App", None), "Maker.App_8wekyb!App");
+        assert_eq!(of("Site_crx_abc", Some("C:\\b\\browser_proxy.exe")), "Site_crx_abc");
+        assert_eq!(of("Some.Id", Some("C:\\b\\open.msc")), "Some.Id");
     }
 }

@@ -6,7 +6,7 @@ import { soft } from "../lib/shape";
 import { MOTION, POP_SHIFT, css, timed } from "../lib/motion";
 import { BarItemsPanel } from "./parts/BarWindow";
 import { DockFolderPanel, DockWidgetsPanel } from "./parts/DockPanels";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, on, onOwn, type BrowserProfile, type Pin, type PopupOpen, type PowerState, type Win } from "../lib/ipc";
 import { Menu, run, type Row } from "./parts/menu";
 import { groupByProfile, isBrowser } from "../lib/profiles";
@@ -17,6 +17,8 @@ import { NotificationCenter } from "./parts/NotificationCenter";
 import { usePrivacy } from "../lib/shellHooks";
 import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings";
 import { APP_NAME, logoAt } from "../lib/brand";
+
+const DockOwn = lazy(() => import("./parts/DockOwn"));
 
 export const CONFIRM = {
   restart: { title: "Restart now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Restart" },
@@ -319,7 +321,7 @@ export default function Popup() {
       const { side = "bottom", gap: g = 10 } = (cur.data ?? {}) as { side?: string; gap?: number };
       if (side === "left") [x, y] = [ax + aw + g, ay];
       else if (side === "right") [x, y] = [ax - w - g, ay];
-      else [x, y] = [cur.kind === "dock-folder" ? ax + (aw - w) / 2 : ax, ay - h - g];
+      else [x, y] = [cur.kind === "dock-folder" || cur.kind === "dock-own" ? Math.max(8, Math.min(mw - w - 8, ax + (aw - w) / 2)) : ax, ay - h - g];
     } else if (cur.kind === "notification-center") {
       // Against the right edge, below the bar. The window's clear margin runs
       // past the screen edge, so the resting cursor is already inside it.
@@ -413,7 +415,7 @@ export default function Popup() {
           dark={dark}
           onCancel={close}
           onOk={() => {
-            ipc.action(confirm);
+            void Promise.resolve(ipc.action(confirm)).then(() => ipc.orbNote(true), () => ipc.orbNote(false));
             close();
           }}
         />
@@ -433,10 +435,12 @@ export default function Popup() {
         <ControlCenter dark={dark} onRun={(a) => (run(a), close())} />
       ) : p.kind === "dock-quick" && live ? (
         <DockQuick s={live.settings} dark={dark} onClose={close} />
+      ) : p.kind === "dock-own" && live ? (
+        <Suspense fallback={<div className="h-[430px] w-[392px]" />}><DockOwn s={live.settings} dark={dark} pins={live.config.pinned ?? []} onClose={close} /></Suspense>
       ) : p.kind === "dock-widgets" && live ? (
         <DockWidgetsPanel s={live.settings} dark={dark} onClose={close} />
       ) : p.kind === "dock-folder" && live ? (
-        <DockFolderPanel s={live.settings} dark={dark} {...(p.data as { pins: Pin[]; open: Record<string, number> })} pins={live.config.pinned ?? []} onClose={close} />
+        <DockFolderPanel s={live.settings} dark={dark} {...(p.data as { pins: Pin[]; open: Record<string, number>; group?: string })} pins={live.config.pinned ?? []} onClose={close} />
       ) : p.kind === "topbar-items" && live ? (
         <BarItemsPanel s={live.settings} dark={dark} />
       ) : p.kind === "topbar-quick" && live ? (

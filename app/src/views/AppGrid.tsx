@@ -86,6 +86,9 @@ export default function AppGrid() {
       window.removeEventListener("blur", blur);
     };
   }, []);
+  // The orb of the dock takes part.
+  const there = phase !== "away" && phase !== "going";
+  useEffect(() => void ipc.broadcast("orb-busy", ["grid", there]), [there]);
   // Drawn first, then shown: no empty frame.
   const asked = useRef(false);
   useEffect(() => {

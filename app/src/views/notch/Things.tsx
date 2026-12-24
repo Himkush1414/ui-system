@@ -333,6 +333,7 @@ export function useShelfDrop(enabled: boolean, onOver: (over: boolean) => void) 
       const [now, save] = latest.current;
       const more: Held[] = [...files, ...(text ? [{ text, at: Date.now() }] : [])];
       if (more.length) save(putOn(now, more), true);
+      ipc.orbNote(more.length > 0);
     };
     const uns = [
       // The notch's own drop target (drops.rs), there while something is dragged near.

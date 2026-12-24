@@ -111,7 +111,7 @@ export function SetupPage({ n, focus, onFocus, target }: { n: N; focus: boolean;
 
 // ------------------------------------------------------------------- parts
 
-function Row({ label, hint, children, off }: { label: string; hint?: string; children?: ReactNode; off?: boolean }) {
+export function Row({ label, hint, children, off }: { label: string; hint?: string; children?: ReactNode; off?: boolean }) {
   return (
     <div data-row={label} inert={off} className={`flex min-h-[38px] flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] border-b border-[color-mix(in_srgb,currentColor_9%,transparent)] px-[4px] py-[6px] transition-opacity last:border-0 ${off ? "opacity-40" : ""}`}>
       <span className="min-w-0 flex-[1_1_130px]">
@@ -123,7 +123,7 @@ function Row({ label, hint, children, off }: { label: string; hint?: string; chi
   );
 }
 
-function Pick<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+export function Pick<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (
     <span role="radiogroup" aria-label={label} className={`flex max-w-full flex-wrap soft-10 p-[2px] ${soft}`}>
       {options.map(([v, name]) => (
@@ -137,7 +137,7 @@ function Pick<T extends string>({ value, options, onChange, label }: { value: T;
 
 /** Saves at most every 80 ms while it is dragged; `late`: only when let go
  *  (a slider that would move away from under the cursor). */
-function Line({ value, min, max, step, onChange, label, late }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; late?: boolean }) {
+export function Line({ value, min, max, step, onChange, label, late }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; late?: boolean }) {
   const [v, setV] = useState(value);
   const last = useRef(0);
   const timer = useRef(0);
@@ -180,7 +180,7 @@ function Line({ value, min, max, step, onChange, label, late }: { value: number;
 const SWATCHES = ["#0e0e12", "#1f2a44", "#3b1f9e", "#0b5a6b", "#1f5a3a", "#7a2a4a", "#8a3b1f", "#f6f6f9", "#ff8fa8", "#ffc46b", "#7fe0b0", "#7cc4ff"];
 /** Colours to tap, or one's own mixed below them. Windows' own colour window
  *  would open outside the notch and close it. "" is the look's own colour. */
-function ColourPick({ value, onChange, label, own }: { value: string; onChange: (v: string) => void; label: string; own?: boolean }) {
+export function ColourPick({ value, onChange, label, own }: { value: string; onChange: (v: string) => void; label: string; own?: boolean }) {
   const [mixing, setMixing] = useState(false);
   const [h, s, l] = toHsl(rgb(value) ?? [125, 92, 245]);
   const dot = (c: string) => (
@@ -301,7 +301,9 @@ export function QuickButton({ q, live, focus, onFocus, small, onRemove }: { q: Q
       else if (way.notch === "focus") onFocus(!focus);
       else if (way.notch === "play") await ipc.mediaDo("play-pause");
       else setMuted(await ipc.micMute(!muted));
+      ipc.orbNote(true);
     } catch {
+      ipc.orbNote(false);
       setError(true);
     }
   };

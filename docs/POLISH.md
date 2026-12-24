@@ -16,6 +16,11 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 
 ## Log
 
+* 12-24, Aura Dock: page tests at the bottom, left and right, light and dark. The first live check
+  passed by its numbers, but its pictures showed three faults: no app icon was drawn in the real app
+  (now they are, with a letter if one cannot be read, and the live test looks at the log), a hard line
+  through the glass left by the dock style before it, and halves of unequal length. All corrected,
+  and seen so in the real app over stripes and a white window, dark and light.
 * 12-22, notch, Home: "Hide" stood over the weather and the song title; it is
   beside the date now, and on a pill of its own in the corner of a scene.
 * 12-22, notch, scenes: the rings were cut at the top and bottom; they fit now,

@@ -60,6 +60,15 @@ struct Win {
     /// A soft blur of what is behind, fading out to nothing at its edges (no box):
     /// the backdrop seen through two crossed gradient masks.
     haze: Option<Haze>,
+    /// Blur alone, in outlines the page works out (the Aura dock): it draws the
+    /// glass over them itself.
+    outlines: Vec<Outline>,
+}
+
+struct Outline {
+    visual: SpriteVisual,
+    geometry: CompositionPathGeometry,
+    tint: CompositionColorBrush,
 }
 
 struct Haze {
@@ -194,7 +203,7 @@ impl State {
             let top = c.CreateContainerVisual()?;
             top.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
             target.SetRoot(&top)?;
-            self.wins.insert(hwnd, Win { _target: target, top, panels: HashMap::new(), haze: None });
+            self.wins.insert(hwnd, Win { _target: target, top, panels: HashMap::new(), haze: None, outlines: Vec::new() });
         }
         Ok((self.compositor.clone(), self.wins[&hwnd].top.clone()))
     }
@@ -637,6 +646,55 @@ pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: L
                     }
                 }
             }
+        }
+    });
+    Ok(())
+}
+
+/// The blur of what is behind, inside these outlines (CSS px of the window, at
+/// most four), and nowhere else. `opacity` 0-1; high contrast has no blur but a
+/// solid ground.
+#[tauri::command]
+pub async fn glass_outlines(window: tauri::WebviewWindow, outlines: Vec<Vec<[f64; 2]>>, opacity: f32, tint: [f32; 4]) -> Result<(), String> {
+    if outlines.len() > 4 || outlines.iter().any(|o| o.len() > 256 || o.iter().flatten().any(|v| !v.is_finite())) {
+        return Err("outlines".into());
+    }
+    let h = hwnd_of(&window)?;
+    let s = scale_of(&window);
+    let tint = high_contrast().map_or(tint, |(bg, _)| bg);
+    run(move |st| {
+        let done = (|| -> windows::core::Result<()> {
+            let (c, top) = st.host(h)?;
+            let win = st.wins.get_mut(&h).ok_or_else(windows::core::Error::empty)?;
+            while win.outlines.len() < outlines.len() {
+                let visual = c.CreateSpriteVisual()?;
+                visual.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+                visual.SetBrush(&c.CreateHostBackdropBrush()?)?;
+                let geometry = c.CreatePathGeometry()?;
+                visual.SetClip(&c.CreateGeometricClipWithGeometry(&geometry)?)?;
+                let brush = c.CreateColorBrushWithColor(WHITE0)?;
+                let over = c.CreateSpriteVisual()?;
+                over.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+                over.SetBrush(&brush)?;
+                visual.Children()?.InsertAtTop(&over)?;
+                top.Children()?.InsertAtBottom(&visual)?;
+                win.outlines.push(Outline { visual, geometry, tint: brush });
+            }
+            for (i, o) in win.outlines.iter().enumerate() {
+                match outlines.get(i) {
+                    Some(points) if points.len() > 2 => {
+                        let points: Vec<(f64, f64)> = points.iter().map(|[x, y]| (x * s, y * s)).collect();
+                        o.geometry.SetPath(&crate::shape::path(&points)?)?;
+                        o.tint.SetColor(rgba(tint))?;
+                        o.visual.SetOpacity(opacity.clamp(0.0, 1.0))?;
+                    }
+                    _ => o.visual.SetOpacity(0.0)?,
+                }
+            }
+            Ok(())
+        })();
+        if let Err(e) = done {
+            uis_restore::log::line("app", &format!("glass outlines: {e}"));
         }
     });
     Ok(())

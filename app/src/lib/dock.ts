@@ -7,7 +7,7 @@ import type { Settings } from "./settings";
 
 /** What the icons stand in. Only the glass differs; the icons, their order and
  *  the magnification are the same in all of them. */
-export type DockStyle = "window" | "glass" | "shelf" | "attached" | "bar" | "tiles" | "line" | "bare";
+export type DockStyle = "aura" | "window" | "glass" | "shelf" | "attached" | "bar" | "tiles" | "line" | "bare";
 export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "glass", label: "Glass", hint: "Icons inside a floating slab of glass." },
   { id: "shelf", label: "Shelf", hint: "Icons stand on a low glass shelf that mirrors them." },
@@ -17,6 +17,7 @@ export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "line", label: "Line", hint: "Icons above a thin line in your accent colour." },
   { id: "bare", label: "Icons only", hint: "No glass, only your icons." },
   { id: "window", label: NAMES.macDock, hint: "Floats with smaller icons, and widgets at its left." },
+  { id: "aura", label: NAMES.auraDock, hint: "Two halves of liquid glass around an orb." },
 ];
 export type DockMark = "dot" | "line";
 

@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
 import { activeMap, applyModules, present } from "./modules";
 import { hex, readable, rgb } from "./colour";
+import type { AuraGroup } from "./auraGroups";
 import type { DockMark, DockWidget, DockStyle, IconLook } from "./dock";
+import type { OrbLook } from "./liquid/orb";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchArrange, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
 import { BOARDS } from "./macTiles";
@@ -71,6 +73,19 @@ export const DEFAULTS = {
     /** The floating dock alone (lib/names.ts, macDock): its widgets, its folder,
      *  and one icon for each window of a browser. */
     window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
+    /** The dock of liquid glass around an orb (lib/aura.ts). `orb.look`: only
+     *  what was changed from ORB (lib/liquid/orb.ts). */
+    aura: {
+      orb: { on: true, at: "centre" as "centre" | "left", size: 1, preset: "smoke", look: {} as Partial<OrbLook> },
+      /** Only what runs, and what the dock itself has. */
+      runningOnly: false,
+      /** Icons keep a breath of their own colours. */
+      coloured: false,
+      /** How much glass there is, 0 (clear) to 1, and how much light it catches. */
+      glass: 0.5, light: 0.6,
+      /** Apps that share a tile (lib/auraGroups.ts). */
+      groups: [] as AuraGroup[],
+    },
     tintDark: "72, 72, 76",
     tintLight: "246, 246, 248",
     bounce: true,

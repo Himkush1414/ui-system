@@ -53,6 +53,7 @@ export default function Showcase() {
   // Pieces of glass drawn per item (popups and their tiles: glass.rs glass_items).
   const [pieces, setPieces] = useState<Record<string, { items: { x: number; y: number; w: number; h: number; r: number }[]; look: Look }>>({});
   const [notch, setNotch] = useState<{ shape?: NotchShape; look?: { tint: number[]; stroke: number[]; blur: number; shadow?: number } }>({});
+  const [outlines, setOutlines] = useState<Record<string, { outlines: [number, number][][]; opacity: number }>>({});
   const looks = useRef<Record<string, Look>>({});
   const refs = useRef<Record<string, HTMLIFrameElement | null>>({});
   const rectsRef = useRef<Record<string, Rect>>({});
@@ -74,6 +75,7 @@ export default function Showcase() {
       if (kind === "notch_shape") setNotch((n) => ({ ...n, shape: data.shape }));
       else if (kind === "notch_look") setNotch((n) => ({ ...n, look: data.look }));
       else if (kind === "place") setRects((r) => ({ ...r, [frame]: { x: data.x, y: data.y, w: data.w, h: data.h, visible: data.visible !== false } }));
+      else if (kind === "glass_outlines") setOutlines((o) => ({ ...o, [frame]: data }));
       else if (kind === "glass_style") {
         Object.assign(look, { tint: data.tint, stroke: data.stroke, blur: data.blur });
         setGlass((g) => (g[key] ? { ...g, [key]: { ...g[key], look: { ...look } } } : g));
@@ -163,6 +165,10 @@ export default function Showcase() {
             }}
           />
         );
+      })}
+      {Object.entries(outlines).flatMap(([frame, o]) => {
+        const r = rects[frame];
+        return r ? o.outlines.map((p, i) => <div key={`${frame}/o${i}`} data-outline={i} style={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, clipPath: `polygon(${p.map(([x, y]) => `${x}px ${y}px`).join(",")})`, opacity: o.opacity, backdropFilter: "blur(24px) saturate(1.4)" }} />) : [];
       })}
       {Object.entries(pieces).flatMap(([key, p]) => {
         const r = rects[key.split("/")[0]];

@@ -1,8 +1,9 @@
 // The two panels of the floating dock: which widgets it has ("+"), and what is
 // in its folder. Both open above the dock (Popup.tsx).
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { ipc, type Pin } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
+import { without } from "../../lib/auraGroups";
 import { DOCK_WIDGETS, type DockWidget } from "../../lib/dock";
 import { setOverride, type Settings } from "../../lib/settings";
 import { Icon } from "./Icon";
@@ -42,8 +43,14 @@ export function DockWidgetsPanel({ s, dark, onClose }: { s: Settings; dark: bool
 
 /** Its apps in a grid. They fly out of the folder; one is taken out with its x,
  *  or by dragging it off the panel. `open`: windows of the apps that run. */
-export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings; dark: boolean; pins: Pin[]; open: Record<string, number>; onClose: () => void }) {
-  const { folder, folderName } = s.dock.window;
+export function DockFolderPanel({ s, dark, pins, open, group, onClose }: { s: Settings; dark: boolean; pins: Pin[]; open: Record<string, number>; /** A group of the Aura dock instead of the folder. */ group?: string; onClose: () => void }) {
+  const groups = s.dock.aura.groups;
+  const g = group ? groups.find((x) => x.id === group) : undefined;
+  const { folder, folderName } = group ? { folder: g?.items ?? [], folderName: g?.name ?? "" } : s.dock.window;
+  const keep = (now: { folder?: Pin[]; folderName?: string }) =>
+    group ? void setOverride(["dock", "aura", "groups"], groups.map((x) => (x.id === group ? { ...x, items: now.folder ?? x.items, name: now.folderName ?? x.name } : x))) : save(now);
+  // The last but one was taken out: there is no group any more.
+  useEffect(() => void (group && !g && onClose()), [group, g]);
   const cols = Math.max(1, Math.min(4, folder.length));
   const [name, setName] = useState(folderName);
   const box = useRef<HTMLDivElement>(null);
@@ -51,7 +58,7 @@ export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings;
   const moved = useRef(false);
   const takeOut = (p: Pin) => {
     // It is among the pinned apps already, unless it was unpinned elsewhere.
-    void ipc.setConfig({ ...(pins.some((x) => x.key === p.key) ? {} : { pinned: [...pins, p] }), overrides: { dock: { window: { folder: folder.filter((x) => x.key !== p.key) } } } });
+    void ipc.setConfig({ ...(pins.some((x) => x.key === p.key) ? {} : { pinned: [...pins, p] }), overrides: { dock: group ? { aura: { groups: without(groups, group, p.key) } } : { window: { folder: folder.filter((x) => x.key !== p.key) } } } });
   };
   const go = (p: Pin) => {
     if (moved.current) return;
@@ -72,11 +79,11 @@ export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings;
     if (!over) return;
     const to = folder.findIndex((x) => x.key === over.dataset.app);
     const rest = folder.filter((x) => x.key !== p.key);
-    save({ folder: [...rest.slice(0, to), p, ...rest.slice(to)] });
+    keep({ folder: [...rest.slice(0, to), p, ...rest.slice(to)] });
   };
   return (
     <div ref={box} role="dialog" aria-label={folderName} className="p-[14px]" style={{ width: Math.max(2, cols) * 86 + 28 }}>
-      <input aria-label="The folder's name" value={drag?.out ? "Let go: back in the dock" : name} readOnly={!!drag} maxLength={24} spellCheck={false} onChange={(e) => setName(e.target.value)} onBlur={() => save({ folderName: name.trim() || "Apps" })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className={`mb-[10px] w-full soft-8 bg-transparent px-[6px] py-[3px] text-center text-[13.5px] font-semibold outline-none ${dark ? "hover:bg-white/10 focus:bg-white/10" : "hover:bg-black/[.06] focus:bg-black/[.06]"}`} />
+      <input aria-label="The folder's name" value={drag?.out ? "Let go: back in the dock" : name} readOnly={!!drag} maxLength={24} spellCheck={false} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() !== folderName && keep({ folderName: name.trim() || (group ? "Group" : "Apps") })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className={`mb-[10px] w-full soft-8 bg-transparent px-[6px] py-[3px] text-center text-[13.5px] font-semibold outline-none ${dark ? "hover:bg-white/10 focus:bg-white/10" : "hover:bg-black/[.06] focus:bg-black/[.06]"}`} />
       {!folder.length && <p className="px-[6px] pb-[8px] text-center text-[12.5px] leading-[1.4] opacity-75">Empty. Drag an app from the dock onto the folder.</p>}
       <div className="grid justify-center" style={{ gridTemplateColumns: `repeat(${cols}, 86px)` }}>
         {folder.map((p, i) => {

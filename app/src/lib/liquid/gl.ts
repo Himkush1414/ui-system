@@ -12,7 +12,9 @@ void main() {
   at = vec2(p.x * .5 + .5, .5 - p.y * .5);
   gl_Position = vec4(p, 0., 1.);
 }`;
-const KEEP_MS = 8000;
+let keepMs = 8000;
+/** For a page whose glass is touched all the time: starting anew would be seen. */
+export const keepReady = (ms: number) => void (keepMs = ms);
 
 type Uniform = number | number[];
 type Program = { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> };
@@ -97,7 +99,7 @@ function texture(e: Engine, unit: number, pic: Picture): Texture | null {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pic.steps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   if (pic.steps) gl.generateMipmap(gl.TEXTURE_2D);
   // The oldest goes when there are many.
-  if (e.textures.size >= 48) {
+  if (e.textures.size >= 96) {
     const [old, gone] = [...e.textures].reduce((a, b) => (b[1].used < a[1].used ? b : a));
     gl.deleteTexture(gone.t);
     e.textures.delete(old);
@@ -121,7 +123,7 @@ export function draw(to: CanvasRenderingContext2D, w: number, h: number, jobs: O
   if (DEMO) (window as unknown as { uisDrawn: number }).uisDrawn = drawn.times;
   const { gl, canvas } = e;
   window.clearTimeout(resting);
-  resting = window.setTimeout(rest, KEEP_MS);
+  resting = window.setTimeout(rest, keepMs);
   [w, h] = [Math.max(1, Math.round(w)), Math.max(1, Math.round(h))];
   // It only grows: a new size is a new picture memory.
   if (canvas.width < w || canvas.height < h) [canvas.width, canvas.height] = [Math.max(canvas.width, w), Math.max(canvas.height, h)];

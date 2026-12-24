@@ -79,6 +79,10 @@ README, last and shown to the owner before the push.
   middle strip of the same frame over its whole width. Bright places are calmed pixel by pixel, so that text always has
   4.5:1 and colours keep their hue. Without a graphics card: a plain rim. Page tests `own`, `own-plain`; live PASS.
   The ReactDrops code is not used: its licence forbids passing its parts on, and this repository is public.
+* E6, Aura Dock DONE in code and page tests: two halves of glass around an orb, one timeline for everything,
+  groups, an edit mode, its own settings on its nine dots; all shaders are our own (the ReactDrops licence
+  forbids passing its components on, and this repository is public). Movement live: 4 x 120 frames, median
+  16.7 ms, longest 17.1, none late. Live check of all ten dock styles PASS after the corrections. Owed: its cost at rest.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

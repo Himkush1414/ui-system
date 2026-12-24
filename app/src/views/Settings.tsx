@@ -1270,7 +1270,9 @@ function Updates({ enabled, onToggle, t }: { enabled: boolean; onToggle: (v: boo
   const check = async () => {
     setBusy(true);
     try {
-      setSt(await ipc.updateCheck());
+      const got = await ipc.updateCheck();
+      setSt(got);
+      ipc.orbNote(!got.error);
     } finally {
       setBusy(false);
     }
@@ -1788,7 +1790,7 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
 function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMark; t: Theme; dark: boolean }) {
   const apps = ["#3b8cff", "#34c26b", "#ff9f2e", "#f0527a"];
   // The glass: where it begins, how high it is, and how far past the icons.
-  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0], window: [7, 34, 22] } as const)[style];
+  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0], window: [7, 34, 22], aura: [0, 0, 0] } as const)[style];
   const base = style === "attached" || style === "bar" ? 0 : style === "shelf" ? 9 : style === "line" ? 10 : 7;
   const glass = style === "line" ? "var(--uis-accent)" : dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)";
   const light = dark || onWallpaper(style);
@@ -1797,6 +1799,18 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
   return (
     <span aria-hidden className="relative block h-[70px] w-full overflow-hidden soft-10" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
       {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 var(--line) rgba(255,255,255,${dark ? 0.25 : 0.7}), var(--lift-2)` }} />}
+      {style === "aura" && (
+        <svg className="absolute inset-0 size-full" viewBox="0 0 142 70" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="aura-orb" cx="36%" cy="28%" r="80%"><stop offset="0" stopColor="#fff" /><stop offset=".4" stopColor="#b9bdc8" /><stop offset="1" stopColor="#1d1f27" /></radialGradient>
+            <mask id="aura-cut"><rect width="142" height="70" fill="#fff" /><circle cx="71" cy="46" r="17" fill="#000" /></mask>
+          </defs>
+          <rect x="11.5" y="30.5" width="119" height="31" rx="15.5" mask="url(#aura-cut)" fill={dark ? "rgba(70,72,86,.6)" : "rgba(255,255,255,.55)"} stroke="rgba(255,255,255,.55)" />
+          <circle cx="71" cy="46" r="13" fill="url(#aura-orb)" />
+          {[25, 43, 99, 117].map((x) => <rect key={x} x={x - 6.5} y={39} width="13" height="13" rx="4" fill="rgba(255,255,255,.82)" stroke="#fff" strokeWidth=".6" />)}
+          {[25, 99].map((x) => <circle key={x} cx={x} cy={56.6} r="1.3" fill={dark ? "#fff" : "#222"} />)}
+        </svg>
+      )}
       {own && (
         <span className="absolute left-1/2 flex w-[122px] -translate-x-1/2 items-center gap-[3px]" style={{ bottom: 11 }}>
           <span className="grid w-[8px] grid-cols-3 gap-[1px]">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-[1.8px] rounded-full" style={{ background: dark ? "#fff" : "#222" }} />)}</span>
@@ -1805,7 +1819,7 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
         </span>
       )}
       <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={own ? { bottom: 16, marginLeft: 42, scale: "0.78" } : { bottom: base + 9 }}>
-        {apps.slice(own ? 2 : 0).map((c, i) => (
+        {apps.slice(style === "aura" ? 4 : own ? 2 : 0).map((c, i) => (
           <span key={c} className="relative block size-[18px]">
             {tile && <span className="absolute -inset-[1.5px] soft-6" style={{ background: dark ? "rgba(40,41,48,.7)" : "rgba(255,255,255,.75)", boxShadow: `inset 0 0 0 var(--hair) rgba(255,255,255,${dark ? 0.3 : 0.8})` }} />}
             <span className="absolute soft-6" style={{ inset: tile ? 2 : 0, background: c, boxShadow: "var(--lift-1)", WebkitBoxReflect: style === "shelf" ? "below 0 linear-gradient(transparent 58%, rgba(0,0,0,.4))" : undefined }} />

@@ -16,6 +16,7 @@ import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
 import { ON_TILE, TIP_MAX_W, geometry, onWallpaper, plainIcons, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
 import { rgb } from "../lib/colour";
+import AuraDock from "./AuraDock";
 import { TrashIcon } from "./parts/TrashIcon";
 import { DockWidgets } from "./parts/DockWidgets";
 import { usePower } from "../lib/shellHooks";
@@ -24,8 +25,8 @@ import type { BrowserProfile } from "../lib/ipc";
 import { APP_NAME, logoAt } from "../lib/brand";
 import type { DockAppMenu } from "./Popup";
 
-type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null; /** One window of a browser: whose it is, and whether it is not the first. */ of?: { key: string; name: string }; extra?: boolean; /** Its browser profile. */ who?: BrowserProfile };
-type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string } | { kind: "uis"; key: string; name: string };
+export type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null; /** One window of a browser: whose it is, and whether it is not the first. */ of?: { key: string; name: string }; extra?: boolean; /** Its browser profile. */ who?: BrowserProfile };
+export type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string } | { kind: "uis"; key: string; name: string };
 
 // Magnification grows and shrinks on a critically damped spring (no overshoot):
 // x(t) = target + (c1 + c2 t) e^(-w t). w = 42 /s fits the video's frame-counted
@@ -75,7 +76,7 @@ function useRecycle(): RecycleState | null {
 }
 
 /** Pinned items in the user's order, then running apps that are not pinned. */
-function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string[], who: Who): Item[] {
+export function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string[], who: Who): Item[] {
   const byKey = new Map(apps.map((a) => [a.key, a]));
   // What is in the folder is there, not here; in another style it is back.
   const inside = new Set(widgets.includes("folder") ? s.dock.window.folder.map((p) => p.key) : []);
@@ -108,8 +109,8 @@ function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string
   return items;
 }
 
-type Who = Map<number, BrowserProfile>;
-const NOBODY: Who = new Map();
+export type Who = Map<number, BrowserProfile>;
+export const NOBODY: Who = new Map();
 /** Whose browser windows these are: the name and picture each window gives the
  *  taskbar (profiles.rs), or the name in its title. A new window has them a
  *  moment after it opened, so it is asked again a few times. */
@@ -183,6 +184,7 @@ export default function Dock() {
   const who = useWho(apps, !!own);
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
+  if (live.settings.dock.style === "aura") return <AuraDock settings={live.settings} mon={mon} apps={apps} pins={pins} fg={fg} power={power} trashItems={recycle?.items ?? 0} />;
   const widgets = widgetsOf(live.settings.dock, !!power?.hasBattery && power.percent !== null);
   return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
