@@ -35,6 +35,14 @@ pub fn set(on: bool) -> Result<(), String> {
     }
 }
 
+/// Is it set? None: the Store's task, which is asked when it is switched.
+pub fn is_set() -> Option<bool> {
+    if uis_restore::paths::package_family().is_some() {
+        return None;
+    }
+    Some(unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, VALUE, RRF_RT_REG_SZ, None, None, None).is_ok() })
+}
+
 /// The same name as in packaging/store/AppxManifest.xml.
 const TASK: windows::core::PCWSTR = w!("DreamUIStartup");
 

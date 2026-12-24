@@ -6,14 +6,16 @@
 # %LOCALAPPDATA%\Programs\UISystem. It adds only these, and records each one in
 # install.json so the uninstaller removes exactly what was added:
 #   * Start menu and desktop shortcuts "Dream UI" (never replacing one that exists)
-#   * HKCU Run values "UISystem" (start with Windows) and "UISystemRecover"
-#     (restores Windows at logon if Dream UI ever crashed with changes applied)
+#   * HKCU Run value "UISystemRecover" (restores Windows at logon if Dream UI
+#     ever crashed with changes applied), and "UISystem" (start with Windows)
+#     only with UIS_STARTUP=1; otherwise switch it on in Settings > General
 #   * HKCU Apps & features entry "UISystem"
 # Nothing outside these is created, changed, moved or deleted. Your settings
 # (%APPDATA%\UISystem) are kept across reinstalls.
 #
 # Options (environment variables): UIS_ZIP = install from a local zip instead of
-# downloading; UIS_NO_LAUNCH = 1 to not open Dream UI when done.
+# downloading; UIS_NO_LAUNCH = 1 to not open Dream UI when done; UIS_STARTUP = 1 to
+# start it with Windows.
 
 & {
 $ErrorActionPreference = 'Stop'
@@ -178,8 +180,9 @@ try {
   foreach ($entry in $want.Keys) {
     $cur = (Get-ItemProperty $RunKey -Name $entry -ErrorAction SilentlyContinue).$entry
     if ($cur -and ($cur -notlike "*$Dir*")) { Say "kept your existing Run value $entry (not replaced)"; continue }
-    # The Settings toggle "Start with Windows" may have turned autostart off: keep that choice.
-    if ($entry -eq 'UISystem' -and $old -and -not $cur -and ($old.runValues -contains 'UISystem')) { $runValues += $entry; continue }
+    # Starting with Windows is the owner's choice (Settings, "Start with Windows"):
+    # a new install does not switch it on, and an update leaves it as it is.
+    if ($entry -eq 'UISystem' -and -not $cur -and $env:UIS_STARTUP -ne '1') { continue }
     New-ItemProperty $RunKey -Name $entry -Value $want[$entry] -PropertyType String -Force | Out-Null
     $runValues += $entry
   }

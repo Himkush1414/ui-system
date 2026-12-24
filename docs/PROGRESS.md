@@ -26,6 +26,10 @@ README, last and shown to the owner before the push.
   Part C and before the README: E2 eyes, E3 frosted glass, E4 lyrics from the person's own files,
   E5 battery rings, E6 two dock styles, E7 a tab for coding projects (names and times only);
   `docs/LYRICS-PLAN.md` and `docs/AGENTS-PLAN.md` are plans only.
+* A5 DONE: what was on at the last exit is on again after sign-in, the notch included, with no
+  question. Two things wait for one yes, because they change where windows fit: the Dock in the
+  taskbar's place, and the Top Bar (`starts.rs`). Two bad starts in a row: the next one is Off and
+  says so. Start with Windows is off for new installs, and an update leaves it as it is.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

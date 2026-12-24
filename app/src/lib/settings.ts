@@ -3,7 +3,7 @@
 import { NO_CITY, type City, type Units } from "./weather";
 import { useEffect, useState } from "react";
 import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
-import { activeMap, applyModules } from "./modules";
+import { activeMap, applyModules, present } from "./modules";
 import { hex, readable, rgb } from "./colour";
 import type { DockMark, DockWidget, DockStyle, IconLook } from "./dock";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchArrange, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
@@ -308,7 +308,7 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   // The Windows sign is always at the left, so "Right" looks as "Full width" does.
   if (s.topbar.mode === "right") s = { ...s, topbar: { ...s.topbar, mode: "macbook" } };
   // A module that is off has its settings switched off here: every view follows.
-  return { settings: applyModules(s, config.modules), chosen: s, pack };
+  return { settings: applyModules(s, present(config.modules, config.held)), chosen: s, pack };
 }
 
 export type Live = { config: Config; packs: PackInfo[]; settings: Settings; chosen: Settings; pack: PackInfo | undefined };

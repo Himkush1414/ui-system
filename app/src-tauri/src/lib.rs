@@ -52,6 +52,7 @@ pub mod updater;
 pub mod updater;
 pub mod updates;
 pub mod shell;
+pub mod starts;
 pub mod system;
 pub mod themes;
 pub mod tracker;
@@ -148,7 +149,7 @@ pub fn run() {
     }
     updater::wait_for_the_one_before();
     let autostart = std::env::args().any(|a| a == "--autostart") || autostart::by_task();
-    if autostart && safety::is_suspended() {
+    if starts::stays_out(autostart) {
         // Switched Off: stay off after a restart. Nothing starts, nothing changes.
         uis_restore::log::line("app", "autostart: UI System is switched off; not starting");
         return;
@@ -532,6 +533,7 @@ pub fn run() {
             system::net::wifi_disconnect,
             system::recycle::recycle_state,
             safety::safety_state,
+            starts::held_release,
             safety::uis_set_enabled,
             shortcuts::shortcuts_state,
             shortcuts::shortcuts_set,
@@ -634,6 +636,9 @@ pub fn run() {
             }
             // A picture that was dragged out before the app ended unexpectedly.
             std::thread::spawn(drag::tidy);
+            // Before anything is made: what comes back, and what waits.
+            let after_crash = std::env::args().any(|a| a == "--after-crash");
+            let start = starts::begin(&tauri::Manager::state::<config::Config>(app).get(), autostart, after_crash);
             hub::start(app.handle().clone());
             tracker::start(app.handle().clone());
             system::audio::start();
@@ -646,14 +651,17 @@ pub fn run() {
             updater::start();
             footprint::start(app.handle());
             tray(app.handle());
-            // Turning on always asks "Keep UI System on?": no answer in 15 s
-            // turns it Off again (docs/SAFETY.md).
-            if !safety::is_suspended() {
-                confirm::ask_to_keep(app.handle(), "started");
+            match start {
+                // Opened by hand while On: "Keep these changes?", and no answer
+                // in 15 s turns it Off again (docs/SAFETY.md).
+                starts::Start::Ask => confirm::ask_to_keep(app.handle(), "started"),
+                // After sign-in only what takes the taskbar's place is asked about.
+                starts::Start::Back(held) if held.any() => confirm::ask_for_the_rest(app.handle(), held),
+                _ => {}
             }
-            // Opened by hand (Start menu, desktop shortcut): show Settings. Only
-            // the switch in Settings turns UI System on or off.
-            if !autostart {
+            // Opened by hand (Start menu, desktop shortcut), or it has to say why
+            // it is Off: show Settings. Only the switch there turns UI System on or off.
+            if !autostart || matches!(start, starts::Start::Off | starts::Start::GiveUp) {
                 open_settings(app.handle());
             }
             Ok(())

@@ -49,7 +49,8 @@ function Status { & $wd --status | Out-String | ConvertFrom-Json }
 function Check($name, $cond) { if ($cond) { "  PASS $name" } else { "  FAIL $name"; $script:fails++ } }
 function WaitFor($sec, [scriptblock]$cond) { $t = [DateTime]::Now.AddSeconds($sec); while ([DateTime]::Now -lt $t) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 250 }; return $false }
 function Armed { $null -ne (Get-ItemProperty $runOnce -ErrorAction SilentlyContinue).UISystemRecovery }
-function Ours { @(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue) }
+# The test build only: a Dream UI the person opened meanwhile is never stopped.
+function Ours { @(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app -or $_.Path -eq $wd }) }
 function Alive($id) { $null -ne (Get-Process -Id $id -ErrorAction SilentlyContinue) }
 $appLog = Join-Path $env:LOCALAPPDATA "UISystem\logs\app.log"
 $logFrom = if (Test-Path $appLog) { (Get-Item $appLog).Length } else { 0 }
@@ -61,40 +62,41 @@ function Log {
 }
 function WatchdogOf($appId) { Get-CimInstance Win32_Process -Filter "Name='ui-system-watchdog.exe'" | Where-Object { $_.CommandLine -like "*--parent $appId*" } | Select-Object -First 1 }
 
-function Start-On {
-  # UI System On for this burst only; the marker is put back at the end.
+function Start-On([switch]$ByHand) {
+  # UI System On for this burst only; the marker is put back at the end. At
+  # sign-in it brings everything back (bringAllBack); by hand it asks first.
   Remove-Item $marker -ErrorAction SilentlyContinue
-  $p = Start-Process $app -ArgumentList '--autostart', '--dev-dry-apply' -PassThru
+  $p = if ($ByHand) { Start-Process $app -ArgumentList '--dev-dry-apply' -PassThru } else { Start-Process $app -ArgumentList '--autostart', '--dev-dry-apply' -PassThru }
   if (-not (WaitFor 20 { $s = Status; $s.applied -and $s.app_pid -eq $p.Id })) { throw "app $($p.Id) did not apply (dry) in 20 s" }
   Write-Host "  app $($p.Id) on (dry apply), $([int]([DateTime]::Now - $t0).TotalSeconds) s"
   $p
 }
 function Answer($what) { Start-Process $app -ArgumentList "--dev-confirm", $what -Wait }
 
-if ((Ours).Count) { throw "UI System is already running; stop it first" }
+if (@(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { throw "UI System is already running; stop it first" }
 if ((Status).applied) { throw "changes are applied before the test" }
 $markerWas = if (Test-Path $marker) { [IO.File]::ReadAllBytes($marker) } else { $null }
 $cfg = Join-Path $env:APPDATA "UISystem\config.json"; $cfgWas = [IO.File]::ReadAllBytes($cfg)
 $mods = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch') { $mods[$m] = @{ enabled = $false } }
 $mods.dock = @{ enabled = $true; replaceTaskbar = $true }
-$own = @{ version = ([Text.Encoding]::UTF8.GetString($cfgWas) | ConvertFrom-Json).version; theme = 'mac-classic'; modules = $mods; general = @{ firstRunDone = $true; startWithWindows = $false } }
+$own = @{ version = ([Text.Encoding]::UTF8.GetString($cfgWas) | ConvertFrom-Json).version; theme = 'mac-classic'; modules = $mods; general = @{ firstRunDone = $true; startWithWindows = $false; bringAllBack = $true } }
 
 "burst: $Burst"
 try {
   [IO.File]::WriteAllText($cfg, ($own | ConvertTo-Json -Depth 6))
   switch ($Burst) {
     'revert' {
-      $p = Start-On
+      $p = Start-On -ByHand
       Check "RunOnce safety net armed while applied" (Armed)
       Check "app still on at 10 s (dialog counting down)" ((Start-Sleep 10) -or ((Alive $p.Id) -and (Status).applied))
       Check "Off within 15 s + margin" (WaitFor 12 { -not (Status).applied })
       Check "suspended marker written" (Test-Path $marker)
       Check "RunOnce disarmed" (-not (Armed))
-      Check "app exited by itself" (WaitFor 10 { -not (Alive $p.Id) })
+      Check "only Settings is left" ((Alive $p.Id) -and -not (Status).applied)
       Check "log: not confirmed" ((Log | Select-String "not confirmed within 15 s").Count -ge 1)
     }
     'keep' {
-      $p = Start-On
+      $p = Start-On -ByHand
       Start-Sleep 2; Answer keep
       Start-Sleep 16
       Check "kept: still applied after 18 s" ((Status).applied -and (Alive $p.Id))

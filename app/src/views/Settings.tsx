@@ -22,7 +22,7 @@ import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
-import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
+import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
 import { NAMES } from "../lib/names";
 import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
@@ -574,6 +574,8 @@ function PowerCard({ safety, t, compact, mini }: { safety: SafetyState | null; t
               ? `${APP_NAME} stopped unexpectedly twice in a few minutes, so it gave Windows back and turned itself off. Turn it on when you are ready.`
               : safety?.offReason === "hung"
                 ? `${APP_NAME} stopped responding, so it gave Windows back and turned itself off. Turn it on when you are ready.`
+                : safety?.offReason === "starts"
+                ? `The last two starts did not end well, so this time ${APP_NAME} stayed off. Turn it on when you are ready.`
                 : "Windows looks exactly as it did before. Turn it on to bring back your last look and settings."}
         </div>
       </div>
@@ -672,6 +674,7 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
   const on = MODULES.filter((x) => x.built && isActive(live.config.modules, x.id)).map((x) => x.name);
   return (
     <>
+      <Waiting live={live} t={t} />
       <Profile t={t} />
       <SectionTitle t={t}>About {APP_NAME}</SectionTitle>
       <Card t={t}>
@@ -697,6 +700,22 @@ function HomePage({ live, t, go, onSetup }: { live: Live; t: Theme; go: (p: Page
         </Row>
       </Card>
     </>
+  );
+}
+
+/** What has been waiting for a yes since this start (starts.rs). */
+function Waiting({ live, t }: { live: Live; t: Theme }) {
+  const h = live.config.held;
+  if (!h || (!h.bar && !h.taskbar)) return null;
+  // Not a setting to be searched for: there only while something waits.
+  const title = "Still waiting since the start";
+  const what = heldText(h);
+  return (
+    <Card t={t}>
+      <Row label={title} hint={`${what[0].toUpperCase()}${what.slice(1)}. ${h.bar && h.taskbar ? "They change" : "It changes"} where your windows fit, so ${h.bar && h.taskbar ? "they come" : "it comes"} back only when you say so.`} t={t}>
+        <Button t={t} onClick={() => void ipc.bringBack()}>Bring back</Button>
+      </Row>
+    </Card>
   );
 }
 
@@ -1324,7 +1343,10 @@ function GeneralPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean })
       </Header>
       <Card t={t}>
         <Row label="Start with Windows" t={t}>
-          <Toggle value={g.startWithWindows !== false} onChange={(v) => setGeneral("startWithWindows", v)} />
+          <Toggle value={g.startWithWindows === true} onChange={(v) => setGeneral("startWithWindows", v)} />
+        </Row>
+        <Row label="Bring everything back at the start" hint="Whatever was on comes back by itself. The Top Bar and the Dock in the taskbar's place ask first, unless this is on. After a crash they always ask." t={t} disabled={g.startWithWindows !== true}>
+          <Toggle value={g.bringAllBack === true} onChange={(v) => setGeneral("bringAllBack", v)} />
         </Row>
         <Row label="Show on" t={t}>
           <Segmented

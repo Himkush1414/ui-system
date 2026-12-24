@@ -5,7 +5,7 @@
 //
 //   node scripts/test/modules.test.mjs      (Node 22.18+ runs .ts directly)
 import assert from "node:assert/strict";
-import { forStore, presetsForStore, MODULES, OFF_BY_DEFAULT, PRESETS, activeMap, applyModules, hidesTaskbar, isActive, isOn, matchPreset, presetModules } from "../../app/src/lib/modules.ts";
+import { forStore, presetsForStore, MODULES, OFF_BY_DEFAULT, PRESETS, activeMap, applyModules, hidesTaskbar, isActive, isOn, matchPreset, present, presetModules } from "../../app/src/lib/modules.ts";
 
 const base = () => ({
   dock: { enabled: true },
@@ -74,6 +74,16 @@ for (const p of PRESETS) {
 assert.equal(matchPreset({ ...presetModules("minimal"), hotCorners: { enabled: true } }), "custom");
 assert.equal(hidesTaskbar(presetModules("mac-top-bar")), false);
 assert.equal(hidesTaskbar(presetModules("windows-extras")), false);
+// Held back since the start: not there, and still switched on.
+{
+  const m = presetModules("full-mac");
+  const both = present(m, { taskbar: true, bar: true });
+  assert.ok(isOn(both, "dock") && !hidesTaskbar(both) && !isActive(both, "clock") && !isOn(both, "topBar") && isOn(both, "hotCorners"));
+  assert.ok(hidesTaskbar(m) && isOn(m, "topBar"));
+  assert.equal(present(m, undefined), m);
+  assert.equal(present(m, { taskbar: false, bar: false }), m);
+  assert.ok(isOn(present({}, { taskbar: true, bar: false }), "dock"));
+}
 // The Store flavour: no grab gesture, nothing that touches the taskbar.
 {
   const list = forStore(MODULES);

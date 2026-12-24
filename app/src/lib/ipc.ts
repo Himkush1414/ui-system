@@ -84,6 +84,8 @@ export type Config = {
   pinned: Pin[] | null;
   general: Record<string, unknown>;
   modules?: import("./modules").Modules;
+  /** Since this start waiting for a yes (starts.rs): switched on, not there. */
+  held?: import("./modules").Held;
 };
 
 export type Footprint = { pages: Record<string, number>; shared: number; memory: number; disk: Record<string, number>; diskTotal: number };
@@ -124,6 +126,7 @@ export const ipc = {
   wifiConnect: (ssid: string) => invoke<string>("wifi_connect", { ssid }),
   wifiDisconnect: () => invoke("wifi_disconnect"),
   safety: () => invoke<SafetyState>("safety_state"),
+  bringBack: () => invoke<void>("held_release"),
   setEnabled: (on: boolean) => invoke<SafetyState>("uis_set_enabled", { on }),
   shortcutsState: () => invoke<ShortcutState>("shortcuts_state"),
   shortcutsSet: (place: "startMenu" | "desktop", on: boolean) => invoke<ShortcutState>("shortcuts_set", { place, on }),

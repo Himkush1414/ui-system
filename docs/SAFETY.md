@@ -69,11 +69,24 @@ end of every session, and after every test burst.
 | Hang | the app writes a heartbeat every 2 s, but only while its main thread and every page answer; more than 5 s without one while UI is On: the watchdog ends the app, restores, leaves UI System Off and logs why (25 s while starting and after sleep). Live: `self-click.ps1 -Stuck`, 8 s |
 | Sign-out / shutdown / reboot | `WM_ENDSESSION` in the app's hub and in the watchdog: quick restore (done); nothing persistent is left anyway |
 | Power loss | `RunOnce` safety net runs `ui-system-watchdog --recover-if-dirty` at the next logon, and every app start checks too, even while Off (done) |
-| Turning on | "Keep UI System on? Reverting in 15 s" (native dialog on its own thread): only Keep keeps it; timeout, Revert, Esc, close or a failed dialog turn it Off (done) |
+| Turning on by hand | "Keep UI System on? Reverting in 15 s" (native dialog on its own thread): only Keep keeps it; timeout, Revert, Esc, close or a failed dialog turn it Off (done) |
 
 While applied, the hub checks every 2 s that the taskbar is hidden and its space
 released, and redoes whichever part Explorer undid (no half state: never the taskbar
 beside the dock, never an empty strip where it was).
+
+## Starting (starts.rs)
+What was On when Windows was last shut down is On again after sign-in, without a
+question. Off stays Off. Starting with Windows is a choice of the user, off at first.
+* **Never by themselves:** the Dock in the taskbar's place, and the Top Bar (it reserves
+  a strip of the screen). They are held back, the dock itself stands beside the taskbar,
+  and one dialog asks for them: no answer in 15 s and they stay away. "Always bring it
+  back" (Settings > General, "Bring everything back at the start") is the user's own
+  permission; after a crash it asks all the same. Home shows what still waits.
+* **Loop guard:** a start that neither runs for 2 minutes nor ends properly is a bad one.
+  After two in a row the next is Off (marker `starts`), with Settings open to say so.
+  The same when the watchdog ended it (`hung`, `crashed`): said once, then nothing starts.
+* Tests: `starts.rs` plays restarts; `scripts/test/starts-live.ps1` does it with the app.
 
 Crash restart test: `scripts\test\crash-recovery.ps1` (dry run; the restarted app gets
 `--dev-dry-apply` too; in other dry tests a kill is never restarted unless the test sets

@@ -187,6 +187,9 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
     switch (cmd) {
       case "get_config":
         return config();
+      case "held_release":
+        demoSet({ held: { taskbar: false, bar: false } });
+        return null;
       case "set_config":
         return demoSet(args.patch);
       case "themes_list":

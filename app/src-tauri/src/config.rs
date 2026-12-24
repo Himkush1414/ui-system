@@ -20,7 +20,10 @@ pub fn defaults() -> Value {
         "overrides": {},
         "pinned": null,
         "general": {
-            "startWithWindows": true,
+            // Only when chosen; what is really set is read at every start.
+            "startWithWindows": false,
+            // After sign-in also what takes the taskbar's place (starts.rs).
+            "bringAllBack": false,
             "monitors": "all",
             "desktopFolders": false,
             "performanceMode": false,
@@ -111,7 +114,7 @@ impl Config {
 
     /// What the modules ask for (see modules.rs).
     pub fn plan(&self) -> crate::modules::Plan {
-        crate::modules::plan(&self.value.read().unwrap())
+        crate::modules::plan(&crate::starts::without(self.get(), crate::starts::held()))
     }
 
     pub fn general_str(&self, key: &str, default: &str) -> String {
@@ -126,8 +129,13 @@ impl Config {
             v.clone()
         };
         self.save(&snapshot)?;
-        let _ = app.emit("config-changed", &snapshot);
+        self.say(app);
         Ok(snapshot)
+    }
+
+    /// Every page gets the settings as they are now.
+    pub fn say(&self, app: &AppHandle) {
+        let _ = app.emit("config-changed", crate::starts::told(self.get()));
     }
 
     /// Replace one top-level key exactly (no merge), persist, broadcast.
@@ -138,7 +146,7 @@ impl Config {
             v.clone()
         };
         self.save(&snapshot)?;
-        let _ = app.emit("config-changed", &snapshot);
+        self.say(app);
         Ok(snapshot)
     }
 
@@ -148,7 +156,8 @@ impl Config {
         merge(&mut v, &new);
         *self.value.write().unwrap() = v.clone();
         self.save(&v)?;
-        let _ = app.emit("config-changed", &v);
+        crate::starts::hold(Default::default());
+        self.say(app);
         Ok(v)
     }
 
@@ -180,16 +189,19 @@ pub fn later_on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'stati
 
 #[tauri::command]
 pub fn get_config(cfg: tauri::State<'_, Config>) -> Value {
-    cfg.get()
+    crate::starts::told(cfg.get())
 }
 
 #[tauri::command]
 pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -> Result<Value, String> {
     let before = cfg.get();
+    // What still waited since the start was not there: switching it on now asks.
+    let was = cfg.plan();
+    crate::starts::moved(&patch);
     let v = cfg.update(&app, &patch)?;
     // The Dock starts replacing the taskbar while UI is on: "Keep these
     // changes?" (15 s); anything but Keep puts the modules back as they were.
-    let (was, now) = (crate::modules::plan(&before), crate::modules::plan(&v));
+    let now = cfg.plan();
     if !was.hide_taskbar && now.hide_taskbar && !crate::safety::is_suspended() {
         let old = before["modules"].clone();
         crate::confirm::ask_then(&app, "the Dock now replaces the taskbar", move |a| {

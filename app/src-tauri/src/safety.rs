@@ -43,7 +43,7 @@ pub struct SafetyState {
     pub suspended: bool,
     pub taskbar_visible: bool,
     pub backup: Option<bool>,
-    /// Why UI is Off: "off" (the switch), "hotkey", "hung", "crashed".
+    /// Why UI is Off: "off" (the switch), "hotkey", "hung", "crashed", "starts".
     pub off_reason: Option<String>,
 }
 
@@ -243,6 +243,7 @@ pub fn is_on() -> bool {
 /// close every overlay window. User files and apps are never touched.
 pub fn turn_off(app: &AppHandle, reason: &str) {
     let _ = paths::write_atomic(&suspended_marker(), b"off");
+    crate::starts::well();
     unapply(reason);
     crate::modules::all_off(app);
     crate::shell::close_all(app);
@@ -255,6 +256,7 @@ pub fn turn_off(app: &AppHandle, reason: &str) {
 /// Then "Keep UI System on?": no answer within 15 s turns it Off again.
 pub fn turn_on(app: &AppHandle) {
     let _ = std::fs::remove_file(suspended_marker());
+    crate::starts::afresh();
     // Before any window is made: they read it when they start.
     tauri::Manager::state::<crate::config::Config>(app).show_all();
     crate::modules::apply(app);
@@ -288,6 +290,7 @@ pub fn safety_state() -> SafetyState {
 /// backup file has its own cross-process lock. The watchdog does the same, and
 /// the logon safety net stays armed unless the restore fully succeeded.
 pub fn end_session() {
+    crate::starts::well();
     crate::hub::keep_taskbar_hidden(false);
     let was = APPLIED.swap(false, Ordering::SeqCst);
     if was || backup::load().applied {
@@ -300,6 +303,7 @@ pub fn end_session() {
 
 /// Process exit: restore synchronously.
 pub fn shutdown() {
+    crate::starts::well();
     // What was copied in the last seconds is saved, if it is to be kept.
     crate::clip::stop();
     crate::appbar::remove_all_now();

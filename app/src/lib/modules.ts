@@ -71,6 +71,19 @@ export const MODULES: ModuleInfo[] = STORE ? forStore(EVERY) : EVERY;
 export type ModuleState = { enabled: boolean; replaceTaskbar?: boolean };
 export type Modules = Partial<Record<ModuleId, ModuleState>>;
 
+/** After sign-in the Top Bar and the Dock in the taskbar's place wait for a yes. */
+export type Held = { taskbar: boolean; bar: boolean };
+/** The switches as they are, and what is really there. */
+export function present(m: Modules | undefined, held?: Held): Modules | undefined {
+  if (!held?.taskbar && !held?.bar) return m;
+  return {
+    ...m,
+    ...(held.bar ? { topBar: { ...m?.topBar, enabled: false } } : {}),
+    ...(held.taskbar ? { dock: { enabled: isOn(m, "dock"), ...m?.dock, replaceTaskbar: false } } : {}),
+  };
+}
+export const heldText = (h: Held) => [h.bar && "the Top Bar", h.taskbar && "the Dock in place of the Windows taskbar"].filter(Boolean).join(", and ");
+
 /** Modules saved by an older version may be missing: built ones count as on. */
 export function isOn(m: Modules | undefined, id: ModuleId): boolean {
   const info = MODULES.find((x) => x.id === id);

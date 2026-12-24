@@ -1,0 +1,31 @@
+// What waits for a yes after sign-in: Home says what, "Bring back" brings it,
+// and the switch for it needs "Start with Windows".
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const bench = doc.defaultView.uisDemo, bad = [];
+const check = (name, ok) => ok || bad.push(name);
+const nav = async (name) => ([...doc.querySelectorAll("nav button, aside button")].find((b) => b.textContent.trim() === name).click(), await pause(250));
+const text = () => doc.querySelector("main").textContent;
+const switchOf = (label) => doc.querySelector(`[role="switch"][aria-label^="${label}"]`);
+const SAYS = "Still waiting since the start";
+await pause(300);
+await nav("Home");
+check("says nothing when nothing waits", !text().includes(SAYS));
+bench.set({ held: { taskbar: true, bar: true } });
+await pause(250);
+check("both", text().includes(SAYS) && text().includes("The Top Bar, and the Dock in place of the Windows taskbar. They change"));
+bench.set({ held: { taskbar: false, bar: true } });
+await pause(250);
+check("the bar alone", text().includes("The Top Bar. It changes"));
+[...doc.querySelectorAll("main button")].find((b) => b.textContent === "Bring back").click();
+await pause(250);
+check("brought back, and the notice goes", bench.calls.some(([c]) => c === "held_release") && !text().includes(SAYS));
+await nav("General");
+const all = () => switchOf("Bring everything back at the start");
+check("off at first", switchOf("Start with Windows")?.getAttribute("aria-checked") === "false" && all()?.getAttribute("aria-checked") === "false");
+check("nothing to bring back without a start", !!all()?.closest("[inert], [aria-disabled='true']") || all()?.disabled);
+bench.set({ general: { startWithWindows: true } });
+await pause(250);
+all().click();
+await pause(250);
+check("switched on", all().getAttribute("aria-checked") === "true" && bench.calls.some(([c, a]) => c === "set_config" && a.patch?.general?.bringAllBack === true));
+return { bad };
