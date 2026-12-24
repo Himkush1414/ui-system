@@ -2,6 +2,46 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## START HERE: stopped on 2026-12-23, evening
+
+DONE TODAY, all on `main`: #210 shared movement, #211 Hot Corners, #212 new logo (small
+drawing below 64 px; the owner said yes), #213 to #225 the day's order (aurora on the
+closed notch, Settings, eyes, dock types, Mac Notch, Mac x Window Dock and Bar, window
+overview; each is described further down), #226 pixel pass on dock, launcher and
+overview, #227 dead zone, #228 the program's icon, #229 moving skies behind the whole
+notch (A2).
+
+PARKED:
+* PR #230, `change/notch-layouts-parked-20261223113318`: A1, shape and content layout of
+  the notch (two choices first in Settings > Notch and in the notch's own settings; new:
+  Named list, Tile grid). Code finished. Its own tests pass (types, shapes, all 6 x 7
+  layouts, search, settings pages); the FULL checks were stopped for lack of time and it
+  has not been seen in the real app.
+* PR #170, `change/brightness-draft-wip-20261222045628`: old brightness draft, untouched.
+
+DEAD ZONE (no clicks from the middle to the left): FOUND AND FIXED (#227). It was ours:
+the hidden top bar's window came back, unseen, after a full-screen app or the window
+overview. `scripts/test/dead-zone.ps1`, all modules on, a grid over the whole screen: the
+old build fails (206 dead points), the fixed one passes in all six states with 0. The
+installed copy has the fix; #229 and #230 are NOT in the installed copy yet.
+
+LEFT, in this order (full text: `reference/work-orders/14-organise-then-new.md`, local):
+1. Finish A1: on its branch, merge `main` in, then
+   `RESUME_PR=230 scripts/dev/ship.sh "Notch: shape and content layout, checked"` with the
+   status here brought up to date (ship.sh needs a change to commit).
+2. Part A: A3 idle shrink, A4 hello in every notch type, A5 state after a restart (list
+   the modules that touch the taskbar for the owner), A6 dock upgrades, A7 simpler
+   Settings. Then a live check, a release build and an install, only while Off.
+3. Part B: one shape engine, motion, side by side with the video, docs/POLISH.md.
+4. Part C: C1 app grid, C2 Full Notch (phase 1), C3 status wings, C4 side panel.
+5. Part D: README, last, shown to the owner before the push.
+
+WAITING FOR THE OWNER: the update key, the weather contact, the currency widget, the
+names, and the path of the side strip video (it is in neither of the two videos; the wide
+Full Notch is not either. Downloads has "side section.mp4" and "top bar section.mp4",
+not opened: are they these?). The logo's small icons are answered. To tell the owner:
+voice control ("Sarah") does not exist in the app yet, though A7, C2 and C3 speak of it.
+
 ## Session 2026-12-23
 
 Order (kept locally, `reference/work-orders/10-today-23-dec.md`): START (install a
