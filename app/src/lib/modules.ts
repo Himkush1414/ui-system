@@ -12,10 +12,10 @@ const STORE = import.meta.env?.VITE_FLAVOUR === "store";
 
 export type ModuleId =
   | "dock" | "topBar" | "clock" | "controlCentre" | "hotCorners" | "desktopStrip" | "windowOverview"
-  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "appGrid" | "statusWings" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
+  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "appGrid" | "statusWings" | "sidePanel" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
 
 /** New modules start Off (a module saved before it existed stays off too). */
-export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "appGrid", "statusWings", "quickNotes", "systemMonitor", "notch", "wallpaper"];
+export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "appGrid", "statusWings", "sidePanel", "quickNotes", "systemMonitor", "notch", "wallpaper"];
 
 export type Category = "Dock" | "Time and Clock" | "Top Bar" | "Panels" | "Hot Corners and Gestures" | "Windows and Desktops" | "Look and Glass" | "Extras";
 
@@ -48,6 +48,7 @@ const EVERY: ModuleInfo[] = [
   { id: "screensaver", name: "Screen saver", category: "Time and Clock", summary: "A large clock over your wallpaper, from a hot corner; ends with Windows' own lock.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Ends with Windows' own lock, or just the clock", "Started from a hot corner of your choice"] },
   { id: "topBar", name: "Top Bar", category: "Top Bar", summary: "The active app, status icons and menus across the top.", taskbar: "never", built: true, page: "topbar", options: ["Shape: full width, left or right", "Height, text size, app name, text shadow, background", "Status icons, their order, and the app's own icon", "Reveal and hide delays"] },
   { id: "controlCentre", name: "Control Centre", category: "Panels", summary: "Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more.", taskbar: "never", built: true, needs: ["topBar"], page: "topright", options: ["Glass or plain look", "Which controls show, and their order", "Drop-down size, gap, blur, transparency, edge, reflections, corner curve and shadow"] },
+  { id: "sidePanel", name: "Side panel", category: "Panels", summary: "A small dot in the middle of the left or right screen edge that opens a panel: sound, light, quick actions and your own app shortcuts.", taskbar: "never", built: true, page: "side", options: ["Left or right edge, and how wide", "Always there, or only when the pointer rests at the edge", "Up to eight quick actions", "App shortcuts of your own", "Takes no room on the screen; everything around it lets clicks through"] },
   { id: "rightPanel", name: "Right-edge panel", category: "Panels", summary: "Rest at the right edge: notifications, calendar, world clocks, Now Playing.", taskbar: "never", built: true, page: "topbar", options: ["Wait before it opens"] },
   { id: "hotCorners", name: "Hot Corners", category: "Hot Corners and Gestures", summary: "Rest the pointer in a screen corner to start an action.", taskbar: "never", built: true, page: "corners", options: ["An action per corner: screen saver, Start, lock, sleep (asks first), show desktop, window overview, Task View, notifications, controls or the desktop strip", "Wait before a corner acts"] },
   { id: "grabDesktops", name: "Grab to switch desktops", category: "Hot Corners and Gestures", summary: "Hold the empty desktop, then drag left or right to switch desktops.", taskbar: "never", built: true, page: "topbar", options: ["Hold time before the hand appears"] },

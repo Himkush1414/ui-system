@@ -15,6 +15,7 @@ export const PAGE_SETTINGS: Record<string, { of: string[]; stays?: string[] }> =
   corners: { of: ["hotCorners"] },
   grid: { of: ["appGrid"] },
   wings: { of: ["wings"] },
+  side: { of: ["side"], stays: ["side.apps"] },
   wallpaper: { of: ["wallpaper"] },
   appearance: { of: ["appearance"] },
   motion: { of: ["animations"] },

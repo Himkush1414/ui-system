@@ -61,6 +61,8 @@ const RUNS = {
   "app-grid-small": { view: "appgrid", size: "1024x700", scale: 1.25, modes: "light", script: "appgrid", scenes: ["grid~"], bad: (r) => r.bad },
   wings: { view: "wings", size: "1920x1040", script: "wings", scenes: ["wings~"], bad: (r) => r.bad },
   "wings-150": { view: "wings", size: "1280x720", scale: 1.5, modes: "light", script: "wings", scenes: ["wings~"], bad: (r) => r.bad },
+  side: { view: "side", size: "1920x1040", script: "side", scenes: ["side~"], bad: (r) => r.bad },
+  "side-150": { view: "side", size: "1024x600", scale: 1.5, modes: "light", script: "side", scenes: ["side~"], bad: (r) => r.bad },
   overview: { view: "overview", size: "1600x900", script: "overview", scenes: ["overview~"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   full: { size: "1000x700", script: "full", scenes: ["full~&notch=open&tab=home&cfg=style:full;messages.song:false;face.on:true"], bad: (r) => r.bad },

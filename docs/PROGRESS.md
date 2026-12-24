@@ -57,6 +57,11 @@ README, last and shown to the owner before the push.
 * C3 DONE: module "Status wings" (`Wings.tsx`, `lib/wings.ts`, off by default): two glass pills beside the notch, eight
   signs to choose from, a side for each; with the notch, always, or only at the top edge. There is no voice sign: no
   assistant exists; the microphone sign mutes. Live check PASS on three types. The test of module combinations: 4 s, was 68.
+  (#242)
+* C4 DONE: module "Side panel" (`SidePanel.tsx`, `lib/side.ts`, off by default): a dot of 7 px in the middle of the left or
+  right edge; it grows into a panel with sound, brightness, quick actions and the owner's apps, and its own settings. It
+  reserves no room and takes no click beside itself. Live check PASS; now also in `dead-zone.ps1`. PART C IS DONE.
+  Next: E2.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

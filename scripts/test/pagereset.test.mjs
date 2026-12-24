@@ -19,6 +19,7 @@ const all = {
   hotCorners: { tl: "lock" },
   appGrid: { mode: "full" },
   wings: { show: "always", left: ["clock"] },
+  side: { edge: "left", apps: [{ name: "A", target: "a" }] },
   wallpaper: { source: "dunes" },
   appearance: { mode: "dark", accent: "#fff" },
   animations: { speed: 2 },

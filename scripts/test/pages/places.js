@@ -22,7 +22,7 @@ for (const b of side().map((x) => x.textContent.trim())) {
     check(`${b}/${id}: the page starts at its top`, doc.querySelector("main .uis-scroll").scrollTop === 0);
   }
 }
-check(`every page once: ${titles.join(", ")}`, new Set(titles).size === 14);
+check(`every page once: ${titles.join(", ")}`, new Set(titles).size === 15);
 
 // The search goes to the page of a place, not to its first.
 const find = async (text) => {

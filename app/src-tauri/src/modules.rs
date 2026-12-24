@@ -17,15 +17,15 @@
 use serde_json::{json, Value};
 
 /// Every module, in the order Settings lists them.
-pub const ALL: [&str; 18] = [
+pub const ALL: [&str; 19] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "appGrid", "customIcons", "customCursor", "notch", "statusWings", "wallpaper",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "appGrid", "customIcons", "customCursor", "notch", "statusWings", "sidePanel", "wallpaper",
 ];
 
 /// Modules that are built (the others are listed as "coming later" and stay off).
-pub const BUILT: [&str; 16] = [
+pub const BUILT: [&str; 17] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "appGrid", "notch", "statusWings", "wallpaper",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "appGrid", "notch", "statusWings", "sidePanel", "wallpaper",
 ];
 
 /// The per-monitor host window (label `topbar-N`) carries the top bar and the
@@ -58,6 +58,8 @@ pub struct Plan {
     pub notch: bool,
     /// Two pills beside the notch, one window per monitor.
     pub wings: bool,
+    /// The panel on the left or right edge, one window per monitor.
+    pub side: bool,
     /// Other apps' notifications in the notch (only with the user's consent).
     pub notices: bool,
     /// The live wallpaper, behind the desktop icons.
@@ -91,6 +93,7 @@ fn plan_for(cfg: &Value, store: bool) -> Plan {
         app_grid: on(m, "appGrid"),
         notch: on(m, "notch"),
         wings: on(m, "statusWings"),
+        side: on(m, "sidePanel"),
         notices: on(m, "notch") && cfg["general"]["readNotifications"].as_bool().unwrap_or(false),
         wallpaper: on(m, "wallpaper"),
     }
@@ -101,7 +104,7 @@ fn plan_for(cfg: &Value, store: bool) -> Plan {
 pub fn defaults() -> Value {
     let mut m = serde_json::Map::new();
     for id in ALL {
-        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "appGrid" | "notch" | "statusWings" | "wallpaper");
+        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "appGrid" | "notch" | "statusWings" | "sidePanel" | "wallpaper");
         m.insert(id.to_string(), json!({ "enabled": enabled }));
     }
     m.insert("dock".into(), json!({ "enabled": true, "replaceTaskbar": false }));
@@ -167,6 +170,7 @@ pub trait Effects {
     fn app_grid(&mut self, on: bool);
     fn notch(&mut self, on: bool);
     fn wings(&mut self, on: bool);
+    fn side(&mut self, on: bool);
     fn notices(&mut self, on: bool);
     fn wallpaper(&mut self, on: bool);
 }
@@ -206,6 +210,9 @@ pub fn reconcile(old: &Plan, new: &Plan, fx: &mut impl Effects) {
     }
     if old.wings != new.wings {
         fx.wings(new.wings);
+    }
+    if old.side != new.side {
+        fx.side(new.side);
     }
     if !old.notices && new.notices {
         fx.notices(true);
@@ -306,6 +313,9 @@ impl Effects for Live<'_> {
     fn wings(&mut self, _on: bool) {
         crate::shell::ensure(self.app);
     }
+    fn side(&mut self, _on: bool) {
+        crate::shell::ensure(self.app);
+    }
     fn notices(&mut self, on: bool) {
         crate::notices::watch(on);
     }
@@ -360,6 +370,7 @@ mod tests {
         app_grid: bool,
         notch: bool,
         wings: bool,
+        side: bool,
         notices: bool,
         wallpaper: bool,
         calls: Vec<String>,
@@ -428,6 +439,10 @@ mod tests {
             self.wings = on;
             self.calls.push(format!("wings({on})"));
         }
+        fn side(&mut self, on: bool) {
+            self.side = on;
+            self.calls.push(format!("side({on})"));
+        }
         fn notices(&mut self, on: bool) {
             assert!(!on || self.notch, "reading notifications without the notch");
             self.notices = on;
@@ -451,7 +466,7 @@ mod tests {
             self.saver = p.saver && self.saver;
         }
         fn nothing_left(&self) -> bool {
-            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.app_grid || self.notch || self.wings || self.notices || self.wallpaper)
+            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.app_grid || self.notch || self.wings || self.side || self.notices || self.wallpaper)
         }
     }
 

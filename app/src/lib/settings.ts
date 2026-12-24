@@ -252,6 +252,9 @@ export const DEFAULTS = {
   /** App grid module. sign: the top bar's Windows sign opens it (else Windows'
    *  Start); hotkey "": none. */
   appGrid: { mode: "box" as "box" | "full", size: 1, sign: true, hotkey: "" as "" | "alt+space" | "ctrl+space" | "ctrl+alt+space" | "ctrl+shift+space" },
+  /** Side panel module (lib/side.ts). apps: shortcuts the person added; they
+   *  stay on this PC (uiprofile.rs). */
+  side: { edge: "right" as "left" | "right", show: "always" as "always" | "hide", width: 300, quick: ["mic", "play", "snip", "desktop", "task-view", "lock"] as string[], apps: [] as { name: string; target: string }[] },
   /** Status wings module (lib/wings.ts). show: with the notch, always, or only
    *  while the cursor rests at the top edge. */
   wings: { show: "auto" as "auto" | "always" | "hide", left: ["mic", "sound"] as string[], right: ["network", "battery", "controls"] as string[], size: 1, gap: 10 },

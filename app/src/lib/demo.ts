@@ -172,7 +172,7 @@ function firstConfig() {
     overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}), topbar: options(q.get("barcfg"), {}), ...(q.get("view") === "wings" ? { wings: { show: "always" } } : {}) },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
-    modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}), ...(q.get("view") === "wings" ? { statusWings: { enabled: true }, notch: { enabled: true } } : {}) },
+    modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}), ...(q.get("view") === "wings" ? { statusWings: { enabled: true }, notch: { enabled: true } } : q.get("view") === "side" ? { sidePanel: { enabled: true }, dock: { enabled: false } } : {}) },
   };
 }
 

@@ -63,6 +63,14 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     ],
     current: (s) => s.wings.show,
   },
+  sidePanel: {
+    label: "Edge",
+    options: [
+      { id: "left", name: "Left", patch: { side: { edge: "left" } } },
+      { id: "right", name: "Right", patch: { side: { edge: "right" } } },
+    ],
+    current: (s) => s.side.edge,
+  },
   launcher: {
     label: "Hotkey",
     options: [

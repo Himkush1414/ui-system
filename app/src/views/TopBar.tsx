@@ -76,15 +76,17 @@ function Watchers({ s, width, height, monIndex }: { s: Settings; width: number; 
   // a mouse button held, not over a fullscreen app, not when the dock lives on
   // that edge) and the panel comes out.
   const rightOn = s.reveal.rightEdge && !(s.active.dock && s.dock.position === "right") && !fullscreen && height > 0;
+  const beside = s.active.sidePanel && s.side.edge === "right";
   useEffect(() => {
     if (!rightOn) return void ipc.edgeWatch("right", null);
-    ipc.edgeWatch("right", [width - 2, h + 8, 2, Math.max(40, height - h - 56)], s.reveal.rightEdgeMs, true);
+    // The side panel has the middle of its edge; the part above it stays ours.
+    ipc.edgeWatch("right", [width - 2, h + 8, 2, Math.max(40, beside ? height * 0.36 - h - 20 : height - h - 56)], s.reveal.rightEdgeMs, true);
     const un = onOwn<string>("edge-hit", (id) => id === "right" && void ipc.popupOpen("notification-center", [width - 1, 0, 1, h], null));
     return () => {
       void un.then((f) => f());
       ipc.edgeWatch("right", null);
     };
-  }, [rightOn, width, height, h, s.reveal.rightEdgeMs]);
+  }, [rightOn, beside, width, height, h, s.reveal.rightEdgeMs]);
   // Hot corners (corners.rs watches; this window registers its monitor's four
   // and opens UI System's own actions). Sleep's note sits in its corner.
   const hc = s.hotCorners;

@@ -20,6 +20,7 @@ exactly as it was.
 | Screen saver | Time and Clock | Built | Never |
 | Top Bar | Top Bar | Built | Never |
 | Control Centre | Panels | Built | Never |
+| Side panel | Panels | Built | Never |
 | Right-edge panel | Panels | Built | Never |
 | Hot Corners | Hot Corners and Gestures | Built | Never |
 | Grab to switch desktops | Hot Corners and Gestures | Built | Never |
@@ -172,6 +173,20 @@ Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more.
   * Glass or plain look
   * Which controls show, and their order
   * Drop-down size, gap, blur, transparency, edge, reflections, corner curve and shadow
+
+### Side panel
+
+A small dot in the middle of the left or right screen edge that opens a panel: sound, light, quick actions and your own app shortcuts.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Edge):** Left, Right.
+* **Options:**
+  * Left or right edge, and how wide
+  * Always there, or only when the pointer rests at the edge
+  * Up to eight quick actions
+  * App shortcuts of your own
+  * Takes no room on the screen; everything around it lets clicks through
 
 ### Right-edge panel
 

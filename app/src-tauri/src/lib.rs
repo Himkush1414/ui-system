@@ -323,6 +323,12 @@ pub fn run() {
                 let _ = tauri::Emitter::emit(app, "dev-notch", args.get(i + 1).cloned().unwrap_or_default());
                 return;
             }
+            // Debug builds only: `--dev-side open|close`: the side panel of the first monitor.
+            #[cfg(debug_assertions)]
+            if let Some(i) = args.iter().position(|a| a == "--dev-side") {
+                let _ = tauri::Emitter::emit_to(app, tauri::EventTarget::webview_window("side-0"), "dev-side", args.get(i + 1).cloned().unwrap_or_default());
+                return;
+            }
             // Debug builds only: `--dev-dock <item key> [times]`: click an icon of
             // the dock through the page itself (no mouse input).
             #[cfg(debug_assertions)]

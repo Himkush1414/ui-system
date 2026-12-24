@@ -82,6 +82,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 | **Screen saver** | A large clock over your wallpaper, from a hot corner; ends with Windows' own lock. | Never |
 | **Top Bar** | The active app, status icons and menus across the top. | Never |
 | **Control Centre** | Floating controls: Wi-Fi, Bluetooth, sound, brightness, media and more. | Never |
+| **Side panel** | A small dot in the middle of the left or right screen edge that opens a panel: sound, light, quick actions and your own app shortcuts. | Never |
 | **Right-edge panel** | Rest at the right edge: notifications, calendar, world clocks, Now Playing. | Never |
 | **Hot Corners** | Rest the pointer in a screen corner to start an action. | Never |
 | **Grab to switch desktops** | Hold the empty desktop, then drag left or right to switch desktops. | Never |

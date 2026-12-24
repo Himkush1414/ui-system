@@ -5,7 +5,8 @@
     powershell -ExecutionPolicy Bypass -File scripts\test\dead-zone.ps1 [-Bin target\debug]
 
   Every module is on, over our own stage, with the top bar shown and hidden:
-  at rest, after a full-screen app and after the window overview. A grid of
+  at rest, after a full-screen app, after the window overview, with the side panel
+  open and after it. A grid of
   points over the whole main screen (every 16 px) is asked for its window. A
   point is dead when that window is ours and the screen looks, for 24 px
   around, as it did before the app started. The strip of a shown top bar is
@@ -85,12 +86,12 @@ if ([G]::Idle() -lt 20000) { "SKIP (the PC is in use)"; exit 2 }
 if (-not (Test-Path $marker) -or @(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { "SKIP (the app was started meanwhile)"; exit 2 }
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker); $t0 = [DateTime]::Now
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
-$on = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch') { $on[$m] = @{ enabled = $true } }
+$on = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch','statusWings','sidePanel','appGrid') { $on[$m] = @{ enabled = $true } }
 $on.dock = @{ enabled = $true; replaceTaskbar = $true }
 $start = @{ version = $c.version; theme = 'mac-classic'; modules = $on; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ hello = $false; idle = 'always' }; hotCorners = @{ tl = 'screensaver'; tr = 'start'; br = 'overview' } } }
 $p = $null; $stage = $null; $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 try {
-  $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
+  $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '118', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
   Start-Sleep -Seconds 3
   [G]::Before()
   $f = New-Object Unseen; $f.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [System.Windows.Forms.Application]::DoEvents()
@@ -113,6 +114,10 @@ try {
     Tell '--dev-overview'; Start-Sleep -Milliseconds 1200
     Tell '--dev-overview' 'close'; Start-Sleep -Milliseconds 1500
     Zone "${name}: after the window overview" $h
+    Tell '--dev-side' 'open'; Start-Sleep -Milliseconds 1200
+    Zone "${name}: with the side panel open" $h
+    Tell '--dev-side' 'close'; Start-Sleep -Milliseconds 1200
+    Zone "${name}: after the side panel" $h
   }
 } finally {
   New-Item -ItemType File -Force -Path $stop | Out-Null

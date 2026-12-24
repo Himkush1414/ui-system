@@ -436,11 +436,13 @@ fn grown(s: Shape, by: f64) -> Shape {
 /// The window that had the keyboard before a field in the notch took it.
 static BEFORE: std::sync::Mutex<Option<isize>> = std::sync::Mutex::new(None);
 
-/// The notch never takes the keyboard by itself. A click on one of its text
-/// fields does; leaving the field gives it back to the window that had it.
+/// The notch and the side panel never take the keyboard by themselves. A click
+/// on one of their text fields does; leaving the field gives it back to the window that had it.
 #[tauri::command]
 pub fn notch_keyboard(window: tauri::WebviewWindow, on: bool) -> Result<(), String> {
-    only_notch(&window)?;
+    if !window.label().starts_with("side-") {
+        only_notch(&window)?;
+    }
     let own = HWND(glass::hwnd_of(&window)? as *mut _);
     let mut before = BEFORE.lock().unwrap_or_else(|e| e.into_inner());
     unsafe {

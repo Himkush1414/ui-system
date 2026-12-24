@@ -13,6 +13,7 @@ const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | 
   topbar: lazy(() => import("./views/TopBar")),
   notch: lazy(() => import("./views/Notch")),
   wings: lazy(() => import("./views/Wings")),
+  side: lazy(() => import("./views/SidePanel")),
   popup: lazy(() => import("./views/Popup")),
   settings: lazy(() => import("./views/Settings")),
   overview: lazy(() => import("./views/Overview")),

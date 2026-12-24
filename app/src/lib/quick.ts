@@ -16,7 +16,7 @@ const PAGES: [string, string, IconName][] = [
 ];
 const SIGNS: Record<string, IconName> = {
   dock: "dock", browserProfiles: "people", clock: "clock", screensaver: "moon", topBar: "topbar", controlCentre: "controls", rightPanel: "panel", hotCorners: "corners", grabDesktops: "swipe",
-  windowOverview: "tiles", desktopStrip: "strip", launcher: "search", appGrid: "app", statusWings: "topbar", quickNotes: "notes", systemMonitor: "system", wallpaper: "image",
+  windowOverview: "tiles", desktopStrip: "strip", launcher: "search", appGrid: "app", statusWings: "topbar", sidePanel: "panel", quickNotes: "notes", systemMonitor: "system", wallpaper: "image",
 };
 
 export const QUICK: Quick[] = [

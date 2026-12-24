@@ -24,6 +24,8 @@ import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { WATCH } from "../lib/full";
 import { SIGNS, put, sides } from "../lib/wings";
+import { QUICK, QUICK_MAX, quickList } from "../lib/quick";
+import { forSide, sideApps } from "../lib/side";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
@@ -38,7 +40,7 @@ import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
 import { APP_NAME, MAKER, logoAt } from "../lib/brand";
 
-type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "grid" | "wings" | "appearance" | "wallpaper" | "motion" | "about";
+type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "grid" | "wings" | "side" | "appearance" | "wallpaper" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: PAGE_COLORS.home },
@@ -52,6 +54,7 @@ const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "topright", label: "Drop-downs", color: PAGE_COLORS.topright },
   { id: "corners", label: "Hot Corners", color: PAGE_COLORS.corners },
   { id: "grid", label: "App Grid", color: PAGE_COLORS.grid },
+  { id: "side", label: "Side Panel", color: PAGE_COLORS.side },
   { id: "appearance", label: "Appearance", color: PAGE_COLORS.appearance },
   { id: "wallpaper", label: "Live Wallpaper", color: PAGE_COLORS.wallpaper },
   { id: "motion", label: "Animations", color: PAGE_COLORS.motion },
@@ -65,7 +68,7 @@ const PLACES: { label: string; pages: [Page, ...Page[]] }[] = [
   { label: "Notch", pages: ["notch", "wings"] },
   { label: "Dock", pages: ["dock"] },
   { label: "Top Bar", pages: ["topbar", "topright"] },
-  { label: "Modules", pages: ["features", "corners", "grid", "wallpaper"] },
+  { label: "Modules", pages: ["features", "corners", "grid", "side", "wallpaper"] },
   { label: "General", pages: ["general", "appearance", "motion", "packs", "about"] },
 ];
 const pageOf = (id: Page) => PAGES.find((p) => p.id === id)!;
@@ -89,6 +92,7 @@ const KEYWORDS: Record<Page, string> = {
   notch: "notch island pill floating attached type size control gear clock song music timers calendar clipboard weather notes shelf eyes",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
   corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
+  side: "side panel edge left right dot handle strip drawer quick settings actions app shortcuts volume brightness width hide show",
   wings: "status wings pills beside the notch microphone mute sound volume battery network wifi bluetooth song music time clock controls left right side hide show gap size",
   grid: "app grid apps launchpad start menu all programs icons pages swipe box full whole screen shortcut hotkey nine dots windows sign",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
@@ -459,6 +463,7 @@ export default function Settings() {
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
             {page === "corners" && <CornersPage live={live} t={t} />}
+            {page === "side" && <SidePage live={live} t={t} />}
             {page === "wings" && <WingsPage live={live} t={t} dark={dark} />}
             {page === "grid" && <GridPage live={live} t={t} />}
             {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
@@ -1305,7 +1310,7 @@ function Storage({ live, t }: { live: Live; t: Theme }) {
   const m = live.config.modules;
   const page = (...ids: string[]) => ids.reduce((a, id) => a + (f?.pages[id] ?? 0), 0);
   const disk = (...ids: string[]) => ids.reduce((a, id) => a + (f?.disk[id] ?? 0), 0);
-  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "appgrid", "wings", "saver", "wallpaper", "settings"];
+  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "appgrid", "wings", "side", "saver", "wallpaper", "settings"];
   const more = f ? Object.keys(f.pages).filter((k) => !named.includes(k)).reduce((a, k) => a + f.pages[k], 0) : 0;
   const off = (id: ModuleId, memory: number) => (memory ? inMB(memory) : isActive(m, id) ? "in the shared part" : "off");
   // Name, memory, disk space, and what is behind it.
@@ -2209,6 +2214,56 @@ const CORNERS = [
 /** A small screen with the four menus in its corners (as macOS's Hot Corners
  *  sheet). It scales with the window: the menus take at most half its width
  *  each, so the page never needs to scroll sideways. */
+/** The side panel: its edge, its quick actions and its app shortcuts. */
+function SidePage({ live, t }: { live: Live; t: Theme }) {
+  const c = live.chosen.side;
+  const on = isOn(live.config.modules, "sidePanel");
+  const set = (k: string, v: unknown) => void setOverride(["side", k], v);
+  const mine = quickList(c.quick).filter(forSide);
+  const apps = sideApps(c.apps);
+  return (
+    <>
+      <Header title="Side Panel" t={t}>
+        A small dot in the middle of a screen edge. Click it and a panel comes out: sound, light, quick actions and the apps you add. It takes no room on the screen.
+      </Header>
+      <Card t={t}>
+        <Row label="Use the side panel" hint={c.edge === "right" ? "The right-edge panel then opens from the upper part of that edge." : undefined} t={t}>
+          <Toggle value={on} onChange={(v) => void ipc.setConfig({ modules: { sidePanel: { enabled: v } } })} />
+        </Row>
+        <Row label="Screen edge" hint="A dock on the same edge keeps it; the panel then takes the other one." t={t}>
+          <Segmented value={c.edge} options={[["left", "Left"], ["right", "Right"]]} onChange={(v) => set("edge", v)} t={t} />
+        </Row>
+        <Row label="The dot" hint={c.show === "hide" ? "It comes when the pointer rests at the middle of the edge." : undefined} t={t}>
+          <Segmented value={c.show} options={[["always", "Show"], ["hide", "Hide"]]} onChange={(v) => set("show", v)} t={t} />
+        </Row>
+        <Row label="Width of the panel" t={t}>
+          <Slider value={c.width} min={220} max={360} step={10} onChange={(v) => set("width", v)} ends={["Narrow", "Wide"]} t={t} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Quick actions</SectionTitle>
+      <Card t={t}>
+        <div className="flex flex-wrap gap-[6px] p-[12px]">
+          {QUICK.filter((q) => forSide(q) && q.group !== "Settings pages" && q.group !== "Modules").map((q) => {
+            const chosen = mine.some((x) => x.id === q.id);
+            return (
+              <button key={q.id} type="button" aria-pressed={chosen} disabled={!chosen && mine.length >= QUICK_MAX} onClick={() => set("quick", (chosen ? mine.filter((x) => x.id !== q.id) : [...mine, q]).map((x) => x.id))} className="flex h-[30px] items-center gap-[7px] rounded-full px-[12px] text-[12.5px] outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] disabled:opacity-40" style={{ background: chosen ? "var(--uis-accent-fill)" : t.button, color: chosen ? "#fff" : t.text }}>
+                <Icon name={q.icon} size={14} fill={chosen} />
+                {q.label}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+      <SectionTitle t={t}>Apps</SectionTitle>
+      <Card t={t}>
+        <Row label="App shortcuts" hint={apps.length ? apps.map((a) => a.name).join(", ") : "None yet. Add them in the panel itself, with the plus."} t={t}>
+          {apps.length > 0 && <LinkButton t={t} onClick={() => set("apps", [])}>Remove all</LinkButton>}
+        </Row>
+      </Card>
+    </>
+  );
+}
+
 /** The status wings: what is on which pill, and when they are there. */
 function WingsPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
   const w = live.chosen.wings;
