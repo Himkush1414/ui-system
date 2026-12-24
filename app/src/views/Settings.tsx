@@ -40,7 +40,7 @@ import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
 import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
-import { APP_NAME, MAKER, logoAt } from "../lib/brand";
+import { APP_NAME, MAKER, livingLogo, logoAt } from "../lib/brand";
 
 type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "grid" | "wings" | "side" | "appearance" | "wallpaper" | "motion" | "about";
 
@@ -470,7 +470,7 @@ export default function Settings() {
             {page === "grid" && <GridPage live={live} t={t} />}
             {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
-            {page === "about" && <AboutPage t={t} />}
+            {page === "about" && <AboutPage t={t} still={live.settings.animations.reduceMotion} />}
             <PageReset key={page} page={page} live={live} t={t} />
           </div>
           </div>
@@ -2791,14 +2791,14 @@ function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean 
   );
 }
 
-function AboutPage({ t }: { t: Theme }) {
+function AboutPage({ t, still }: { t: Theme; still: boolean }) {
   const [version, setVersion] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => void getVersion().then(setVersion), []);
   return (
     <>
       <div className="flex flex-col items-center pb-[6px] pt-[8px] text-center">
-        <img src={logoAt(88)} width={88} height={88} alt="" draggable={false} />
+        <img src={livingLogo(still)} width={104} height={104} alt="" draggable={false} />
         <div className="mt-[6px] text-[24px] font-bold leading-none tracking-[-0.02em]">{APP_NAME}</div>
         <div className="mt-[6px] text-[12.5px]" style={{ color: t.secondary }}>
           Version {version}. Made by {MAKER}.

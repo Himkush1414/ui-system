@@ -2,6 +2,7 @@
 // time, then "hello", written by hand. The word is one line of our own drawing;
 // no font is in it.
 import { useLayoutEffect, useRef } from "react";
+import { livingLogo } from "../../lib/brand";
 import type { PowerState } from "../../lib/ipc";
 import { clock, dateText } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
@@ -38,6 +39,7 @@ export function Greeting({ n, power, k, onNeed }: { n: Settings["notch"]; power:
   return (
     <span className="flex size-full items-center justify-center">
     <span ref={el} className="flex items-center whitespace-nowrap" style={{ gap: 11 * k, fontSize: 13 * k }}>
+      {n.helloLogo && <img src={livingLogo(false)} width={22 * k} height={22 * k} alt="" draggable={false} />}
       {power?.hasBattery && power.percent !== null && <BatteryRing power={power} size={15 * k} label />}
       <span className="font-semibold tabular-nums">{clock(now, { hours: n.clock.hours })}</span>
       <span className="opacity-75">{dateText(now, "short")}</span>

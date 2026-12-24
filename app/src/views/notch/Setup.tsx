@@ -747,6 +747,9 @@ function WhenSection({ n }: SectionProps) {
           <Switch label="Say hello at the start" on={n.hello} onChange={(v) => set(["hello"], v)} />
         </span>
       </Row>
+      <Row label="The logo says hello too" hint="Our logo, with its dunes flowing, beside the time at the start." off={!n.hello || reduce}>
+        <Switch label="The logo says hello too" on={n.helloLogo} onChange={(v) => set(["helloLogo"], v)} />
+      </Row>
       <Row label="Wait before it opens" hint={`${(n.hoverMs / 1000).toFixed(2)} s with the cursor on it. A click opens it at once.`}>
         <Line label="Wait before it opens" min={80} max={1000} step={20} value={n.hoverMs} onChange={(v) => set(["hoverMs"], v)} />
       </Row>

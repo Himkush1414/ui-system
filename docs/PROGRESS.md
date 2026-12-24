@@ -102,6 +102,9 @@ README, last and shown to the owner before the push.
   three facets, pages as a named list), and eyes "Orb" (`GlassBead.tsx`, `OrbEyes.tsx`). A type may bring a material
   (`dressed` in notch.ts), only while nobody chose one, and takes it away again; black stays what every other type has.
   The orbs draw only while there is a reason: a look, a beat, new colours; a blink is no reason. Names: `lib/names.ts`.
+* Logo, alive: `assets/brand/logo-alive.webp` (874 KB, 100 pictures, 5 s, no seam), made by
+  `scripts/readme/living-logo.py` from the logo, which is only read. On the About page, for the README, and as an
+  option in the greeting. Our own maths; no outside code.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

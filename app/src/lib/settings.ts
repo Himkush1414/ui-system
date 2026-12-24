@@ -162,6 +162,8 @@ export const DEFAULTS = {
     },
     /** The battery and the time, then "hello", once at every start; all types. */
     hello: true,
+    /** The living logo beside them, off at first. */
+    helloLogo: false,
     /** Not used for `after` seconds: the closed notch shrinks to its eyes. */
     shrink: { on: false, after: 90 },
     /** The cut-out notch alone (lib/names.ts, macNotch): the tiles of its Home,
