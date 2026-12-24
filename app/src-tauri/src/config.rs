@@ -66,6 +66,18 @@ fn show_all(v: &mut Value) -> bool {
     any
 }
 
+/// The floating dock has a button that pins it: after a recovery it is pinned,
+/// so that it is there to be seen. True: it was not.
+fn pin_dock(v: &mut Value) -> bool {
+    match v.pointer_mut("/overrides/dock") {
+        Some(Value::Object(d)) if d.get("style").is_some_and(|s| s == "window") && d.get("stay") != Some(&Value::Bool(true)) => {
+            d.insert("stay".into(), Value::Bool(true));
+            true
+        }
+        _ => false,
+    }
+}
+
 impl Config {
     pub fn load() -> Self {
         let mut v = defaults();
@@ -95,11 +107,16 @@ impl Config {
         // the top bar are always there and to be seen, whatever they were set
         // to: nobody gets stuck with one that hides.
         let rescued = std::fs::read(crate::safety::suspended_marker()).is_ok_and(|why| why != b"off") || std::env::args().any(|a| a == "--after-crash");
-        if rescued && show_all(&mut v) {
+        if rescued && (show_all(&mut v) | pin_dock(&mut v)) {
             uis_restore::log::line("app", "something was set to hide: shown again after the recovery");
             if let Ok(b) = serde_json::to_vec_pretty(&v) {
                 let _ = uis_restore::paths::write_atomic(&path, &b);
             }
+        }
+        // Windows decides this one: the installer, or its own Startup page, may
+        // have changed it since.
+        if let Some(on) = crate::autostart::is_set() {
+            v["general"]["startWithWindows"] = Value::Bool(on);
         }
         Self { value: RwLock::new(v) }
     }
@@ -260,6 +277,14 @@ mod tests {
             let before = other.clone();
             assert!(!show_all(&mut other) && other == before);
         }
+    }
+
+    #[test]
+    fn after_a_recovery_the_floating_dock_is_pinned() {
+        let mut a = json!({ "overrides": { "dock": { "style": "window", "stay": false, "gap": 1 } } });
+        assert!(pin_dock(&mut a) && !pin_dock(&mut a));
+        assert_eq!(a, json!({ "overrides": { "dock": { "style": "window", "stay": true, "gap": 1 } } }));
+        assert!(!pin_dock(&mut json!({ "overrides": { "dock": { "style": "glass" } } })), "the others have no such button");
     }
 
     #[test]

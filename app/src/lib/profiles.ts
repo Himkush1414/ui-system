@@ -3,15 +3,12 @@
 // profile comes from what each window tells the taskbar (profiles.rs); no
 // browser file (cookies, passwords, history) is ever read.
 import { fileUrl, type BrowserProfile, type Win } from "./ipc";
+import { shortName } from "./who";
+
+export * from "./who";
 
 /** Chromium-family browsers (one process, many windows, several profiles). */
 export const isBrowser = (exe?: string | null) => !!exe && /\\(chrome|brave|msedge|chromium|vivaldi|opera)\.exe$/i.test(exe);
-
-/** A profile's name, short: no "(…)" parts or e-mail, at most 18 letters. */
-export function shortName(n: string) {
-  const s = n.replace(/\([^)]*\)/g, "").replace(/\S+@\S+/g, "").replace(/\s+/g, " ").trim() || "Profile";
-  return s.length > 18 ? `${s.slice(0, 17).trimEnd()}…` : s;
-}
 
 export type ProfileGroup = { id: string; name: string; picture: string | null; hwnds: number[] };
 

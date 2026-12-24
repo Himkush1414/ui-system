@@ -31,6 +31,8 @@ export const DEFAULTS = {
     differentiateWithoutColor: false,
   },
   dock: {
+    /** Always to be seen, also over windows; else it goes from under them. */
+    stay: false,
     enabled: true,
     /** What the icons stand in (lib/dock.ts). */
     style: "glass" as DockStyle,

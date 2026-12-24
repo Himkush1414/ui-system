@@ -1,7 +1,7 @@
 // The dock's measures (lib/dock.ts): the marks under open apps have room at
 // every icon size, magnification and Windows scaling, in every style.
 import assert from "node:assert/strict";
-import { plainIcons, superellipse, DOCK_STYLES, geometry, leadOf, markRoom, widgetsOf } from "../../app/src/lib/dock.ts";
+import { plainIcons, superellipse, DOCK_STYLES, geometry, leadOf, markRoom, widgetRow, widgetsOf } from "../../app/src/lib/dock.ts";
 
 const dock = { style: "glass", position: "bottom", iconSizeVh: 6, magnification: { enabled: true, scale: 1.33, range: 1.7 }, showRunningDots: true, radius: 0.4, gap: 0.3, padding: 0.27, edgeMarginVh: 0.85, bounce: true, window: { widgets: ["launcher", "clock", "music", "battery", "folder"], clock: "flip" } };
 const whole = (v, dpr) => Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6;
@@ -43,6 +43,14 @@ assert.deepEqual(widgetsOf(own, false), ["launcher", "clock", "music", "folder"]
 assert.deepEqual(widgetsOf({ ...own, position: "left" }, true), []);
 assert.equal(leadOf({ ...own, window: { widgets: [], clock: "flip" } }, true), 0);
 assert.ok(leadOf({ ...own, window: { ...own.window, clock: "analog" } }, true) < leadOf(own, true));
+// Tiles, gaps and the icons' part on whole pixels, at every scaling.
+for (const dpr of [1, 1.25, 1.5, 1.75, 2])
+  for (const height of [38, 51.2, 64, 77.5].map((v) => Math.round(v * dpr) / dpr)) {
+    const r = widgetRow(own, true, height, dpr);
+    assert.ok(r.long.length === 5 && [...r.long, r.gap, r.inset, r.lead, r.high].every((v) => whole(v, dpr)), `widgets on whole pixels at ${dpr}`);
+    assert.ok(r.lead > r.long.reduce((a, b) => a + b, 0) + 4 * r.gap, "room before the first icon");
+    assert.equal(widgetRow({ ...own, position: "left" }, true, height, dpr).lead, 0);
+  }
 // As it was before (0.42 of 8 px): 1.4 px from the line. Never again.
 assert.ok(markRoom(38, 1).at - markRoom(38, 1).size / 2 >= 5);
 // Without marks the dock keeps its old, slimmer foot.

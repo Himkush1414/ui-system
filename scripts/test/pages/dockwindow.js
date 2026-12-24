@@ -131,8 +131,49 @@ for (let x = parts().at(-1).right + 10; x < gx + gw; x += 16) {
   seen.add(tip());
 }
 check(`names of the windows (${[...seen].join(", ")})`, ["Weather", "News", "Maps"].every((n) => seen.has(n)));
+// Whose windows they are: a picture, a letter, and one nobody is known for.
+{
+  const dot = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><circle cx='5' cy='5' r='5'/></svg>";
+  check("a badge before anyone is known", !doc.querySelector("[data-who]"));
+  bench.profiles = { 910: { id: "Default", name: "Alex", picture: dot }, 911: { id: "Profile 1", name: "Work (made up)", picture: null } };
+  const w = (hwnd, title) => ({ hwnd, title, minimized: false, onCurrentDesktop: true });
+  bench.emit("apps-changed", [{ ...web, windows: [w(910, "Weather - Browser - Alex"), w(911, "News - Browser"), w(912, "Maps - Browser - Alex"), w(913, "Songs - Browser")] }]);
+  await pause(500);
+  const whos = () => [...doc.querySelectorAll("[data-who]")];
+  check(`badges: ${whos().map((e) => e.dataset.who).join(", ")}`, whos().map((e) => e.dataset.who).join() === "Default,Profile 1,Default");
+  check("the picture, and a letter without one", !!whos()[0].querySelector("img") && whos()[1].textContent === "W" && !whos()[1].querySelector("img"));
+  for (const e of whos()) {
+    const b = e.getBoundingClientRect(), i = e.parentElement.getBoundingClientRect();
+    check("a badge is off its icon", b.right > i.left + i.width * 0.7 && b.bottom > i.top + i.height * 0.7 && b.right < i.right + i.width * 0.1 && b.bottom < i.bottom + i.height * 0.1);
+  }
+  seen.clear();
+  const [x0, , w0] = glass();
+  for (let x = parts().at(-1).right + 10; x < x0 + w0; x += 14) (move(x, mid(pics()[0])[1]), await pause(45), seen.add(tip()));
+  check(`names with their profiles (${[...seen].join(", ")})`, ["Weather  \u00b7  Alex", "News  \u00b7  Work", "Maps  \u00b7  Alex", "Songs"].every((n) => seen.has(n)));
+}
 move(W / 2, 3);
 doc.documentElement.dispatchEvent(new PointerEvent("pointerleave"));
+// Pinned: a window in its place does not send it away; smart hide does.
+{
+  const pin = () => [...group().querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Always show the dock");
+  const gone = () => new DOMMatrix(win.getComputedStyle(doc.querySelector(".fixed.inset-0 > div")).transform).m42 > 20;
+  bench.emit("dock-covered", true);
+  await pause(700);
+  check("smart hide: it stays under a window", gone() && pin().getAttribute("aria-checked") === "false");
+  bench.emit("dock-covered", false);
+  await pause(700);
+  pin().click();
+  await pause(300);
+  bench.emit("dock-covered", true);
+  await pause(700);
+  check("pinned: it goes all the same", !gone() && pin().getAttribute("aria-checked") === "true");
+  pin().click();
+  await pause(700);
+  check("smart hide again: it does not go", gone());
+  bench.emit("dock-covered", false);
+  await pause(700);
+  check("the window has gone: the dock is not back", !gone());
+}
 await set({ window: { perWindow: false } }, 400);
 check(`one icon for all of them: ${icons() - none}`, icons() - none === 1);
 

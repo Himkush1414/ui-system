@@ -48,7 +48,9 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Q4, A4 | Side rail, Deck and Bead look better: the minutes run round the Bead's rim, the open page is lit in the accent | Settings > Notch, pick the type | #218 |
 | 24-12 A3 | The closed notch shrinks to its eyes when nobody uses it (1, 1½ or 2 minutes); the cursor brings it back at once. Off at first | Gear > When it shows | #232 |
 | 24-12 A4 | "Hello" at the start in every notch type; on or off | Gear > When it shows | #232 |
-| 24-12 A5 | After a restart everything you had on is on again; the Top Bar and the Dock in the taskbar's place ask once, or never with "Bring everything back at the start" | Settings > General, "Start with Windows" and the row under it | next |
+| 24-12 A5 | After a restart everything you had on is on again; the Top Bar and the Dock in the taskbar's place ask once, or never with "Bring everything back at the start" | Settings > General, "Start with Windows" and the row under it | #234 |
+| 24-12 A6 | Dock "Mac x Window": every browser window with the picture and name of its profile | Settings > Dock > Style: Mac x Window, then point at a browser window | next |
+| 24-12 A6 | The "i" on the left of that dock: always there, or it goes when a window needs its place (smart hide) | The dock itself, its left end | next |
 | B1 | New notch type "Mac Notch": a camera cut-out, hello at the start, a Home of tiles you choose (pencil), arrows between pages | Settings > Notch > Type; then the pencil on its Home | #219 |
 | B1 | Hello on or off, "Play it now", the song or the time while closed, the battery ring | Gear in the notch > Mac Notch | #219 |
 | B4 | Working names in one file | app/src/lib/names.ts | #219 |

@@ -23,7 +23,7 @@ export type DockMark = "dot" | "line";
 /** The floating dock's own parts, in this order at its left. */
 export type DockWidget = "launcher" | "clock" | "music" | "battery" | "folder";
 export const DOCK_WIDGETS: { id: DockWidget; label: string; hint: string; icon: IconName }[] = [
-  { id: "launcher", label: "Start button", hint: "Search and start apps, and +", icon: "tiles" },
+  { id: "launcher", label: "Start button", hint: "Search and start apps, + and i", icon: "tiles" },
   { id: "clock", label: "Clock", hint: "Digital, or with hands", icon: "clock" },
   { id: "music", label: "Music", hint: "The song, and its buttons", icon: "music" },
   { id: "battery", label: "Battery", hint: "On laptops only", icon: "battery" },
@@ -36,7 +36,7 @@ export const WIDGET_GAP = 0.1;
 const WIDGET_END = 0.16;
 /** An icon's size, of the slab's height. */
 const ICON_PART = 0.54;
-export const widgetWidth = (id: DockWidget, d: Pick<Settings["dock"], "window">): number => ({ launcher: 0.36, clock: d.window.clock === "analog" ? 0.8 : 1.42, music: 3.4, battery: 0.8, folder: 0.8 })[id];
+export const widgetWidth = (id: DockWidget, d: Pick<Settings["dock"], "window">): number => ({ launcher: 0.58, clock: d.window.clock === "analog" ? 0.8 : 1.42, music: 3.4, battery: 0.8, folder: 0.8 })[id];
 /** The ones that are there: chosen, at the bottom of the screen, and a battery
  *  only where there is one. */
 export function widgetsOf(d: Settings["dock"], battery: boolean): DockWidget[] {
@@ -48,6 +48,17 @@ export const leadOf = (d: Settings["dock"], battery: boolean): number => {
   const w = widgetsOf(d, battery);
   return w.length ? w.reduce((sum, id) => sum + widgetWidth(id, d), 0) + (w.length - 1) * WIDGET_GAP + WIDGET_END : 0;
 };
+
+/** The same on whole pixels of the display: `long` for each, and where the
+ *  icons' part begins. The glass, the tiles and the icons all go by it. */
+export function widgetRow(d: Settings["dock"], battery: boolean, height: number, dpr: number): { long: number[]; high: number; inset: number; gap: number; lead: number } {
+  const snap = (v: number) => Math.round(v * dpr) / dpr;
+  const ids = widgetsOf(d, battery);
+  const inset = snap(WIDGET_INSET * height);
+  const gap = snap(WIDGET_GAP * height);
+  const long = ids.map((id) => snap(widgetWidth(id, d) * height));
+  return { long, high: height - 2 * inset, inset, gap, lead: ids.length ? long.reduce((a, b) => a + b, 0) + (ids.length - 1) * gap + snap(WIDGET_END * height) : 0 };
+}
 
 /** How the icons themselves look. All "own": exactly as Windows gives them. */
 export type IconShape = "own" | "rounded" | "squircle" | "circle" | "leaf";
@@ -149,7 +160,7 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
   const hoverH = padBottom + Math.max(M * s, d.bounce ? 1.42 * s : s) + 0.15 * s + tipRoom + 4;
   const head = Math.max(hoverH - dockH, 2.2 * s + tipH);
   return {
-    lead: snap(units * dockH),
+    lead: own ? widgetRow(d, battery, dockH, dpr).lead : 0,
     s, pad, padBottom, dockH, margin, M, slab,
     pitchGap: d.gap * s * (d.style === "tiles" ? 0.6 : 1),
     radius: d.style === "bar" ? 0 : d.style === "shelf" || d.style === "line" ? Math.min(radius, (slab[1] - slab[0]) / 2) : radius,

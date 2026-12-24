@@ -148,7 +148,10 @@ export function demoOn(event: string, cb: (p: unknown) => void): () => void {
   heard.get(event)!.add(cb);
   return () => void heard.get(event)!.delete(cb);
 }
+/** As Windows would answer, after what a test said last. */
+let covered = false;
 function demoEmit(event: string, payload: unknown) {
+  if (event === "dock-covered") covered = payload === true;
   for (const cb of [...(heard.get(event) ?? [])]) cb(payload);
 }
 function demoSet(patch: unknown) {
@@ -158,7 +161,7 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean } = { emit: demoEmit, set: demoSet, calls };
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
 Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
@@ -249,7 +252,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "privacy_state":
         return { microphone: [], camera: [], location: [] };
       case "window_profiles":
-        return (args.hwnds as number[]).map(() => null);
+        return (args.hwnds as number[]).map((h) => bench.profiles?.[h] ?? null);
       case "desktops_state":
         return { desktops: [1, 2, 3].map((n) => ({ id: String(n), name: `Desktop ${n}` })), current: 0 };
       case "desktops_of":
@@ -263,7 +266,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "recycle_state":
         return { items: 3, bytes: 1_200_000 };
       case "dock_covered":
-        return false;
+        return covered;
       case "safety_state":
         return { watchdog: true, applied: false, suspended: false, taskbarVisible: true, backup: null, offReason: null };
       case "sys_usage":

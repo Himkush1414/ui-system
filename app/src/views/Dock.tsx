@@ -9,8 +9,8 @@
 
 import { MOTION, css } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
-import { a11yGlass, applyCssVars, useLive, type Settings } from "../lib/settings";
+import { fileUrl, ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { a11yGlass, applyCssVars, setOverride, useLive, type Settings } from "../lib/settings";
 import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
 import { ON_TILE, TIP_MAX_W, geometry, onWallpaper, plainIcons, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
@@ -18,12 +18,12 @@ import { rgb } from "../lib/colour";
 import { TrashIcon } from "./parts/TrashIcon";
 import { DockWidgets } from "./parts/DockWidgets";
 import { usePower } from "../lib/shellHooks";
-import { groupByProfile, isBrowser } from "../lib/profiles";
+import { badgeOf, groupByProfile, isBrowser, profileInTitle, shortName, windowName } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
 import { APP_NAME, logoAt } from "../lib/brand";
 import type { DockAppMenu } from "./Popup";
 
-type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null; /** One window of a browser: whose it is, and whether it is not the first. */ of?: { key: string; name: string }; extra?: boolean };
+type AppItem = { kind: "app"; key: string; name: string; icon: string; target: string | null; pinned: boolean; app: RunningApp | null; /** One window of a browser: whose it is, and whether it is not the first. */ of?: { key: string; name: string }; extra?: boolean; /** Its browser profile. */ who?: BrowserProfile };
 type Item = AppItem | { kind: "separator"; key: string } | { kind: "trash"; key: string; name: string } | { kind: "uis"; key: string; name: string };
 
 // Magnification grows and shrinks on a critically damped spring (no overshoot):
@@ -74,7 +74,7 @@ function useRecycle(): RecycleState | null {
 }
 
 /** Pinned items in the user's order, then running apps that are not pinned. */
-function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string[]): Item[] {
+function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string[], who: Who): Item[] {
   const byKey = new Map(apps.map((a) => [a.key, a]));
   // What is in the folder is there, not here; in another style it is back.
   const inside = new Set(widgets.includes("folder") ? s.dock.window.folder.map((p) => p.key) : []);
@@ -91,11 +91,11 @@ function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string
   if (s.dock.style === "window" && s.dock.window.perWindow)
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
-      if (it.kind !== "app" || !it.app || !isBrowser(it.app.exe) || it.app.windows.length < 2) continue;
+      if (it.kind !== "app" || !it.app || !isBrowser(it.app.exe) || !it.app.windows.length) continue;
       const app = it.app;
       // In a steady order, whichever was used last.
       const wins = [...app.windows].sort((a, b) => a.hwnd - b.hwnd);
-      items.splice(i, 1, ...wins.map((w, k): AppItem => ({ ...it, key: k ? `${it.key}#${w.hwnd}` : it.key, name: windowName(w.title, it.name), app: { ...app, windows: [w] }, of: { key: it.key, name: it.name }, extra: k > 0 })));
+      items.splice(i, 1, ...wins.map((w, k): AppItem => ({ ...it, key: k ? `${it.key}#${w.hwnd}` : it.key, name: wins.length > 1 ? windowName(w.title, it.name, who.get(w.hwnd)?.name) : it.name, app: { ...app, windows: [w] }, of: { key: it.key, name: it.name }, extra: k > 0, who: who.get(w.hwnd) })));
     }
   // UI System itself: Settings and the On/Off switch are always one click away,
   // even while Windows' own taskbar is hidden.
@@ -107,11 +107,42 @@ function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string
   return items;
 }
 
-/** A window's title without the browser's name after it. */
-function windowName(title: string, app: string): string {
-  const parts = title.split(/ [-\u2013\u2014|] /);
-  if (parts.length > 1 && (parts.at(-1)!.toLowerCase().includes(app.toLowerCase()) || app.toLowerCase().includes(parts.at(-1)!.toLowerCase()))) parts.pop();
-  return parts.join(" - ").trim() || app;
+type Who = Map<number, BrowserProfile>;
+const NOBODY: Who = new Map();
+/** Whose browser windows these are: the name and picture each window gives the
+ *  taskbar (profiles.rs), or the name in its title. A new window has them a
+ *  moment after it opened, so it is asked again a few times. */
+function useWho(apps: RunningApp[], on: boolean): Who {
+  const [who, setWho] = useState<Who>(NOBODY);
+  const asked = useRef(new Map<number, number>());
+  const [again, setAgain] = useState(0);
+  const wins = on ? apps.filter((a) => isBrowser(a.exe)).flatMap((a) => a.windows) : [];
+  const sig = wins.map((w) => `${w.hwnd}`).join();
+  useEffect(() => {
+    if (!on) return (asked.current.clear(), setWho(NOBODY));
+    const open = new Set(wins.map((w) => w.hwnd));
+    for (const h of asked.current.keys()) if (!open.has(h)) asked.current.delete(h);
+    const missing = [...open].filter((h) => !who.has(h) && (asked.current.get(h) ?? 0) < 4);
+    if (!missing.length) return;
+    let alive = true;
+    let t = 0;
+    void ipc.windowProfiles(missing).then((got) => {
+      if (!alive) return;
+      for (const h of missing) asked.current.set(h, (asked.current.get(h) ?? 0) + 1);
+      const found = missing.flatMap((h, i): [number, BrowserProfile][] => (got[i] ? [[h, got[i]!]] : []));
+      if (found.length) setWho((m) => new Map([...m].filter(([h]) => open.has(h)).concat(found)));
+      if (found.length < missing.length) t = window.setTimeout(() => setAgain((n) => n + 1), 1500);
+    }, () => {});
+    return () => ((alive = false), clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, on, again]);
+  if (!on) return NOBODY;
+  const known = [...who.values()];
+  const rest = wins.flatMap((w): [number, BrowserProfile][] => {
+    const p = who.has(w.hwnd) ? null : profileInTitle(w.title, known);
+    return p ? [[w.hwnd, p]] : [];
+  });
+  return rest.length ? new Map([...who, ...rest]) : who;
 }
 
 export default function Dock() {
@@ -147,9 +178,12 @@ export default function Dock() {
     if (live) applyCssVars(live.settings);
   }, [live?.settings]);
 
+  const own = live?.settings.dock.style === "window" && live.settings.dock.window.perWindow && live.settings.active.browserProfiles;
+  const who = useWho(apps, !!own);
+
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
   const widgets = widgetsOf(live.settings.dock, !!power?.hasBattery && power.percent !== null);
-  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
+  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
 type Drag = {
@@ -397,11 +431,12 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, settings.reveal.zonePx, areaKey]);
   const kickRef = useRef<() => void>(() => {});
   const { on: awayOn, leave: awayLeave } = settings.dock.away;
+  const { stay } = settings.dock;
   useEffect(() => {
     const S = st.current;
     const set = (c: boolean) => {
       S.window = c;
-      S.covered = c || awayOn;
+      S.covered = !stay && (c || awayOn);
       if (!S.covered) S.revealed = false;
       applyHidden();
     };
@@ -422,7 +457,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     return () => {
       for (const u of [un, unHit, unLeft]) void u.then((f) => f());
     };
-  }, [applyHidden, awayOn]);
+  }, [applyHidden, awayOn, stay]);
   // Hidden and the strip moved (dock resized, settings): watch the new one.
   useEffect(() => {
     const S = st.current;
@@ -598,7 +633,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       if (tip) {
         if (hovered >= 0 && S.amount > 0.2 && !S.menu && now >= S.slideUntil) {
           const it = items[hovered];
-          const label = it.kind === "separator" ? "" : it.name;
+          const label = it.kind === "separator" ? "" : it.kind === "app" && it.who ? `${it.name}  \u00b7  ${shortName(it.who.name)}` : it.name;
           if (tip.textContent !== label) tip.textContent = label;
           const [x, y] = toXY(hoveredAt[0], g.margin + g.padBottom + hoveredAt[1] + 0.15 * g.s);
           const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
@@ -1165,7 +1200,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             panel("dock-widgets", plus);
           }}
         >
-          <DockWidgets d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} folderRef={folderEl} />
+          <DockWidgets d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
         </div>
       )}
       {items.map((it, i) =>
@@ -1210,6 +1245,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             delay={performance.now() - waveAt.current < 1200 ? Math.min(i * 45, 540) : 0}
             style={settings.dock.style}
             mirror={settings.dock.style === "shelf" && horizontal}
+            lit={own && front(it)}
+            who={it.kind === "app" ? it.who : undefined}
             reduce={settings.animations.reduceMotion}
           />
         ),
@@ -1233,6 +1270,17 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   );
 }
 
+/** Whose window it is, at the icon's lower right corner. */
+function WhoBadge({ who, size, dark }: { who: BrowserProfile; size: number; dark: boolean }) {
+  const s = size * 0.42;
+  const { letter, color } = badgeOf(who);
+  return (
+    <span data-who={who.id} aria-hidden className="absolute flex items-center justify-center overflow-hidden rounded-full font-bold text-white" style={{ width: s, height: s, right: -size * 0.035, bottom: -size * 0.03, fontSize: s * 0.56, lineHeight: 1, background: who.picture ? (dark ? "#24262c" : "#fff") : color, boxShadow: `0 0 0 ${size * 0.028}px ${dark ? "rgba(30,32,38,.92)" : "rgba(255,255,255,.95)"}, 0 ${size * 0.02}px ${size * 0.05}px rgba(0,0,0,.35)` }}>
+      {who.picture ? <img src={fileUrl(who.picture)} alt="" draggable={false} className="size-full object-cover" /> : letter}
+    </span>
+  );
+}
+
 const AS_IS: IconFit = { k: 1, dx: 0, dy: 0 };
 /** Our own picture fills its tile: as large as the other icons are made. */
 const LOGO_FIT: IconFit = { k: 0.92, dx: 0, dy: 0, solid: true };
@@ -1249,6 +1297,9 @@ function DockIcon(props: {
   style: DockStyle;
   /** Mirrored in the shelf it stands on. */
   mirror: boolean;
+  /** The window in use: on a light of its own (the floating dock). */
+  lit: boolean;
+  who?: BrowserProfile;
 }) {
   const { item, size } = props;
   const src = useIcon(item.kind === "app" ? item.icon : null);
@@ -1283,6 +1334,7 @@ function DockIcon(props: {
           props.onContextMenu(e.currentTarget);
         }}
       >
+        {props.style === "window" && <span aria-hidden className="absolute" style={{ inset: -size * 0.045, borderRadius: "26%", background: props.dark ? "rgba(255,255,255,.15)" : "rgba(255,255,255,.5)", boxShadow: `inset 0 0 0 ${size / props.rest / (window.devicePixelRatio || 1)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6})`, opacity: props.lit ? 1 : 0, transform: props.lit ? "none" : "scale(.86)", transition: props.reduce ? undefined : "opacity 200ms ease, transform 260ms cubic-bezier(.2,.9,.3,1)" }} />}
         {tile && <span aria-hidden className="absolute inset-0" style={{ borderRadius: "24%", background: props.dark ? "linear-gradient(180deg,rgba(58,59,66,.62),rgba(26,27,32,.66))" : "linear-gradient(180deg,rgba(255,255,255,.78),rgba(236,239,245,.66))", boxShadow: `inset 0 0 0 ${Math.max(0.5, size / 110)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6}), 0 ${size * 0.03}px ${size * 0.09}px rgba(0,0,0,.28)` }} />}
         {!plain || look.appear !== "none" ? (
           <IconArt
@@ -1320,6 +1372,7 @@ function DockIcon(props: {
         ) : (
           <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />
         )}
+        {props.who && <WhoBadge who={props.who} size={size} dark={props.dark} />}
       </div>
       <div
         ref={props.dotRef}

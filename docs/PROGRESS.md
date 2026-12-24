@@ -30,6 +30,11 @@ README, last and shown to the owner before the push.
   question. Two things wait for one yes, because they change where windows fit: the Dock in the
   taskbar's place, and the Top Bar (`starts.rs`). Two bad starts in a row: the next one is Off and
   says so. Start with Windows is off for new installs, and an update leaves it as it is.
+* A6 DONE: the floating dock ("Mac x Window") shows whose each browser window is: the profile's
+  picture and name, matched by the name the browser itself puts in the window's title (`who.ts`);
+  no match, the plain icon; a profile without a picture has its first letter. The "i" at its left end: pinned or
+  smart hide, remembered, always pinned again after a recovery. Added on our own: a light plate
+  behind the window in use, the music tile in the colours of the cover, tiles on whole pixels.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

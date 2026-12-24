@@ -1769,8 +1769,8 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           <Toggle value={hidesTaskbar(modules)} onChange={(v) => ipc.setConfig({ modules: { dock: { replaceTaskbar: v } } })} />
         </Row>
         )}
-        <Row label="Dock on the screen" hint={d.away.on ? "Hidden. Rest the cursor at its screen edge and it comes; it goes when the cursor has left. After Off or Ctrl+Alt+Shift+R it is always back." : "Hide: it slides away, and comes when the cursor rests at its screen edge."} t={t} disabled={!isOn(modules, "dock")}>
-          <Segmented t={t} value={d.away.on ? "hide" : "show"} options={[["show", "Show"], ["hide", "Hide"]]} onChange={(v) => set(["away", "on"], v === "hide")} />
+        <Row label="Dock on the screen" hint={d.stay ? "Always there, also over windows; only full-screen apps have the screen to themselves." : d.away.on ? "Hidden. Rest the cursor at its screen edge and it comes; it goes when the cursor has left. After Off or Ctrl+Alt+Shift+R it is always back." : "Goes when a window is in its place, and comes when the cursor rests at its screen edge."} t={t} disabled={!isOn(modules, "dock")}>
+          <Segmented t={t} value={d.stay ? "stay" : d.away.on ? "hide" : "show"} options={[["stay", "Pinned"], ["show", "Smart hide"], ["hide", "Hide"]]} onChange={(v) => setOverride(["dock"], { stay: v === "stay", away: { on: v === "hide" } })} />
         </Row>
         <Row label="Position on screen" t={t}>
           <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
@@ -1804,7 +1804,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
             <Row label="The dock's clock" t={t} disabled={d.position !== "bottom" || !d.window.widgets.includes("clock")}>
               <Segmented t={t} value={d.window.clock} options={[["flip", "Digital"], ["analog", "Hands"]]} onChange={(v) => set(["window", "clock"], v)} />
             </Row>
-            <Row label="An icon for each browser window" hint="Named after the tab in front. Windows does not tell single tabs, and this app never looks inside a browser." t={t}>
+            <Row label="An icon for each browser window" hint="Named after the tab in front, with the picture and name of its browser profile. Windows does not tell single tabs, and this app never looks inside a browser." t={t}>
               <Toggle label="An icon for each browser window" value={d.window.perWindow} onChange={(v) => set(["window", "perWindow"], v)} />
             </Row>
           </Card>

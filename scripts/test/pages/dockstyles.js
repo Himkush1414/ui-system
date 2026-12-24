@@ -11,7 +11,8 @@ const size = doc.querySelector(".fixed.inset-0").getBoundingClientRect();
 const [W, H] = [size.width, size.height];
 const last = (cmd) => bench.calls.filter(([c]) => c === cmd).at(-1)?.[1];
 const set = async (o, ms = 60) => (bench.set({ overrides: { dock: o } }), await pause(ms));
-const pics = () => [...doc.querySelectorAll("img")].filter((i) => i.width > 20).map((i) => i.getBoundingClientRect());
+// The apps' own icons; pictures in the widgets (a song's cover) are dockwindow.js's.
+const pics = () => [...doc.querySelectorAll("img")].filter((i) => i.width > 20 && !i.closest("[role=group][aria-label*=widgets]")).map((i) => i.getBoundingClientRect());
 const arriving = () => doc.getAnimations().filter((a) => /^uis-dock-/.test(a.animationName));
 await pause(900);
 for (const style of ["glass", "shelf", "attached", "bar", "tiles", "line", "bare", "window"]) {
