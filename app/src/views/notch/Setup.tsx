@@ -3,6 +3,7 @@
 // the size. Search (Settings, the launcher, the notch) finds every row here:
 // the index is read from this file (lib/searchIndex.ts), so the labels are
 // written out in the rows.
+import { STORE } from "../../lib/flavour";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GRADIENTS, hex, rgb } from "../../lib/colour";
 import { BACKS, SKIES, backColors, backPaint, skyOf, type BackId } from "../../lib/backgrounds";
@@ -872,6 +873,11 @@ function WeatherSection({ n }: SectionProps) {
       <Row label="Count screen time" hint="Names of apps and minutes only, for seven days, on this PC. Switching it off deletes them.">
         <Switch label="Count screen time" on={n.screentime.on} onChange={(v) => set(["screentime", "on"], v)} />
       </Row>
+      {!STORE && (
+        <Row label="Agents, for developers" hint="A page with your Claude Code projects: the names of its session folders and when they last changed, never what is in them. Only while the page is open; nothing is kept.">
+          <Switch label="Agents, for developers" on={n.agents.on} onChange={(v) => { set(["agents", "on"], v); set(["tiles"], v ? [...n.tiles.filter((x) => x !== "agents"), "agents"] : n.tiles.filter((x) => x !== "agents")); }} />
+        </Row>
+      )}
     </>
   );
 }

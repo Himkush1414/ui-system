@@ -341,6 +341,9 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return { steps: demoWeather(args.lat as number), at: Date.now() - (q.get("old") ? 3 * 3600_000 : 0), old: !!q.get("old") };
       case "cities_find":
         return DEMO_CITIES;
+      case "agents_look":
+        // Invented projects.
+        return (window as unknown as { uisDemo?: { agents?: unknown } }).uisDemo?.agents ?? { running: true, projects: [{ name: "Garden planner", ago: 4, place: "" }, { name: "Recipe box", ago: 71, place: "Ubuntu" }, { name: "Kite shop", ago: 2460, place: "" }] };
       case "screentime_state": {
         const t = new Date();
         return Object.fromEntries(

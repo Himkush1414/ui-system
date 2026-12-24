@@ -86,5 +86,5 @@ export function backPaint(id: BackId, c: Rgb[]): string {
 /** A soft light of its own for a page, in the corner farthest from its text. */
 export const PAGE_LIGHT: Partial<Record<string, string>> = {
   weather: "#3f8fe0", calendar: "#e0584f", notes: "#d9a531", clipboard: "#5b8def", shelf: "#5b8def", timers: "#e98b2f",
-  system: "#2fae7f", screentime: "#8a6bf0", launch: "#c25bd6", tools: "#7f8aa3", desktops: "#3fa6c4", alerts: "#e0586f", controls: "#5c74e8",
+  system: "#2fae7f", screentime: "#8a6bf0", launch: "#c25bd6", tools: "#7f8aa3", desktops: "#3fa6c4", alerts: "#e0586f", controls: "#5c74e8", agents: "#4fb39a",
 };

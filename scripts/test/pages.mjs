@@ -27,6 +27,8 @@ const RUNS = {
     [`settings-${modes}`, { view: "settings", size: "900x800", modes, script: "a11y", scenes: ["settings~"], bad: seen }],
     [`notch-${modes}`, { size: "1000x420", modes, script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen }],
   ])),
+  // The developer page: invented projects, and nothing asked while it is off.
+  agents: { size: "1000x420", script: "agents", scenes: ["on~&notch=open&tab=agents&cfg=agents.on:true;tiles:[\"music\",\"agents\"]", "off~&notch=open&tab=agents&cfg=tiles:[\"music\",\"agents\"]"], bad: (r) => r.bad },
   // Batteries of invented devices: they come, tell their charge, and leave.
   "rings-bar": { view: "topbar", size: "1600x900", script: "rings", scenes: ["bar~&battery=0", "bar-pc~", "bar-window~&barcfg=look:window&battery=0"], bad: (r) => r.bad },
   "rings-home": { view: "settings", size: "1000x760", script: "rings", scenes: ["home~&battery=0"], bad: (r) => r.bad },

@@ -23,6 +23,8 @@ export type ViewMonitor = { index: number; id: string; primary: boolean; scale: 
 export type PowerState = { hasBattery: boolean; percent: number | null; charging: boolean; pluggedIn: boolean; saver: boolean; secondsLeft: number | null };
 /** A connected Bluetooth device. `percent` null: it tells Windows none. */
 export type Wireless = { id: string; name: string; kind: "headphones" | "speaker" | "mouse" | "keyboard" | "gamepad" | "phone" | "other"; percent: number | null };
+/** Projects a coding assistant works in: names, and seconds since a change. */
+export type Agents = { running: boolean; projects: { name: string; ago: number; place: string }[] };
 /** One display's brightness. percent null: it cannot be read or changed by apps.
  *  refused: it took a value but did not keep it (HDR, its own settings). */
 export type Brightness = { display: string; percent: number | null; refused: boolean };
@@ -255,6 +257,7 @@ export const ipc = {
   screentimeSet: (on: boolean) => invoke("screentime_set", { on }),
   screentime: () => invoke<Record<string, Record<string, number>>>("screentime_state"),
   screentimeClear: () => invoke("screentime_clear"),
+  agents: () => invoke<Agents>("agents_look"),
   /** Asks MET Norway about a position; only with the weather switched on. */
   weather: (lat: number, lon: number) => invoke<Report>("weather_get", { lat, lon }),
   /** From the app's own list, never online. */

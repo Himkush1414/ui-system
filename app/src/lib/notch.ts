@@ -8,7 +8,7 @@ import { NAMES } from "./names.ts";
 export type NotchShape = { cx: number; y: number; w: number; h: number; r: number; s: number };
 export type NotchTile =
   | "music" | "search" | "calendar" | "notes" | "clipboard" | "shelf" | "timers" | "weather" | "system"
-  | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls";
+  | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls" | "agents";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
 /** The eyes to choose from. "normal" are the ones it always had. */
 export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda" | "halo";
@@ -24,6 +24,7 @@ export const eyesOf = (kind: string): EyesKind => EYES.find((e) => e.id === kind
  *  greet and hello: once at the start (views/notch/Hello.tsx). */
 export type NotchState = "hidden" | "closed" | "compact" | "badge" | "message" | "open" | "greet" | "hello";
 
+const STORE = import.meta.env?.VITE_FLAVOUR === "store";
 /** The pages of the open notch, in the order they come with. */
 export const TILES: { id: NotchTile; label: string; icon: IconName }[] = [
   { id: "music", label: "Music", icon: "music" },
@@ -41,6 +42,8 @@ export const TILES: { id: NotchTile; label: string; icon: IconName }[] = [
   { id: "desktops", label: "Desktops", icon: "desktops" },
   { id: "alerts", label: "Notifications", icon: "alerts" },
   { id: "controls", label: "Controls", icon: "controls" },
+  // For developers, off by default, and not in the Store build at all.
+  ...(STORE ? [] : [{ id: "agents" as const, label: "Agents", icon: "agents" as const }]),
 ];
 
 /** The sizes someone can set, for each style on its own (CSS px). */

@@ -23,7 +23,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | E6 | Aura Dock: two halves of liquid glass around an orb, with its own settings, groups and an edit mode | Settings > Dock > Style > Aura Dock; then the nine dots on the dock itself | #247 |
 | E6 | Pro Dock: everything the Mac x Window Dock has, and more: day, quick tiles, recent apps, battery rings, a light that passes over it | Settings > Dock > Style > Pro Dock; its nine dots open its own settings | #248 |
 | E4 | Lyrics: the song at the left, its words at the right, from your own .lrc or text files | Notch > Music > the CC button; the folder: gear > Music | #249 |
-| E5 | Battery rings: this PC and connected Bluetooth devices, in the notch, docks with tiles, top bar and Settings > Home | By themselves when there is something to show; General > Batteries of connected devices; Notch > gear > Messages | after #249 |
+| E5 | Battery rings: this PC and connected Bluetooth devices, in the notch, docks with tiles, top bar and Settings > Home | By themselves when there is something to show; General > Batteries of connected devices; Notch > gear > Messages | #250 |
+| E7 | Agents, for developers: which Claude Code projects changed lately | Notch > gear > Weather and screen time > Agents, for developers (off at first; not in the Store build) | after #250 |
 | E2 | Eyes: Halo (two rings of glass that fill with light), softer light, only the eyes for a moment, reactions to clicks | Notch > gear > Eyes; Activity; Playful reactions | #244 |
 | E3 | See-through notch: Frosted and Matte fog, tints, fog | Notch > gear > Colour and glass > Background | #245 |
 | E3, E8 | Clear glass that bends our own background; a picture of yours behind the notch, with a frame to place it | Notch > gear > Colour and glass > Material, and Background > Picture | #246 |

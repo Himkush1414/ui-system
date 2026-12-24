@@ -2,7 +2,7 @@
 
 <!-- Made by scripts/icons/build.mjs from scripts/icons/family.json and app/src/icons/own. Do not edit. -->
 
-118 icons, 61 of them also filled for the active state.
+119 icons, 62 of them also filled for the active state.
 
 * **Main family:** [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) 1.1.348,
   Microsoft Corporation, **MIT**, from the npm package `@fluentui/svg-icons` (exact version pinned, a build tool
@@ -39,6 +39,7 @@ maintainer, and the two morphs we want are a few lines of our own.
 |---|---|---|---|
 | about | Fluent `info` | yes | MIT |
 | accessibility | Fluent `accessibility` | yes | MIT |
+| agents | Fluent `bot` | yes | MIT |
 | airplane | Fluent `airplane` | yes | MIT |
 | alerts | Fluent `alert` | yes | MIT |
 | alerts-off | Fluent `alert_off` |  | MIT |

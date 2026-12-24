@@ -27,11 +27,11 @@ const OWN: TileInfo[] = [
 /** Pages that have no tile of their own above: a sign that opens them. */
 const SIGNS: [NotchTile, string, string, TileKind, string][] = [
   ["shelf", "Shelf", "#9b7bf0", "files", "Files at hand"], ["clipboard", "Clipboard", "#5b8def", "files", "What you copied"], ["search", "Search", "#7fa8ff", "info", "Apps and files"], ["launch", "Launch", "#d46be0", "files", "Apps you like"],
-  ["tools", "Tools", "#9aa4ba", "system", "Small helpers"], ["controls", "Controls", "#6d86f0", "system", "Sound, light, Wi-Fi"], ["alerts", "Messages", "#ef6480", "info", "News of your apps"], ["desktops", "Desktops", "#4fb5d4", "system", "Switch them"], ["screentime", "Usage", "#a68bf5", "time", "Time in each app"],
+  ["tools", "Tools", "#9aa4ba", "system", "Small helpers"], ["controls", "Controls", "#6d86f0", "system", "Sound, light, Wi-Fi"], ["alerts", "Messages", "#ef6480", "info", "News of your apps"], ["desktops", "Desktops", "#4fb5d4", "system", "Switch them"], ["screentime", "Usage", "#a68bf5", "time", "Time in each app"], ["agents", "Agents", "#4fb39a", "info", "Projects at work"],
 ];
 export const MAC_TILES: TileInfo[] = [
   ...OWN,
-  ...SIGNS.map(([id, label, color, kind, hint]): TileInfo => ({ id: `page:${id}`, label, hint, icon: TILES.find((t) => t.id === id)!.icon, cells: 4, color, kind })),
+  ...SIGNS.filter(([id]) => TILES.some((t) => t.id === id)).map(([id, label, color, kind, hint]): TileInfo => ({ id: `page:${id}`, label, hint, icon: TILES.find((t) => t.id === id)!.icon, cells: 4, color, kind })),
 ];
 export const infoOf = (id: string): TileInfo | undefined => MAC_TILES.find((t) => t.id === id);
 

@@ -200,11 +200,11 @@ export const DEFAULTS = {
     activity: "normal" as Activity,
     /** A small sign beside the time while something plays. */
     songSign: false,
+    /** The words of the song, from a folder of one's own (lyrics.rs). */
+    lyrics: true,
     /** How much of the song has played: "aurora", soft light along the closed
      *  notch's bottom edge (views/notch/SongLine), or "wave", the player's line
      *  in flowing colours. */
-    /** The words of the song, from a folder of one's own (lyrics.rs). */
-    lyrics: true,
     songLine: { on: true, style: "aurora" as "aurora" | "wave" },
     tiles: ["music", "search", "calendar", "notes", "clipboard", "shelf", "timers", "weather", "system", "screentime", "launch", "tools", "desktops", "alerts", "controls"] as NotchTile[],
     /** The buttons under Quick actions: ids of lib/quick.ts, nothing else. */
@@ -251,6 +251,8 @@ export const DEFAULTS = {
     home: { on: true, after: 2.5, /** "classic", a scene of its own, or "mix": a new one at random. */ scene: "classic" as "classic" | "mix" | SceneId },
     /** Screen time counts the app in front, on this PC only, when switched on. */
     screentime: { on: false },
+    /** Which Claude Code projects changed lately (agents.rs): names and times. */
+    agents: { on: false },
   },
   /** Live wallpaper (wallpaper/mod.rs reads the same keys and defaults). */
   wallpaper: {
@@ -329,8 +331,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   const pack = packs.find((p) => p.id === config.theme) ?? packs.find((p) => p.id === "mac-classic");
   let s = merge(DEFAULTS, pick(DEFAULTS, pack?.theme ?? {}));
   // Recording, and asking the network, are the person's choice alone.
-  const { clipboard, weather, screentime } = DEFAULTS.notch;
-  s = { ...s, notch: { ...s.notch, clipboard, weather, screentime }, wallpaper: DEFAULTS.wallpaper };
+  const { clipboard, weather, screentime, agents } = DEFAULTS.notch;
+  s = { ...s, notch: { ...s.notch, clipboard, weather, screentime, agents }, wallpaper: DEFAULTS.wallpaper };
   s = merge(s, pick(DEFAULTS, config.overrides ?? {}));
   // A type this version does not know (an edited file, a newer one's profile).
   const { id } = styleOf(s.notch.style);

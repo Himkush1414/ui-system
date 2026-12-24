@@ -165,5 +165,5 @@ assert.equal(clock(noon, { hours: "24" }, "en-GB"), "15:05");
 assert.equal(clock(noon, { hours: "24", seconds: true }, "en-US"), "15:05:09");
 assert.match(clock(noon, { hours: "12" }, "en-US"), /^3:05\sPM$/);
 assert.deepEqual(["none", "short", "weekday", "long"].map((d) => dateText(noon, d, "en-GB")), ["", "Mon 7 Dec", "Monday", "Monday 7 December"]);
-assert.equal(new Set(TILES.map((t) => t.id)).size, 15);
+assert.equal(new Set(TILES.map((t) => t.id)).size, 16);
 console.log(`notch: ${n} states, ${shapes} shapes on 8 screens at 7 scalings, springs PASS`);

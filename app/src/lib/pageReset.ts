@@ -8,7 +8,7 @@ type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export const PAGE_SETTINGS: Record<string, { of: string[]; stays?: string[] }> = {
-  notch: { of: ["notch"], stays: ["notch.clipboard", "notch.weather", "notch.screentime"] },
+  notch: { of: ["notch"], stays: ["notch.clipboard", "notch.weather", "notch.screentime", "notch.agents"] },
   dock: { of: ["dock"], stays: ["dock.window.folder", "dock.window.folderName", "dock.pro.folder", "dock.pro.folderName", "dock.aura.groups"] },
   topbar: { of: ["topbar", "reveal", "gestures"], stays: ["topbar.dropdown", "topbar.controls", "topbar.items", "topbar.window"] },
   topright: { of: ["topbar.dropdown", "topbar.controls", "topbar.items", "topbar.window"] },

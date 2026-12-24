@@ -1,6 +1,7 @@
 {
   "$comment": "Our icon name: the Fluent UI System Icons name (24 px). A + adds the filled form for the active state; a = takes the filled form only.",
   "icons": {
+    "agents": "bot+",
     "about": "info+",
     "accessibility": "accessibility+",
     "airplane": "airplane+",

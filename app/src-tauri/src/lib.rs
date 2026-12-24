@@ -26,6 +26,11 @@ pub mod backs;
 pub mod me;
 pub mod picture;
 pub mod screentime;
+#[cfg(not(feature = "store"))]
+pub mod agents;
+#[cfg(feature = "store")]
+#[path = "agents_none.rs"]
+pub mod agents;
 pub mod seal;
 pub mod wallpaper;
 pub mod weather;
@@ -599,6 +604,7 @@ pub fn run() {
             screentime::screentime_state,
             screentime::someone_there,
             screentime::screentime_clear,
+            agents::agents_look,
             weather::weather_get,
             weather::cities_find,
             system::audio::audio_peak,

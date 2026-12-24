@@ -94,6 +94,10 @@ README, last and shown to the owner before the push.
   (asking for those starts no search); nothing is connected or changed, no name is logged. The charge is the documented
   property System.Devices.BatteryLife; many headphones tell Windows none, then the ring has their sign only. No
   battery, no device: no ring and no gap. THIS PC HAS NO BATTERY: all tests use invented devices.
+* E7 DONE, the safe part: tab "Agents" (`agents.rs`, `Agents.tsx`), off by default, not in the Store build. Names of the
+  session folders and times of change only; a test keeps every file locked while it looks, and another refuses any
+  opening, writing or logging in that module. A running WSL is looked into as well, a sleeping one is left asleep. "Waits
+  for you" cannot be seen from outside: `AGENTS-PLAN.md` waits for the owner's decision.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

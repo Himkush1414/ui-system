@@ -1,5 +1,7 @@
 // The open notch: the row of icons, and the page under it. The wheel or two
 // fingers sideways over the row (sideways anywhere) go to the next page.
+import { STORE } from "../../lib/flavour";
+import { AgentsPage } from "./Agents";
 import { useCallback, useEffect, useRef, useState, type WheelEvent } from "react";
 import type { MediaState, Notices, PowerState, UiTimer } from "../../lib/ipc";
 import { TILES, styleOf, type NotchTile } from "../../lib/notch";
@@ -166,6 +168,7 @@ function Leaves(p: PagesProps) {
         {tab === "weather" && <WeatherPage n={p.n} />}
         {tab === "system" && <SystemPage />}
         {tab === "screentime" && <ScreenTimePage on={p.n.screentime.on} />}
+        {!STORE && tab === "agents" && <AgentsPage on={p.n.agents.on} />}
         {tab === "launch" && <LaunchPage />}
         {tab === "tools" && <ToolsPage focus={p.focus} onFocus={p.onFocus} />}
         {tab === "desktops" && <DesktopsPage />}
