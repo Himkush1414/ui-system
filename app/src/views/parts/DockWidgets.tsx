@@ -147,12 +147,16 @@ function Quick({ h, style }: { h: number; style: CSSProperties }) {
   );
 }
 
+/** Nothing in it yet: what belongs here, quietly, and not four blank squares. */
+function Waiting({ icon, h }: { icon: "history" | "folder"; h: number }) {
+  return <span className="flex opacity-55" data-waiting><Icon name={icon} size={Math.round(h * 0.4)} /></span>;
+}
 /** Closed a moment ago. Kept in memory only, and gone with the dock. */
 function Recent({ h, style, items }: { h: number; style: CSSProperties; items: Pin[] }) {
   const s = Math.round(h * 0.36);
   return (
-    <span role="group" aria-label="Recent apps" title={items.length ? undefined : "Apps you close show here"} className="grid grid-cols-[auto_auto] place-content-center" style={{ ...style, gap: h * 0.07 }}>
-      {[0, 1, 2, 3].map((i) => items[i] ? (
+    <span role="group" aria-label="Recent apps" title={items.length ? undefined : "Apps you close show here"} className={items.length ? "grid grid-cols-[auto_auto] place-content-center" : "flex items-center justify-center"} style={{ ...style, gap: h * 0.07 }}>
+      {!items.length ? <Waiting icon="history" h={h} /> : [0, 1, 2, 3].map((i) => items[i] ? (
         <button key={items[i].key} type="button" aria-label={`Start ${items[i].name} again`} title={items[i].name} onClick={() => void ipc.launch(items[i].target).catch(() => {})} className={`rounded-[26%] ${press} ${ring} hover:scale-110`} style={{ width: s, height: s, animation: "uis-notch-in 220ms var(--ease-pop) both" }}><Small pin={items[i]} size={s} /></button>
       ) : <span key={i} className="block rounded-[26%] bg-white/[.09]" style={{ width: s, height: s }} />)}
     </span>
@@ -296,9 +300,9 @@ function Folder({ h, style, items, name, elRef, onOpen }: { h: number; style: CS
   const s = Math.round(h * 0.34);
   return (
     <button ref={elRef} type="button" data-folder aria-label={`${name}, ${items.length === 1 ? "1 app" : `${items.length} apps`}`} title={items.length ? name : "Drop an app here"} onClick={(e) => onOpen(e.currentTarget)} className={`flex items-center justify-center transition-[transform,box-shadow] duration-150 active:scale-[.95] data-[over]:scale-[1.09] ${ring}`} style={style}>
-      <span className="grid grid-cols-2" style={{ gap: h * 0.08 }}>
+      {!items.length ? <Waiting icon="folder" h={h} /> : <span className="grid grid-cols-2" style={{ gap: h * 0.08 }}>
         {[0, 1, 2, 3].map((i) => items[i] ? <Small key={items[i].key} pin={items[i]} size={s} /> : <span key={i} className="block rounded-[26%] bg-white/[.09]" style={{ width: s, height: s }} />)}
-      </span>
+      </span>}
     </button>
   );
 }

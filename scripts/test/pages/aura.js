@@ -71,6 +71,11 @@ await pause(1700);
 [orbs, bodies] = [0, 0];
 await pause(1000);
 check(`at rest (${orb.dataset.orb}): glass drawn ${bodies} times, orb ${orbs} in a second`, orb.dataset.orb === "idle" && bodies === 0 && orbs > 4 && orbs <= 21);
+// Nobody there for a while: it comes to rest, and then nothing at all is drawn.
+await pause(8600);
+[orbs, bodies] = [0, 0];
+await pause(1000);
+check(`left alone: glass drawn ${bodies} times, orb ${orbs} in a second`, orbs === 0 && bodies === 0);
 // Carried to another place: the order is saved, and nothing is lost.
 const carry = async (key, to, end = "pointerup") => {
   const b = el(key);

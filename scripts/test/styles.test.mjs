@@ -19,7 +19,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 globalThis.window ??= { addEventListener() {} };
 const { STYLES } = await import("../../app/src/lib/moduleStyles.ts");
 const { MODULES } = await import("../../app/src/lib/modules.ts");
-const { DEFAULTS, merge } = await import("../../app/src/lib/settings.ts");
+const { DEFAULTS, merge, resolve } = await import("../../app/src/lib/settings.ts");
 
 // Every key of `patch` exists in `base`, at every depth.
 function known(base, patch, path = "") {
@@ -44,5 +44,19 @@ for (const [id, st] of Object.entries(STYLES)) {
       n++;
     }
   }
+}
+// A value where a group belongs (a file changed by hand): that group keeps its
+// defaults, and what is beside it still counts. Every group of every module.
+{
+  const whole = resolve({ theme: "mac-classic", overrides: {} }, []).settings;
+  const isGroup = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  const groups = (o, at = []) => Object.entries(o).flatMap(([k, v]) => (isGroup(v) ? [[...at, k], ...groups(v, [...at, k])] : []));
+  const at = (o, path) => path.reduce((x, k) => x?.[k], o);
+  for (const path of groups(whole)) for (const wrong of [true, "x", 7, [1]]) {
+    const overrides = path.reduceRight((v, k) => ({ [k]: v }), wrong);
+    const got = at(resolve({ theme: "mac-classic", overrides }, []).settings, path);
+    assert.deepEqual(got, at(whole, path), `${path.join(".")} = ${JSON.stringify(wrong)}`);
+  }
+  assert.equal(resolve({ theme: "mac-classic", overrides: { dock: { away: true, style: "aura" } } }, []).settings.dock.style, "aura");
 }
 console.log(`styles: ${Object.keys(STYLES).length} modules, ${n} switches PASS`);

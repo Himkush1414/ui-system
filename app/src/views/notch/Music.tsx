@@ -2,7 +2,7 @@
 // runs with the player's own clock.
 import { EASE } from "../../lib/motion";
 import { useId, useEffect, useRef, useState } from "react";
-import { ipc, type MediaState } from "../../lib/ipc";
+import { DEMO, ipc, type MediaState } from "../../lib/ipc";
 import { hex, livelies, readable, type Rgb } from "../../lib/colour";
 import { clock, dateText, span, type EyesKind } from "../../lib/notch";
 import { WAVE, songAt, steady, wavePath } from "../../lib/song";
@@ -55,7 +55,7 @@ export function ArtGlow({ art }: { art: string | null | undefined }) {
 }
 
 /** Someone who reads along finds the words again when the notch opens next. */
-let reads = false;
+let reads = DEMO && new URLSearchParams(location.search).get("words") === "1";
 
 export function MusicPage({ media, eyes, art, colours, lyrics }: { /** The button for the words. */ lyrics: boolean; media: MediaState | null; eyes: EyesKind; art: boolean; /** The played part in flowing colours. */ colours: boolean }) {
   const { reduce } = useHost();

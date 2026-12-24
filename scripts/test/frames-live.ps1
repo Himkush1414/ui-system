@@ -57,6 +57,9 @@ $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners',
 foreach ($m in 'notch', 'topBar', 'clock', 'controlCentre', 'windowOverview') { $off[$m] = @{ enabled = $true } }
 $off.dock = @{ enabled = $true; replaceTaskbar = $false }
 $start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; pinned = @(@{ key = 'notepad'; name = 'Notepad'; target = 'notepad.exe'; icon = 'C:\Windows\notepad.exe' }); general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = 'dark' }; notch = @{ idle = 'always'; messages = @{ song = $false; battery = $false }; hello = $false } } }
+# Numbers of a page that broke are worth nothing: the log tells.
+function Broken { @(Select-String -Path $log -Pattern ' failed: ', 'left alone' -SimpleMatch -ErrorAction SilentlyContinue).Count }
+$broken0 = Broken; $broke = 0
 $p = $null; $stage = $null; $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 try {
   $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
@@ -70,8 +73,8 @@ try {
     # No notch: what is measured is the dock.
     Patch ('{"modules":{"notch":{"enabled":false},"topBar":{"enabled":false}},"overrides":{"dock":{"style":"' + $Dock + '"}}}'); Start-Sleep -Milliseconds 2500
     foreach ($n in 1, 2) {
-      Time "$Dock hides" 'dock' { Patch '{"overrides":{"dock":{"away":true}}}' }
-      Time "$Dock shows" 'dock' { Patch '{"overrides":{"dock":{"away":false}}}' }
+      Time "$Dock hides" 'dock' { Patch '{"overrides":{"dock":{"away":{"on":true}}}}' }
+      Time "$Dock shows" 'dock' { Patch '{"overrides":{"dock":{"away":{"on":false}}}}' }
     }
     Start-Sleep -Seconds 2
     $all_ = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId); $ids = @($p.Id)
@@ -91,8 +94,8 @@ try {
   }
   Tell '--dev-notch' 'off'
   foreach ($w in @('dock', 'dock'), @('topbar', 'topbar')) {
-    Time "$($w[0]) hides" $w[1] { Patch ('{"overrides":{"' + $w[0] + '":{"away":true}}}') }
-    Time "$($w[0]) shows" $w[1] { Patch ('{"overrides":{"' + $w[0] + '":{"away":false}}}') }
+    Time "$($w[0]) hides" $w[1] { Patch ('{"overrides":{"' + $w[0] + '":{"away":{"on":true}}}}') }
+    Time "$($w[0]) shows" $w[1] { Patch ('{"overrides":{"' + $w[0] + '":{"away":{"on":false}}}}') }
   }
   Time 'popup opens' 'popup' { Start-Process $app -ArgumentList '--dev-popup', '{\"opener\":\"topbar\",\"kind\":\"control-center\",\"anchor\":[1500,0,60,28],\"data\":{}}' -Wait }
   # Its page is made when it opens for the first time.
@@ -100,6 +103,7 @@ try {
   Time 'overview opens' 'overview' { Tell '--dev-overview' }
   Time 'overview closes' 'overview' { Tell '--dev-overview' 'close' }
 } finally {
+  $broke = (Broken) - $broken0; if ($broke) { "  FAIL a page broke $broke times: the numbers above are worth nothing" }
   New-Item -ItemType File -Force -Path $stop | Out-Null
   if ($p) {
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
@@ -109,5 +113,6 @@ try {
   if ($stage) { [void]$stage.WaitForExit(4000) }
   Remove-Item -LiteralPath $stop -ErrorAction SilentlyContinue
   "config.json and the Off marker restored; burst $([int]([DateTime]::Now - $t0).TotalSeconds) s"
+  if ($broke) { exit 1 }
 }
 if ($fails) { "frames-live: $fails FAIL"; exit 1 } else { "frames-live: $(($all | Measure-Object -Sum).Sum) late frames in $($all.Count) movements" }

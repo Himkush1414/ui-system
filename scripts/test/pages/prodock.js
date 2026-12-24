@@ -23,12 +23,15 @@ for (const el of group().querySelectorAll("span, button")) {
   if (el.childElementCount || !el.textContent.trim()) continue;
   check(`"${el.textContent}" is cut`, p.some((t) => inside(el.getBoundingClientRect(), t)));
 }
-// The small tiles stand in the middle of theirs.
-for (const name of ["Quick tiles", "Recent apps"]) {
+// The small tiles stand in the middle of theirs; one with nothing in it has a
+// single quiet symbol there.
+const centred = (name, count) => {
   const box = group().querySelector(`[aria-label="${name}"]`), b = box.getBoundingClientRect(), k = [...box.children].map((e) => e.getBoundingClientRect());
   const [l, r, t, u] = [Math.min(...k.map((q) => q.left)) - b.left, b.right - Math.max(...k.map((q) => q.right)), Math.min(...k.map((q) => q.top)) - b.top, b.bottom - Math.max(...k.map((q) => q.bottom))];
-  check(`${name} is off its middle: ${[l, r, t, u].map((v) => v.toFixed(1))}`, k.length === 4 && Math.abs(l - r) < 1 && Math.abs(t - u) < 1 && l > 2);
-}
+  check(`${name}: ${k.length} in it, off its middle: ${[l, r, t, u].map((v) => v.toFixed(1))}`, k.length === count && Math.abs(l - r) < 1 && Math.abs(t - u) < 1 && l > 2);
+};
+centred("Quick tiles", 4);
+centred("Recent apps", 1);
 // Nine dots: its own settings, right there.
 button("This dock").click();
 await pause(100);
@@ -53,6 +56,7 @@ await pause(200);
 bench.emit("apps-changed", [app("podcast")]);
 await pause(300);
 check(`recent: ${recent()}`, recent().join() === "sketch");
+centred("Recent apps", 4);
 group().querySelector('[aria-label="Recent apps"] button')?.click();
 await pause(60);
 check("a recent app is not started", last("app_launch")?.target === "demo:sketch");

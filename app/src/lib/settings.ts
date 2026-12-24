@@ -325,7 +325,12 @@ function pick(defaults: unknown, value: unknown): unknown {
   if (!isObj(defaults)) return value;
   if (!isObj(value)) return undefined;
   const out: Json = {};
-  for (const k of Object.keys(defaults)) if (k in value) out[k] = pick(defaults[k], value[k]);
+  for (const k of Object.keys(defaults)) {
+    // A value where a whole group belongs (a file changed by hand): the defaults
+    // stay. Handed on as "undefined" it took the group away, and the page with it.
+    const v = k in value ? pick(defaults[k], value[k]) : undefined;
+    if (v !== undefined) out[k] = v;
+  }
   return out;
 }
 

@@ -39,6 +39,8 @@ public static class M {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  // What is there, for a check that failed: its class and program, never its title.
+  public static string Who(int x, int y) { P p; p.x = x; p.y = y; IntPtr h = GetAncestor(WindowFromPoint(p), 2); var s = new StringBuilder(128); GetClassNameW(h, s, 128); uint q; GetWindowThreadProcessId(h, out q); string n = "?"; try { n = System.Diagnostics.Process.GetProcessById((int)q).ProcessName; } catch {} return s + " of " + n; }
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
@@ -115,7 +117,7 @@ try {
   if ($Back) { Patch ('{"overrides":{"notch":{"paint":{"back":"' + $Back + '","shut":"same","lens":' + "$Lens".ToLower() + '}}}}') }
   if ($Part -contains 'notch') { foreach ($s in $Styles) {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
-    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340; full = 380 }[$s]; $y = if ($s -in 'attached', 'side', 'mac', 'full') { 15 } else { 24 }; $past = if ($s -eq 'full') { 200 } else { 170 }
+    $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340; full = 380; drop = 280; prism = 352 }[$s]; $y = if ($s -in 'attached', 'side', 'mac', 'full', 'drop') { 15 } else { 24 }; $past = if ($s -eq 'full') { 200 } else { 170 }
     Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 600
     Check "$s closed: its own, and only as wide as it is" ((Mine 0 $y) -and -not (Mine $past $y) -and -not (Mine 0 62)) "$(Mine 0 $y) $(Mine $past $y) $(Mine 0 62)"
     Shot "notch-$s-closed" ([int]($cx - 200 * $k)) 0 ([int](400 * $k)) ([int](70 * $k))
@@ -156,7 +158,7 @@ try {
     foreach ($s in $Styles) {
       Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
       Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 900
-      $y = if ($s -in 'attached', 'side', 'mac', 'full') { 15 } else { 24 }
+      $y = if ($s -in 'attached', 'side', 'mac', 'full', 'drop') { 15 } else { 24 }
       Check "wings, ${s}: a pill on each side, clicks go through beside them" ((Runs 1 $y) -eq 'o-o-' -and (Runs (-1) $y) -eq 'o-o-') "$(Runs 1 $y) $(Runs (-1) $y)"
       Shot "wings-$s" ([int]($cx - 480 * $k)) 0 ([int](960 * $k)) ([int](60 * $k))
     }
@@ -202,11 +204,18 @@ try {
     Check "app grid off: no window is left" ([M]::Find([uint32]$p.Id, "", "Dream UI apps") -eq [IntPtr]::Zero) ""
   }
   $auraSaid = @(Select-String -Path (Join-Path $env:LOCALAPPDATA 'UISystem\logs\ui.log') -Pattern 'aura: an icon' -SimpleMatch -ErrorAction SilentlyContinue).Count
+  if ($Part -contains 'dock') {
+    # A pointer left on the Windows taskbar keeps Windows' own previews open, over
+    # everything above it. A move like a hand's, then they go.
+    [M]::Line([int]($cx - 40), [int](560 * $k), 6); [M]::Line($cx, [int](600 * $k), 6)
+    for ($i = 0; $i -lt 12 -and [M]::Who($cx, $foot - 50) -like 'Xaml* of explorer'; $i++) { Start-Sleep -Milliseconds 400 }
+    if ([M]::Who($cx, $foot - 50) -like 'Xaml* of explorer') { "  NOTE Windows' own previews lie over the dock: its clicks cannot be checked now" }
+  }
   if ($Part -contains 'dock') { foreach ($mode in 'dark', 'light') {
     foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window', 'aura', 'pro' } else { 'glass', 'shelf', 'window', 'aura', 'pro' })) {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
-      if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }
+      if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places; there: $([M]::Who($cx, $foot - 50)); at $cx, $($foot - 50)" }
       if ($s -eq 'aura') {
         # Clicks tell nothing about pictures: the page says when one is missing.
         Start-Sleep -Milliseconds 900; $said = @(Select-String -Path (Join-Path $env:LOCALAPPDATA 'UISystem\logs\ui.log') -Pattern 'aura: an icon' -SimpleMatch).Count

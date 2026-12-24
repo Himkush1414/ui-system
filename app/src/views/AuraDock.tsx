@@ -20,6 +20,9 @@ import { plain } from "./parts/Orb";
 import type { DockAppMenu } from "./Popup";
 
 type Rect = [number, number, number, number];
+/** The orb drifts this long after something happened, then comes to rest: a dock
+ *  nobody looks at draws nothing at all. */
+const DRIFT = { on: 7000, out: 1800 };
 type Tile = { key: string; name: string; stays: boolean; item: Item | null; group?: AuraGroup };
 const PANEL = "§panel";
 const DRAG_PX = 5;
@@ -85,7 +88,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     drag: null as null | { key: string; id: number; from: [number, number]; grab: [number, number]; x: number; up: number; active: boolean; out: boolean; /** Held over this tile: let go, and they share one. */ into: string | null; over: string | null; since: number }, click: true,
     starting: new Map<string, number>(),
     window: false, covered: false, revealed: false, hidden: false, gone: false, hideTimer: 0,
-    mood: { ...MOODS.idle }, phase: 0, level: 0, peak: 0, orbLast: 0,
+    mood: { ...MOODS.idle }, phase: 0, level: 0, peak: 0, orbLast: 0, woke: 0,
     size: m, fromSize: m, toSize: { x: 1, v: 0 } as Glide, last_m: m,
     away: false, hit: "", glass: "", closed: null as { key: string; at: number } | null,
   }).current;
@@ -145,6 +148,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
   const run = useRef((now: number) => tick.current(now)).current;
   const kick = useCallback(() => {
     S.dirty = true;
+    S.woke = performance.now();
     if (S.timer) clearTimeout(S.timer), (S.timer = 0);
     if (!S.raf) S.raf = requestAnimationFrame(run);
   }, []);
@@ -160,11 +164,14 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     S.level += (S.peak - S.level) * (1 - Math.exp(-dt / (S.peak > S.level ? 0.05 : 0.16)));
     const moves = S.aura.step(i, dt) || grows;
     const slow = still || saver || S.away || !canGlass();
-    let turning = false;
+    let [turning, asleep] = [false, false];
     if (orbAt !== "none") {
       if (slow) Object.assign(S.mood, MOODS[state]);
       else turning = toward(S.mood, MOODS[state], dt);
-      S.phase += slow ? 0 : dt * S.mood.flow;
+      if (state !== "idle" || turning || moves) S.woke = Math.max(S.woke, now);
+      const left = Math.min(1, Math.max(0, 1 - (now - S.woke - DRIFT.on) / DRIFT.out));
+      asleep = left === 0;
+      S.phase += slow ? 0 : dt * S.mood.flow * left * left * (3 - 2 * left);
     }
     if (S.dirty || moves) paintGlass(i);
     // Hidden and dissolved: nothing left to click, nothing drawn.
@@ -177,7 +184,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     const every = turning || state !== "idle" ? 1000 / 40 : 1000 / 20;
     if (orbAt !== "none" && !S.gone && (moves || turning || now - S.orbLast >= every - 4)) (S.orbLast = now), paintOrb();
     if (moves || turning) S.raf = requestAnimationFrame(run);
-    else if (!slow && orbAt !== "none" && !S.gone && !document.hidden) S.timer = window.setTimeout(() => ((S.timer = 0), (S.raf ||= requestAnimationFrame(run))), every - 6);
+    else if (!slow && !asleep && orbAt !== "none" && !S.gone && !document.hidden) S.timer = window.setTimeout(() => ((S.timer = 0), (S.raf ||= requestAnimationFrame(run))), every - 6);
   };
   useEffect(kick);
   useEffect(() => {
