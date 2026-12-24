@@ -37,3 +37,6 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 * 12-22, dock at 125 %: the middle of every icon and its dot lie on whole pixels.
 * 12-22, window overview: not measured. It draws only the name of a window; the rest
   is pictures of real windows, drawn by Windows.
+* 12-24, everything that moves: 20 one-off curves were 7 in truth. They have names now
+  (`lib/motion.ts` EASES, `--ease-*` in the styles): out, move, spring, pop, land, dip, pen.
+  A test refuses any other curve in the code.

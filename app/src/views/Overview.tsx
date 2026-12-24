@@ -118,7 +118,7 @@ export default function Overview() {
   };
 
   if (!wins) return null;
-  const fade = `opacity ${Math.round(320 / speed)}ms cubic-bezier(.2,.8,.2,1)`;
+  const fade = `opacity ${Math.round(320 / speed)}ms var(--ease-out)`;
   const h = hover !== null ? wins[hover] : null;
   return (
     <div className="fixed inset-0 select-none overflow-hidden" onMouseMove={onMove} onMouseDown={onDown}>

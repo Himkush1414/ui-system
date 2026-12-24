@@ -20,7 +20,7 @@ const cut = (shape: IconShape, size: number): CSSProperties => (shape === "squir
 const INSIDE = 0.68;
 
 /** How long and on which curve icons arrive. */
-const ARRIVE: Record<Exclude<IconLook["appear"], "none">, string> = { rise: "560ms cubic-bezier(.2,1.1,.35,1)", drop: "720ms ease-out", pop: "480ms ease-out", fade: "460ms ease-out" };
+const ARRIVE: Record<Exclude<IconLook["appear"], "none">, string> = { rise: "560ms var(--ease-spring)", drop: "720ms ease-out", pop: "480ms ease-out", fade: "460ms ease-out" };
 
 export function IconArt({ src, node, size, fit, scale, icons, dark, delay = 0, reduce, wait }: {
   /** A picture, or a drawing of our own (the Recycle Bin). */

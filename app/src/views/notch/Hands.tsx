@@ -23,7 +23,7 @@ const BEND: Record<HandPose, (i: number) => [number, number]> = {
   fist: () => [0, 160],
 };
 const THUMB: Record<HandPose, number> = { open: -58, hold: -84, point: -20, fist: -18 };
-const soft: CSSProperties = { transition: "transform 260ms cubic-bezier(.3,1.25,.45,1)" };
+const soft: CSSProperties = { transition: "transform 260ms var(--ease-spring)" };
 
 /** Drawn around the middle of its palm, for the right side of the picture. */
 export function HandShape({ kind, pose, fill, line }: { kind: HandKind; pose: HandPose; fill: string; line: string }) {

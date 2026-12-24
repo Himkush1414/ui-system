@@ -152,7 +152,7 @@ function Leaves(p: PagesProps) {
   const row = { role: "tablist", "aria-label": "Notch pages", onKeyDown: keys, onWheel: (e: WheelEvent) => wheel(e, true) };
   const outer = (e: WheelEvent) => !strip.current?.contains(e.target as Node) && wheel(e, false);
   const panel = (
-      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" || icons === "list" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms cubic-bezier(.2,.9,.3,1) both" }}>
+      <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" || icons === "list" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms var(--ease-move) both" }}>
         <Safe name={tab}>
         {tab === "home" && icons !== "arrows" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} plain={p.homePlain} onPlain={p.onHomePlain} />}
         {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} colours={p.n.songLine.on && p.n.songLine.style === "wave"} />}

@@ -7,7 +7,7 @@ import { Brows, Closed, INK, PUPIL, SIDES, ease, type Part } from "./buddyParts"
 
 /** The outline as a style, so that one shape flows into the next. Shapes that
  *  change into each other have the same commands in the same order. */
-const shape = (d: string, ms = 260): CSSProperties => ({ d: `path("${d}")`, transition: `d ${ms}ms cubic-bezier(.3,1.15,.45,1), opacity 160ms ease` }) as CSSProperties;
+const shape = (d: string, ms = 260): CSSProperties => ({ d: `path("${d}")`, transition: `d ${ms}ms var(--ease-spring), opacity 160ms ease` }) as CSSProperties;
 const n = (v: number) => +v.toFixed(2);
 
 /** A mouth: `w` half its width, `up` and `low` how far its lips bow (the same:

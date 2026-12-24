@@ -82,7 +82,7 @@ export function DockFolderPanel({ s, dark, pins, open, onClose }: { s: Settings;
         {folder.map((p, i) => {
           const held = drag?.key === p.key ? drag : null;
           return (
-            <div key={p.key} data-app={p.key} className="group relative" style={{ ["--from-x" as string]: `${(cols / 2 - (i % cols) - 0.5) * 86}px`, ["--from-y" as string]: `${(Math.ceil(folder.length / cols) - Math.floor(i / cols)) * 86}px`, animation: s.animations.reduceMotion ? undefined : `uis-dock-out 260ms cubic-bezier(.2,.95,.3,1.08) ${i * 16}ms both`, zIndex: held ? 2 : undefined }}>
+            <div key={p.key} data-app={p.key} className="group relative" style={{ ["--from-x" as string]: `${(cols / 2 - (i % cols) - 0.5) * 86}px`, ["--from-y" as string]: `${(Math.ceil(folder.length / cols) - Math.floor(i / cols)) * 86}px`, animation: s.animations.reduceMotion ? undefined : `uis-dock-out 260ms var(--ease-land) ${i * 16}ms both`, zIndex: held ? 2 : undefined }}>
               <button
                 type="button"
                 title={p.name}

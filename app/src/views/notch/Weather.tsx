@@ -1,5 +1,6 @@
 // The weather: the places someone picked, home first. Only the one that is on
 // the screen is asked about (src-tauri/src/weather.rs).
+import { EASE } from "../../lib/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ipc } from "../../lib/ipc";
 import { setOverride, type Settings } from "../../lib/settings";
@@ -137,11 +138,11 @@ function useTurn(count: number, at: number, go: (to: number) => void) {
   useEffect(() => {
     const way = Math.sign(at - was.current);
     was.current = at;
-    if (way && !reduce) el.current?.animate([{ transform: `translateX(${way * 60}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.2,.9,.3,1)" });
+    if (way && !reduce) el.current?.animate([{ transform: `translateX(${way * 60}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: EASE.move });
   }, [at, reduce]);
   const pull = (dx: number, ms: number) => {
     if (!el.current) return;
-    el.current.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.9,.3,1)` : "none";
+    el.current.style.transition = ms ? `transform ${ms}ms var(--ease-move)` : "none";
     el.current.style.transform = dx ? `translateX(${dx}px)` : "";
   };
   const step = (way: number) => at + way >= 0 && at + way < count && (go(at + way), true);

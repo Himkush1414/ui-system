@@ -43,7 +43,7 @@ export function TimeMark({ look, now, k, height }: Props): ReactNode {
           {[hour, minute, ...(look.seconds ? [sec] : [])].map((v, i) => (
             <span key={i} className="relative flex items-center justify-center overflow-hidden bg-[color-mix(in_srgb,currentColor_17%,transparent)] font-bold leading-none tabular-nums" style={{ height: height * 0.7, minWidth: height * 0.78, padding: `0 ${3.5 * k}px`, borderRadius: 4.5 * k, fontSize: height * 0.49 }}>
               {/* The new number falls into place, as on an airport's board. */}
-              <span key={v} style={{ animation: "uis-clock-flip 320ms cubic-bezier(.2,.8,.3,1) both", transformOrigin: "50% 0" }}>{v}</span>
+              <span key={v} style={{ animation: "uis-clock-flip 320ms var(--ease-out) both", transformOrigin: "50% 0" }}>{v}</span>
               <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--n-pupil)] opacity-55" />
             </span>
           ))}

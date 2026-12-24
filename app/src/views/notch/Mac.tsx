@@ -161,7 +161,7 @@ function Home({ p, at, onBoard }: { p: PagesProps; at: number; onBoard: (i: numb
                 zIndex: held ? 2 : undefined,
                 opacity: held ? 0.85 : 1,
                 boxShadow: edit ? `inset 0 0 0 1.5px color-mix(in srgb, ${t.color} 75%, transparent)${held ? ", 0 10px 26px rgba(0,0,0,.45)" : ""}` : undefined,
-                transition: reduce ? undefined : `box-shadow 200ms ease, opacity 160ms ease${held ? "" : ", left 250ms cubic-bezier(.2,.9,.3,1.05)"}`,
+                transition: reduce ? undefined : `box-shadow 200ms ease, opacity 160ms ease${held ? "" : ", left 250ms var(--ease-land)"}`,
               }}
             >
               <div inert={edit} className={edit ? "size-full overflow-hidden" : "size-full"} style={{ padding: edit ? "13px 10px 8px" : "2px 7px 2px 0", zoom: edit ? 0.86 : undefined }}>

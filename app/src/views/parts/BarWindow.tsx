@@ -1,6 +1,7 @@
 // The Window Bar: no bar behind it, the open apps as tabs beside the Windows
 // sign, white signs at the right. While it is being arranged every tab and sign
 // can be dragged along it, and a sign taken away; nothing is pressed by it.
+import { EASE } from "../../lib/motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ipc, type Foreground, type RunningApp } from "../../lib/ipc";
 import { BAR_ITEMS, barItems, inOrder, put, tabRoom } from "../../lib/barItems";
@@ -83,7 +84,7 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
         continue;
       }
       const before = was.current.get(id);
-      if (before !== undefined && Math.abs(before - x) > 1 && !reduce && (D || edit)) el.animate([{ transform: `translateX(${before - x}px)` }, { transform: "none" }], { duration: 190, easing: "cubic-bezier(.2,.9,.3,1)" });
+      if (before !== undefined && Math.abs(before - x) > 1 && !reduce && (D || edit)) el.animate([{ transform: `translateX(${before - x}px)` }, { transform: "none" }], { duration: 190, easing: EASE.move });
     }
     was.current = next;
   });
@@ -136,7 +137,7 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
     if (el) {
       const from = el.style.transform;
       el.style.transform = "";
-      if (!reduce) el.animate([{ transform: from }, { transform: "none" }], { duration: 170, easing: "cubic-bezier(.2,.9,.3,1)" });
+      if (!reduce) el.animate([{ transform: from }, { transform: "none" }], { duration: 170, easing: EASE.move });
     }
     if (e.type !== "pointerup") return setDraft(null);
     if (draft) keep(draft);

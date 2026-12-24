@@ -18,7 +18,7 @@ export function PowerMenu({ onBack }: { onBack: () => void }) {
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => void back.current?.focus({ preventScroll: true }), []);
   return (
-    <div role="group" aria-label="Power" className="grid h-full grid-cols-2 grid-rows-[1.15fr_1fr_1fr] gap-[8px]" style={reduce ? undefined : { animation: "uis-notch-pop 200ms cubic-bezier(.2,.9,.3,1) both" }} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onBack())}>
+    <div role="group" aria-label="Power" className="grid h-full grid-cols-2 grid-rows-[1.15fr_1fr_1fr] gap-[8px]" style={reduce ? undefined : { animation: "uis-notch-pop 200ms var(--ease-move) both" }} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onBack())}>
       <span className="col-span-2 flex min-w-0 gap-[8px]">
         <button type="button" onClick={() => ask(first.id)} className={`flex min-w-0 flex-1 items-center gap-[11px] rounded-[14px] bg-[#c8322b] px-[14px] text-left text-white transition-[background,transform] duration-150 hover:bg-[#d63a30] active:scale-[.98] ${ring}`}>
           <Icon name={first.icon} size={21} />
@@ -91,7 +91,7 @@ export function Countdown({ id, onDone }: { id: PowerId; onDone: () => void }) {
     };
   }, [hold]);
   return (
-    <div role="alertdialog" aria-modal="true" aria-label={`${p.doing} in five seconds`} aria-describedby="power-note" className="absolute inset-0 z-10 flex items-center justify-center gap-[26px] px-[24px]" style={reduce ? undefined : { animation: "uis-notch-pop 220ms cubic-bezier(.2,.9,.3,1) both" }} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), stop())}>
+    <div role="alertdialog" aria-modal="true" aria-label={`${p.doing} in five seconds`} aria-describedby="power-note" className="absolute inset-0 z-10 flex items-center justify-center gap-[26px] px-[24px]" style={reduce ? undefined : { animation: "uis-notch-pop 220ms var(--ease-move) both" }} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), stop())}>
       <span className="relative flex size-[92px] shrink-0 items-center justify-center" style={{ color: strong ? "#ff5a4f" : "var(--n-accent)" }}>
         <svg viewBox="0 0 80 80" aria-hidden className="absolute inset-0 -rotate-90" fill="none" strokeWidth={5} strokeLinecap="round" stroke="currentColor">
           <circle cx={40} cy={40} r={34} strokeOpacity={0.2} />

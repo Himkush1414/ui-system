@@ -31,3 +31,24 @@ export const OVERVIEW = 18;
 export const css = (c: Curve) => `cubic-bezier(${c.join(",")})`;
 /** How long it takes for this person: 0 with "Reduce motion". */
 export const timed = (m: Motion, a: { speed: number; reduceMotion: boolean }) => (a.reduceMotion ? 0 : Math.round(m.ms / Math.max(0.1, a.speed)));
+
+/** Every other curve of ours, by what it is for; in CSS `var(--ease-<name>)`
+ *  (styles.css, checked by motion.test.mjs). Nothing has a curve of its own. */
+export const EASES = {
+  /** Something comes in and settles. */
+  out: OUT,
+  /** Something that is there goes to another place. */
+  move: [0.2, 0.9, 0.3, 1],
+  /** A soft overshoot: faces, hands, small parts. */
+  spring: [0.3, 1.25, 0.45, 1],
+  /** A clear one: a small thing appears. */
+  pop: [0.3, 1.5, 0.5, 1],
+  /** Lands on its place, hardly past it. */
+  land: [0.2, 0.95, 0.3, 1.06],
+  /** Eyelids going down. */
+  dip: [0.35, 0, 0.3, 1],
+  /** A pen at its steady speed ("hello"). */
+  pen: [0.34, 0.16, 0.62, 0.94],
+} satisfies Record<string, Curve>;
+/** The same as text, for element.animate(), which takes no var(). */
+export const EASE = Object.fromEntries(Object.entries(EASES).map(([k, c]) => [k, css(c)])) as Record<keyof typeof EASES, string>;

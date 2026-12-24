@@ -1,5 +1,6 @@
 // The song: its picture and player, buttons, volume, and the wavy line that
 // runs with the player's own clock.
+import { EASE } from "../../lib/motion";
 import { useId, useEffect, useRef, useState } from "react";
 import { ipc, type MediaState } from "../../lib/ipc";
 import { hex, livelies, readable, type Rgb } from "../../lib/colour";
@@ -118,7 +119,7 @@ export function usePlayers(media: MediaState | null) {
   const move = (dx: number, ms: number) => {
     const el = tile.current;
     if (!el) return;
-    el.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.9,.3,1), opacity ${ms}ms ease` : "none";
+    el.style.transition = ms ? `transform ${ms}ms var(--ease-move), opacity ${ms}ms ease` : "none";
     el.style.transform = dx ? `translateX(${dx}px)` : "";
     el.style.opacity = dx ? String(Math.max(0.35, 1 - Math.abs(dx) / 420)) : "";
   };
@@ -129,7 +130,7 @@ export function usePlayers(media: MediaState | null) {
     coming.current = 0;
     if (!way || reduce) return move(0, 0);
     move(0, 0);
-    tile.current?.animate([{ transform: `translateX(${way * 90}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
+    tile.current?.animate([{ transform: `translateX(${way * 90}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 260, easing: EASE.move });
   }, [media?.player, reduce]);
   const go = (id: number) => {
     const to = all.findIndex((p) => p.id === id);

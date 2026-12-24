@@ -2,8 +2,8 @@
 // going, and used by both sides: a page's slide and Windows' glass under it get
 // the same curve.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { CLOSING, MOTION, OPENING, css, timed } from "../../app/src/lib/motion.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { CLOSING, EASE, EASES, MOTION, OPENING, css, timed } from "../../app/src/lib/motion.ts";
 
 const bezier = ([x1, y1, x2, y2], x) => {
   const at = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
@@ -36,6 +36,17 @@ assert.ok(arrives(OPENING) < arrives(CLOSING), `the notch opens (${arrives(OPENI
 assert.equal(timed(MOTION.show, { speed: 2, reduceMotion: false }), 130);
 assert.equal(timed(MOTION.show, { speed: 2, reduceMotion: true }), 0);
 assert.equal(css([0.4, 0, 0.2, 1]), "cubic-bezier(0.4,0,0.2,1)");
+// One set of curves: the same in CSS, and none written anywhere else.
+const sheet = readFileSync(new URL("../../app/src/styles.css", import.meta.url), "utf8");
+for (const [k, c] of Object.entries(EASES)) assert.ok(new RegExp(`--ease-${k}: cubic-bezier\\(${c.join(", ").replaceAll(".", "\\.")}\\);`).test(sheet), `--ease-${k} in styles.css`);
+const src = new URL("../../app/src/", import.meta.url);
+for (const f of readdirSync(src, { recursive: true }).map((x) => String(x).replaceAll("\\", "/"))) {
+  if (!/\.(tsx?|css)$/.test(f) || f === "lib/motion.ts") continue;
+  const text = readFileSync(new URL(f, src), "utf8");
+  const own = [...text.matchAll(/cubic-bezier\([\d., ]+\)/g)].length;
+  assert.equal(own, f === "styles.css" ? Object.keys(EASES).length : 0, `${f}: a curve of its own (use lib/motion.ts)`);
+  for (const [, k] of text.matchAll(/var\(--ease-(\w+)\)/g)) assert.ok(k in EASE, `${f}: --ease-${k}`);
+}
 // Every slide of the glass names its curve, out of the shared ones.
 let slides = 0;
 for (const f of ["Dock", "TopBar", "Popup"]) {

@@ -5,6 +5,7 @@
 // steady nod when nothing can be heard) and listen: eyes closed, a hand on the
 // headphone. Every movement is a short transform between two poses and then
 // over; no code runs per frame, and nothing at all while it is not seen.
+import { EASE } from "../../lib/motion";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DEMO } from "../../lib/ipc";
 import { onBeat, type Beat } from "../../lib/beat";
@@ -124,7 +125,7 @@ function useNod(el: RefObject<SVGSVGElement | null>, on: boolean) {
       // Over before the next one starts; its lowest point is 90 ms in, as
       // beat.rs tells a foretold beat that much early.
       const length = Math.min(430, Math.max(240, period ? period * 0.9 : 330));
-      el.current?.animate([{ transform: "none" }, { transform: low, offset: 90 / length, easing: "cubic-bezier(.35,0,.3,1)" }, { transform: "none" }], { duration: length, easing: "cubic-bezier(.2,.8,.3,1)" });
+      el.current?.animate([{ transform: "none" }, { transform: low, offset: 90 / length, easing: EASE.dip }, { transform: "none" }], { duration: length, easing: EASE.out });
       el.current?.querySelectorAll<SVGElement>("[data-hand]").forEach((h) => {
         const mine = Number(h.dataset.hand) === side;
         if (mine) h.animate([{ transform: "none" }, { transform: `translateY(${-3.6 * s}px)`, offset: 0.3 }, { transform: "none" }], { duration: length, easing: "ease-out" });
@@ -227,7 +228,7 @@ function Phones({ gear: { half, ear, top, shell, band, square }, id }: { gear: G
   const arc = (h: number, t: number, foot: number) => `M${17 - h} ${foot}C${17 - h} ${t} ${17 + h} ${t} ${17 + h} ${foot}`;
   const foot = ear - 3.4;
   return (
-    <g data-phones style={{ animation: "uis-notch-pop 260ms cubic-bezier(.3,1.5,.5,1) both", transformBox: "fill-box", transformOrigin: "50% 100%" }}>
+    <g data-phones style={{ animation: "uis-notch-pop 260ms var(--ease-pop) both", transformBox: "fill-box", transformOrigin: "50% 100%" }}>
       <defs>
         <linearGradient id={`p${id}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{ stopColor: shell[0] }} />
@@ -277,7 +278,7 @@ function Hands({ act, listen, hand, gear, id, own }: { act: Act; listen: Listen;
         const [x, y, turn, pose] = at ?? [hand.x - 1.5, hand.y + 4, -20, "fist" as const];
         return (
           <g key={side} transform={`translate(17 0) scale(${side} 1)`}>
-            <g data-hand-at={at ? pose : ""} style={{ transition: "transform 340ms cubic-bezier(.3,1.25,.45,1), opacity 140ms ease", transform: `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${at ? 1 : 0.5})`, opacity: at ? 1 : 0 }}>
+            <g data-hand-at={at ? pose : ""} style={{ transition: "transform 340ms var(--ease-spring), opacity 140ms ease", transform: `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${at ? 1 : 0.5})`, opacity: at ? 1 : 0 }}>
               <g style={{ animation: waves ? "uis-buddy-wave 320ms ease-in-out 4 alternate" : undefined, transformOrigin: "0px 3px" }}>
                 <g data-hand={side}>
                   <HandShape kind={hand.kind ?? "hand"} pose={pose} fill={fill} line={PUPIL} />

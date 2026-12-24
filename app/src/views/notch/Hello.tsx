@@ -50,7 +50,7 @@ export function Greeting({ n, power, k, onNeed }: { n: Settings["notch"]; power:
 export function Hello({ writes, still }: { writes: boolean; still?: boolean }) {
   return (
     <svg role="img" aria-label="hello" viewBox="0 0 139 52" className="block h-full w-full" preserveAspectRatio="xMidYMid meet" fill="none">
-      <path d={WORD} pathLength={1} stroke="currentColor" strokeWidth={3.7} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 1.2" style={{ strokeDashoffset: writes ? undefined : still ? 0 : 1.02, animation: writes ? `uis-notch-write ${GREET.write}ms cubic-bezier(.34,.16,.62,.94) ${GREET.grow}ms both` : undefined }} />
+      <path d={WORD} pathLength={1} stroke="currentColor" strokeWidth={3.7} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 1.2" style={{ strokeDashoffset: writes ? undefined : still ? 0 : 1.02, animation: writes ? `uis-notch-write ${GREET.write}ms var(--ease-pen) ${GREET.grow}ms both` : undefined }} />
     </svg>
   );
 }

@@ -80,12 +80,12 @@ function Drift({ n, now, still, turn }: SceneProps) {
   return (
     <span className="absolute inset-0 flex flex-col items-center justify-center">
       <span aria-hidden className="absolute whitespace-nowrap text-[230px] font-bold leading-none tabular-nums tracking-[-.07em] opacity-[.055]" style={{ ["--from" as string]: `${way * 70}px`, ["--to" as string]: `${way * -70}px`, ...run(still, "uis-scene-slide 22s linear infinite alternate") }}>{hour}:{minute}</span>
-      <span style={{ ["--from" as string]: `${way * -220}px`, ...run(still, "uis-scene-in 1100ms cubic-bezier(.16,.9,.25,1) both") }}>
+      <span style={{ ["--from" as string]: `${way * -220}px`, ...run(still, "uis-scene-in 1100ms var(--ease-out) both") }}>
         <span className="block" style={{ ["--from" as string]: `${way * -26}px`, ["--to" as string]: `${way * 26}px`, ...run(still, "uis-scene-slide 9s ease-in-out infinite alternate") }}>
           <Time n={n} now={now} size={104} />
         </span>
       </span>
-      <span className="mt-[12px]" style={{ ["--from" as string]: `${way * 200}px`, ...run(still, "uis-scene-in 1100ms cubic-bezier(.16,.9,.25,1) 120ms both") }}>
+      <span className="mt-[12px]" style={{ ["--from" as string]: `${way * 200}px`, ...run(still, "uis-scene-in 1100ms var(--ease-out) 120ms both") }}>
         <span className="block text-[var(--n-accent)]" style={{ ["--from" as string]: `${way * 34}px`, ["--to" as string]: `${way * -34}px`, ...run(still, "uis-scene-slide 9s ease-in-out infinite alternate") }}>
           <Day now={now} className="font-semibold" />
         </span>
@@ -101,7 +101,7 @@ function Orbit({ n, now, still }: SceneProps) {
   const rings = [[78, "60 26 120 40", 34, 0.5, 2.5], [68, "7 13", 60, 0.35, 2.5], [97, "1 23", 46, 0.7, 3.5]] as const;
   return (
     <span className="absolute inset-0 grid grid-cols-[1fr_auto_1fr] items-center">
-      <span className="justify-self-end pr-[26px] text-[21px] font-semibold tracking-[-.02em]" style={{ ["--from" as string]: "-60px", ...run(still, "uis-scene-in 900ms cubic-bezier(.16,.9,.25,1) both") }}>{day}</span>
+      <span className="justify-self-end pr-[26px] text-[21px] font-semibold tracking-[-.02em]" style={{ ["--from" as string]: "-60px", ...run(still, "uis-scene-in 900ms var(--ease-out) both") }}>{day}</span>
       <span className="relative flex aspect-square h-full items-center justify-center">
         <svg aria-hidden viewBox="-100 -100 200 200" className="absolute inset-0 size-full" fill="none" strokeLinecap="round">
           <circle r={88} stroke="currentColor" strokeOpacity={0.12} strokeWidth={3.5} />
@@ -116,7 +116,7 @@ function Orbit({ n, now, still }: SceneProps) {
           <Time n={n} now={now} size={43} plain />
         </span>
       </span>
-      <span className="pl-[26px] text-[21px] font-medium tracking-[-.02em] opacity-80" style={{ ["--from" as string]: "60px", ...run(still, "uis-scene-in 900ms cubic-bezier(.16,.9,.25,1) both") }}>{rest.join(" ")}</span>
+      <span className="pl-[26px] text-[21px] font-medium tracking-[-.02em] opacity-80" style={{ ["--from" as string]: "60px", ...run(still, "uis-scene-in 900ms var(--ease-out) both") }}>{rest.join(" ")}</span>
     </span>
   );
 }
@@ -185,7 +185,7 @@ function Friend({ n, now, media, still, turn }: SceneProps) {
   const right = turn % 2 === 1;
   return (
     <span className={`absolute inset-0 flex items-center justify-center gap-[36px] ${right ? "flex-row-reverse" : ""}`}>
-      <span style={{ ["--from" as string]: right ? "120px" : "-120px", ...run(still, "uis-scene-in 900ms cubic-bezier(.2,1.2,.35,1) both") }}>
+      <span style={{ ["--from" as string]: right ? "120px" : "-120px", ...run(still, "uis-scene-in 900ms var(--ease-spring) both") }}>
         <Buddy kind={n.face.kind} music={n.face.music && !!media?.playing} height={104} mood={media?.playing ? "happy" : "calm"} look={[right ? -0.5 : 0.5, 0]} brows={n.face.brows} color={n.face.color} lively={!still} />
       </span>
       <span>

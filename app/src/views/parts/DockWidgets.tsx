@@ -88,7 +88,7 @@ function Flip({ h, w, line, hours, reduce }: { h: number; w: number; line: numbe
   const [a, b] = clock(now, { hours }).replace(/[^\d:.]/g, "").split(/[:.]/);
   const flap = (text: string) => (
     <span className="relative flex flex-1 items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#262b36_0_49%,#1b1f28_51%)]" style={{ borderRadius: h * 0.24, boxShadow: `inset 0 0 0 ${line}px rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.25)` }}>
-      <span key={text} className="font-bold tabular-nums tracking-[-.04em]" style={{ fontSize: h * 0.6, lineHeight: 1, animation: reduce ? undefined : "uis-dock-flap 420ms cubic-bezier(.3,1.3,.5,1) both" }}>{text}</span>
+      <span key={text} className="font-bold tabular-nums tracking-[-.04em]" style={{ fontSize: h * 0.6, lineHeight: 1, animation: reduce ? undefined : "uis-dock-flap 420ms var(--ease-spring) both" }}>{text}</span>
       <span aria-hidden className="absolute inset-x-0 bg-[rgba(8,9,13,.62)]" style={{ height: 2 * line, top: Math.round((h / 2) / line) * line - line }} />
     </span>
   );

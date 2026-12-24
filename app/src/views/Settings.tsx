@@ -1550,7 +1550,7 @@ function NotchPreview({ s, style, layout: arrange, shut = true, lively, t, dark 
   const tint = rgb(open ? n.paint.open : n.paint.closed) ?? own;
   const alpha = n.paint.solid ? 1 : white ? n.tint : Math.max(0.55, n.tint);
   const sky = dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)";
-  const clip = { clipPath: `path("${pathOf(shape)}")`, transition: "clip-path 260ms cubic-bezier(.2,.9,.3,1.05)" };
+  const clip = { clipPath: `path("${pathOf(shape)}")`, transition: "clip-path 260ms var(--ease-land)" };
   const bar = (x: number, y: number, w: number, h: number, r: number, o: number) => <span key={`${x},${y}`} className="absolute block" style={{ left: x, top: y, width: w, height: h, borderRadius: r, background: "currentColor", opacity: o }} />;
   return (
     <div ref={box} onPointerEnter={() => shut && setOpen(false)} onPointerLeave={() => setOpen(true)} className="relative overflow-hidden rounded-[9px]" style={{ background: sky, boxShadow: `inset 0 0 0 1px ${t.divider}`, aspectRatio: 1.55 }}>

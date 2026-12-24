@@ -75,7 +75,17 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 /* Steps and screens arrive with a short fade and lift.
    --uis-speed is 0 with Reduce motion (no movement at all). */
 @keyframes uis-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.uis-in { animation: uis-in calc(240ms * var(--uis-speed, 1)) cubic-bezier(.2, .8, .2, 1) both; }
+/* The curves of lib/motion.ts (motion.test.mjs keeps them the same). */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-spring: cubic-bezier(0.3, 1.25, 0.45, 1);
+  --ease-pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --ease-land: cubic-bezier(0.2, 0.95, 0.3, 1.06);
+  --ease-dip: cubic-bezier(0.35, 0, 0.3, 1);
+  --ease-pen: cubic-bezier(0.34, 0.16, 0.62, 0.94);
+}
+.uis-in { animation: uis-in calc(240ms * var(--uis-speed, 1)) var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .uis-in { animation: none; } }
 
 /* A search result's row, found: a short accent ring that fades. */

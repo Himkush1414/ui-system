@@ -51,8 +51,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | 24-12 A5 | After a restart everything you had on is on again; the Top Bar and the Dock in the taskbar's place ask once, or never with "Bring everything back at the start" | Settings > General, "Start with Windows" and the row under it | #234 |
 | 24-12 A6 | Dock "Mac x Window": every browser window with the picture and name of its profile | Settings > Dock > Style: Mac x Window, then point at a browser window | #235 |
 | 24-12 A6 | The "i" on the left of that dock: always there, or it goes when a window needs its place (smart hide) | The dock itself, its left end | #235 |
-| 24-12 A7 | Settings in six places: Home, Notch, Dock, Top Bar, Modules, General. A place with several pages has them as tabs on top; nothing was removed | Settings, the sidebar | next |
-| 24-12 A7 | "Reset this page": asks once, and Undo brings back exactly what was there | The foot of a Settings page | next |
+| 24-12 A7 | Settings in six places: Home, Notch, Dock, Top Bar, Modules, General. A place with several pages has them as tabs on top; nothing was removed | Settings, the sidebar | #236 |
+| 24-12 A7 | "Reset this page": asks once, and Undo brings back exactly what was there | The foot of a Settings page | #236 |
 | B1 | New notch type "Mac Notch": a camera cut-out, hello at the start, a Home of tiles you choose (pencil), arrows between pages | Settings > Notch > Type; then the pencil on its Home | #219 |
 | B1 | Hello on or off, "Play it now", the song or the time while closed, the battery ring | Gear in the notch > Mac Notch | #219 |
 | B4 | Working names in one file | app/src/lib/names.ts | #219 |

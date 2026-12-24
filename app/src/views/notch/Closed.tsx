@@ -73,7 +73,7 @@ export function Face({ height, mood, look, brows, color, lively, shut }: { heigh
   const [lx, ly] = mood === "surprised" ? [0, 0] : look[0] || look[1] ? look : (glance ?? [0, 0]);
   const happy = mood === "happy" && !blink;
   const lid = blink ? 0.1 : mood === "sleepy" ? 0.42 : mood === "surprised" ? 1.14 : 1;
-  const ease = (ms: number) => ({ transition: `transform ${ms}ms cubic-bezier(.3,1.25,.45,1), opacity 140ms ease`, transformBox: "fill-box" as const, transformOrigin: "center" });
+  const ease = (ms: number) => ({ transition: `transform ${ms}ms var(--ease-spring), opacity 140ms ease`, transformBox: "fill-box" as const, transformOrigin: "center" });
   // The eye it looks towards comes a little closer: the head seems to turn.
   const eye = (side: -1 | 1) => {
     const x = 17 + side * 5.6;
@@ -187,7 +187,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   }, [scene, k, look2, plain]);
   const mark = (id: Box["id"], what: ReactNode) => {
     const m = scene ? moves[id] : undefined;
-    const style: CSSProperties = { transform: m && (m.dx || m.scale !== 1) ? `translateX(${m.dx}px) scale(${m.scale})` : undefined, opacity: m && !m.shown ? 0 : 1, transition: reduce ? undefined : scene ? "transform 620ms cubic-bezier(.3,1.25,.4,1), opacity 320ms ease" : "transform 200ms cubic-bezier(.2,.9,.3,1), opacity 120ms ease" };
+    const style: CSSProperties = { transform: m && (m.dx || m.scale !== 1) ? `translateX(${m.dx}px) scale(${m.scale})` : undefined, opacity: m && !m.shown ? 0 : 1, transition: reduce ? undefined : scene ? "transform 620ms var(--ease-spring), opacity 320ms ease" : "transform 200ms var(--ease-move), opacity 120ms ease" };
     return <span data-mark={id} className="flex shrink-0 items-center" style={style}>{what}</span>;
   };
   const timeMark = mark("time", <TimeMark look={n.clock} now={now} k={k} height={room} />);
@@ -209,9 +209,9 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   }, [k, onNeed, look2]);
   return (
     <button type="button" aria-label={`${time}${date ? `, ${date}` : ""}. Open the notch`} onClick={onOpen} className="flex size-full cursor-default items-center justify-center outline-none">
-      <span className="flex shrink-0 items-center justify-start overflow-hidden" style={{ width: badge ? height : 0, height, transition: reduce ? undefined : "width 260ms cubic-bezier(.3,1.2,.4,1)" }}>
+      <span className="flex shrink-0 items-center justify-start overflow-hidden" style={{ width: badge ? height : 0, height, transition: reduce ? undefined : "width 260ms var(--ease-spring)" }}>
         {badge && (
-          <span style={{ marginLeft: 2 * k, animation: reduce ? undefined : "uis-notch-pop 260ms cubic-bezier(.3,1.5,.5,1) both" }}>
+          <span style={{ marginLeft: 2 * k, animation: reduce ? undefined : "uis-notch-pop 260ms var(--ease-pop) both" }}>
             <Sign m={badge} size={19 * k} />
           </span>
         )}
@@ -259,7 +259,7 @@ function NewClosed({ look, time, date, now, k, height, playing, buddy, bars }: {
           </defs>
           {/* The minutes run round the rim; the hour is a hand, or a pearl on it. */}
           <circle cx={12} cy={12} r={10.4} stroke="currentColor" strokeOpacity={0.17} strokeWidth={1.9} />
-          <circle cx={12} cy={12} r={10.4} stroke="url(#bead-arc)" strokeWidth={1.9} strokeDasharray={`${(m / 60) * round} ${round}`} transform="rotate(-90 12 12)" style={{ transition: "stroke-dasharray 600ms cubic-bezier(.3,.9,.3,1)", opacity: m ? 1 : 0 }} />
+          <circle cx={12} cy={12} r={10.4} stroke="url(#bead-arc)" strokeWidth={1.9} strokeDasharray={`${(m / 60) * round} ${round}`} transform="rotate(-90 12 12)" style={{ transition: "stroke-dasharray 600ms var(--ease-move)", opacity: m ? 1 : 0 }} />
           {buddy ? (
             <circle cx={12} cy={1.6} r={1.9} fill="currentColor" stroke="var(--n-pupil)" strokeWidth={0.8} transform={`rotate(${h} 12 12)`} />
           ) : (
