@@ -87,6 +87,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 | **Window overview** | Live pictures of this desktop's windows, from a hot corner. | Never |
 | **Desktop strip** | Rest at the top centre: your desktops with their wallpapers drop down. | Never |
 | **Search launcher** | A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey. | Never |
+| **App grid** | Every app of your Start menu on pages of large icons, in a box or over the whole screen. | Never |
 | **Quick notes** | A plain-text note in the right-edge panel, saved as you type, kept only on this PC. | Never |
 | **System monitor** | Processor and memory use in the top bar; click for Task Manager. | Never |
 | **Live wallpaper** | A moving background behind your desktop icons: five of our own, or your own video. | Never |

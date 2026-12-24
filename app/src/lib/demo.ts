@@ -161,7 +161,7 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; idle?: boolean; grid?: boolean; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
 Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
@@ -204,13 +204,13 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "pinned_defaults":
         return pins;
       case "shell_monitor":
-        return { index: 0, id: "demo", primary: true, scale: 1, width: W, height: H };
+        return { index: 0, id: "demo", primary: true, scale: devicePixelRatio || 1, width: W, height: H };
       case "shell_cursor":
         return pointer;
       case "tracker_state":
         return [running, { hwnd: 11, key: "notes", name: "Notes", title: "Ideas" }];
       case "app_icon": {
-        const key = String(args.source ?? "").replace(/^demo:/, "");
+        const key = String(args.source ?? "").replace(/^demo:|#\d+$/g, "");
         return ICONS[key] ?? ICONS.files;
       }
       case "input_language":
@@ -280,6 +280,11 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" preserveAspectRatio="none"><linearGradient id="g" x2=".6" y2="1"><stop stop-color="${c[0]}"/><stop offset=".6" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient><path fill="url(#g)" d="M0 0h16v9H0z"/></svg>`)}`;
       }
       case "launcher_apps":
+        // The app grid has pages to turn: 70 made-up apps.
+        if (q.get("view") === "appgrid") {
+          const more = ["Atlas", "Beacon", "Canvas", "Drift", "Ember", "Fable", "Grove", "Harbour", "Inkwell", "Juniper", "Kite", "Lantern", "Meadow", "North", "Orbit"].flatMap((a) => ["", " Studio", " Notes and Lists", " Pro"].map((b) => a + b));
+          return [...APPS.map(([key, name]) => ({ name, target: `demo:${key}` })), ...more.map((name, i) => ({ name, target: `demo:${APPS[(i * 7) % APPS.length][0]}#${i}` }))];
+        }
         return APPS.map(([key, name]) => ({ name, target: `demo:${key}` }));
       case "footprint": {
         const MB = 1 << 20;
@@ -341,6 +346,12 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return !bench.idle;
       case "launcher_state":
         return { on: true, hotkey: "alt+space", registered: true };
+      case "grid_open":
+        return bench.grid ?? false;
+      case "grid_take":
+        return q.get("view") === "appgrid";
+      case "grid_state":
+        return { on: true, hotkey: "", registered: false };
       case "overview_take":
         // Made-up windows, for the overview's own movement.
         return Array.from({ length: 6 }, (_, i) => ({ hwnd: 11 + i, rect: [60 + i * 90, 70 + i * 50, W * 0.45, H * 0.5] }));

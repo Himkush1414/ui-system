@@ -12,10 +12,10 @@ const STORE = import.meta.env?.VITE_FLAVOUR === "store";
 
 export type ModuleId =
   | "dock" | "topBar" | "clock" | "controlCentre" | "hotCorners" | "desktopStrip" | "windowOverview"
-  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
+  | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "appGrid" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
 
 /** New modules start Off (a module saved before it existed stays off too). */
-export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "quickNotes", "systemMonitor", "notch", "wallpaper"];
+export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "appGrid", "quickNotes", "systemMonitor", "notch", "wallpaper"];
 
 export type Category = "Dock" | "Time and Clock" | "Top Bar" | "Panels" | "Hot Corners and Gestures" | "Windows and Desktops" | "Look and Glass" | "Extras";
 
@@ -53,6 +53,7 @@ const EVERY: ModuleInfo[] = [
   { id: "windowOverview", name: "Window overview", category: "Windows and Desktops", summary: "Live pictures of this desktop's windows, from a hot corner.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Started from a hot corner of your choice"] },
   { id: "desktopStrip", name: "Desktop strip", category: "Windows and Desktops", summary: "Rest at the top centre: your desktops with their wallpapers drop down.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Wait at the top centre before it drops down"] },
   { id: "launcher", name: "Search launcher", category: "Extras", summary: "A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey.", taskbar: "never", built: true, page: "launcher", options: ["Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while this module is on), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space", "Finds apps from Start, this app's own settings, Windows Settings pages, and works out sums", "Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer"] },
+  { id: "appGrid", name: "App grid", category: "Extras", summary: "Every app of your Start menu on pages of large icons, in a box or over the whole screen.", taskbar: "never", built: true, page: "grid", options: ["Opens from the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut you choose", "In a box or over the whole screen, and how large the icons are", "Swipe, scroll or use the arrow keys between pages; type to search", "The Windows key, the Start button and the Start menu stay as they are"] },
   { id: "quickNotes", name: "Quick notes", category: "Panels", summary: "A plain-text note in the right-edge panel, saved as you type, kept only on this PC.", taskbar: "never", built: true, needs: ["rightPanel"], page: "topbar", options: ["Saved to this app's own folder as you type; never sent anywhere; the uninstaller keeps it"] },
   { id: "systemMonitor", name: "System monitor", category: "Top Bar", summary: "Processor and memory use in the top bar; click for Task Manager.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Show processor and memory, or one of them", "Read every 2 s, only while it is on"] },
   { id: "wallpaper", name: "Live wallpaper", category: "Look and Glass", summary: "A moving background behind your desktop icons: five of our own, or your own video.", taskbar: "never", built: true, page: "wallpaper", options: ["Five moving backgrounds of our own, in your colours", "Your own videos: a copy is kept, the original is only read", "On the desktop, in the screen saver, or a still picture on the lock screen", "Rests while windows cover it, on battery and while the screen is off", "Smoothness, detail and speed; all displays or the main one"] },
@@ -111,6 +112,7 @@ export const CORNER_NEEDS: Partial<Record<HotCorner, ModuleId>> = {
   strip: "desktopStrip",
   controls: "controlCentre",
   notifications: "rightPanel",
+  "app-grid": "appGrid",
 };
 /** What has to be switched on before this corner action can happen. */
 export function cornerMissing(action: HotCorner, m: Modules | undefined): ModuleInfo[] {

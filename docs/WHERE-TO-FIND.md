@@ -19,6 +19,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 
 | Part | What | Click path | Merged |
 |---|---|---|---|
+| C1 | App grid: every app of the Start menu on pages of icons, in a box or over the screen | Settings > Modules > App Grid (off at first); then the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut | after #239 |
 | P0-A | The notch no longer goes blank | Gear > Eyes > any design | #192 |
 | P0-B | Files dropped on the notch | Drag a file to the top centre > Drop here | #190 |
 | P1 | Shut down, restart, sleep, lock, sign out | Notch > Controls > Power | #193 |

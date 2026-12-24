@@ -56,13 +56,13 @@ export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, on
   );
 }
 
-/** Nine dots of our own: opens the search launcher, or Settings without it. */
+/** Nine dots of our own: opens the app grid, else the search, else Settings. */
 function Start({ h, w, dark, stay, onStay, onPlus }: { h: number; w: number; dark: boolean; stay: boolean; onStay: () => void; onPlus: (el: HTMLElement) => void }) {
   const color = dark ? "rgba(255,255,255,.92)" : "rgba(20,22,28,.8)";
   const hover = dark ? "hover:bg-white/15" : "hover:bg-black/10";
   return (
     <span className="flex flex-col items-center justify-between" style={{ width: w, height: h, color }}>
-      <button type="button" aria-label="Search and start apps" title="Search and start apps" onClick={() => void ipc.launcherOpen().then((ok) => ok || ipc.openUiSettings())} className={`flex w-full items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`} style={{ height: h * 0.56 }}>
+      <button type="button" aria-label="Search and start apps" title="Search and start apps" onClick={() => void ipc.gridOpen().then((ok) => ok || ipc.launcherOpen()).then((ok) => ok || ipc.openUiSettings())} className={`flex w-full items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`} style={{ height: h * 0.56 }}>
         <svg aria-hidden viewBox="0 0 20 20" width={h * 0.36} height={h * 0.36} fill="currentColor">
           {[3.6, 10, 16.4].flatMap((y) => [3.6, 10, 16.4].map((x) => <circle key={`${x},${y}`} cx={x} cy={y} r={1.75} />))}
         </svg>

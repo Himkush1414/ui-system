@@ -2,7 +2,7 @@
   styles-live.ps1: every notch type and every dock style in the running app,
   over our own stage, and the notch's brightness slider (debug builds only).
 
-    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug]
+    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid]
 
   The Dock keeps the taskbar and the app runs with --dev-dry-apply. Checks for
   each notch type: closed and open it is its own window, what is beside it is
@@ -10,9 +10,10 @@
   reached. -Bright: one press on the brightness slider beside where it stands
   (a few percent at most), read back from the display, then the exact old value
   is set again. Shots of the dock may show icons of apps that run: keep them on
-  this PC. config.json and the Off marker are written back byte for byte.
+  this PC. The app grid: open it has the screen, a click beside it closes it, and
+  the window that was in use is in use again. config.json and the Off marker are written back byte for byte.
 #>
-param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137)
+param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"))
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -83,7 +84,7 @@ function Shot($name, $x, $y, $w, $h) {
   $b = New-Object System.Drawing.Bitmap $w, $h; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $g.Dispose()
   $b.Save((Join-Path $Out "$name.png")); $b.Dispose()
 }
-if ($Out) { New-Item -ItemType Directory -Force -Path $Out | Out-Null }
+if ($Out) { $Out = (New-Item -ItemType Directory -Force -Path $Out).FullName }
 # Only while the person is not using the mouse or keyboard.
 $end = [DateTime]::Now.AddSeconds($WaitSeconds)
 while ([M]::Idle() -lt 20000 -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 500 }
@@ -111,7 +112,7 @@ try {
   [void][M]::SetCursorPos($cx, [int](600 * $k)); Start-Sleep -Milliseconds 500
   $fg = [M]::GetForegroundWindow()
   function Mine($x, $y) { [M]::PidAt([int]($cx + $x * $k), [int]($y * $k)) -eq $p.Id }
-  foreach ($s in 'attached', 'floating', 'side', 'deck', 'bead', 'mac') {
+  if ($Part -contains 'notch') { foreach ($s in 'attached', 'floating', 'side', 'deck', 'bead', 'mac') {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
     $half = @{ attached = 280; floating = 280; side = 322; deck = 280; bead = 280; mac = 340 }[$s]; $y = if ($s -in 'attached', 'side', 'mac') { 15 } else { 24 }
     Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 600
@@ -121,7 +122,7 @@ try {
     Check "$s open: its own, beside it not" ((Mine 0 130) -and (Mine ($half - 12) 130) -and -not (Mine ($half + 16) 130) -and -not (Mine 0 296)) "$(Mine 0 130) $(Mine ($half - 12) 130) $(Mine ($half + 16) 130) $(Mine 0 296)"
     Shot "notch-$s-open" ([int]($cx - 360 * $k)) 0 ([int](720 * $k)) ([int](320 * $k))
   }
-  Check "the focus never moved" ([M]::GetForegroundWindow() -eq $fg) ""
+  Check "the focus never moved" ([M]::GetForegroundWindow() -eq $fg) "" }
   if ($Bright) {
     $was = [DDC]::Level(-1)
     if (-not $was) { "  SKIP brightness (this display cannot be read)" } else {
@@ -147,14 +148,31 @@ try {
   }
   Tell '--dev-notch' 'off'
   [void][M]::SetCursorPos($cx, [int](600 * $k))
-  foreach ($mode in 'dark', 'light') {
+  if ($Part -contains 'grid') {
+    Patch '{"modules":{"appGrid":{"enabled":true},"dock":{"enabled":false}}}'
+    foreach ($mode in 'box', 'full') {
+      Patch ('{"overrides":{"appGrid":{"mode":"' + $mode + '"}}}')
+      Tell '--dev-app-grid'; Start-Sleep -Milliseconds 2500
+      Check "app grid, ${mode}: it is there" ((Mine 0 500) -and [M]::PidOf([M]::GetForegroundWindow()) -eq $p.Id) "$(Mine 0 500)"
+      Shot "grid-$mode" 0 0 $W0 $b.Bounds.Height
+      # The lowest line of the screen is beside the box, and free of icons in full.
+      [void][M]::SetCursorPos([int]($W0 / 2 - 300), $b.Bounds.Height - 60); Start-Sleep -Milliseconds 150
+      if ([M]::PidAt([int]($W0 / 2 - 300), $b.Bounds.Height - 60) -eq $p.Id) { [M]::Down(); Start-Sleep -Milliseconds 50; [M]::Up() }
+      Start-Sleep -Milliseconds 1200
+      Check "app grid, ${mode}: a click beside it closes it" (-not (Mine 0 500)) ""
+      Check "app grid, ${mode}: the window before is in use again" ([M]::GetForegroundWindow() -eq $fg) ""
+    }
+    Patch '{"modules":{"appGrid":{"enabled":false}}}'
+    Check "app grid off: no window is left" ([M]::Find([uint32]$p.Id, "", "Dream UI apps") -eq [IntPtr]::Zero) ""
+  }
+  if ($Part -contains 'dock') { foreach ($mode in 'dark', 'light') {
     foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window' } else { 'glass', 'shelf', 'window' })) {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }
       Shot "dock-$s-$mode" ([int]($W0 / 2 - 700)) ($foot - 170) 1400 170
     }
-  }
+  } }
 } finally {
   if ($was) { $n = [DDC]::Level($was[1]); Start-Sleep -Milliseconds 700; $n = [DDC]::Level(-1); if ($n[1] -ne $was[1]) { "  FAIL brightness is $($n[1]), was $($was[1])"; $fails++ } else { "  brightness is back at $($was[1])" } }
   [void][M]::SetCursorPos($cursor[0], $cursor[1])

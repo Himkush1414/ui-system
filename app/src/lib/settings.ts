@@ -16,7 +16,7 @@ import { skyOf, type BackId } from "./backgrounds";
 export type StatusItem =
   | "privacy" | "tray" | "notifications" | "controls" | "bluetooth" | "volume" | "brightness" | "wifi" | "battery" | "controlCenter" | "clock" | "desktops" | "search" | "language";
 
-export type HotCorner = "none" | "screensaver" | "start" | "lock" | "sleep" | "desktop" | "overview" | "task-view" | "notifications" | "controls" | "strip";
+export type HotCorner = "none" | "screensaver" | "start" | "lock" | "sleep" | "desktop" | "overview" | "task-view" | "notifications" | "controls" | "strip" | "app-grid";
 
 export const DEFAULTS = {
   appearance: {
@@ -246,6 +246,9 @@ export const DEFAULTS = {
   gestures: { grabDesktop: true, holdMs: 350 },
   /** Search launcher module: its hotkey (one of the choices in moduleStyles). */
   launcher: { hotkey: "alt+space" },
+  /** App grid module. sign: the top bar's Windows sign opens it (else Windows'
+   *  Start); hotkey "": none. */
+  appGrid: { mode: "box" as "box" | "full", size: 1, sign: true, hotkey: "" as "" | "alt+space" | "ctrl+space" | "ctrl+alt+space" | "ctrl+shift+space" },
   /** System monitor module: what it shows in the top bar. */
   monitor: { show: "both" as "both" | "cpu" | "memory" },
   /** Which modules are working (filled from config.modules by resolve; not a

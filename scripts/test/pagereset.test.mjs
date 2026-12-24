@@ -17,6 +17,7 @@ const all = {
   topbar: { heightVh: 3, items: ["wifi"], dropdown: { size: 1.1 } },
   reveal: { zonePx: 4 },
   hotCorners: { tl: "lock" },
+  appGrid: { mode: "full" },
   wallpaper: { source: "dunes" },
   appearance: { mode: "dark", accent: "#fff" },
   animations: { speed: 2 },

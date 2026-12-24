@@ -21,7 +21,7 @@ check(`off: still shown (${shown()})`, shown() === "screensaver,start,sleep,over
 check("off: the page says so", /Off: nothing happens/.test(doc.querySelector("main").textContent));
 const set = Object.getOwnPropertyDescriptor(win.HTMLSelectElement.prototype, "value").set;
 const all = [...picks()[0].options].map((o) => o.value);
-check(`eleven actions (${all.length})`, all.length === 11);
+check(`twelve actions (${all.length})`, all.length === 12);
 for (let i = 0; i < 4; i++)
   for (const a of all) {
     bench.set({ modules: { hotCorners: { enabled: false } } });

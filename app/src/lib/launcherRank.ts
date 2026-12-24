@@ -35,6 +35,10 @@ export function score(name: string, q: string): number {
   return 0;
 }
 
+/** Every app that matches, the best first (the app grid). */
+export const rankApps = <A extends { name: string }>(q: string, apps: A[]): A[] =>
+  apps.map((a) => ({ a, s: score(a.name, q) })).filter((x) => x.s > 0).sort((x, y) => y.s - x.s).map((x) => x.a);
+
 const LIMIT = { app: 8, setting: 6, windows: 5 };
 
 export function rankLauncher(

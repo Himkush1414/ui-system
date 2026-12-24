@@ -16,6 +16,7 @@ const views: Record<string, React.LazyExoticComponent<() => React.JSX.Element | 
   settings: lazy(() => import("./views/Settings")),
   overview: lazy(() => import("./views/Overview")),
   saver: lazy(() => import("./views/Saver")),
+  appgrid: lazy(() => import("./views/AppGrid")),
   launcher: lazy(() => import("./views/Launcher")),
   showcase: lazy(() => import("./views/Showcase")),
 };

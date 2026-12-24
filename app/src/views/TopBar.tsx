@@ -520,7 +520,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
       <Item
         pressed={popup.open === "system"}
         label="Start"
-        onClick={() => ipc.action("start")}
+        onClick={() => void (s.appGrid.sign ? ipc.gridOpen() : Promise.resolve(false)).then((ok) => ok || ipc.action("start"))}
         onContext={(el) => popup.toggle("system", el)}
         pad={9}
       >

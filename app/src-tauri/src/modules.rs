@@ -17,15 +17,15 @@
 use serde_json::{json, Value};
 
 /// Every module, in the order Settings lists them.
-pub const ALL: [&str; 16] = [
+pub const ALL: [&str; 17] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "customIcons", "customCursor", "notch", "wallpaper",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "appGrid", "customIcons", "customCursor", "notch", "wallpaper",
 ];
 
 /// Modules that are built (the others are listed as "coming later" and stay off).
-pub const BUILT: [&str; 14] = [
+pub const BUILT: [&str; 15] = [
     "dock", "topBar", "clock", "controlCentre", "hotCorners", "desktopStrip", "windowOverview",
-    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "notch", "wallpaper",
+    "rightPanel", "grabDesktops", "screensaver", "browserProfiles", "launcher", "appGrid", "notch", "wallpaper",
 ];
 
 /// The per-monitor host window (label `topbar-N`) carries the top bar and the
@@ -38,7 +38,7 @@ pub const HOSTED: [&str; 5] = ["topBar", "hotCorners", "rightPanel", "grabDeskto
 const STORE: bool = cfg!(feature = "store");
 
 /// What should exist, worked out from the modules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Plan {
     /// One dock window per monitor.
     pub dock: bool,
@@ -52,6 +52,8 @@ pub struct Plan {
     pub overview: bool,
     pub saver: bool,
     pub launcher: bool,
+    /// Every app on pages of icons; its window exists only after the first use.
+    pub app_grid: bool,
     /// One notch window per monitor, with the media and timer services.
     pub notch: bool,
     /// Other apps' notifications in the notch (only with the user's consent).
@@ -84,6 +86,7 @@ fn plan_for(cfg: &Value, store: bool) -> Plan {
         overview: on(m, "windowOverview"),
         saver: on(m, "screensaver"),
         launcher: on(m, "launcher"),
+        app_grid: on(m, "appGrid"),
         notch: on(m, "notch"),
         notices: on(m, "notch") && cfg["general"]["readNotifications"].as_bool().unwrap_or(false),
         wallpaper: on(m, "wallpaper"),
@@ -95,7 +98,7 @@ fn plan_for(cfg: &Value, store: bool) -> Plan {
 pub fn defaults() -> Value {
     let mut m = serde_json::Map::new();
     for id in ALL {
-        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "notch" | "wallpaper");
+        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "appGrid" | "notch" | "wallpaper");
         m.insert(id.to_string(), json!({ "enabled": enabled }));
     }
     m.insert("dock".into(), json!({ "enabled": true, "replaceTaskbar": false }));
@@ -158,6 +161,7 @@ pub trait Effects {
     fn overview_off(&mut self);
     fn saver_off(&mut self);
     fn launcher(&mut self, on: bool);
+    fn app_grid(&mut self, on: bool);
     fn notch(&mut self, on: bool);
     fn notices(&mut self, on: bool);
     fn wallpaper(&mut self, on: bool);
@@ -187,6 +191,9 @@ pub fn reconcile(old: &Plan, new: &Plan, fx: &mut impl Effects) {
     if old.launcher && !new.launcher {
         fx.launcher(false);
     }
+    if old.app_grid && !new.app_grid {
+        fx.app_grid(false);
+    }
     if old.notices && !new.notices {
         fx.notices(false);
     }
@@ -207,6 +214,9 @@ pub fn reconcile(old: &Plan, new: &Plan, fx: &mut impl Effects) {
     }
     if !old.launcher && new.launcher {
         fx.launcher(true);
+    }
+    if !old.app_grid && new.app_grid {
+        fx.app_grid(true);
     }
     if !old.hide_taskbar && new.hide_taskbar {
         fx.taskbar_hidden(true);
@@ -272,6 +282,9 @@ impl Effects for Live<'_> {
     fn launcher(&mut self, on: bool) {
         if on { crate::launcher::start(self.app) } else { crate::launcher::stop(self.app) }
     }
+    fn app_grid(&mut self, on: bool) {
+        if on { crate::grid::start(self.app) } else { crate::grid::stop(self.app) }
+    }
     fn notch(&mut self, on: bool) {
         crate::system::media::watch(on);
         if !on {
@@ -334,6 +347,7 @@ mod tests {
         overview: bool,
         saver: bool,
         launcher: bool,
+        app_grid: bool,
         notch: bool,
         notices: bool,
         wallpaper: bool,
@@ -391,6 +405,10 @@ mod tests {
             self.launcher = on;
             self.calls.push(format!("launcher({on})"));
         }
+        fn app_grid(&mut self, on: bool) {
+            self.app_grid = on;
+            self.calls.push(format!("app_grid({on})"));
+        }
         fn notch(&mut self, on: bool) {
             self.notch = on;
             self.calls.push(format!("notch({on})"));
@@ -418,8 +436,14 @@ mod tests {
             self.saver = p.saver && self.saver;
         }
         fn nothing_left(&self) -> bool {
-            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.notch || self.notices || self.wallpaper)
+            !(self.taskbar_hidden || self.dock || self.host || self.corners || self.grab || self.right || self.overview || self.saver || self.launcher || self.app_grid || self.notch || self.notices || self.wallpaper)
         }
+    }
+
+    /// Every combination of the modules that are built, as bits of `ALL`.
+    fn combinations() -> impl Iterator<Item = u32> {
+        let coming: u32 = ALL.iter().enumerate().filter(|(_, id)| !BUILT.contains(id)).map(|(i, _)| 1 << i).sum();
+        (0..(1u32 << ALL.len())).filter(move |bits| bits & coming == 0)
     }
 
     fn cfg_from_bits(bits: u32, replace: bool) -> Value {
@@ -435,7 +459,7 @@ mod tests {
 
     #[test]
     fn the_store_flavour_never_touches_the_taskbar_or_hooks_the_mouse() {
-        for bits in 0..(1u32 << ALL.len()) {
+        for bits in combinations() {
             let cfg = cfg_from_bits(bits, true);
             let (direct, store) = (plan_for(&cfg, false), plan_for(&cfg, true));
             assert!(!store.hide_taskbar && !store.grab, "{bits:b}");
@@ -445,13 +469,15 @@ mod tests {
         }
     }
 
-    /// The test matrix: every combination of every module (2^15, both values
-    /// of the taskbar option), on from nothing and back off.
+    /// The test matrix: every combination of every module there is (both values
+    /// of the taskbar option), on from nothing and back off. Many of them make
+    /// the same plan; what a plan does is tried once.
     #[test]
     fn every_combination_on_and_off_leaves_nothing() {
         let mut n = 0;
+        let mut tried = std::collections::HashSet::new();
         for replace in [false, true] {
-            for bits in 0..(1u32 << ALL.len()) {
+            for bits in combinations() {
                 let cfg = cfg_from_bits(bits, replace);
                 let p = plan(&cfg);
                 let m = &cfg["modules"];
@@ -464,6 +490,10 @@ mod tests {
                 assert_eq!(p.dock, on(m, "dock"));
                 // The host exists exactly when a hosted module is on.
                 assert_eq!(p.host, HOSTED.iter().any(|id| on(m, id)));
+                n += 1;
+                if !tried.insert(p) {
+                    continue;
+                }
                 let mut fx = Mock::default();
                 reconcile(&off(), &p, &mut fx);
                 fx.views_follow(&p);
@@ -473,21 +503,21 @@ mod tests {
                 assert_eq!((fx.notch, fx.notices), (on(m, "notch"), on(m, "notch") && replace));
                 reconcile(&p, &off(), &mut fx);
                 assert!(fx.nothing_left(), "leftovers after off: {:?}", fx.calls);
-                n += 1;
             }
         }
-        assert_eq!(n, 2 * (1 << ALL.len()));
+        assert_eq!(n, 2 * (1 << BUILT.len()));
     }
 
     /// Switching between any two of a spread of combinations keeps the order
     /// rule and ends exactly in the new plan.
     #[test]
     fn switching_between_combinations() {
-        let picks: Vec<u32> = (0..(1u32 << ALL.len())).step_by(197).collect();
-        for &a in &picks {
-            for &b in &picks {
+        // About 170 of them, spread over all, however many modules there are.
+        let picks: Vec<[Plan; 2]> = (0..(1u32 << ALL.len())).step_by(((1usize << ALL.len()) / 170) | 1).map(|b| [false, true].map(|r| plan(&cfg_from_bits(b, r)))).collect();
+        for a in &picks {
+            for b in &picks {
                 for (ra, rb) in [(false, true), (true, false), (true, true)] {
-                    let (pa, pb) = (plan(&cfg_from_bits(a, ra)), plan(&cfg_from_bits(b, rb)));
+                    let (pa, pb) = (a[ra as usize], b[rb as usize]);
                     let mut fx = Mock::default();
                     reconcile(&off(), &pa, &mut fx);
                     fx.views_follow(&pa);

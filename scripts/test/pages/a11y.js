@@ -91,7 +91,7 @@ if (q.get("view") === "settings") {
     const tabs = [...doc.querySelectorAll("nav [data-page]")];
     pages.push(...(tabs.length ? tabs.map((x) => [place, x.dataset.page]) : [[place, null]]));
   }
-  if (pages.length !== 13) problems.set(`settings: ${pages.length} pages of 13`, 0);
+  if (pages.length !== 14) problems.set(`settings: ${pages.length} pages of 14`, 0);
   for (const [place, id] of pages) {
     place.click();
     await wait(id ? 60 : 260);

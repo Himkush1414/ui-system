@@ -36,7 +36,8 @@ fn cache_path(source: &str) -> PathBuf {
 
 /// Icon PNG path for `source` (exe, lnk, folder or AUMID), extracting it if needed.
 pub fn icon_png(source: &str, size: i32) -> Result<PathBuf, String> {
-    icon_png_at(source, size, cache_path(&format!("{source}@{size}")))
+    // "c": small icons without Windows' frame (below).
+    icon_png_at(source, size, cache_path(&format!("{source}@{size}@c")))
 }
 
 /// Like `icon_png`, for a picture file that may change (a browser profile picture):
@@ -68,14 +69,55 @@ fn icon_png_at(source: &str, size: i32, out: PathBuf) -> Result<PathBuf, String>
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let factory: IShellItemImageFactory =
             SHCreateItemFromParsingName(&HSTRING::from(parsing_name(source)), None).map_err(|e| e.to_string())?;
-        let hbm: HBITMAP = factory.GetImage(SIZE { cx: size, cy: size }, SIIGBF_ICONONLY).map_err(|e| e.to_string())?;
-        let result = encode(hbm, &out);
-        let _ = DeleteObject(hbm.into());
-        result.map(|_| out)
+        let read = |n: i32| -> Result<Pixels, String> {
+            let hbm: HBITMAP = factory.GetImage(SIZE { cx: n, cy: n }, SIIGBF_ICONONLY).map_err(|e| e.to_string())?;
+            let px = pixels(hbm);
+            let _ = DeleteObject(hbm.into());
+            px
+        };
+        let mut px = read(size)?;
+        // An app with only a small icon: asked for a large one, Windows puts it
+        // in the middle of an empty tile with a thin frame. Its own size is better.
+        for n in [64, 48, 32] {
+            if n >= size || !small_inside(&px) {
+                break;
+            }
+            px = read(n)?;
+        }
+        save(&px, &out).map(|_| out)
     }
 }
 
-unsafe fn encode(hbm: HBITMAP, out: &PathBuf) -> Result<(), String> {
+/// RGBA, top-down.
+struct Pixels {
+    px: Vec<u8>,
+    w: usize,
+    h: usize,
+}
+
+/// Is there only something small in the middle, or something with Windows'
+/// thin frame around it and nothing between the two?
+fn small_inside(p: &Pixels) -> bool {
+    let (mut middle, mut large, mut around, mut frame) = (false, false, false, false);
+    for y in 0..p.h {
+        for x in 0..p.w {
+            if p.px[(y * p.w + x) * 4 + 3] <= 8 {
+                continue;
+            }
+            // 0 in the middle, 1 at the edge, square rings.
+            let ring = |v: usize, n: usize| ((2 * v + 1) as f64 / n as f64 - 1.0).abs();
+            match ring(x, p.w).max(ring(y, p.h)) {
+                d if d < 0.5 => middle = true,
+                d if d < 0.78 => large = true,
+                d if d < 0.88 => around = true,
+                _ => frame = true,
+            }
+        }
+    }
+    middle && !around && (!large || frame)
+}
+
+unsafe fn pixels(hbm: HBITMAP) -> Result<Pixels, String> {
     unsafe {
         let mut bm = BITMAP::default();
         if GetObjectW(hbm.into(), std::mem::size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as *mut _)) == 0 {
@@ -110,20 +152,24 @@ unsafe fn encode(hbm: HBITMAP, out: &PathBuf) -> Result<(), String> {
             p[2] = un(b);
             p[3] = a;
         }
-        if let Some(dir) = out.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        let tmp = out.with_extension("tmp");
-        {
-            let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-            let mut enc = png::Encoder::new(std::io::BufWriter::new(f), w as u32, h as u32);
-            enc.set_color(png::ColorType::Rgba);
-            enc.set_depth(png::BitDepth::Eight);
-            let mut wr = enc.write_header().map_err(|e| e.to_string())?;
-            wr.write_image_data(&px).map_err(|e| e.to_string())?;
-        }
-        std::fs::rename(&tmp, out).map_err(|e| e.to_string())
+        Ok(Pixels { px, w: w as usize, h: h as usize })
     }
+}
+
+fn save(p: &Pixels, out: &std::path::Path) -> Result<(), String> {
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = out.with_extension("tmp");
+    {
+        let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(f), p.w as u32, p.h as u32);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut wr = enc.write_header().map_err(|e| e.to_string())?;
+        wr.write_image_data(&p.px).map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(&tmp, out).map_err(|e| e.to_string())
 }
 
 /// PNG file path of an app's icon; the frontend loads it through the asset protocol.
@@ -133,4 +179,25 @@ pub async fn app_icon(source: String, size: Option<i32>) -> Result<String, Strin
     tauri::async_runtime::spawn_blocking(move || icon_png(&source, size).map(|p| p.to_string_lossy().into_owned()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_small_icon_in_an_empty_tile_is_noticed() {
+        let tile = |on: &dyn Fn(usize, usize) -> bool| {
+            let n = 256;
+            let px = (0..n * n).flat_map(|i| [90, 90, 90, if on(i % n, i / n) { 255 } else { 0 }]).collect();
+            small_inside(&Pixels { px, w: n, h: n })
+        };
+        let small = |x: usize, y: usize| (112..144).contains(&x) && (112..144).contains(&y);
+        let frame = |x: usize, y: usize| [x, y].iter().any(|&v| v == 4 || v == 251) && [x, y].iter().all(|&v| (4..=251).contains(&v));
+        assert!(tile(&small) && tile(&|x, y| small(x, y) || frame(x, y)));
+        let medium = |x: usize, y: usize| (40..216).contains(&x) && (40..216).contains(&y);
+        assert!(!tile(&medium) && tile(&|x, y| medium(x, y) || frame(x, y)));
+        assert!(!tile(&|_, _| true) && !tile(&|_, _| false) && !tile(&frame));
+        assert!(!tile(&|x, y| (30..220).contains(&x) && (90..160).contains(&y)), "a wide sign is an icon of its own");
+    }
 }

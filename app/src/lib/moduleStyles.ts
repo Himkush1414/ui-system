@@ -45,6 +45,14 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     ],
     current: (s) => s.wallpaper.source,
   },
+  appGrid: {
+    label: "Layout",
+    options: [
+      { id: "box", name: "In a box", patch: { appGrid: { mode: "box" } } },
+      { id: "full", name: "Whole screen", patch: { appGrid: { mode: "full" } } },
+    ],
+    current: (s) => s.appGrid.mode,
+  },
   launcher: {
     label: "Hotkey",
     options: [

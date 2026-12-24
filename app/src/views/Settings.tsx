@@ -36,7 +36,7 @@ import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
 import { APP_NAME, MAKER, logoAt } from "../lib/brand";
 
-type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "appearance" | "wallpaper" | "motion" | "about";
+type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "grid" | "appearance" | "wallpaper" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: PAGE_COLORS.home },
@@ -48,6 +48,7 @@ const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "notch", label: "Notch", color: PAGE_COLORS.notch },
   { id: "topright", label: "Drop-downs", color: PAGE_COLORS.topright },
   { id: "corners", label: "Hot Corners", color: PAGE_COLORS.corners },
+  { id: "grid", label: "App Grid", color: PAGE_COLORS.grid },
   { id: "appearance", label: "Appearance", color: PAGE_COLORS.appearance },
   { id: "wallpaper", label: "Live Wallpaper", color: PAGE_COLORS.wallpaper },
   { id: "motion", label: "Animations", color: PAGE_COLORS.motion },
@@ -61,7 +62,7 @@ const PLACES: { label: string; pages: [Page, ...Page[]] }[] = [
   { label: "Notch", pages: ["notch"] },
   { label: "Dock", pages: ["dock"] },
   { label: "Top Bar", pages: ["topbar", "topright"] },
-  { label: "Modules", pages: ["features", "corners", "wallpaper"] },
+  { label: "Modules", pages: ["features", "corners", "grid", "wallpaper"] },
   { label: "General", pages: ["general", "appearance", "motion", "packs", "about"] },
 ];
 const pageOf = (id: Page) => PAGES.find((p) => p.id === id)!;
@@ -85,6 +86,7 @@ const KEYWORDS: Record<Page, string> = {
   notch: "notch island pill floating attached type size control gear clock song music timers calendar clipboard weather notes shelf eyes",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
   corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
+  grid: "app grid apps launchpad start menu all programs icons pages swipe box full whole screen shortcut hotkey nine dots windows sign",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
   wallpaper: "live wallpaper video background moving animated aurora silk dunes drift mist lock screen screensaver desktop picture battery pause",
   motion: "animations speed motion reduce",
@@ -453,6 +455,7 @@ export default function Settings() {
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
             {page === "corners" && <CornersPage live={live} t={t} />}
+            {page === "grid" && <GridPage live={live} t={t} />}
             {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
             {page === "about" && <AboutPage t={t} />}
@@ -1297,7 +1300,7 @@ function Storage({ live, t }: { live: Live; t: Theme }) {
   const m = live.config.modules;
   const page = (...ids: string[]) => ids.reduce((a, id) => a + (f?.pages[id] ?? 0), 0);
   const disk = (...ids: string[]) => ids.reduce((a, id) => a + (f?.disk[id] ?? 0), 0);
-  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "saver", "wallpaper", "settings"];
+  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "appgrid", "saver", "wallpaper", "settings"];
   const more = f ? Object.keys(f.pages).filter((k) => !named.includes(k)).reduce((a, k) => a + f.pages[k], 0) : 0;
   const off = (id: ModuleId, memory: number) => (memory ? inMB(memory) : isActive(m, id) ? "in the shared part" : "off");
   // Name, memory, disk space, and what is behind it.
@@ -1306,7 +1309,7 @@ function Storage({ live, t }: { live: Live; t: Theme }) {
         ["Notch", off("notch", page("notch")), inMB(disk("notch")), "Its page; your notes, reminders and links."],
         ["Dock", off("dock", page("dock")), inMB(disk("icons")), "Its page; pictures of app icons."],
         ["Top bar and its panels", off("topBar", page("topbar", "popup")), "none", "The bar, and the panels kept ready."],
-        ["Search and window overview", page("launcher", "overview") ? inMB(page("launcher", "overview")) : "closed", "none", "Only while they are open."],
+        ["Search and window overview", page("launcher", "overview", "appgrid") ? inMB(page("launcher", "overview", "appgrid")) : "closed", "none", "Only while they are open."],
         ["Live wallpaper", off("wallpaper", page("wallpaper")), inMB(disk("videos")), "Copies of the videos you added."],
         ["Voice assistant", "none", "none", "Not part of the app yet."],
         ["These Settings", inMB(page("settings")), "none", "Gone when you close them."],
@@ -2137,6 +2140,7 @@ export const CORNER_ACTIONS: [HotCorner, string][] = [
   ["none", "Nothing"],
   ["screensaver", "Screen saver"],
   ["start", "Start menu"],
+  ["app-grid", "App grid"],
   ["overview", "Window overview"],
   ["task-view", "Windows Task View"],
   ["desktop", "Show desktop"],
@@ -2177,6 +2181,64 @@ const CORNERS = [
 /** A small screen with the four menus in its corners (as macOS's Hot Corners
  *  sheet). It scales with the window: the menus take at most half its width
  *  each, so the page never needs to scroll sideways. */
+/** The app grid: where it opens from and how it looks. */
+function GridPage({ live, t }: { live: Live; t: Theme }) {
+  const g = live.chosen.appGrid;
+  const on = isOn(live.config.modules, "appGrid");
+  const set = (k: string, v: unknown) => void setOverride(["appGrid", k], v);
+  const [key, setKey] = useState<{ hotkey: string; registered: boolean } | null>(null);
+  useEffect(() => {
+    const id = window.setTimeout(() => void ipc.gridState().then(setKey).catch(() => {}), 400);
+    return () => window.clearTimeout(id);
+  }, [on, g.hotkey]);
+  const taken = on && !!g.hotkey && key?.hotkey === g.hotkey && !key.registered;
+  return (
+    <>
+      <Header title="App Grid" t={t}>
+        Every app of your Start menu on pages of large icons. Type to search, swipe or scroll for the next page.
+      </Header>
+      <Card t={t}>
+        <Row label="Use the app grid" hint="Opens from the nine dots of the floating dock, the top bar's Windows sign, a hot corner, or a shortcut." t={t}>
+          <Toggle value={on} onChange={(v) => void ipc.setConfig({ modules: { appGrid: { enabled: v } } })} />
+        </Row>
+        <Row label="Show it" t={t}>
+          <Segmented value={g.mode} options={[["box", "In a box"], ["full", "Whole screen"]]} onChange={(v) => set("mode", v)} t={t} />
+        </Row>
+        <Row label="App icon size" t={t}>
+          <Slider value={g.size} min={0.8} max={1.25} step={0.05} onChange={(v) => set("size", v)} ends={["Small", "Large"]} t={t} />
+        </Row>
+        {on && (
+          <Row label="Try it" t={t}>
+            <LinkButton t={t} onClick={() => void ipc.gridOpen()}>Open the app grid</LinkButton>
+          </Row>
+        )}
+      </Card>
+      <SectionTitle t={t}>Where it opens from</SectionTitle>
+      <Card t={t}>
+        <Row label="The top bar's Windows sign" hint="Off: the sign opens Windows' own Start menu, as before." t={t}>
+          <Toggle value={g.sign} onChange={(v) => set("sign", v)} />
+        </Row>
+        <Row label="A hot corner" hint="Pick “App grid” for a corner." t={t}>
+          <LinkButton t={t} onClick={() => void ipc.settingsJump("corners", "")}>Hot Corners…</LinkButton>
+        </Row>
+        <Row label="Shortcut" hint={taken ? "Another app uses this key now. Choose another." : "The Windows key and the Start button stay Windows' own: apps have no supported way to take them over."} t={t}>
+          <select
+            value={g.hotkey}
+            aria-label="Shortcut"
+            onChange={(e) => set("hotkey", e.target.value)}
+            className="h-[28px] soft-6 px-[8px] text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
+            style={{ background: t.button, color: t.text, boxShadow: `inset 0 var(--line) 0 ${t.edge}` }}
+          >
+            {[["", "None"], ["alt+space", "Alt+Space"], ["ctrl+space", "Ctrl+Space"], ["ctrl+alt+space", "Ctrl+Alt+Space"], ["ctrl+shift+space", "Ctrl+Shift+Space"]].map(([v, name]) => (
+              <option key={v} value={v} style={{ color: "#111", background: "#fff" }}>{name}</option>
+            ))}
+          </select>
+        </Row>
+      </Card>
+    </>
+  );
+}
+
 function CornersPage({ live, t }: { live: Live; t: Theme }) {
   // What was picked, not what happens now: with the module off nothing happens,
   // and every corner said "Nothing" whatever one picked.

@@ -55,7 +55,7 @@ for (const c of caps) {
 }
 // Every kind of window UI makes can use events (the screen saver could not: fixed).
 const evWindows = caps.filter((c) => c.permissions.includes("core:event:default")).flatMap((c) => c.windows);
-for (const w of ["settings", "launcher", "dock-*", "topbar-*", "notch-*", "popup-*", "float-*", "overview-*", "saver-*"]) assert.ok(evWindows.includes(w), `${w} can use events`);
+for (const w of ["settings", "launcher", "appgrid", "dock-*", "topbar-*", "notch-*", "popup-*", "float-*", "overview-*", "saver-*"]) assert.ok(evWindows.includes(w), `${w} can use events`);
 
 // ---------------------------------------------------------------- pages
 function* files(dir) {

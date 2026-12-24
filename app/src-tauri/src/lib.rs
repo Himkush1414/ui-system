@@ -41,6 +41,7 @@ pub mod monitors;
 pub mod names;
 pub mod safety;
 pub mod shortcuts;
+pub mod grid;
 pub mod launcher;
 pub mod shape;
 pub mod notes;
@@ -281,6 +282,12 @@ pub fn run() {
                 });
                 return;
             }
+            // Debug builds only: open or close the app grid.
+            #[cfg(debug_assertions)]
+            if args.iter().any(|a| a == "--dev-app-grid") {
+                grid::toggle(app);
+                return;
+            }
             // Debug builds only: the README showcase (`close` closes it).
             #[cfg(debug_assertions)]
             if let Some(i) = args.iter().position(|a| a == "--dev-showcase") {
@@ -353,6 +360,8 @@ pub fn run() {
                     "notices": format!("{:?}", notices::count()),
                     "timers": timers::timers_state().len(),
                     "launcherKey": launcher::launcher_state(),
+                    "appGrid": grid::grid_state(),
+                    "appGridWindow": tauri::Manager::get_webview_window(app, "appgrid").map(|w| w.is_visible().unwrap_or(false)),
                     "wallpaper": wallpaper::dev_state(),
                     "plan": format!("{:?}", tauri::Manager::state::<config::Config>(app).plan()),
                 });
@@ -510,6 +519,11 @@ pub fn run() {
             launcher::launcher_state,
             launcher::launcher_hide,
             launcher::launcher_open,
+            grid::grid_open,
+            grid::grid_take,
+            grid::grid_show,
+            grid::grid_hide,
+            grid::grid_state,
             launcher::settings_jump,
             uiprofile::profile_import,
             uiprofile::profile_undo,

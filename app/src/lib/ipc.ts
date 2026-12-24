@@ -143,6 +143,13 @@ export const ipc = {
   inputLanguage: () => invoke<string | null>("input_language"),
   /** Shows it, or hides it; false: that feature is off. */
   launcherOpen: () => invoke<boolean>("launcher_open"),
+  /** The app grid (grid.rs). Open: shows or hides it; false: it is off. Take: was
+   *  it asked for before this page was there? */
+  gridOpen: () => invoke<boolean>("grid_open"),
+  gridTake: () => invoke<boolean>("grid_take"),
+  gridShow: () => invoke("grid_show"),
+  gridHide: () => invoke("grid_hide"),
+  gridState: () => invoke<{ on: boolean; hotkey: string; registered: boolean }>("grid_state"),
   /** The notch's own quick actions (quick.rs); a name off its list is refused. */
   quickDo: (name: "desktop" | "overview" | "screensaver" | "restore") => invoke("quick_do", { name }),
   settingsJump: (page: string, label: string) => invoke("settings_jump", { page, label }),

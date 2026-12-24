@@ -258,6 +258,9 @@ pub fn set_config(app: AppHandle, cfg: tauri::State<'_, Config>, patch: Value) -
         // A new hotkey for the search launcher.
         later_on_main(&app, crate::launcher::refresh);
     }
+    if patch["overrides"].get("appGrid").is_some() {
+        later_on_main(&app, crate::grid::refresh);
+    }
     Ok(v)
 }
 

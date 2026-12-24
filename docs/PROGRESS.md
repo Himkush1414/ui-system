@@ -43,7 +43,12 @@ README, last and shown to the owner before the push.
 * B2 DONE: one corner for everything (pages, notch, native glass), glass on whole pixels. Live check of six
   notch types and eight dock styles PASS (also the one owed for #235), 4 late frames in 12 movements.
 * B3 DONE: lines on whole pixels at every scaling, four shadows, one type scale; `shape.test.mjs` refuses strays.
-  Part B is complete. Next: C1 app grid.
+  Part B is complete (#239).
+* C1 DONE: module "App grid" (`grid.rs`, `AppGrid.tsx`, off by default): box or whole screen, pages, search,
+  hot corner, dock dots, the bar's Windows sign, a shortcut of one's choice. The Windows key and the real Start
+  button are left alone: Windows has no supported way for an app to take them. Folders and moving icons: not built.
+  Live check PASS. Small icons no longer come in Windows' empty frame (`icons.rs`, everywhere). The test of all
+  module combinations takes 3 s instead of 83. Next: C2 Full Notch.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

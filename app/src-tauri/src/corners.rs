@@ -285,6 +285,11 @@ fn fire(label: &str, corner: &str, action: &str) {
                     uis_restore::log::line("app", &format!("hot corner: overview failed: {e}"));
                 }
         }
+        "app-grid" => {
+            if let Some(app) = crate::hub::app() {
+                crate::grid::toggle(app);
+            }
+        }
         // Ours: the top bar of that monitor opens it.
         _ => {
             if let Some(app) = crate::hub::app() {

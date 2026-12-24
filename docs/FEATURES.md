@@ -25,6 +25,7 @@ exactly as it was.
 | Window overview | Windows and Desktops | Built | Never |
 | Desktop strip | Windows and Desktops | Built | Never |
 | Search launcher | Extras | Off by default | Never |
+| App grid | Extras | Built | Never |
 | Quick notes | Panels | Built | Never |
 | System monitor | Top Bar | Built | Never |
 | Live wallpaper | Look and Glass | Off by default | Never |
@@ -270,4 +271,17 @@ A Spotlight-style search: apps, this app's settings, Windows settings and sums, 
   * Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while this module is on), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space
   * Finds apps from Start, this app's own settings, Windows Settings pages, and works out sums
   * Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer
+
+### App grid
+
+Every app of your Start menu on pages of large icons, in a box or over the whole screen.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Layout):** In a box, Whole screen.
+* **Options:**
+  * Opens from the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut you choose
+  * In a box or over the whole screen, and how large the icons are
+  * Swipe, scroll or use the arrow keys between pages; type to search
+  * The Windows key, the Start button and the Start menu stay as they are
 
