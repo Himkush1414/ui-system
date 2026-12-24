@@ -203,7 +203,7 @@ try {
   }
   $auraSaid = @(Select-String -Path (Join-Path $env:LOCALAPPDATA 'UISystem\logs\ui.log') -Pattern 'aura: an icon' -SimpleMatch -ErrorAction SilentlyContinue).Count
   if ($Part -contains 'dock') { foreach ($mode in 'dark', 'light') {
-    foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window', 'aura' } else { 'glass', 'shelf', 'window', 'aura' })) {
+    foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window', 'aura', 'pro' } else { 'glass', 'shelf', 'window', 'aura', 'pro' })) {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places" }

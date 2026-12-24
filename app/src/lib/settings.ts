@@ -73,6 +73,8 @@ export const DEFAULTS = {
     /** The floating dock alone (lib/names.ts, macDock): its widgets, its folder,
      *  and one icon for each window of a browser. */
     window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
+    /** The Pro dock's own parts, as `window` has them, and what it does at rest. */
+    pro: { widgets: ["launcher", "clock", "music", "quick", "recent", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true, /** Light goes across the glass now and then while nobody touches it. */ glint: true },
     /** The dock of liquid glass around an orb (lib/aura.ts). `orb.look`: only
      *  what was changed from ORB (lib/liquid/orb.ts). */
     aura: {

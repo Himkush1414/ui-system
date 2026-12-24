@@ -7,6 +7,7 @@ import { groupKey, isGroup, placedIn, withGroups, type AuraGroup } from "../../l
 import { Icon } from "./Icon";
 import { ORB, ORB_PRESETS, ORB_STATES, type OrbLook, type OrbState } from "../../lib/liquid/orb";
 import { NAMES } from "../../lib/names";
+import { ICON_LOOKS, ICON_SHAPES, PRO_WIDGETS, type DockWidget } from "../../lib/dock";
 import { DEFAULTS, setOverride, type Settings } from "../../lib/settings";
 import { ColourPick, Line, Pick, Row } from "../notch/Setup";
 import { Switch } from "../notch/ui";
@@ -118,6 +119,78 @@ export default function DockOwn({ s, dark, pins, onClose }: { s: Settings; dark:
             <Row label="Another dock" hint="Styles, and what all docks share">
               <button type="button" onClick={() => (void ipc.settingsJump("dock", ""), onClose())} className={`h-[25px] soft-8 px-[11px] text-[12.5px] font-medium ${dark ? "bg-white/15" : "bg-black/[.08]"} ${ring}`}>All dock settings</button>
             </Row>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const PRO_PAGES = ["Look", "Widgets", "Icons", "Place"] as const;
+/** The Pro dock's: the same panel, with what that dock has. */
+export function ProOwn({ s, dark, onClose }: { s: Settings; dark: boolean; onClose: () => void }) {
+  const [page, setPage] = useState<(typeof PRO_PAGES)[number]>("Look");
+  const d = s.dock;
+  const w = d.pro.widgets as DockWidget[];
+  const set = (k: string[], v: unknown) => void setOverride(["dock", ...k], v);
+  const onOff = (label: string, on: boolean, k: string[], hint?: string) => <Row label={label} hint={hint}><Switch label={label} on={on} onChange={(v) => set(k, v)} /></Row>;
+  const at = (label: string, v: number, k: string[], min: number, max: number, step: number, hint?: string) => <Row label={label} hint={hint}><Line label={label} min={min} max={max} step={step} value={v} onChange={(x) => set(k, x)} /></Row>;
+  const button = `h-[25px] soft-8 px-[11px] text-[12.5px] font-medium ${dark ? "bg-white/15" : "bg-black/[.08]"} ${ring}`;
+  return (
+    <div role="dialog" aria-label={NAMES.proDock} className="flex w-[392px] flex-col p-[12px] text-[12.5px]" style={{ ["--n-accent" as string]: "var(--uis-accent)" }}>
+      <div className="px-[4px] pb-[10px]">
+        <div className="text-[15px] font-semibold leading-tight">{NAMES.proDock}</div>
+        <div className="mt-[2px] text-[11.5px] opacity-70">Everything here shows in the dock at once</div>
+      </div>
+      <div role="tablist" aria-label="Settings of this dock" className={`mb-[4px] flex soft-10 p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
+        {PRO_PAGES.map((p) => (
+          <button key={p} type="button" role="tab" aria-selected={p === page} onClick={() => setPage(p)} className={`h-[26px] flex-1 soft-8 text-[12.5px] font-medium transition-colors ${ring} ${p === page ? (dark ? "bg-white/20" : "bg-white shadow-[var(--lift-1)]") : "opacity-75 hover:opacity-100"}`}>{p}</button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={page} className="h-[312px] overflow-y-auto overscroll-contain pr-[4px] [scrollbar-gutter:stable] [scrollbar-width:thin]">
+        {page === "Look" && (
+          <>
+            {at("Size", d.iconSizeVh, ["iconSizeVh"], 3.5, 10, 0.1)}
+            {at("Glass", d.opacity, ["opacity"], 0, 1, 0.01, "From clear to tinted")}
+            {at("Frost", Math.min(24, d.blur), ["blur"], 0, 24, 1)}
+            {at("Edge light", d.edge, ["edge"], 0, 1, 0.01)}
+            {at("Reflection", d.reflection, ["reflection"], 0, 1, 0.01)}
+            {at("Shadow", d.shadow, ["shadow"], 0, 1, 0.01)}
+            {at("Corners", d.radius, ["radius"], 0, 0.5, 0.01)}
+            {onOff("Glint", d.pro.glint, ["pro", "glint"], "Light goes across the glass now and then")}
+          </>
+        )}
+        {page === "Widgets" && (
+          <>
+            {d.position !== "bottom" && <p className="px-[4px] py-[8px] opacity-75">The widgets are there when the dock is at the bottom.</p>}
+            {PRO_WIDGETS.filter((x) => x.id !== "launcher").map((x) => (
+              <Row key={x.id} label={x.label} hint={x.hint}><Switch label={x.label} on={w.includes(x.id)} onChange={(v) => set(["pro", "widgets"], PRO_WIDGETS.map((y) => y.id).filter((y) => (y === x.id ? v : w.includes(y))))} /></Row>
+            ))}
+            <Row label="Clock"><Pick label="Clock" value={d.pro.clock} options={[["flip", "Digital"], ["analog", "Hands"]]} onChange={(v) => set(["pro", "clock"], v)} /></Row>
+          </>
+        )}
+        {page === "Icons" && (
+          <>
+            <Row label="Colours"><Pick label="Colours" value={d.icons.look} options={ICON_LOOKS} onChange={(v) => set(["icons", "look"], v)} /></Row>
+            <Row label="Shape"><Pick label="Shape" value={d.icons.shape} options={ICON_SHAPES} onChange={(v) => set(["icons", "shape"], v)} /></Row>
+            {onOff("Magnification", d.magnification.enabled, ["magnification", "enabled"])}
+            {at("How much they grow", d.magnification.scale, ["magnification", "scale"], 1.05, 2, 0.01)}
+            {at("How many grow", d.magnification.range, ["magnification", "range"], 0.8, 3, 0.05)}
+            {at("Room between icons", d.gap, ["gap"], 0.05, 0.7, 0.01)}
+            {onOff("Mark open apps", d.showRunningDots, ["showRunningDots"], "Only under apps that are running")}
+            {onOff("An icon for each browser window", d.pro.perWindow, ["pro", "perWindow"], "With its profile's picture and name")}
+            {onOff("Recycle Bin", d.showTrash, ["showTrash"])}
+            {onOff("Settings and On/Off", d.showUiSystem, ["showUiSystem"])}
+          </>
+        )}
+        {page === "Place" && (
+          <>
+            <Row label="Edge of the screen"><Pick label="Edge of the screen" value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => (set(["position"], v), onClose())} /></Row>
+            <Row label="On the screen" hint={d.stay ? "Always there, also over windows" : d.away.on ? "It comes when the pointer rests at the edge" : "It makes room for a window in its place"}>
+              <Pick label="On the screen" value={d.stay ? "stay" : d.away.on ? "hide" : "show"} options={[["stay", "Pinned"], ["show", "Smart"], ["hide", "Hide"]]} onChange={(v) => void setOverride(["dock"], { stay: v === "stay", away: { on: v === "hide" } })} />
+            </Row>
+            {at("Away from the edge", d.edgeMarginVh, ["edgeMarginVh"], 0, 3, 0.05)}
+            <Row label="Another dock" hint="Styles, and what all docks share"><button type="button" onClick={() => (void ipc.settingsJump("dock", ""), onClose())} className={button}>All dock settings</button></Row>
           </>
         )}
       </div>

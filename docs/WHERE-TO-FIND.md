@@ -20,7 +20,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Part | What | Click path | Merged |
 |---|---|---|---|
 | C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
-| E6 | Aura Dock: two halves of liquid glass around an orb, with its own settings, groups and an edit mode | Settings > Dock > Style > Aura Dock; then the nine dots on the dock itself | after #246 |
+| E6 | Aura Dock: two halves of liquid glass around an orb, with its own settings, groups and an edit mode | Settings > Dock > Style > Aura Dock; then the nine dots on the dock itself | #247 |
+| E6 | Pro Dock: everything the Mac x Window Dock has, and more: day, quick tiles, recent apps, battery rings, a light that passes over it | Settings > Dock > Style > Pro Dock; its nine dots open its own settings | after #247 |
 | E2 | Eyes: Halo (two rings of glass that fill with light), softer light, only the eyes for a moment, reactions to clicks | Notch > gear > Eyes; Activity; Playful reactions | #244 |
 | E3 | See-through notch: Frosted and Matte fog, tints, fog | Notch > gear > Colour and glass > Background | #245 |
 | E3, E8 | Clear glass that bends our own background; a picture of yours behind the notch, with a frame to place it | Notch > gear > Colour and glass > Material, and Background > Picture | #246 |

@@ -191,6 +191,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @keyframes uis-dock-drop { from { transform: translateY(-85%); opacity: 0; } 45% { transform: none; opacity: 1; } 65% { transform: translateY(-13%); } 82% { transform: none; } 91% { transform: translateY(-3%); } }
 @keyframes uis-dock-pop { from { transform: scale(.15); opacity: 0; } 55% { transform: scale(1.14); opacity: 1; } 78% { transform: scale(.96); } }
 /* The floating dock: a flap of its clock, and an app out of its folder. */
+@keyframes uis-dock-glint { from { transform: translateX(-110%); } to { transform: translateX(410%); } }
 @keyframes uis-dock-flap { from { transform: rotateX(88deg); opacity: .2; } to { transform: none; opacity: 1; } }
 @keyframes uis-dock-out { from { transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(.3); opacity: 0; } 45% { opacity: 1; } to { transform: none; } }
 @keyframes uis-dock-fade { from { opacity: 0; } }

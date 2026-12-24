@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { ipc, type Pin } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
 import { without } from "../../lib/auraGroups";
-import { DOCK_WIDGETS, type DockWidget } from "../../lib/dock";
+import { DOCK_WIDGETS, partsOf, type DockWidget } from "../../lib/dock";
 import { setOverride, type Settings } from "../../lib/settings";
 import { Icon } from "./Icon";
 
@@ -46,9 +46,10 @@ export function DockWidgetsPanel({ s, dark, onClose }: { s: Settings; dark: bool
 export function DockFolderPanel({ s, dark, pins, open, group, onClose }: { s: Settings; dark: boolean; pins: Pin[]; open: Record<string, number>; /** A group of the Aura dock instead of the folder. */ group?: string; onClose: () => void }) {
   const groups = s.dock.aura.groups;
   const g = group ? groups.find((x) => x.id === group) : undefined;
-  const { folder, folderName } = group ? { folder: g?.items ?? [], folderName: g?.name ?? "" } : s.dock.window;
+  const { folder, folderName } = group ? { folder: g?.items ?? [], folderName: g?.name ?? "" } : partsOf(s.dock);
+  const kind = s.dock.style === "pro" ? "pro" : "window";
   const keep = (now: { folder?: Pin[]; folderName?: string }) =>
-    group ? void setOverride(["dock", "aura", "groups"], groups.map((x) => (x.id === group ? { ...x, items: now.folder ?? x.items, name: now.folderName ?? x.name } : x))) : save(now);
+    group ? void setOverride(["dock", "aura", "groups"], groups.map((x) => (x.id === group ? { ...x, items: now.folder ?? x.items, name: now.folderName ?? x.name } : x))) : void setOverride(["dock", kind], now);
   // The last but one was taken out: there is no group any more.
   useEffect(() => void (group && !g && onClose()), [group, g]);
   const cols = Math.max(1, Math.min(4, folder.length));
@@ -58,7 +59,7 @@ export function DockFolderPanel({ s, dark, pins, open, group, onClose }: { s: Se
   const moved = useRef(false);
   const takeOut = (p: Pin) => {
     // It is among the pinned apps already, unless it was unpinned elsewhere.
-    void ipc.setConfig({ ...(pins.some((x) => x.key === p.key) ? {} : { pinned: [...pins, p] }), overrides: { dock: group ? { aura: { groups: without(groups, group, p.key) } } : { window: { folder: folder.filter((x) => x.key !== p.key) } } } });
+    void ipc.setConfig({ ...(pins.some((x) => x.key === p.key) ? {} : { pinned: [...pins, p] }), overrides: { dock: group ? { aura: { groups: without(groups, group, p.key) } } : { [kind]: { folder: folder.filter((x) => x.key !== p.key) } } } });
   };
   const go = (p: Pin) => {
     if (moved.current) return;

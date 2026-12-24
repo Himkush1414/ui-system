@@ -5,12 +5,13 @@ import { soft } from "../../lib/shape";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { ipc, on, type MediaState, type Pin, type PowerState } from "../../lib/ipc";
 import { iconUrl, useIcon } from "../../lib/icons";
-import { widgetRow, type DockWidget } from "../../lib/dock";
+import { partsOf, widgetRow, type DockWidget } from "../../lib/dock";
 import { NAMES } from "../../lib/names";
 import { clock } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
 import { useClock } from "../../lib/shellHooks";
 import { songAt, lengthKnown } from "../../lib/song";
+import type { IconName } from "../../lib/iconShapes";
 import { Icon } from "./Icon";
 
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]";
@@ -21,14 +22,18 @@ type Props = {
   /** The slab's height, and the display's scaling. */
   height: number; dark: boolean; reduce: boolean;
   /** A panel above the dock, over the thing that was pressed. */
-  onPanel: (kind: "dock-widgets" | "dock-folder", el: HTMLElement) => void;
+  onPanel: (kind: "dock-widgets" | "dock-folder" | "dock-own", el: HTMLElement) => void;
   /** Always there, or away from under windows. */
   onStay: () => void;
   folderRef: Ref<HTMLButtonElement>;
+  /** The Pro dock: apps that were closed a moment ago. */
+  recent?: Pin[];
 };
 
-export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, onPanel, onStay, folderRef }: Props) {
+export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, onPanel, onStay, folderRef, recent = [] }: Props) {
   const dpr = window.devicePixelRatio || 1;
+  const pro = d.style === "pro";
+  const own = partsOf(d);
   // The very numbers the glass and the icons go by (lib/dock.ts).
   const row = widgetRow(d, widgets.includes("battery"), height, dpr);
   const h = row.high;
@@ -42,15 +47,17 @@ export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, on
   });
   const one = (id: DockWidget): ReactNode => {
     switch (id) {
-      case "launcher": return <Start key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onPlus={(el) => onPanel("dock-widgets", el)} />;
-      case "clock": return d.window.clock === "analog" ? <span key={id} className="block" style={{ ...tile(id), padding: h * 0.07 }}><Dial /></span> : <Flip key={id} h={h} w={wide(id)} line={line} hours={hours} reduce={reduce} />;
+      case "launcher": return pro ? <ProStart key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onOwn={(el) => onPanel("dock-own", el)} /> : <Start key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onPlus={(el) => onPanel("dock-widgets", el)} />;
+      case "clock": return own.clock === "analog" ? <span key={id} className="block" style={{ ...tile(id), padding: h * 0.07 }}><Dial /></span> : pro ? <Day key={id} h={h} style={tile(id)} hours={hours} /> : <Flip key={id} h={h} w={wide(id)} line={line} hours={hours} reduce={reduce} />;
+      case "quick": return <Quick key={id} h={h} style={tile(id)} />;
+      case "recent": return <Recent key={id} h={h} style={tile(id)} items={recent} />;
       case "music": return <span key={id} className="block" style={tile(id)}><Player h={h} reduce={reduce} /></span>;
       case "battery": return <span key={id} className="block" style={tile(id)}><Charge h={h} power={power} /></span>;
-      case "folder": return <Folder key={id} h={h} style={tile(id)} items={d.window.folder} name={d.window.folderName} elRef={folderRef} onOpen={(el) => onPanel("dock-folder", el)} />;
+      case "folder": return <Folder key={id} h={h} style={tile(id)} items={own.folder} name={own.folderName} elRef={folderRef} onOpen={(el) => onPanel("dock-folder", el)} />;
     }
   };
   return (
-    <div role="group" aria-label={`${NAMES.macDock}, widgets`} className="flex h-full items-center text-white" style={{ gap: row.gap, paddingLeft: row.inset }}>
+    <div role="group" aria-label={`${pro ? NAMES.proDock : NAMES.macDock}, widgets`} className="flex h-full items-center text-white" style={{ gap: row.gap, paddingLeft: row.inset }}>
       {widgets.map(one)}
     </div>
   );
@@ -79,6 +86,71 @@ function Start({ h, w, dark, stay, onStay, onPlus }: { h: number; w: number; dar
           </svg>
         </button>
       </span>
+    </span>
+  );
+}
+
+/** The Pro dock's: nine dots open its own settings, here and nowhere else;
+ *  below them search, and the pin. */
+function ProStart({ h, w, dark, stay, onStay, onOwn }: { h: number; w: number; dark: boolean; stay: boolean; onStay: () => void; onOwn: (el: HTMLElement) => void }) {
+  const hover = dark ? "hover:bg-white/15" : "hover:bg-black/10";
+  const small = `flex h-full flex-1 items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`;
+  return (
+    <span className="flex flex-col items-center justify-between" style={{ width: w, height: h, color: dark ? "rgba(255,255,255,.92)" : "rgba(20,22,28,.8)" }}>
+      <button type="button" data-own aria-label="This dock: how it looks" title="This dock: how it looks" onClick={(e) => onOwn(e.currentTarget)} className={`flex w-full items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`} style={{ height: h * 0.56 }}>
+        <svg aria-hidden viewBox="0 0 20 20" width={h * 0.36} height={h * 0.36} fill="currentColor">
+          {[1.6, 8, 14.4].flatMap((y) => [1.6, 8, 14.4].map((x) => <rect key={`${x},${y}`} x={x} y={y} width={4} height={4} rx={1.35} />))}
+        </svg>
+      </button>
+      <span className="flex w-full" style={{ height: h * 0.4 }}>
+        <button type="button" aria-label="Search" title="Search" onClick={() => void ipc.launcherOpen().then((ok) => ok || ipc.gridOpen())} className={small}><Icon name="search" size={Math.round(h * 0.24)} /></button>
+        <button type="button" role="switch" aria-checked={stay} aria-label="Always show the dock" title={stay ? "Pinned: always there. Click for smart hide" : "Smart hide: it goes when a window is in its place. Click to pin it"} onClick={onStay} className={small}><Icon name="pin" size={Math.round(h * 0.24)} fill={stay} /></button>
+      </span>
+    </span>
+  );
+}
+
+/** The time, and the day under it. */
+function Day({ h, style, hours }: { h: number; style: CSSProperties; hours: Props["hours"] }) {
+  const now = useClock(false);
+  return (
+    <span role="img" aria-label={`${clock(now, { hours })}, ${now.toDateString()}`} className="flex flex-col items-center justify-center" style={{ ...style, gap: h * 0.05 }}>
+      <span className="font-semibold tabular-nums tracking-[-.02em]" style={{ fontSize: h * 0.42, lineHeight: 1 }}>{clock(now, { hours }).replace(/[^\d:.]/g, "")}</span>
+      <span className="font-medium text-[#b9c4de]" style={{ fontSize: h * 0.185, lineHeight: 1 }}>{now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
+    </span>
+  );
+}
+
+/** Four things at once in reach. The sound's sign shows whether it is on. */
+function Quick({ h, style }: { h: number; style: CSSProperties }) {
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    void ipc.audio().then((a) => setMuted(a.muted), () => {});
+    const un = on<{ muted: boolean }>("audio-changed", (a) => setMuted(a.muted));
+    return () => void un.then((f) => f());
+  }, []);
+  const s = h * 0.4;
+  const key = (icon: IconName, label: string, run: () => void, lit = false) => (
+    <button type="button" aria-label={label} title={label} aria-pressed={lit || undefined} onClick={run} className={`flex items-center justify-center rounded-[30%] ${press} ${ring} ${lit ? "bg-white text-[#1b1f28]" : "bg-white/[.1] hover:bg-white/25"}`} style={{ width: s, height: s }}><Icon name={icon} size={Math.round(h * 0.23)} /></button>
+  );
+  return (
+    <span role="group" aria-label="Quick tiles" className="grid grid-cols-[auto_auto] place-content-center" style={{ ...style, gap: h * 0.06 }}>
+      {key("tiles", "All apps", () => void ipc.gridOpen().then((ok) => ok || ipc.launcherOpen()))}
+      {key("screen", "Show the desktop", () => void ipc.quickDo("desktop"))}
+      {key(muted ? "mute" : "volume", muted ? "Sound is off" : "Turn the sound off", () => (setMuted(!muted), void ipc.audioSet(undefined, !muted)), muted)}
+      {key("screenshot", "Snip the screen", () => void ipc.action("snip"))}
+    </span>
+  );
+}
+
+/** Closed a moment ago. Kept in memory only, and gone with the dock. */
+function Recent({ h, style, items }: { h: number; style: CSSProperties; items: Pin[] }) {
+  const s = Math.round(h * 0.36);
+  return (
+    <span role="group" aria-label="Recent apps" title={items.length ? undefined : "Apps you close show here"} className="grid grid-cols-[auto_auto] place-content-center" style={{ ...style, gap: h * 0.07 }}>
+      {[0, 1, 2, 3].map((i) => items[i] ? (
+        <button key={items[i].key} type="button" aria-label={`Start ${items[i].name} again`} title={items[i].name} onClick={() => void ipc.launch(items[i].target).catch(() => {})} className={`rounded-[26%] ${press} ${ring} hover:scale-110`} style={{ width: s, height: s, animation: "uis-notch-in 220ms var(--ease-pop) both" }}><Small pin={items[i]} size={s} /></button>
+      ) : <span key={i} className="block rounded-[26%] bg-white/[.09]" style={{ width: s, height: s }} />)}
     </span>
   );
 }

@@ -83,6 +83,9 @@ README, last and shown to the owner before the push.
   groups, an edit mode, its own settings on its nine dots; all shaders are our own (the ReactDrops licence
   forbids passing its components on, and this repository is public). Movement live: 4 x 120 frames, median
   16.7 ms, longest 17.1, none late. Live check of all ten dock styles PASS after the corrections. Owed: its cost at rest.
+* E6, Pro Dock DONE: the floating dock's parts and more (`DOCK_WIDGETS`, `PRO_WIDGETS`); the nine dots open its own
+  settings there and then (`DockOwn.tsx`), never the Settings app. The Mac x Window Dock is as it was. No badges:
+  Windows gives them to nobody but the taskbar. Page tests at 100, 125, 150 and 200 %. Owed: its live check.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

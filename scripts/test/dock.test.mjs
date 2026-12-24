@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { plainIcons, superellipse, DOCK_STYLES, geometry, leadOf, markRoom, widgetRow, widgetsOf } from "../../app/src/lib/dock.ts";
 
-const dock = { style: "glass", position: "bottom", iconSizeVh: 6, magnification: { enabled: true, scale: 1.33, range: 1.7 }, showRunningDots: true, radius: 0.4, gap: 0.3, padding: 0.27, edgeMarginVh: 0.85, bounce: true, window: { widgets: ["launcher", "clock", "music", "battery", "folder"], clock: "flip" } };
+const dock = { style: "glass", position: "bottom", iconSizeVh: 6, magnification: { enabled: true, scale: 1.33, range: 1.7 }, showRunningDots: true, radius: 0.4, gap: 0.3, padding: 0.27, edgeMarginVh: 0.85, bounce: true, window: { widgets: ["launcher", "clock", "music", "battery", "folder"], clock: "flip" }, pro: { widgets: ["launcher", "clock", "music", "quick", "recent", "battery", "folder"], clock: "flip", folder: [] } };
 const whole = (v, dpr) => Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6;
 let n = 0;
 for (const dpr of [1, 1.25, 1.5, 1.75, 2])
@@ -28,7 +28,7 @@ for (const dpr of [1, 1.25, 1.5, 1.75, 2])
             else assert.ok(a <= g.margin && b >= g.margin + g.padBottom && b <= g.zoneH, where);
             if (style === "attached") assert.ok(a < -g.radius && g.margin === 0, "its lower corners are off the screen");
             if (style === "shelf") assert.ok(b - a <= g.padBottom + 0.1 * g.s + 1 && g.radius <= (b - a) / 2 + 1e-6, where);
-            if (style === "window" && position === "bottom") {
+            if (["window", "pro"].includes(style) && position === "bottom") {
               assert.ok(Math.abs(g.s / g.dockH - 0.54) < 0.06 || g.s < 30, `icons are half as high as the slab (${g.s / g.dockH}): ${where}`);
               // All of it, with the icons grown, fits the screen.
               const long = g.lead + 2 * g.pad + 14 * g.s + 13 * g.pitchGap + g.sepW + (scale - 1) * g.reach * (g.s + g.pitchGap);
@@ -43,6 +43,13 @@ assert.deepEqual(widgetsOf(own, false), ["launcher", "clock", "music", "folder"]
 assert.deepEqual(widgetsOf({ ...own, position: "left" }, true), []);
 assert.equal(leadOf({ ...own, window: { widgets: [], clock: "flip" } }, true), 0);
 assert.ok(leadOf({ ...own, window: { ...own.window, clock: "analog" } }, true) < leadOf(own, true));
+// The Pro dock has its own list, and more to put on it; without a battery no room is kept for one.
+{
+  const pro = { ...own, style: "pro" };
+  assert.ok(leadOf(pro, true) > leadOf(own, true));
+  assert.ok(!widgetsOf(pro, false).includes("battery") && leadOf(pro, false) < leadOf(pro, true));
+  assert.ok(!widgetsOf(own, true).includes("quick"), "and the other dock is as it was");
+}
 // Tiles, gaps and the icons' part on whole pixels, at every scaling.
 for (const dpr of [1, 1.25, 1.5, 1.75, 2])
   for (const height of [38, 51.2, 64, 77.5].map((v) => Math.round(v * dpr) / dpr)) {

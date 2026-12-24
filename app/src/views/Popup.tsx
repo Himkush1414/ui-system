@@ -19,6 +19,7 @@ import { a11yGlassPage, applyCssVars, DEFAULTS, useLive } from "../lib/settings"
 import { APP_NAME, logoAt } from "../lib/brand";
 
 const DockOwn = lazy(() => import("./parts/DockOwn"));
+const ProOwn = lazy(() => import("./parts/DockOwn").then((m) => ({ default: m.ProOwn })));
 
 export const CONFIRM = {
   restart: { title: "Restart now?", body: "Open apps will be asked to close. Unsaved work may be lost.", button: "Restart" },
@@ -436,7 +437,7 @@ export default function Popup() {
       ) : p.kind === "dock-quick" && live ? (
         <DockQuick s={live.settings} dark={dark} onClose={close} />
       ) : p.kind === "dock-own" && live ? (
-        <Suspense fallback={<div className="h-[430px] w-[392px]" />}><DockOwn s={live.settings} dark={dark} pins={live.config.pinned ?? []} onClose={close} /></Suspense>
+        <Suspense fallback={<div className="h-[430px] w-[392px]" />}>{live.settings.dock.style === "pro" ? <ProOwn s={live.settings} dark={dark} onClose={close} /> : <DockOwn s={live.settings} dark={dark} pins={live.config.pinned ?? []} onClose={close} />}</Suspense>
       ) : p.kind === "dock-widgets" && live ? (
         <DockWidgetsPanel s={live.settings} dark={dark} onClose={close} />
       ) : p.kind === "dock-folder" && live ? (

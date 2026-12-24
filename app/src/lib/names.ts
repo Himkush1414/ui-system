@@ -8,6 +8,8 @@ export const NAMES = {
   fullNotch: "Full Notch",
   /** The floating dock with its own widgets. */
   macDock: "Mac x Window Dock",
+  /** The floating dock with everything, and settings of its own. */
+  proDock: "Pro Dock",
   /** The dock of two glass halves around an orb. */
   auraDock: "Aura Dock",
   /** The top bar with open apps at the left and things to drag at the right. */

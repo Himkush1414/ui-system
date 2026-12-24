@@ -31,7 +31,7 @@ import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hi
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
 import { NAMES } from "../lib/names";
 import { PAGE_SETTINGS, pageReset } from "../lib/pageReset";
-import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle } from "../lib/dock";
+import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle, floats, partsOf, PRO_WIDGETS, type DockWidget } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { ARRANGE, NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
@@ -1790,12 +1790,12 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
 function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMark; t: Theme; dark: boolean }) {
   const apps = ["#3b8cff", "#34c26b", "#ff9f2e", "#f0527a"];
   // The glass: where it begins, how high it is, and how far past the icons.
-  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0], window: [7, 34, 22], aura: [0, 0, 0] } as const)[style];
+  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0], window: [7, 34, 22], pro: [7, 34, 22], aura: [0, 0, 0] } as const)[style];
   const base = style === "attached" || style === "bar" ? 0 : style === "shelf" ? 9 : style === "line" ? 10 : 7;
   const glass = style === "line" ? "var(--uis-accent)" : dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)";
   const light = dark || onWallpaper(style);
   const tile = style === "tiles";
-  const own = style === "window";
+  const own = floats(style);
   return (
     <span aria-hidden className="relative block h-[70px] w-full overflow-hidden soft-10" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
       {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 var(--line) rgba(255,255,255,${dark ? 0.25 : 0.7}), var(--lift-2)` }} />}
@@ -1814,7 +1814,7 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
       {own && (
         <span className="absolute left-1/2 flex w-[122px] -translate-x-1/2 items-center gap-[3px]" style={{ bottom: 11 }}>
           <span className="grid w-[8px] grid-cols-3 gap-[1px]">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-[1.8px] rounded-full" style={{ background: dark ? "#fff" : "#222" }} />)}</span>
-          <span className="flex h-[26px] w-[20px] items-center justify-center soft-6 bg-[rgba(16,18,24,.8)] text-[9px] font-bold text-white">9</span>
+          <span className="flex h-[26px] w-[20px] items-center justify-center soft-6 bg-[rgba(16,18,24,.8)] text-[9px] font-bold text-white">{style === "pro" ? <span className="grid grid-cols-2 gap-[2px]">{apps.map((c) => <span key={c} className="size-[6px] soft-2" style={{ background: c }} />)}</span> : "9"}</span>
           <span className="flex h-[26px] w-[44px] items-center gap-[3px] soft-6 bg-[rgba(16,18,24,.62)] px-[3px]"><span className="size-[18px] soft-4 bg-[linear-gradient(140deg,#ffb36b,#e9547c)]" /><span className="flex flex-col gap-[3px]"><span className="block h-[3px] w-[16px] rounded-full bg-white" /><span className="block h-[2px] w-[11px] rounded-full bg-white/60" /></span></span>
         </span>
       )}
@@ -1833,6 +1833,8 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
 
 function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined }) {
   const d = s.dock;
+  const own = partsOf(d);
+  const kind = d.style === "pro" ? "pro" : "window";
   const set = (k: string[], v: unknown) => setOverride(["dock", ...k], v);
   const [again, setAgain] = useState(0);
   return (
@@ -1872,20 +1874,20 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           </button>
         ))}
       </div>
-      {d.style === "window" && (
+      {floats(d.style) && (
         <>
           <SectionTitle t={t}>Widgets</SectionTitle>
           <Card t={t}>
-            {DOCK_WIDGETS.map((x) => (
+            {(d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((x) => (
               <Row key={x.id} label={x.label} hint={x.hint} t={t} disabled={d.position !== "bottom"}>
-                <Toggle label={x.label} value={d.window.widgets.includes(x.id)} onChange={(v) => set(["window", "widgets"], DOCK_WIDGETS.map((y) => y.id).filter((y) => (y === x.id ? v : d.window.widgets.includes(y))))} />
+                <Toggle label={x.label} value={(own.widgets as DockWidget[]).includes(x.id)} onChange={(v) => set([kind, "widgets"], (d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((y) => y.id).filter((y) => (y === x.id ? v : (own.widgets as DockWidget[]).includes(y))))} />
               </Row>
             ))}
-            <Row label="The dock's clock" t={t} disabled={d.position !== "bottom" || !d.window.widgets.includes("clock")}>
-              <Segmented t={t} value={d.window.clock} options={[["flip", "Digital"], ["analog", "Hands"]]} onChange={(v) => set(["window", "clock"], v)} />
+            <Row label="The dock's clock" t={t} disabled={d.position !== "bottom" || !(own.widgets as DockWidget[]).includes("clock")}>
+              <Segmented t={t} value={own.clock} options={[["flip", "Digital"], ["analog", "Hands"]]} onChange={(v) => set([kind, "clock"], v)} />
             </Row>
             <Row label="An icon for each browser window" hint="Named after the tab in front, with the picture and name of its browser profile. Windows does not tell single tabs, and this app never looks inside a browser." t={t}>
-              <Toggle label="An icon for each browser window" value={d.window.perWindow} onChange={(v) => set(["window", "perWindow"], v)} />
+              <Toggle label="An icon for each browser window" value={own.perWindow} onChange={(v) => set([kind, "perWindow"], v)} />
             </Row>
           </Card>
           {d.position !== "bottom" && <Tip t={t}>The widgets are there when the dock is at the bottom.</Tip>}

@@ -14,7 +14,7 @@ import { fileUrl, ipc, on, onOwn, type Foreground, type Pin, type PowerState, ty
 import { a11yGlass, applyCssVars, setOverride, useLive, type Settings } from "../lib/settings";
 import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
-import { ON_TILE, TIP_MAX_W, geometry, onWallpaper, plainIcons, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
+import { ON_TILE, TIP_MAX_W, floats, geometry, onWallpaper, partsOf, plainIcons, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
 import { rgb } from "../lib/colour";
 import AuraDock from "./AuraDock";
 import { TrashIcon } from "./parts/TrashIcon";
@@ -79,7 +79,7 @@ function useRecycle(): RecycleState | null {
 export function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets: string[], who: Who): Item[] {
   const byKey = new Map(apps.map((a) => [a.key, a]));
   // What is in the folder is there, not here; in another style it is back.
-  const inside = new Set(widgets.includes("folder") ? s.dock.window.folder.map((p) => p.key) : []);
+  const inside = new Set(widgets.includes("folder") ? partsOf(s.dock).folder.map((p) => p.key) : []);
   const pins = all.filter((p) => !inside.has(p.key));
   const items: Item[] = pins.map((p) => ({ kind: "app", key: p.key, name: p.name, icon: p.icon, target: p.target, pinned: true, app: byKey.get(p.key) ?? null }));
   const pinned = new Set(pins.map((p) => p.key));
@@ -90,7 +90,7 @@ export function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets:
   }
   // One icon for each window of a browser: its title is that of the tab in front.
   // (Windows tells windows, not tabs; what is in a browser is never read.)
-  if (s.dock.style === "window" && s.dock.window.perWindow)
+  if (floats(s.dock.style) && partsOf(s.dock).perWindow)
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       if (it.kind !== "app" || !it.app || !isBrowser(it.app.exe) || !it.app.windows.length) continue;
@@ -107,6 +107,25 @@ export function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets:
     items.push({ kind: "trash", key: "§trash", name: "Recycle Bin" });
   }
   return items;
+}
+
+const NO_PINS: Pin[] = [];
+/** What was closed a moment ago and is not kept in the dock: the newest four.
+ *  In memory only; nothing about it is written anywhere. */
+function useRecent(apps: RunningApp[], pins: Pin[], on: boolean): Pin[] {
+  const before = useRef<RunningApp[]>([]);
+  const [gone, setGone] = useState<Pin[]>([]);
+  useEffect(() => {
+    if (!on) return void ((before.current = []), setGone((g) => (g.length ? [] : g)));
+    const now = new Set(apps.map((a) => a.key));
+    const left = before.current.filter((a) => !now.has(a.key)).map((a): Pin => {
+      const packaged = isPackaged(a);
+      return { key: a.key, name: a.name, icon: packaged ? a.aumid! : (a.exe ?? a.key), target: packaged ? `shell:AppsFolder\\${a.aumid}` : (a.exe ?? a.key) };
+    });
+    before.current = apps;
+    if (left.length) setGone((g) => [...left, ...g.filter((p) => !left.some((x) => x.key === p.key))].slice(0, 8));
+  }, [apps, on]);
+  return useMemo(() => gone.filter((p) => !apps.some((a) => a.key === p.key) && !pins.some((x) => x.key === p.key)).slice(0, 4), [gone, apps, pins]);
 }
 
 export type Who = Map<number, BrowserProfile>;
@@ -180,13 +199,14 @@ export default function Dock() {
     if (live) applyCssVars(live.settings);
   }, [live?.settings]);
 
-  const own = live?.settings.dock.style === "window" && live.settings.dock.window.perWindow && live.settings.active.browserProfiles;
+  const own = live && floats(live.settings.dock.style) && partsOf(live.settings.dock).perWindow && live.settings.active.browserProfiles;
   const who = useWho(apps, !!own);
+  const recent = useRecent(apps, pins ?? NO_PINS, live?.settings.dock.style === "pro" && live.settings.dock.pro.widgets.includes("recent"));
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
   if (live.settings.dock.style === "aura") return <AuraDock settings={live.settings} mon={mon} apps={apps} pins={pins} fg={fg} power={power} trashItems={recycle?.items ?? 0} />;
   const widgets = widgetsOf(live.settings.dock, !!power?.hasBattery && power.percent !== null);
-  return <DockSurface settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
+  return <DockSurface recent={recent} settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
 
 type Drag = {
@@ -196,7 +216,7 @@ type Drag = {
   active: boolean; outside: boolean; /** Held over the folder. */ into: boolean; slot: number;
 };
 
-function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[]; widgets: DockWidget[]; power: PowerState | null; apps: RunningApp[]; pins: Pin[]; fg: Foreground | null; trashItems: number }) {
+function DockSurface(props: { recent: Pin[]; settings: Settings; mon: ViewMonitor; items: Item[]; widgets: DockWidget[]; power: PowerState | null; apps: RunningApp[]; pins: Pin[]; fg: Foreground | null; trashItems: number }) {
   const { settings, mon, items, widgets, power, apps, pins, fg, trashItems } = props;
   const iconCount = items.filter((i) => i.kind !== "separator").length;
   const sepCount = items.length - iconCount;
@@ -777,7 +797,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         const tip = tipEl.current;
         if (tip) {
           if (tipAt) {
-            const say = D?.into ? `Into ${settings.dock.window.folderName}` : "Remove";
+            const say = D?.into ? `Into ${partsOf(settings.dock).folderName}` : "Remove";
             if (tip.textContent !== say) tip.textContent = say;
             tip.style.transform = `translate3d(${tipAt[0]}px, ${tipAt[1]}px, 0) ${origin}`;
             tip.style.opacity = "1";
@@ -958,13 +978,14 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       const it = items[D.index];
       if (!it || it.kind !== "app") return;
       const now = performance.now();
-      const { folder } = settings.dock.window;
+      const { folder } = partsOf(settings.dock);
+      const kind = settings.dock.style === "pro" ? "pro" : "window";
       if (D.into) {
         const kept = pins.find((p) => p.key === it.key);
         const pin = kept ?? { key: it.key, name: it.of?.name ?? it.name, target: it.target ?? it.key, icon: it.icon };
         S.puff = { key: it.key, start: now };
         // Among the pinned apps too: another style of dock has no folder.
-        void ipc.setConfig({ ...(kept ? {} : { pinned: [...pins, pin] }), overrides: { dock: { window: { folder: [...folder.filter((p) => p.key !== pin.key), pin] } } } });
+        void ipc.setConfig({ ...(kept ? {} : { pinned: [...pins, pin] }), overrides: { dock: { [kind]: { folder: [...folder.filter((p) => p.key !== pin.key), pin] } } } });
         return;
       }
       if (D.outside && it.pinned) {
@@ -1059,8 +1080,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
       profilesOff: !settings.active.browserProfiles,
     };
   };
-  const panel = (kind: "dock-widgets" | "dock-folder", el: HTMLElement) => {
-    const inside = new Set(settings.dock.window.folder.map((p) => p.key));
+  const panel = (kind: "dock-widgets" | "dock-folder" | "dock-own", el: HTMLElement) => {
+    const inside = new Set(partsOf(settings.dock).folder.map((p) => p.key));
     openMenu({ kind: "uis", key: `\u00a7${kind}`, name: "" }, el, kind, kind === "dock-folder" ? { pins, open: Object.fromEntries(apps.filter((a) => inside.has(a.key) && a.windows.length).map((a) => [a.key, (a.windows.find((w) => w.onCurrentDesktop) ?? a.windows[0]).hwnd])) } : {});
   };
   /** The item nearest to a point: where the dock's own menu opens. */
@@ -1166,7 +1187,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
     return () => void un.then((f) => f());
   }, []);
 
-  const own = settings.dock.style === "window";
+  const own = floats(settings.dock.style);
   const front = (it: Item) => it.kind === "app" && !!it.app?.windows.some((w) => w.hwnd === fg?.hwnd);
   return (
     <div
@@ -1177,7 +1198,7 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
         if (e.defaultPrevented) return;
         e.preventDefault();
         const near = nearest(e.clientX, e.clientY);
-        if (near) openMenu(near.it, near.el, "dock-quick");
+        if (near) openMenu(near.it, near.el, settings.dock.style === "pro" ? "dock-own" : "dock-quick");
       }}
     >
       <div ref={wrapEl} className="absolute inset-0" style={{ willChange: "transform" }}>
@@ -1190,7 +1211,9 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           // Layout reference only: the visible glass is native (placeGlass).
           visibility: "hidden",
         }}
-      />
+      >
+        {settings.dock.style === "pro" && settings.dock.pro.glint && !settings.animations.reduceMotion && horizontal && <Glint radius={g.radius} busy={() => st.current.hovering || st.current.hidden || !!power?.saver} />}
+      </div>
       {g.lead > 0 && (
         <div
           ref={leadEl}
@@ -1200,10 +1223,10 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
             e.preventDefault();
             e.stopPropagation();
             const plus = e.currentTarget.querySelector<HTMLElement>("button") ?? e.currentTarget;
-            panel("dock-widgets", plus);
+            panel(settings.dock.style === "pro" ? "dock-own" : "dock-widgets", plus);
           }}
         >
-          <DockWidgets d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
+          <DockWidgets recent={props.recent} d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
         </div>
       )}
       {items.map((it, i) =>
@@ -1273,6 +1296,24 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
   );
 }
 
+/** Light that goes across the glass once in a while. Nothing runs between. */
+function Glint({ radius, busy }: { radius: number; busy: () => boolean }) {
+  const [n, setN] = useState(0);
+  const ask = useRef(busy);
+  ask.current = busy;
+  useEffect(() => {
+    let t = 0;
+    const next = () => (t = window.setTimeout(() => (ask.current() || document.hidden || setN((x) => x + 1), next()), 16_000 + Math.random() * 14_000));
+    next();
+    return () => clearTimeout(t);
+  }, []);
+  return n ? (
+    <span key={n} aria-hidden data-glint className="visible absolute inset-0 overflow-hidden" style={soft(radius)}>
+      <span className="absolute inset-y-0 left-0 w-[34%]" style={{ background: "linear-gradient(100deg, transparent, rgba(255,255,255,.13) 45%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.13) 55%, transparent)", animation: "uis-dock-glint 1700ms var(--ease-move) both" }} />
+    </span>
+  ) : null;
+}
+
 /** Whose window it is, at the icon's lower right corner. */
 function WhoBadge({ who, size, dark }: { who: BrowserProfile; size: number; dark: boolean }) {
   const s = size * 0.42;
@@ -1337,7 +1378,7 @@ function DockIcon(props: {
           props.onContextMenu(e.currentTarget);
         }}
       >
-        {props.style === "window" && <span aria-hidden className="absolute" style={{ inset: -size * 0.045, ...soft("26%"), background: props.dark ? "rgba(255,255,255,.15)" : "rgba(255,255,255,.5)", boxShadow: `inset 0 0 0 ${size / props.rest / (window.devicePixelRatio || 1)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6})`, opacity: props.lit ? 1 : 0, transform: props.lit ? "none" : "scale(.86)", transition: props.reduce ? undefined : "opacity 200ms ease, transform 260ms var(--ease-move)" }} />}
+        {floats(props.style) && <span aria-hidden className="absolute" style={{ inset: -size * 0.045, ...soft("26%"), background: props.dark ? "rgba(255,255,255,.15)" : "rgba(255,255,255,.5)", boxShadow: `inset 0 0 0 ${size / props.rest / (window.devicePixelRatio || 1)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6})`, opacity: props.lit ? 1 : 0, transform: props.lit ? "none" : "scale(.86)", transition: props.reduce ? undefined : "opacity 200ms ease, transform 260ms var(--ease-move)" }} />}
         {tile && <span aria-hidden className="absolute inset-0" style={{ ...soft("24%"), background: props.dark ? "linear-gradient(180deg,rgba(58,59,66,.62),rgba(26,27,32,.66))" : "linear-gradient(180deg,rgba(255,255,255,.78),rgba(236,239,245,.66))", boxShadow: `inset 0 0 0 ${Math.max(0.5, size / 110)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6}), 0 ${size * 0.03}px ${size * 0.09}px rgba(0,0,0,.28)` }} />}
         {!plain || look.appear !== "none" ? (
           <IconArt

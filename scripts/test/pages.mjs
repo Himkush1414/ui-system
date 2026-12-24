@@ -76,7 +76,8 @@ const RUNS = {
   react: { size: "1000x420", script: "react", scenes: ["react~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   // Dots under what runs, and under nothing else.
-  ...Object.fromEntries(["window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
+  ...Object.fromEntries([[100, 1, "1920x1080"], [125, 1.25, "1536x864"], [150, 1.5, "1280x720"], [200, 2, "1440x810"]].map(([n, scale, size]) => [`dock-pro-${n}`, { view: "dock", size, scale, preset: "full-mac", script: "prodock", scenes: ["dock~&dockcfg=style:pro"], bad: (r) => r.bad }])),
+  ...Object.fromEntries(["pro", "window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
   // The dock of liquid glass, at each edge.
   ...Object.fromEntries(["bottom", "left", "right"].map((p) => [`aura-${p}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "aura", scenes: [`aura~&dockcfg=style:aura;position:${p}`], bad: (r) => r.bad }])),
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },

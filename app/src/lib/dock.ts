@@ -7,7 +7,7 @@ import type { Settings } from "./settings";
 
 /** What the icons stand in. Only the glass differs; the icons, their order and
  *  the magnification are the same in all of them. */
-export type DockStyle = "aura" | "window" | "glass" | "shelf" | "attached" | "bar" | "tiles" | "line" | "bare";
+export type DockStyle = "aura" | "pro" | "window" | "glass" | "shelf" | "attached" | "bar" | "tiles" | "line" | "bare";
 export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "glass", label: "Glass", hint: "Icons inside a floating slab of glass." },
   { id: "shelf", label: "Shelf", hint: "Icons stand on a low glass shelf that mirrors them." },
@@ -17,12 +17,13 @@ export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "line", label: "Line", hint: "Icons above a thin line in your accent colour." },
   { id: "bare", label: "Icons only", hint: "No glass, only your icons." },
   { id: "window", label: NAMES.macDock, hint: "Floats with smaller icons, and widgets at its left." },
+  { id: "pro", label: NAMES.proDock, hint: "Clock, player, quick tiles, recent apps, and its own settings." },
   { id: "aura", label: NAMES.auraDock, hint: "Two halves of liquid glass around an orb." },
 ];
 export type DockMark = "dot" | "line";
 
 /** The floating dock's own parts, in this order at its left. */
-export type DockWidget = "launcher" | "clock" | "music" | "battery" | "folder";
+export type DockWidget = "launcher" | "clock" | "music" | "quick" | "recent" | "battery" | "folder";
 export const DOCK_WIDGETS: { id: DockWidget; label: string; hint: string; icon: IconName }[] = [
   { id: "launcher", label: "Start button", hint: "Search and start apps, + and i", icon: "tiles" },
   { id: "clock", label: "Clock", hint: "Digital, or with hands", icon: "clock" },
@@ -30,6 +31,20 @@ export const DOCK_WIDGETS: { id: DockWidget; label: string; hint: string; icon: 
   { id: "battery", label: "Battery", hint: "On laptops only", icon: "battery" },
   { id: "folder", label: "Folder", hint: "Drop apps on it", icon: "folder" },
 ];
+/** The Pro dock has two more, and a start button of its own. */
+export const PRO_WIDGETS: typeof DOCK_WIDGETS = [
+  { id: "launcher", label: "Buttons of the dock", hint: "Its settings, search, i", icon: "tiles" },
+  { id: "clock", label: "Clock", hint: "Digital with the date, or with hands", icon: "clock" },
+  { id: "music", label: "Player", hint: "The song, where it is, and its buttons", icon: "music" },
+  { id: "quick", label: "Quick tiles", hint: "Apps, desktop, sound, snip", icon: "tiles" },
+  { id: "recent", label: "Recent apps", hint: "Closed a moment ago; one click brings one back", icon: "history" },
+  { id: "battery", label: "Battery", hint: "On laptops only", icon: "battery" },
+  { id: "folder", label: "Folder", hint: "Drop apps on it", icon: "folder" },
+];
+/** Docks that float, with smaller icons and widgets at their left. */
+export const floats = (s: DockStyle) => s === "window" || s === "pro";
+/** The widgets and folder of the dock there is: the Pro dock has its own. */
+export const partsOf = (d: Pick<Settings["dock"], "style" | "window" | "pro">) => (d.style === "pro" ? d.pro : d.window);
 /** Parts of the slab's height: above and below a widget, between two of them,
  *  and before the first icon. */
 export const WIDGET_INSET = 0.1;
@@ -37,12 +52,12 @@ export const WIDGET_GAP = 0.1;
 const WIDGET_END = 0.16;
 /** An icon's size, of the slab's height. */
 const ICON_PART = 0.54;
-export const widgetWidth = (id: DockWidget, d: Pick<Settings["dock"], "window">): number => ({ launcher: 0.58, clock: d.window.clock === "analog" ? 0.8 : 1.42, music: 3.4, battery: 0.8, folder: 0.8 })[id];
+export const widgetWidth = (id: DockWidget, d: Pick<Settings["dock"], "style" | "window" | "pro">): number => ({ launcher: 0.58, clock: partsOf(d).clock === "analog" ? 0.8 : d.style === "pro" ? 1.62 : 1.42, music: 3.4, quick: 0.8, recent: 0.8, battery: 0.8, folder: 0.8 })[id];
 /** The ones that are there: chosen, at the bottom of the screen, and a battery
  *  only where there is one. */
 export function widgetsOf(d: Settings["dock"], battery: boolean): DockWidget[] {
-  if (d.style !== "window" || d.position !== "bottom") return [];
-  return DOCK_WIDGETS.map((x) => x.id).filter((id) => d.window.widgets.includes(id) && (id !== "battery" || battery));
+  if (!floats(d.style) || d.position !== "bottom") return [];
+  return (d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((x) => x.id).filter((id) => (partsOf(d).widgets as DockWidget[]).includes(id) && (id !== "battery" || battery));
 }
 /** How much of the slab they take, in parts of its height. */
 export const leadOf = (d: Settings["dock"], battery: boolean): number => {
@@ -120,13 +135,14 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
   const mainLen = d.position === "bottom" ? mon.width : mon.height;
   // Too many icons for the screen: shrink them so the dock, fully magnified,
   // still fits with a small margin at both ends (side docks also clear the top bar).
-  const avail = mainLen - 16 - (d.position === "bottom" ? 0 : 2 * 32);
+  // The Pro dock has more tiles, each rounded to whole pixels: more to spare.
+  const avail = mainLen - (d.style === "pro" ? 40 : 16) - (d.position === "bottom" ? 0 : 2 * 32);
   // Half-width of the magnification bump, in pitches: "range" 1.5 → 3, so the
   // hovered icon and two neighbours each side grow. Full magnification adds
   // (M - 1) · reach pitches to the dock's length.
   const reach = 2 * d.magnification.range;
   const perS = (icons + (M - 1) * reach) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
-  const own = d.style === "window";
+  const own = floats(d.style);
   const units = leadOf(d, battery);
   const each = perS + units / ICON_PART;
   const fit = each > 0 ? Math.floor(avail / each) : 160;
