@@ -54,6 +54,15 @@ export const STYLES: Partial<Record<ModuleId, ModuleStyle>> = {
     ],
     current: (s) => s.appGrid.mode,
   },
+  statusWings: {
+    label: "Shown",
+    options: [
+      { id: "auto", name: "With the notch", patch: { wings: { show: "auto" } } },
+      { id: "always", name: "Always", patch: { wings: { show: "always" } } },
+      { id: "hide", name: "At the top edge", patch: { wings: { show: "hide" } } },
+    ],
+    current: (s) => s.wings.show,
+  },
   launcher: {
     label: "Hotkey",
     options: [

@@ -77,6 +77,7 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 | **Dock** | Your apps in a glass dock with magnification, running dots and the Recycle Bin. | Only with its own option |
 | **Browser profile menu** | Click a browser in the dock to pick a profile's window. | Never |
 | **Notch** | A small clock at the top centre that opens into 15 pages: music, search, calendar, clipboard, notes, timers and more. | Never |
+| **Status wings** | Two slim glass pills beside the notch: microphone, sound, battery, network and more, each one a click away. | Never |
 | **Clock and Time** | Day, date and time in the top bar; world clocks in the Notification Centre. | Never |
 | **Screen saver** | A large clock over your wallpaper, from a hot corner; ends with Windows' own lock. | Never |
 | **Top Bar** | The active app, status icons and menus across the top. | Never |

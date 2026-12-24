@@ -169,10 +169,10 @@ function firstConfig() {
   return {
     version: 3,
     theme: q.get("pack") ?? "mac-classic",
-    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}), topbar: options(q.get("barcfg"), {}) },
+    overrides: { appearance: { mode: MODE }, notch: demoNotch(), dock: options(q.get("dockcfg"), {}), topbar: options(q.get("barcfg"), {}), ...(q.get("view") === "wings" ? { wings: { show: "always" } } : {}) },
     pinned: pins,
     general: { firstRunDone: true, checkUpdates: false },
-    modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}) },
+    modules: { ...presetModules(PRESET), ...(q.get("notch") || q.get("beside") === "notch" ? { notch: { enabled: true } } : {}), ...(q.get("view") === "wings" ? { statusWings: { enabled: true }, notch: { enabled: true } } : {}) },
   };
 }
 

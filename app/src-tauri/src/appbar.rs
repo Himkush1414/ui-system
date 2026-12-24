@@ -301,7 +301,7 @@ fn set_fullscreen(monitor: &str, on: bool) {
 fn apply_fullscreen(monitor: &str, on: bool) {
     let Some(app) = hub::app() else { return };
     let Some(m) = monitors::list().into_iter().find(|m| m.id == monitor) else { return };
-    for kind in ["topbar", "dock", "notch"] {
+    for kind in shell::KINDS {
         if let Some(w) = app.get_webview_window(&format!("{kind}-{}", m.index)) {
             let _ = w.emit("fullscreen", on);
             // Afterwards only those that were on the screen come back.

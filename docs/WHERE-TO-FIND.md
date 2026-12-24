@@ -19,7 +19,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 
 | Part | What | Click path | Merged |
 |---|---|---|---|
-| C2 | Full Notch: short and very wide, a row of buttons, what goes on, four small faces that open | Settings > Notch > Shape > Full Notch; which faces: Gear > The four faces | after #240 |
+| C3 | Status wings: two glass pills beside the notch with the signs you choose | Settings > Notch > Status Wings (off at first) | after #241 |
+| C2 | Full Notch: short and very wide, a row of buttons, what goes on, four small faces that open | Settings > Notch > Shape > Full Notch; which faces: Gear > The four faces | #241 |
 | C1 | App grid: every app of the Start menu on pages of icons, in a box or over the screen | Settings > Modules > App Grid (off at first); then the dock's nine dots, the top bar's Windows sign, a hot corner or a shortcut | #240 |
 | P0-A | The notch no longer goes blank | Gear > Eyes > any design | #192 |
 | P0-B | Files dropped on the notch | Drag a file to the top centre > Drop here | #190 |

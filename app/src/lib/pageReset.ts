@@ -14,6 +14,7 @@ export const PAGE_SETTINGS: Record<string, { of: string[]; stays?: string[] }> =
   topright: { of: ["topbar.dropdown", "topbar.controls", "topbar.items", "topbar.window"] },
   corners: { of: ["hotCorners"] },
   grid: { of: ["appGrid"] },
+  wings: { of: ["wings"] },
   wallpaper: { of: ["wallpaper"] },
   appearance: { of: ["appearance"] },
   motion: { of: ["animations"] },

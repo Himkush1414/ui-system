@@ -18,6 +18,7 @@ const all = {
   reveal: { zonePx: 4 },
   hotCorners: { tl: "lock" },
   appGrid: { mode: "full" },
+  wings: { show: "always", left: ["clock"] },
   wallpaper: { source: "dunes" },
   appearance: { mode: "dark", accent: "#fff" },
   animations: { speed: 2 },

@@ -59,6 +59,8 @@ const RUNS = {
   ...Object.fromEntries([1, 1.25, 1.5, 2].flatMap((scale) => [["launcher", "680x460"], ["dock", "1600x900"], ["overview", "1600x900"]].map(([view, size]) => [`align-${view}-${scale * 100}`, { view, size, scale, preset: "full-mac", modes: scale === 1.5 ? "light" : "dark", script: "align", scenes: ["align~"], bad: (r) => r.bad }]))),
   "app-grid": { view: "appgrid", size: "1920x1040", script: "appgrid", scenes: ["grid~"], bad: (r) => r.bad },
   "app-grid-small": { view: "appgrid", size: "1024x700", scale: 1.25, modes: "light", script: "appgrid", scenes: ["grid~"], bad: (r) => r.bad },
+  wings: { view: "wings", size: "1920x1040", script: "wings", scenes: ["wings~"], bad: (r) => r.bad },
+  "wings-150": { view: "wings", size: "1280x720", scale: 1.5, modes: "light", script: "wings", scenes: ["wings~"], bad: (r) => r.bad },
   overview: { view: "overview", size: "1600x900", script: "overview", scenes: ["overview~"], bad: (r) => r.bad },
   mac: { size: "1000x700", script: "mac", scenes: ["mac~&notch=open&tab=home&cfg=style:mac;messages.song:false"], bad: (r) => r.bad },
   full: { size: "1000x700", script: "full", scenes: ["full~&notch=open&tab=home&cfg=style:full;messages.song:false;face.on:true"], bad: (r) => r.bad },

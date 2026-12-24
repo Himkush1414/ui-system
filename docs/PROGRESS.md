@@ -52,8 +52,11 @@ README, last and shown to the owner before the push.
 * C2 DONE: notch type "Full Notch" (`lib/full.ts`, `notch/Full.tsx`): short and wide, a row of buttons (Home,
   Messages, Plus, Settings, microphone, sound), lines about what goes on, four small faces that grow into tiles.
   Only what this PC knows already, no network. The microphone button mutes: there is no voice assistant. The
-  services and a Claude/terminal view are not built (`FULL-NOTCH-SERVICES.md`, `AGENTS-PLAN.md`). Live: it looks right; its open width is measured again with C3.
-  Next: C3 status wings.
+  services and a Claude/terminal view are not built (`FULL-NOTCH-SERVICES.md`, `AGENTS-PLAN.md`). Live check PASS.
+  (#241)
+* C3 DONE: module "Status wings" (`Wings.tsx`, `lib/wings.ts`, off by default): two glass pills beside the notch, eight
+  signs to choose from, a side for each; with the notch, always, or only at the top edge. There is no voice sign: no
+  assistant exists; the microphone sign mutes. Live check PASS on three types. The test of module combinations: 4 s, was 68.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

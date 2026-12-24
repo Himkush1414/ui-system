@@ -19,7 +19,7 @@ const PAGE_FNS: Record<string, string> = {
   TopBarPage: "topbar",
   NotchPage: "notch",
   TopRightPage: "topright",
-  CornersPage: "corners", GridPage: "grid", 
+  CornersPage: "corners", GridPage: "grid", WingsPage: "wings", 
   AppearancePage: "appearance",
   WallpaperPage: "wallpaper",
   MotionPage: "motion",

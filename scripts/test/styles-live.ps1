@@ -2,7 +2,7 @@
   styles-live.ps1: every notch type and every dock style in the running app,
   over our own stage, and the notch's brightness slider (debug builds only).
 
-    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid] [-Styles full]
+    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid,wings,side] [-Styles full]
 
   The Dock keeps the taskbar and the app runs with --dev-dry-apply. Checks for
   each notch type: closed and open it is its own window, what is beside it is
@@ -148,6 +148,41 @@ try {
   }
   Tell '--dev-notch' 'off'
   [void][M]::SetCursorPos($cx, [int](600 * $k))
+  if ($Part -contains 'wings') {
+    Patch '{"modules":{"statusWings":{"enabled":true},"dock":{"enabled":false}},"overrides":{"wings":{"show":"auto"}}}'
+    # Going out from the notch: it, a gap that lets clicks through, the pill, nothing.
+    function Runs([int]$dir, $y) { $o = ''; for ($x = 0; $x -le 460; $x += 3) { $m = if (Mine ($dir * $x) $y) { 'o' } else { '-' }; if (-not $o.EndsWith($m)) { $o += $m } }; $o }
+    foreach ($s in $Styles) {
+      Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}')
+      Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 900
+      $y = if ($s -in 'attached', 'side', 'mac', 'full') { 15 } else { 24 }
+      Check "wings, ${s}: a pill on each side, clicks go through beside them" ((Runs 1 $y) -eq 'o-o-' -and (Runs (-1) $y) -eq 'o-o-') "$(Runs 1 $y) $(Runs (-1) $y)"
+      Shot "wings-$s" ([int]($cx - 480 * $k)) 0 ([int](960 * $k)) ([int](60 * $k))
+    }
+    Tell '--dev-notch' 'open:timers'; Start-Sleep -Milliseconds 1100
+    Check "wings: gone while the notch is open" ((Runs 1 15) -eq 'o-' -and (Runs (-1) 15) -eq 'o-') "$(Runs 1 15) $(Runs (-1) 15)"
+    Tell '--dev-notch' 'off'
+    Patch '{"modules":{"statusWings":{"enabled":false}}}'
+    Check "wings: the focus never moved" ([M]::GetForegroundWindow() -eq $fg) ""
+  }
+  if ($Part -contains 'side') {
+    Patch '{"modules":{"sidePanel":{"enabled":true},"dock":{"enabled":false}}}'
+    $h0 = $b.Bounds.Height
+    foreach ($e in 'right', 'left') {
+      Patch ('{"overrides":{"side":{"edge":"' + $e + '"}}}'); Start-Sleep -Milliseconds 500
+      # d: distance from that edge, v: from the middle.
+      function Own($d, $v) { [M]::PidAt([int]$(if ($e -eq 'right') { $W0 - 1 - $d } else { $d }), [int]($h0 / 2 + $v)) -eq $p.Id }
+      Check "side, ${e}: a small dot in the middle only" ((Own 3 0) -and -not (Own (22 * $k) 0) -and -not (Own 3 (60 * $k)) -and -not (Own 3 (-60 * $k))) ""
+      Shot "side-$e-rest" ([int]$(if ($e -eq 'right') { $W0 - 200 } else { 0 })) ([int]($h0 / 2 - 100)) 200 200
+      Tell '--dev-side' 'open'; Start-Sleep -Milliseconds 1100
+      Check "side, ${e}: the panel is there, not in the corners" ((Own (150 * $k) 0) -and -not (Own 3 (-$h0 / 2 + 30)) -and -not (Own 3 ($h0 / 2 - 60)) -and -not (Own (340 * $k) 0)) ""
+      Shot "side-$e-open" ([int]$(if ($e -eq 'right') { $W0 - 420 * $k } else { 0 })) ([int]($h0 * 0.08)) ([int](420 * $k)) ([int]($h0 * 0.84))
+      Tell '--dev-side' 'close'; Start-Sleep -Milliseconds 900
+      Check "side, ${e}: small again" (-not (Own (22 * $k) 0) -and (Own 3 0)) ""
+    }
+    Patch '{"modules":{"sidePanel":{"enabled":false}}}'
+    Check "side: the focus never moved" ([M]::GetForegroundWindow() -eq $fg) ""
+  }
   if ($Part -contains 'grid') {
     Patch '{"modules":{"appGrid":{"enabled":true},"dock":{"enabled":false}}}'
     foreach ($mode in 'box', 'full') {

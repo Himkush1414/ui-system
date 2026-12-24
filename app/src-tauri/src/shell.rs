@@ -13,7 +13,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const KINDS: [&str; 3] = ["topbar", "dock", "notch"];
+pub const KINDS: [&str; 4] = ["topbar", "dock", "notch", "wings"];
 
 pub fn hwnd(w: &WebviewWindow) -> Option<HWND> {
     w.hwnd().ok().map(|h| HWND(h.0 as *mut _))
@@ -76,7 +76,7 @@ pub fn ensure(app: &AppHandle) {
     }
     let mons = wanted_monitors(app);
     let plan = app.state::<crate::config::Config>().plan();
-    let kinds: Vec<&str> = KINDS.iter().copied().filter(|k| match *k { "dock" => plan.dock, "notch" => plan.notch, _ => plan.host }).collect();
+    let kinds: Vec<&str> = KINDS.iter().copied().filter(|k| match *k { "dock" => plan.dock, "notch" => plan.notch, "wings" => plan.wings, _ => plan.host }).collect();
     let wanted: Vec<String> = mons
         .iter()
         .flat_map(|m| kinds.iter().map(move |k| format!("{k}-{}", m.index)))

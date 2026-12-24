@@ -15,6 +15,7 @@ exactly as it was.
 | Dock | Dock | Built | Only with its option |
 | Browser profile menu | Dock | Built | Never |
 | Notch | Top Bar | Off by default | Never |
+| Status wings | Top Bar | Built | Never |
 | Clock and Time | Time and Clock | Built | Never |
 | Screen saver | Time and Clock | Built | Never |
 | Top Bar | Top Bar | Built | Never |
@@ -117,6 +118,20 @@ A small clock at the top centre that opens into 15 pages: music, search, calenda
   * Clipboard history with drag and drop: off until switched on, in memory only unless you choose otherwise
   * Weather and screen time: off until switched on
   * Messages for songs, timers, reminders and battery; notifications of your apps (off until you allow it; never stored), or the app's name only
+
+### Status wings
+
+Two slim glass pills beside the notch: microphone, sound, battery, network and more, each one a click away.
+
+* **Status:** Built.
+* **Touches the Windows taskbar:** Never.
+* **Quick style on its card (Shown):** With the notch, Always, At the top edge.
+* **Options:**
+  * Works beside every type of notch, and without one
+  * Eight signs to choose from: microphone, sound, battery, network, Bluetooth, song, time and controls
+  * Which side each sign is on
+  * Goes with the notch, always there, or only at the top edge
+  * Size, and the gap to the notch
 
 ### Top Bar
 

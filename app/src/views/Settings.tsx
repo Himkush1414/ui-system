@@ -23,6 +23,7 @@ import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
 import { ScreenPreview } from "./parts/ScreenPreview";
 import { STYLES } from "../lib/moduleStyles";
 import { WATCH } from "../lib/full";
+import { SIGNS, put, sides } from "../lib/wings";
 import { openSetting, pageName, search as searchIndex, settingsIndex, type Hit } from "../lib/settingsSearch";
 import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hidesTaskbar, isActive, isOn, matchPreset, presetModules, type ModuleId, type ModuleInfo, type Modules, type PresetId } from "../lib/modules";
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
@@ -37,7 +38,7 @@ import { ClosedNotch } from "./notch/Closed";
 import { ground } from "./Notch";
 import { APP_NAME, MAKER, logoAt } from "../lib/brand";
 
-type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "grid" | "appearance" | "wallpaper" | "motion" | "about";
+type Page = "home" | "features" | "general" | "packs" | "dock" | "topbar" | "notch" | "topright" | "corners" | "grid" | "wings" | "appearance" | "wallpaper" | "motion" | "about";
 
 const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "home", label: "Home", color: PAGE_COLORS.home },
@@ -47,6 +48,7 @@ const PAGES: { id: Page; label: string; color: string }[] = [
   { id: "dock", label: "Dock", color: PAGE_COLORS.dock },
   { id: "topbar", label: "Top Bar", color: PAGE_COLORS.topbar },
   { id: "notch", label: "Notch", color: PAGE_COLORS.notch },
+  { id: "wings", label: "Status Wings", color: PAGE_COLORS.wings },
   { id: "topright", label: "Drop-downs", color: PAGE_COLORS.topright },
   { id: "corners", label: "Hot Corners", color: PAGE_COLORS.corners },
   { id: "grid", label: "App Grid", color: PAGE_COLORS.grid },
@@ -60,7 +62,7 @@ const PAGES: { id: Page; label: string; color: string }[] = [
  *  tabs on top of its page. (Voice comes here when there is one.) */
 const PLACES: { label: string; pages: [Page, ...Page[]] }[] = [
   { label: "Home", pages: ["home"] },
-  { label: "Notch", pages: ["notch"] },
+  { label: "Notch", pages: ["notch", "wings"] },
   { label: "Dock", pages: ["dock"] },
   { label: "Top Bar", pages: ["topbar", "topright"] },
   { label: "Modules", pages: ["features", "corners", "grid", "wallpaper"] },
@@ -87,6 +89,7 @@ const KEYWORDS: Record<Page, string> = {
   notch: "notch island pill floating attached type size control gear clock song music timers calendar clipboard weather notes shelf eyes",
   topright: "top right drop-down dropdown popup panel controls control center size gap blur transparency edge shine reflections corner curve status icons order reset",
   corners: "hot corners corner screen saver screensaver clock password action start lock sleep desktop overview task view notification controls strip delay",
+  wings: "status wings pills beside the notch microphone mute sound volume battery network wifi bluetooth song music time clock controls left right side hide show gap size",
   grid: "app grid apps launchpad start menu all programs icons pages swipe box full whole screen shortcut hotkey nine dots windows sign",
   appearance: "accent colour color text size scale dark light auto transparency contrast accessibility colour blind motion",
   wallpaper: "live wallpaper video background moving animated aurora silk dunes drift mist lock screen screensaver desktop picture battery pause",
@@ -456,6 +459,7 @@ export default function Settings() {
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
             {page === "corners" && <CornersPage live={live} t={t} />}
+            {page === "wings" && <WingsPage live={live} t={t} dark={dark} />}
             {page === "grid" && <GridPage live={live} t={t} />}
             {page === "wallpaper" && <WallpaperPage live={live} t={t} dark={dark} />}
             {page === "motion" && <MotionPage s={live.settings} t={t} />}
@@ -1301,7 +1305,7 @@ function Storage({ live, t }: { live: Live; t: Theme }) {
   const m = live.config.modules;
   const page = (...ids: string[]) => ids.reduce((a, id) => a + (f?.pages[id] ?? 0), 0);
   const disk = (...ids: string[]) => ids.reduce((a, id) => a + (f?.disk[id] ?? 0), 0);
-  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "appgrid", "saver", "wallpaper", "settings"];
+  const named = ["notch", "dock", "topbar", "popup", "launcher", "overview", "appgrid", "wings", "saver", "wallpaper", "settings"];
   const more = f ? Object.keys(f.pages).filter((k) => !named.includes(k)).reduce((a, k) => a + f.pages[k], 0) : 0;
   const off = (id: ModuleId, memory: number) => (memory ? inMB(memory) : isActive(m, id) ? "in the shared part" : "off");
   // Name, memory, disk space, and what is behind it.
@@ -2205,6 +2209,57 @@ const CORNERS = [
 /** A small screen with the four menus in its corners (as macOS's Hot Corners
  *  sheet). It scales with the window: the menus take at most half its width
  *  each, so the page never needs to scroll sideways. */
+/** The status wings: what is on which pill, and when they are there. */
+function WingsPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
+  const w = live.chosen.wings;
+  const on = isOn(live.config.modules, "statusWings");
+  const set = (k: string, v: unknown) => void setOverride(["wings", k], v);
+  const shown = sides(w);
+  const ink = dark ? "#fff" : "rgba(0,0,0,.85)";
+  return (
+    <>
+      <Header title="Status Wings" t={t}>
+        Two slim pills of glass beside the notch, near it but not part of it. Each sign can be clicked; everything around the pills lets clicks through.
+      </Header>
+      <Card t={t}>
+        <Row label="Use the status wings" hint="Beside every type of notch. Without the notch they stand at the top centre." t={t}>
+          <Toggle value={on} onChange={(v) => void ipc.setConfig({ modules: { statusWings: { enabled: v } } })} />
+        </Row>
+        <div aria-hidden className="m-[12px] flex h-[72px] items-start justify-center overflow-hidden soft-13 pt-[14px]" style={{ background: "linear-gradient(135deg, var(--uis-accent), #5E5CE6 60%, #BF5AF2)", gap: w.gap, opacity: on ? 1 : 0.55, color: ink }}>
+          {shown.map((list, i) => (
+            <Fragment key={i}>
+              {i === 1 && <span className="h-[28px] w-[86px] rounded-full bg-black" />}
+              <span className="flex items-center gap-[10px] rounded-full px-[12px]" style={{ height: 26 * w.size, background: dark ? "rgba(30,30,36,.5)" : "rgba(250,250,253,.62)", boxShadow: `inset 0 0 0 var(--line) ${dark ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.8)"}`, visibility: list.length ? undefined : "hidden" }}>
+                {list.map((id) => <Icon key={id} name={SIGNS.find((x) => x.id === id)!.icon} size={14 * w.size} />)}
+              </span>
+            </Fragment>
+          ))}
+        </div>
+        <Row label="Show them" t={t}>
+          <Segmented value={w.show} options={[["auto", "With the notch"], ["always", "Always"], ["hide", "At the top edge"]]} onChange={(v) => set("show", v)} t={t} />
+        </Row>
+        <Row label="Size of the pills" t={t}>
+          <Slider value={w.size} min={0.85} max={1.25} step={0.05} onChange={(v) => set("size", v)} ends={["Small", "Large"]} t={t} />
+        </Row>
+        <Row label="Gap to the notch" t={t}>
+          <Slider value={w.gap} min={4} max={40} step={1} onChange={(v) => set("gap", v)} ends={["Near", "Far"]} t={t} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>What is on them</SectionTitle>
+      <Card t={t}>
+        {SIGNS.map((x) => {
+          const side = shown[0].includes(x.id) ? "left" : shown[1].includes(x.id) ? "right" : "off";
+          return (
+            <Row key={x.id} label={x.label} hint={x.hint} t={t}>
+              <Segmented value={side} options={[["left", "Left"], ["off", "Off"], ["right", "Right"]]} onChange={(v) => void ipc.setConfig({ overrides: { wings: put(w, x.id, v === "off" ? null : v) } })} t={t} />
+            </Row>
+          );
+        })}
+      </Card>
+    </>
+  );
+}
+
 /** The app grid: where it opens from and how it looks. */
 function GridPage({ live, t }: { live: Live; t: Theme }) {
   const g = live.chosen.appGrid;

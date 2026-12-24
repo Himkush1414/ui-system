@@ -18,10 +18,18 @@ const base = () => ({
 
 const ids = MODULES.map((m) => m.id);
 let n = 0;
+// Modules on their own: they need none, none needs them, and no setting looked
+// at below belongs to them. The others are tried in every combination; each of
+// these is switched in every one of those, and nothing but itself may change.
+const LOOKED_AT = ["dock", "topBar", "clock", "controlCentre", "rightPanel", "grabDesktops", "hotCorners", "screensaver", "windowOverview", "desktopStrip"];
+const alone = ids.filter((id) => !LOOKED_AT.includes(id) && !MODULES.find((x) => x.id === id).needs?.length && !MODULES.some((x) => x.needs?.includes(id)));
+const crossed = ids.filter((id) => !alone.includes(id));
+assert.ok(alone.length >= 5 && crossed.length >= LOOKED_AT.length);
 for (const replace of [false, true]) {
-  for (let bits = 0; bits < 1 << ids.length; bits++) {
+  for (let bits = 0; bits < 1 << crossed.length; bits++) {
     const m = {};
-    ids.forEach((id, i) => (m[id] = { enabled: !!(bits & (1 << i)) }));
+    for (const id of alone) m[id] = { enabled: !!(bits & 1) };
+    crossed.forEach((id, i) => (m[id] = { enabled: !!(bits & (1 << i)) }));
     m.dock.replaceTaskbar = replace;
     const s = applyModules(base(), m);
     const a = s.active;
@@ -52,6 +60,15 @@ for (const replace of [false, true]) {
     // The input is never changed.
     assert.equal(base().dock.enabled, true);
     n++;
+    const { active, ...rest } = s;
+    const was = JSON.stringify(rest);
+    for (const id of alone) {
+      const { active: now, ...other } = applyModules(base(), { ...m, [id]: { enabled: !m[id].enabled } });
+      assert.equal(JSON.stringify(other), was, `${id} changes another setting`);
+      for (const x of ids) if (x !== id) assert.equal(now[x], active[x], `${id} changes ${x}`);
+      assert.equal(now[id], !m[id].enabled && MODULES.find((x) => x.id === id).built, id);
+      n++;
+    }
   }
 }
 // Old settings without modules: everything built counts as on except the

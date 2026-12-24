@@ -13,6 +13,7 @@ import { pageFor,
   type Move, type NotchFacts, type NotchShape, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
+import type { NotchNow } from "../lib/wings";
 import { a11yGlass, useLive, type Settings, setOverride } from "../lib/settings";
 import { useMonitor, usePower } from "../lib/shellHooks";
 import { Backdrop, gradientOf, paintAt } from "./notch/Backdrop";
@@ -242,6 +243,17 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const sceneNow = useRef(scene);
   sceneNow.current = scene;
   const regionTimer = useRef(0);
+  // Where it is now, for what stands beside it (views/Wings.tsx).
+  const wingsOn = s.active.statusWings;
+  const here = useRef<NotchNow>(null!);
+  here.current = { monitor: mon.index, state, cx: left + shape.cx, w: shape.w + 2 * shape.s, y: shape.y, h: shape.h };
+  const tellNow = () => void (wingsOn && ipc.broadcast("notch-now", here.current));
+  useEffect(() => {
+    if (!wingsOn) return;
+    void ipc.broadcast("notch-now", here.current);
+    const un = on<number>("notch-ask", (m) => m === here.current.monitor && void ipc.broadcast("notch-now", here.current));
+    return () => void un.then((f) => f());
+  }, [wingsOn, state]);
   const key = JSON.stringify(shape);
   useLayoutEffect(() => {
     const el = contents.current;
@@ -253,6 +265,7 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     move.current = m;
     const ms = animate ? moveLength(m) : 0;
     void ipc.notchShape(shape, w * speed, z, animate);
+    tellNow();
     for (const a of el.getAnimations()) a.cancel();
     el.style.clipPath = `path("${pathOf(shape)}")`;
     if (animate) el.animate({ clipPath: clipFrames(m) }, { duration: ms, easing: "linear" });
