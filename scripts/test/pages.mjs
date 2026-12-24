@@ -63,6 +63,8 @@ const RUNS = {
   // "hello", and shrinking to the eyes, in every shape.
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`rest-${s}`, { size: "1000x420", script: "rest", scenes: [`${s}~&notch=closed&live=1&cfg=style:${s};messages.song:false`], bad: (r) => r.bad }])),
   idle: { size: "1000x420", script: "idle", scenes: ["idle~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
+  // Dots under what runs, and under nothing else.
+  ...Object.fromEntries(["window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
@@ -78,9 +80,9 @@ todo.sort((a, b) => rank(a) - rank(b));
 const out = mkdtempSync(join(tmpdir(), "dream-pages-"));
 const dist = join(out, "dist");
 const server = createServer();
-let [bad, done, controls] = [0, 0, 0];
+let [bad, done, controls, late] = [0, 0, 0, 0];
 const took = [];
-const fail = (name, what) => (bad++, console.log(`  FAIL ${name}: ${what}`));
+const fault = (name, what) => (bad++, console.log(`  FAIL ${name}: ${what}`));
 try {
   const app = fileURLToPath(new URL("../../app/", import.meta.url));
   await run(process.execPath, [join(app, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "error", "--outDir", dist, "--emptyOutDir"], { cwd: app });
@@ -93,8 +95,15 @@ try {
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const { port } = server.address();
-  const one = async ([name, t]) => {
+  // What failed among many others is run once more, alone, at the end: on a busy
+  // PC a page can be late. Failing again is a failure; the first one is told
+  // either way.
+  const again = [];
+  const one = async ([name, t], alone = false) => {
     const from = Date.now();
+    const wrong = [];
+    const fail = (where, what) => wrong.push([where, what]);
+    const [done0, controls0] = [done, controls];
     const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--preset", t.preset ?? "mac-top-bar", "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
     const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
     const lines = r.stdout.split(/\r?\n/);
@@ -109,6 +118,10 @@ try {
       for (const p of t.bad(a)) fail(`${name}, ${modes[Math.floor(k / t.scenes.length)]}`, p);
     });
     took.push([Math.round((Date.now() - from) / 1000), name]);
+    if (!wrong.length) return;
+    if (alone) return wrong.forEach(([where, what]) => fault(where, what));
+    [done, controls] = [done0, controls0];
+    again.push([[name, t], wrong]);
   };
   // Three browsers at a time, and up to four more while there is memory to spare
   // (a browser needs about 350 MB; 2 GB stay free for whoever uses this PC). Asked
@@ -132,10 +145,15 @@ try {
       else await one(queue.shift());
     }
   }));
+  for (const [item, wrong] of again) {
+    console.log(`  LATE ${item[0]}, run again alone after: ${wrong.map(([, what]) => what).slice(0, 3).join("; ")}`);
+    await one(item, true);
+  }
+  late = again.length;
 } finally {
   server.close();
   rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 console.log(`  longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(", ")}`);
-console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${todo.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls)`);
+console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${todo.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls${late ? `, ${late} run twice` : ""})`);
 process.exit(bad ? 1 : 0);

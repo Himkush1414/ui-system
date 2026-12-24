@@ -729,7 +729,8 @@ function DockSurface(props: { settings: Settings; mon: ViewMonitor; items: Item[
           const [x, y] = toXY(cx, base);
           el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${g.s / maxSize})`;
           if (dot) {
-            dot.style.opacity = "";
+            // As it was drawn: only what runs has one (empty would show them all).
+            dot.style.opacity = dot.dataset.on ?? "0";
             const [dx, dy] = toXY(cx, g.margin + g.mark.at);
             dot.style.transform = markAt(dx, dy, false);
           }
@@ -1322,6 +1323,8 @@ function DockIcon(props: {
       </div>
       <div
         ref={props.dotRef}
+        data-dot={item.key}
+        data-on={props.showDot ? 1 : 0}
         className="pointer-events-none absolute left-0 top-0 flex items-center justify-center"
         style={{ width: props.markSize, height: props.markSize, opacity: props.showDot ? 1 : 0, transition: "opacity 160ms ease-out", willChange: "transform" }}
       >

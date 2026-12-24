@@ -35,4 +35,5 @@ scripts/dev/clean-tmp.sh || true
 win 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-disk.ps1' | grep -E "^(free|WARNING|STOP)" || true
 (( fail )) && exit 1
 echo "check: $(grep -E '^npm test' "$out/pages"); cargo: $(grep -oE '[0-9]+ passed' "$out/rust" | awk '{s+=$1} END {print s+0}') tests, clippy clean; $(tail -1 "$out/screen" | tr -d '\r')"
+grep -E "^  LATE" "$out/screen" | cut -c1-200 || true
 echo "$tree" > "$passed"

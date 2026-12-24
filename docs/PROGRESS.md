@@ -18,6 +18,14 @@ README, last and shown to the owner before the push.
 * Checked in the real app: hello grows and closes, the notch shrinks after its wait, back 68 ms
   after the cursor touches it (`notch-live.ps1 -Rest`); styles-live and notch-live (Bead, Deck) PASS.
   notch-live had wrong sizes for Side, Deck and Bead ("beside it" was on the Bead): corrected.
+* E1, a fault the owner saw, DONE: after an icon was dragged (a press that slips 4 px is enough)
+  every icon had a dot, also Settings and the Recycle Bin, in every dock style and until the dock
+  was drawn again. Dots stand under running apps only. Page tests `dots-<style>`: they fail in all
+  eight styles without the correction and pass with it.
+* New order of 24 December (local: `reference/work-orders/17-part-e-24-dec.md`): Part E, after
+  Part C and before the README: E2 eyes, E3 frosted glass, E4 lyrics from the person's own files,
+  E5 battery rings, E6 two dock styles, E7 a tab for coding projects (names and times only);
+  `docs/LYRICS-PLAN.md` and `docs/AGENTS-PLAN.md` are plans only.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

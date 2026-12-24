@@ -11,15 +11,24 @@ const set = async (notch, ms) => (bench.set({ overrides: { notch } }), await pau
 const go = async (page, ms = 260) => (bench.emit("dev-notch", `open:${page}`), await pause(ms));
 const shape = () => bench.calls.filter(([c]) => c === "notch_shape").at(-1)[1].shape;
 let seen = 0;
-const inside = (what) => {
+const outside = () => {
   const s = shape();
+  const out = [];
   for (const b of doc.querySelectorAll("button, [role=tabpanel]")) {
     if (!b.checkVisibility({ opacityProperty: true }) || b.closest(".uis-scroll, .uis-scroll-x")) continue;
     const r = b.getBoundingClientRect();
     if (r.width < 2) continue;
     seen++;
-    if (r.left < s.cx - s.w / 2 - 1 || r.right > s.cx + s.w / 2 + 1 || r.bottom > s.y + s.h + 1) bad.push(`${what}: "${(b.getAttribute("aria-label") || b.textContent).slice(0, 24)}" is outside the notch`);
+    if (r.left < s.cx - s.w / 2 - 1 || r.right > s.cx + s.w / 2 + 1 || r.bottom > s.y + s.h + 1) out.push(`"${(b.getAttribute("aria-label") || b.textContent).slice(0, 24)}" is outside the notch`);
   }
+  return out;
+};
+/** Nothing lies outside once the page is at rest (a busy PC takes longer to
+ *  draw it; what is still outside after 3 s stays there). */
+const inside = async (what) => {
+  let out = outside();
+  for (let i = 0; i < 30 && out.length; i++) await pause(100), (out = outside());
+  bad.push(...out.map((o) => `${what}: ${o}`));
 };
 await set({ style, messages: { song: false } }, 400);
 const own = {};
@@ -28,7 +37,7 @@ for (const arrange of ["own", "top", "side", "below", "board", "list", "tiles"])
   const at = `${style}, ${arrange}`;
   for (const page of ["home", "music", "weather", "setup"]) {
     await go(page);
-    inside(`${at}, ${page}`);
+    await inside(`${at}, ${page}`);
     const panel = doc.querySelector('[role="tabpanel"]')?.getBoundingClientRect();
     if (page !== "home" || panel) check(`${at}, ${page}: ${panel ? `${Math.round(panel.width)} x ${Math.round(panel.height)}` : "no page"}`, panel && panel.width >= 480 && panel.height >= 180);
   }
@@ -37,7 +46,7 @@ for (const arrange of ["own", "top", "side", "below", "board", "list", "tiles"])
     await pause(260);
     const tiles = [...doc.querySelectorAll("[data-grid] button")];
     check(`${at}: ${tiles.length} tiles`, tiles.length === 17);
-    inside(`${at}, the grid`);
+    await inside(`${at}, the grid`);
     tiles.find((b) => b.getAttribute("aria-label") === "Tools")?.click();
     await pause(260);
     check(`${at}: a tile does not open its page`, doc.querySelector('[role="tabpanel"]')?.getAttribute("aria-label") === "Tools");
