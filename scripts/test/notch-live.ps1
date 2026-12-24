@@ -15,7 +15,7 @@
   foreign window is above the stage. config.json and the Off marker are
   written back byte for byte. Burst: under 2 minutes.
 #>
-param([string]$Out = '', [string]$Bin = "target\debug", [string]$Style = 'attached', [string]$Mode = 'dark', [string]$Look = 'dark', [int]$Measure = 0)
+param([string]$Out = '', [string]$Bin = "target\debug", [string]$Style = 'attached', [string]$Layout = 'own', [string]$Mode = 'dark', [string]$Look = 'dark', [int]$Measure = 0)
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -109,7 +109,7 @@ $cursor = [N]::Cursor()
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
 $off.notch = @{ enabled = $true }
-$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; look = $Look; face = @{ on = $true }; songSign = $false; mac = @{ hello = $false; closed = 'time' }; messages = @{ song = $false; battery = $false } } } }
+$start = @{ version = $c.version; theme = 'mac-classic'; modules = $off; general = @{ firstRunDone = $true; startWithWindows = $false }; overrides = @{ appearance = @{ mode = $Mode }; notch = @{ idle = 'always'; style = $Style; layout = $Layout; look = $Look; face = @{ on = $true }; songSign = $false; mac = @{ hello = $false; closed = 'time' }; messages = @{ song = $false; battery = $false } } } }
 $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden
 try {
   Start-Sleep -Seconds 3
@@ -128,12 +128,15 @@ try {
   # The main monitor's: its left edge is on it.
   $w = $sh | Where-Object { $_[0] -ge 0 -and $_[1] -eq 0 -and $_[2] -gt 100 } | Select-Object -First 1
   if (-not $w) { throw "the shadow window is not in place" }
-  $k = $w[2] / $(if ($Style -eq 'mac') { 848.0 } else { 648.0 }); $cx = $w[0] + $w[2] / 2
+  # The named list needs more width (lib/notch.ts, MORE).
+  $more = if ($Layout -eq 'list') { 144 } else { 0 }
+  $k = $w[2] / ($more + $(if ($Style -eq 'mac') { 848.0 } else { 648.0 })); $cx = $w[0] + $w[2] / 2
   "  scale $k, window $($w -join ',')"
-  $area = @([int]($cx - 340 * $k), 0, [int](680 * $k), [int](330 * $k))
+  $wide0 = 340 + $more / 2
+  $area = @([int]($cx - $wide0 * $k), 0, [int](2 * $wide0 * $k), [int](330 * $k))
   $gap = if ($Style -eq 'floating') { 8 } else { 0 }
   # Half as wide as it is open, as high as it is open, and as it is closed.
-  $half, $deep, $low = if ($Style -eq 'mac') { 340, 282, 40 } else { 280, 250, 30 }
+  $half, $deep, $low = if ($Style -eq 'mac') { (340 + $more / 2), 282, 40 } else { (280 + $more / 2), 250, 30 }
   function At($x, $y) { [N]::PidAt([int]($cx + $x * $k), [int]($y * $k)) }
   # The cursor away from the notch, wherever it was.
   [void][N]::SetCursorPos([int]$cx, [int](600 * $k)); Start-Sleep -Milliseconds 600

@@ -2,7 +2,20 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
-## START HERE: stopped on 2026-12-23, evening
+## START HERE: at work on 2026-12-24
+
+Order of today (local: `reference/work-orders/16-today-24-dec.md`): finish #230, Part A from
+A3, Part B, Part C (side panel last), `docs/SARAH-PLAN.md` (a plan only), and Part D, the
+README, last and shown to the owner before the push.
+
+* #230 (A1) DONE: full checks, and live: `notch-live.ps1 -Layout list`, `-Style mac -Layout tiles`,
+  `styles-live.ps1`, all PASS; Windows normal after it.
+* The two videos were the right ones: "side section.mp4" is the side strip, "top bar section.mp4"
+  the Full Notch and the status wings. What they show: `reference/video-spec-2.md` (local).
+* `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while
+  2 GB of memory stay free; a name takes its whole group (`pages.mjs layouts`). Nothing was left out.
+
+## Stopped on 2026-12-23, evening
 
 DONE TODAY, all on `main`: #210 shared movement, #211 Hot Corners, #212 new logo (small
 drawing below 64 px; the owner said yes), #213 to #225 the day's order (aurora on the
@@ -12,11 +25,6 @@ overview, #227 dead zone, #228 the program's icon, #229 moving skies behind the 
 notch (A2).
 
 PARKED:
-* PR #230, `change/notch-layouts-parked-20261223113318`: A1, shape and content layout of
-  the notch (two choices first in Settings > Notch and in the notch's own settings; new:
-  Named list, Tile grid). Code finished. Its own tests pass (types, shapes, all 6 x 7
-  layouts, search, settings pages); the FULL checks were stopped for lack of time and it
-  has not been seen in the real app.
 * PR #170, `change/brightness-draft-wip-20261222045628`: old brightness draft, untouched.
 
 DEAD ZONE (no clicks from the middle to the left): FOUND AND FIXED (#227). It was ours:

@@ -11,7 +11,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { freemem, tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -23,8 +23,10 @@ const seen = (r) => (r.seen < 40 ? [`only ${r.seen} controls seen`] : r.problems
 // Five invented apps in the folder of the floating dock.
 const FOLDER = encodeURIComponent(`window.folder:${JSON.stringify(["mail", "calendar", "photos", "terminal", "notes"].map((k) => ({ key: k, name: k, target: `demo:${k}`, icon: `demo:${k}` })))}`);
 const RUNS = {
-  settings: { view: "settings", size: "900x800", modes: "dark,light", script: "a11y", scenes: ["settings~"], bad: seen },
-  notch: { size: "1000x420", modes: "dark,light", script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen },
+  ...Object.fromEntries(["dark", "light"].flatMap((modes) => [
+    [`settings-${modes}`, { view: "settings", size: "900x800", modes, script: "a11y", scenes: ["settings~"], bad: seen }],
+    [`notch-${modes}`, { size: "1000x420", modes, script: "a11y", scenes: ["notch~&notch=open&tab=music&cfg=look:auto"], bad: seen }],
+  ])),
   eyes: { size: "1000x420", script: "eyes", scenes: ["eyes~&notch=open"], bad: (r) => r.bad },
   power: { size: "1000x420", script: "power", scenes: ["power~&notch=open&live=1&tab=controls"], bad: (r) => r.bad },
   weather: { size: "1000x420", script: "weather", scenes: ["weather~&notch=open&tab=weather"], bad: (r) => r.bad },
@@ -32,7 +34,7 @@ const RUNS = {
   song: { size: "1000x420", script: "song", scenes: ["song~&notch=closed&cfg=messages.song:false"], bad: (r) => r.bad },
   away: { size: "1000x420", script: "away", scenes: ["away~&notch=closed&live=1", "restart~&notch=closed&live=1&cfg=away.on:true"], bad: (r) => r.bad },
   // The background is there in every frame of opening and closing.
-  motion: { size: "1000x420", script: "motion", scenes: ["attached", "floating", "side", "deck", "bead", "mac"].map((s) => `${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`), bad: (r) => r.bad },
+  ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac"].map((s) => [`motion-${s}`, { size: "1000x420", script: "motion", scenes: [`${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`], bad: (r) => r.bad }])),
   popups: { view: "popup", size: "1200x800", script: "popups", scenes: ["volume", "control-center", "notification-center"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
@@ -64,11 +66,18 @@ const RUNS = {
 };
 
 const wanted = process.argv.slice(2);
-const todo = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.includes(n));
+// A name, or the start of several ("layouts" is every layouts-...).
+const todo = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
+if (!todo.length) throw new Error(`no such test: ${wanted.join(", ")}`);
+// The long ones first, so that none of them is left alone at the end.
+const LONG = ["settings", "layouts", "pixels", "eyes", "rest", "mac", "away", "idle", "motion", "song", "notch"];
+const rank = ([n]) => (LONG.findIndex((l) => n.startsWith(l)) + 1 || 99);
+todo.sort((a, b) => rank(a) - rank(b));
 const out = mkdtempSync(join(tmpdir(), "dream-pages-"));
 const dist = join(out, "dist");
 const server = createServer();
 let [bad, done, controls] = [0, 0, 0];
+const took = [];
 const fail = (name, what) => (bad++, console.log(`  FAIL ${name}: ${what}`));
 try {
   const app = fileURLToPath(new URL("../../app/", import.meta.url));
@@ -83,6 +92,7 @@ try {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const { port } = server.address();
   const one = async ([name, t]) => {
+    const from = Date.now();
     const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--preset", t.preset ?? "mac-top-bar", "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
     const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
     const lines = r.stdout.split(/\r?\n/);
@@ -96,13 +106,24 @@ try {
       if (a.ms) console.log(`  ${name}: ${a.ms.join(" / ")} ms a picture (median / 95 %)`);
       for (const p of t.bad(a)) fail(`${name}, ${modes[Math.floor(k / t.scenes.length)]}`, p);
     });
+    took.push([Math.round((Date.now() - from) / 1000), name]);
   };
-  // Three browsers at a time: more would only slow each other down.
+  // Three browsers at a time, and up to four more while there is memory to spare
+  // (a browser needs about 350 MB; 2 GB stay free for whoever uses this PC). Asked
+  // again before each run: the others on this PC come first.
   const queue = [...todo];
-  await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
+  const room = () => (freemem() - 2 * 2 ** 30) / (350 * 2 ** 20) >= 1;
+  await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async (n) => {
+    await new Promise((r) => setTimeout(r, n * 400));
+    while (queue.length) {
+      if (n > 2 && !room()) await new Promise((r) => setTimeout(r, 2000));
+      else await one(queue.shift());
+    }
+  }));
 } finally {
   server.close();
   rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
+console.log(`  longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(", ")}`);
 console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${todo.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls)`);
 process.exit(bad ? 1 : 0);

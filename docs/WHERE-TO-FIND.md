@@ -4,9 +4,8 @@ Every finished feature of the 22 December feedback, and the way to it. "Gear" is
 the gear at the end of the notch's icons (Notch > Settings). All of it is on
 `main`.
 
-**Not in the installed copy yet (2026-12-23):** the moving skies behind the whole
-notch (#229, on `main`). **Parked, not on `main`:** shape and content layout of the
-notch (PR #230). What is left, and in which order: the top of `docs/PROGRESS.md`.
+**Newest installed copy (2026-12-24):** everything up to #230. What is left, and in which
+order: the top of `docs/PROGRESS.md`.
 
 **Is it in the build I am running?** Every part is in a build made after its
 merge. To get the newest: right-click the Dream UI icon near the clock > Quit,
