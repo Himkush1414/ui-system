@@ -19,16 +19,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
-use windows::core::{implement, w, Interface, Ref, HSTRING};
+use windows::core::{w, Interface, HSTRING};
 use windows::Foundation::Numerics::Vector2;
 use windows::Foundation::TimeSpan;
-use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED};
-use windows::Win32::Graphics::Direct2D::{D2D1CreateFactory, ID2D1Factory, ID2D1Geometry, D2D1_FACTORY_TYPE_MULTI_THREADED};
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreatePolygonRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR, WINDING};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
-use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
@@ -36,6 +32,7 @@ use windows::UI::Composition::{
 };
 
 use crate::glass;
+use crate::shape::{corner_at, corner_of};
 
 // ------------------------------------------------------------------- shape
 
@@ -79,14 +76,8 @@ pub fn outline(sh: Shape) -> Vec<(f64, f64)> {
     let hangs = sh.s > 0.01;
     let s = if hangs { sh.s.min(sh.h) } else { 0.0 };
     let room = (sh.w / 2.0).min(if hangs { sh.h - s } else { sh.h / 2.0 }).max(0.0);
-    let r = sh.r.min(room);
-    let reach = (r * 1.2).min(room);
-    let n = if r > 0.0 { 2.0 + 0.5 * (reach / r - 1.0) / 0.2 } else { 2.0 };
-    // How far along each side of the corner, 1 to 0 and 0 to 1.
-    let corner = |i: usize| {
-        let a = std::f64::consts::FRAC_PI_2 * i as f64 / STEPS as f64;
-        (1.0 - a.sin().max(0.0).powf(2.0 / n), 1.0 - a.cos().max(0.0).powf(2.0 / n))
-    };
+    let (reach, n) = corner_of(sh.r, room);
+    let corner = |i: usize| corner_at(n, i, STEPS);
     let mut left = Vec::with_capacity(4 * (STEPS + 1) + 2);
     left.push(if hangs { (x0 - s, top - OVER) } else { (x0 + reach, top) });
     for i in 0..=STEPS {
@@ -153,42 +144,8 @@ impl Move {
 
 // --------------------------------------------------------------- geometry
 
-/// Hands a closed polygon to the compositor (CompositionPath asks for this
-/// pair of interfaces); rebuilt on whichever factory it brings.
-#[implement(IGeometrySource2D, IGeometrySource2DInterop)]
-struct GeometrySource {
-    geometry: ID2D1Geometry,
-    points: Vec<Vector2>,
-}
-
-impl IGeometrySource2D_Impl for GeometrySource_Impl {}
-
-impl IGeometrySource2DInterop_Impl for GeometrySource_Impl {
-    fn GetGeometry(&self) -> windows::core::Result<ID2D1Geometry> {
-        Ok(self.geometry.clone())
-    }
-    fn TryGetGeometryUsingFactory(&self, factory: Ref<ID2D1Factory>) -> windows::core::Result<ID2D1Geometry> {
-        polygon(factory.ok()?, &self.points)
-    }
-}
-
-fn polygon(factory: &ID2D1Factory, points: &[Vector2]) -> windows::core::Result<ID2D1Geometry> {
-    let (first, rest) = points.split_first().ok_or_else(windows::core::Error::empty)?;
-    unsafe {
-        let geometry = factory.CreatePathGeometry()?;
-        let sink = geometry.Open()?;
-        sink.BeginFigure(*first, D2D1_FIGURE_BEGIN_FILLED);
-        sink.AddLines(rest);
-        sink.EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink.Close()?;
-        geometry.cast()
-    }
-}
-
-fn path(factory: &ID2D1Factory, shape: Shape) -> windows::core::Result<CompositionPath> {
-    let points: Vec<Vector2> = outline(shape).into_iter().map(|(x, y)| Vector2 { x: x as f32, y: y as f32 }).collect();
-    let source: IGeometrySource2D = GeometrySource { geometry: polygon(factory, &points)?, points }.into();
-    CompositionPath::Create(&source)
+fn path(shape: Shape) -> windows::core::Result<CompositionPath> {
+    crate::shape::path(&outline(shape))
 }
 
 // ------------------------------------------------------------------ glass
@@ -196,7 +153,6 @@ fn path(factory: &ID2D1Factory, shape: Shape) -> windows::core::Result<Compositi
 const SHADOW: usize = 7;
 
 struct Notch {
-    factory: ID2D1Factory,
     geometry: CompositionPathGeometry,
     blur: SpriteVisual,
     tint: CompositionColorBrush,
@@ -233,7 +189,6 @@ impl Notch {
     fn new(c: &Compositor, top: &ContainerVisual) -> windows::core::Result<Notch> {
         let one = Vector2 { x: 1.0, y: 1.0 };
         let clear = glass::rgba([0.0; 4]);
-        let factory: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, None)? };
         let geometry = c.CreatePathGeometry()?;
         let body = c.CreateContainerVisual()?;
         body.SetRelativeSizeAdjustment(one)?;
@@ -285,7 +240,7 @@ impl Notch {
         }
         shadow_root.Children()?.InsertAtTop(&soft)?;
         let edge = stops.try_into().map_err(|_| windows::core::Error::empty())?;
-        let n = Notch { factory, geometry, blur, tint, edge, shadow, shadow_root, shadow_window: window.0 as isize, _shadow_target: target, moving: None };
+        let n = Notch { geometry, blur, tint, edge, shadow, shadow_root, shadow_window: window.0 as isize, _shadow_target: target, moving: None };
         n.spread(&soft, 1.0)?;
         Ok(n)
     }
@@ -340,7 +295,7 @@ impl Notch {
         let name = HSTRING::from("Path");
         let Some((from, speed)) = now.filter(|_| animate) else {
             self.geometry.StopAnimation(&name)?;
-            self.geometry.SetPath(&path(&self.factory, to)?)?;
+            self.geometry.SetPath(&path(to)?)?;
             let v = to.values();
             self.moving = Some(Move { from: v, speed: [0.0; 6], to: v, since: Instant::now(), w: 1.0, z: 1.0 });
             return Ok(());
@@ -355,11 +310,11 @@ impl Notch {
         for i in 0..=frames {
             let k = i as f64 / frames as f64;
             let shape = if i == frames { to } else { Shape::of(m.at(k * length).0) };
-            a.InsertKeyFrameWithEasingFunction(k as f32, &path(&self.factory, shape)?, &straight)?;
+            a.InsertKeyFrameWithEasingFunction(k as f32, &path(shape)?, &straight)?;
         }
         a.SetDuration(TimeSpan { duration: (length * 1e7) as i64 })?;
         // The value it keeps when the animation is over.
-        self.geometry.SetPath(&path(&self.factory, to)?)?;
+        self.geometry.SetPath(&path(to)?)?;
         self.geometry.StartAnimation(&name, &a)
     }
 

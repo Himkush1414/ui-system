@@ -44,7 +44,7 @@ export function SearchPage() {
     // A setting of the notch shows right here.
     if (!r.page?.startsWith("notch:")) close();
   };
-  const row = `flex h-[34px] min-w-0 items-center gap-[10px] rounded-[10px] px-[9px] text-left ${ring} ${softer}`;
+  const row = `flex h-[34px] min-w-0 items-center gap-[10px] soft-10 px-[9px] text-left ${ring} ${softer}`;
   const icon: Record<Result["kind"], IconName> = { sum: "calculator", app: "app", setting: "controls", windows: "settings" };
   return (
     <div className="flex h-full flex-col gap-[8px]">
@@ -140,7 +140,7 @@ export function SystemPage() {
         ))}
         <div className="flex gap-[12px] pt-[1px]">
           {(d?.drives ?? []).slice(0, 3).map((x) => (
-            <button key={x.letter} type="button" onClick={() => void ipc.launch(`${x.letter}\\`)} title={x.name || x.letter} className={`min-w-0 flex-1 rounded-[7px] text-left text-[11px] ${ring}`}>
+            <button key={x.letter} type="button" onClick={() => void ipc.launch(`${x.letter}\\`)} title={x.name || x.letter} className={`min-w-0 flex-1 soft-8 text-left text-[11px] ${ring}`}>
               <span className="flex justify-between tabular-nums">
                 <span className="font-medium">{x.letter}</span>
                 <span className="truncate opacity-70">{bytes(x.free)} free</span>
@@ -227,9 +227,9 @@ export function ScreenTimePage({ on }: { on: boolean }) {
         <span className="text-[25px] font-semibold leading-[1.2] tabular-nums tracking-[-.02em]">{long(total(day))}</span>
         <div className="mt-[8px] flex min-h-0 flex-1 items-stretch gap-[6px]">
           {week.map((d, i) => (
-            <button key={key(d)} type="button" aria-label={`${dateText(d, "short")}: ${long(total(d))}`} aria-pressed={i === 6 - back} onClick={() => setBack(6 - i)} className={`flex flex-1 flex-col items-center justify-end gap-[4px] rounded-[8px] ${ring}`}>
+            <button key={key(d)} type="button" aria-label={`${dateText(d, "short")}: ${long(total(d))}`} aria-pressed={i === 6 - back} onClick={() => setBack(6 - i)} className={`flex flex-1 flex-col items-center justify-end gap-[4px] soft-8 ${ring}`}>
               <span className="flex min-h-0 w-full flex-1 items-end">
-                <span className={`block w-full rounded-[5px] ${i === 6 - back ? "bg-[var(--n-accent)]" : "bg-[color-mix(in_srgb,currentColor_24%,transparent)]"}`} style={{ height: `max(3px, ${(100 * total(d)) / most}%)` }} />
+                <span className={`block w-full soft-6 ${i === 6 - back ? "bg-[var(--n-accent)]" : "bg-[color-mix(in_srgb,currentColor_24%,transparent)]"}`} style={{ height: `max(3px, ${(100 * total(d)) / most}%)` }} />
               </span>
               <span className="text-[10.5px] opacity-70">{d.toLocaleDateString([], { weekday: "narrow" })}</span>
             </button>

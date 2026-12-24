@@ -123,7 +123,7 @@ function Leaves(p: PagesProps) {
   const end = (id: "home" | "setup", more = "") => {
     const on = tab === id;
     return (
-      <button type="button" aria-label={id === "home" ? "Home" : "Notch settings"} title={id === "home" ? "Home" : "Notch settings"} aria-pressed={on} onClick={() => onTab(id === "home" ? "home" : on ? (before.current ?? tiles[0]) : "setup")} className={`relative flex h-[32px] w-[30px] shrink-0 items-center justify-center rounded-[10px] transition-opacity ${on ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring} ${more}`}>
+      <button type="button" aria-label={id === "home" ? "Home" : "Notch settings"} title={id === "home" ? "Home" : "Notch settings"} aria-pressed={on} onClick={() => onTab(id === "home" ? "home" : on ? (before.current ?? tiles[0]) : "setup")} className={`relative flex h-[32px] w-[30px] shrink-0 items-center justify-center soft-10 transition-opacity ${on ? "opacity-100" : "opacity-60 hover:opacity-95"} ${ring} ${more}`}>
         <Icon name={id === "home" ? "home" : "settings"} size={18} fill={on} />
         {on && icons === "top" && <span className="absolute bottom-0 size-[3.5px] rounded-full bg-current" />}
       </button>
@@ -133,7 +133,7 @@ function Leaves(p: PagesProps) {
     const t = TILES.find((x) => x.id === id)!;
     const active = id === tab;
     return (
-      <button key={id} type="button" role="tab" tabIndex={active || (i === 0 && at < 0) ? 0 : -1} aria-selected={active} aria-label={t.label} title={t.label} onClick={() => go(i)} className={`relative flex h-[32px] items-center justify-center rounded-[10px] transition-[opacity,transform] duration-150 active:scale-[.9] ${ring} ${active ? "opacity-100" : "opacity-60 hover:opacity-95"} ${more}`}>
+      <button key={id} type="button" role="tab" tabIndex={active || (i === 0 && at < 0) ? 0 : -1} aria-selected={active} aria-label={t.label} title={t.label} onClick={() => go(i)} className={`relative flex h-[32px] items-center justify-center soft-10 transition-[opacity,transform] duration-150 active:scale-[.9] ${ring} ${active ? "opacity-100" : "opacity-60 hover:opacity-95"} ${more}`}>
         <Icon name={t.icon} size={19} fill={active} />
         {named && active && <span className="whitespace-nowrap pl-[7px] text-[12px] font-semibold">{t.label.split(" ")[0]}</span>}
         {active && icons === "top" && dot}
@@ -202,7 +202,7 @@ function Leaves(p: PagesProps) {
   if (icons === "side")
     return (
       <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
-        <div className={`flex w-[74px] shrink-0 flex-col rounded-[17px] p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+        <div className={`flex w-[74px] shrink-0 flex-col soft-16 p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           <div {...row} ref={strip} aria-orientation="vertical" className="uis-scroll grid min-h-0 flex-1 auto-rows-[minmax(23px,1fr)] grid-cols-2 overflow-y-auto">
             {tiles.map((id, i) => one(id, i, `!h-full ${id === tab ? on : ""}`))}
           </div>
@@ -218,7 +218,7 @@ function Leaves(p: PagesProps) {
     const line = (id: NotchTab, label: string, icon: IconName, tabIs: boolean) => {
       const active = id === tab;
       return (
-        <button key={id} type="button" {...(tabIs ? { role: "tab", "aria-selected": active, tabIndex: active || (id === tiles[0] && at < 0) ? 0 : -1 } : { "aria-pressed": active })} aria-label={id === "setup" ? "Notch settings" : label} onClick={() => (tabIs ? go(tiles.indexOf(id as NotchTile)) : id === "setup" && active ? onTab(before.current ?? tiles[0]) : onTab(id))} className={`relative flex h-[28px] shrink-0 scroll-my-[26px] items-center gap-[9px] rounded-[9px] px-[8px] text-left text-[12.5px] transition-[background,opacity] duration-150 ${ring} ${active ? `font-semibold ${on}` : `opacity-75 hover:opacity-100 ${softer}`}`}>
+        <button key={id} type="button" {...(tabIs ? { role: "tab", "aria-selected": active, tabIndex: active || (id === tiles[0] && at < 0) ? 0 : -1 } : { "aria-pressed": active })} aria-label={id === "setup" ? "Notch settings" : label} onClick={() => (tabIs ? go(tiles.indexOf(id as NotchTile)) : id === "setup" && active ? onTab(before.current ?? tiles[0]) : onTab(id))} className={`relative flex h-[28px] shrink-0 scroll-my-[26px] items-center gap-[9px] soft-10 px-[8px] text-left text-[12.5px] transition-[background,opacity] duration-150 ${ring} ${active ? `font-semibold ${on}` : `opacity-75 hover:opacity-100 ${softer}`}`}>
           <Icon name={icon} size={17} fill={active} />
           <span className="truncate">{label}</span>
           {id === "alerts" && count > 0 && !active && <span className="ml-auto size-[6px] shrink-0 rounded-full bg-[var(--n-accent)]" />}
@@ -227,7 +227,7 @@ function Leaves(p: PagesProps) {
     };
     return (
       <div className="flex size-full gap-[13px] text-[13px]" style={{ padding: "10px 16px 13px 11px" }} onWheel={outer}>
-        <div className={`flex w-[136px] shrink-0 flex-col gap-[2px] rounded-[15px] p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
+        <div className={`flex w-[136px] shrink-0 flex-col gap-[2px] soft-16 p-[4px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_14%,transparent)] ${soft}`}>
           {line("home", "Home", "home", false)}
           <div role="tablist" aria-label="Notch pages" aria-orientation="vertical" onKeyDown={keys} ref={strip} data-wheel className="uis-scroll flex min-h-0 flex-1 flex-col gap-[1px] overflow-y-auto">
             {tiles.map((id) => {
@@ -291,7 +291,7 @@ function Leaves(p: PagesProps) {
             {tiles.map((id) => {
               const t = TILES.find((x) => x.id === id)!;
               return (
-                <button key={id} type="button" role="tab" aria-selected={id === tab} onClick={() => (id === tab ? setBoard(false) : onTab(id))} className={`relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-[4px] rounded-[15px] px-[4px] text-[11px] transition-transform active:scale-[.95] ${ring} ${id === tab ? on : softer}`}>
+                <button key={id} type="button" role="tab" aria-selected={id === tab} onClick={() => (id === tab ? setBoard(false) : onTab(id))} className={`relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-[4px] soft-16 px-[4px] text-[11px] transition-transform active:scale-[.95] ${ring} ${id === tab ? on : softer}`}>
                   <Icon name={t.icon} size={20} fill={id === tab} />
                   <span className="w-full truncate text-center">{t.label.split(" and ")[0]}</span>
                   {id === "alerts" && count > 0 && <span className="absolute right-[calc(50%-15px)] top-[8px] size-[6px] rounded-full bg-[var(--n-accent)]" />}

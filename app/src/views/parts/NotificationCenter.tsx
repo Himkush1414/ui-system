@@ -161,7 +161,7 @@ function Notes({ dark }: { dark: boolean }) {
         aria-label="Quick notes"
         placeholder="Jot something down…"
         spellCheck
-        className={`block w-full resize-none rounded-[8px] px-[8px] py-[6px] text-[13px] leading-[1.4] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${dark ? "bg-black/20 placeholder:text-white/40" : "bg-white/60 placeholder:text-black/40"}`}
+        className={`block w-full resize-none soft-8 px-[8px] py-[6px] text-[13px] leading-[1.4] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)] ${dark ? "bg-black/20 placeholder:text-white/40" : "bg-white/60 placeholder:text-black/40"}`}
       />
       <div className="mt-[4px] text-right text-[10.5px] opacity-[.6]" aria-live="polite">
         {saved ? "Saved on this PC" : "Saving…"}

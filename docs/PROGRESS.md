@@ -40,6 +40,8 @@ README, last and shown to the owner before the push.
   (`pageReset.ts`; what someone made or allowed is never reset). No page for Voice: there is none yet.
 * Part A is merged and installed (24 Dec, 06:35; both exe files the same as the build, switched Off).
 * B1 DONE: one set of motion curves for the whole app, by name; a test refuses others.
+* B2 DONE: one corner for everything (pages, notch, native glass), glass on whole pixels. Live check of six
+  notch types and eight dock styles PASS (also the one owed for #235), 4 late frames in 12 movements.
 * The installer wrote "UISystemRecover" as the app's name in Windows' app list (`$name` and
   `$Name` are one variable in PowerShell). Fixed; the next install puts it right.
 * `pages.mjs` runs its long tests apart, the longest first, in 3 browsers and up to 7 while

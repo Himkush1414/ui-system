@@ -111,8 +111,8 @@ export function ClipboardPage() {
       ) : (
         <div {...strip.list} className="uis-scroll-x flex min-h-0 flex-1 gap-[9px] overflow-x-auto pb-[4px]">
           {items.map((c) => (
-            <div key={c.id} className={`group relative flex w-[146px] shrink-0 flex-col overflow-hidden rounded-[14px] ${soft}`} {...strip.item(c.id, () => ({ clip: c.id }))}>
-              <button type="button" aria-label={`Copy ${c.kind === "image" ? "the picture" : c.kind === "files" ? base(c.files[0] ?? "files") : c.text.slice(0, 60)}`} onClick={() => run(ipc.clipDo("copy", c.id).then(() => setCopied(c.id)))} className={`min-h-0 flex-1 cursor-default overflow-hidden rounded-[14px] text-left ${ring}`}>
+            <div key={c.id} className={`group relative flex w-[146px] shrink-0 flex-col overflow-hidden soft-13 ${soft}`} {...strip.item(c.id, () => ({ clip: c.id }))}>
+              <button type="button" aria-label={`Copy ${c.kind === "image" ? "the picture" : c.kind === "files" ? base(c.files[0] ?? "files") : c.text.slice(0, 60)}`} onClick={() => run(ipc.clipDo("copy", c.id).then(() => setCopied(c.id)))} className={`min-h-0 flex-1 cursor-default overflow-hidden soft-13 text-left ${ring}`}>
                 <Preview c={c} />
               </button>
               <div className="flex h-[27px] shrink-0 items-center gap-[5px] pl-[10px] pr-[3px] text-[11px]">
@@ -221,7 +221,7 @@ export function ShelfPage({ over }: { over: boolean }) {
   );
   if (over || !held.length)
     return (
-      <div className={`flex h-full flex-col items-center justify-center gap-[12px] rounded-[20px] border-2 border-dashed px-[24px] transition-colors duration-150 ${over ? "border-[var(--n-accent)] bg-[color-mix(in_srgb,var(--n-accent)_16%,transparent)]" : "border-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
+      <div className={`flex h-full flex-col items-center justify-center gap-[12px] soft-20 border-2 border-dashed px-[24px] transition-colors duration-150 ${over ? "border-[var(--n-accent)] bg-[color-mix(in_srgb,var(--n-accent)_16%,transparent)]" : "border-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
         <span className={`transition-transform duration-200 ${over ? "scale-[1.15] text-[var(--n-accent)]" : "opacity-75"}`}>
           <Icon name="shelf" size={36} fill={over} />
         </span>
@@ -284,12 +284,12 @@ export function ShelfPage({ over }: { over: boolean }) {
         {shown.map(({ h, key, f }) => (
           <div
             key={key}
-            className={`group relative flex flex-col items-center justify-center overflow-hidden rounded-[13px] px-[6px] ${soft} ${softer} ${f ? "" : "col-span-2"}`}
+            className={`group relative flex flex-col items-center justify-center overflow-hidden soft-13 px-[6px] ${soft} ${softer} ${f ? "" : "col-span-2"}`}
             {...drag.start(() => (typeof h === "string" ? { paths: [h], moves } : { text: h.text }))}
             title={f ? `${f.name}${f.folder ? "" : `, ${size(f.size)}`}` : undefined}
           >
             {f ? (
-              <button type="button" aria-label={`Open ${f.name}`} onDoubleClick={() => void ipc.launch(f.path).catch(() => {})} className={`flex w-full cursor-default flex-col items-center gap-[5px] rounded-[10px] ${ring}`}>
+              <button type="button" aria-label={`Open ${f.name}`} onDoubleClick={() => void ipc.launch(f.path).catch(() => {})} className={`flex w-full cursor-default flex-col items-center gap-[5px] soft-10 ${ring}`}>
                 <AppIcon source={f.path} size={34} />
                 <span className="w-full truncate text-center text-[11.5px]">{f.name}</span>
               </button>
@@ -376,7 +376,7 @@ export function LaunchPage() {
   const open = (target: string) => {
     void ipc.launch(target).then(close).catch((e) => setError(String(e)));
   };
-  const cell = `flex h-[74px] min-w-0 flex-col items-center justify-center gap-[6px] rounded-[13px] ${ring} ${softer}`;
+  const cell = `flex h-[74px] min-w-0 flex-col items-center justify-center gap-[6px] soft-13 ${ring} ${softer}`;
   return (
     <div className="flex h-full flex-col gap-[8px]">
       <div className="uis-scroll grid min-h-0 flex-1 auto-rows-[74px] grid-cols-[repeat(auto-fill,minmax(74px,1fr))] gap-[4px] overflow-y-auto">
@@ -389,7 +389,7 @@ export function LaunchPage() {
         {links.map((l) => (
           <div key={l.url} className="group relative">
             <button type="button" onClick={() => open(l.url)} title={l.url} className={`${cell} w-full`}>
-              <span className="flex size-[36px] items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)] text-[17px] font-semibold">{l.name[0]}</span>
+              <span className="flex size-[36px] items-center justify-center soft-10 bg-[color-mix(in_srgb,var(--n-accent)_26%,transparent)] text-[17px] font-semibold">{l.name[0]}</span>
               <span className="w-full truncate px-[4px] text-center text-[11.5px]">{l.name}</span>
             </button>
             <span className="absolute right-0 top-0 opacity-0 focus-within:opacity-100 group-hover:opacity-100">

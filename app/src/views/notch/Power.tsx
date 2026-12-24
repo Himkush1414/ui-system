@@ -20,16 +20,16 @@ export function PowerMenu({ onBack }: { onBack: () => void }) {
   return (
     <div role="group" aria-label="Power" className="grid h-full grid-cols-2 grid-rows-[1.15fr_1fr_1fr] gap-[8px]" style={reduce ? undefined : { animation: "uis-notch-pop 200ms var(--ease-move) both" }} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onBack())}>
       <span className="col-span-2 flex min-w-0 gap-[8px]">
-        <button type="button" onClick={() => ask(first.id)} className={`flex min-w-0 flex-1 items-center gap-[11px] rounded-[14px] bg-[#c8322b] px-[14px] text-left text-white transition-[background,transform] duration-150 hover:bg-[#d63a30] active:scale-[.98] ${ring}`}>
+        <button type="button" onClick={() => ask(first.id)} className={`flex min-w-0 flex-1 items-center gap-[11px] soft-13 bg-[#c8322b] px-[14px] text-left text-white transition-[background,transform] duration-150 hover:bg-[#d63a30] active:scale-[.98] ${ring}`}>
           <Icon name={first.icon} size={21} />
           <span className="text-[13px] font-semibold">{first.label}</span>
         </button>
-        <button ref={back} type="button" aria-label="Back to the controls" title="Back" onClick={onBack} className={`flex w-[44px] shrink-0 items-center justify-center rounded-[14px] transition-transform active:scale-[.95] ${soft} ${softer} ${ring}`}>
+        <button ref={back} type="button" aria-label="Back to the controls" title="Back" onClick={onBack} className={`flex w-[44px] shrink-0 items-center justify-center soft-13 transition-transform active:scale-[.95] ${soft} ${softer} ${ring}`}>
           <Icon name="close" size={16} />
         </button>
       </span>
       {rest.map((p) => (
-        <button key={p.id} type="button" onClick={() => ask(p.id)} className={`flex min-h-0 min-w-0 items-center gap-[10px] rounded-[14px] px-[13px] text-left transition-transform duration-150 active:scale-[.97] ${soft} ${softer} ${ring}`}>
+        <button key={p.id} type="button" onClick={() => ask(p.id)} className={`flex min-h-0 min-w-0 items-center gap-[10px] soft-13 px-[13px] text-left transition-transform duration-150 active:scale-[.97] ${soft} ${softer} ${ring}`}>
           <Icon name={p.icon} size={18} />
           <span className="truncate text-[12.5px] font-medium">{p.label}</span>
         </button>

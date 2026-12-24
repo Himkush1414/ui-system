@@ -62,7 +62,7 @@ export function MusicPage({ media, eyes, art, colours }: { media: MediaState | n
   const many = (media.players?.length ?? 0) > 1;
   return (
     <div className="flex h-full flex-col gap-[5px]">
-    <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden rounded-[22px] px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
+    <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden soft-24 px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
       <ArtGlow art={media.art} />
       <div className="flex min-h-0 flex-1 items-center gap-[18px]">
         <Art media={media} />
@@ -233,14 +233,14 @@ function Art({ media }: { media: MediaState }) {
   return (
     <span className="relative block aspect-square h-full max-h-[132px] min-h-[72px] shrink-0">
       {media.art ? (
-        <img src={media.art} alt="" draggable={false} className="block size-full rounded-[16px] object-cover shadow-[0_6px_18px_rgba(0,0,0,.35)]" />
+        <img src={media.art} alt="" draggable={false} className="block size-full soft-16 object-cover shadow-[0_6px_18px_rgba(0,0,0,.35)]" />
       ) : (
         <Tile className="flex size-full items-center justify-center text-[var(--n-accent)]">
           <Icon name="music" size={36} fill />
         </Tile>
       )}
       {media.app && (
-        <span className="absolute -bottom-[7px] -right-[7px] rounded-[9px] bg-[rgba(20,20,24,.88)] p-[3px]">
+        <span className="absolute -bottom-[7px] -right-[7px] soft-10 bg-[rgba(20,20,24,.88)] p-[3px]">
           <AppIcon source={media.app} size={24} />
         </span>
       )}
@@ -340,7 +340,7 @@ function Progress({ media, reduce, colours }: { media: MediaState; reduce: boole
         aria-valuemin={0}
         aria-valuemax={Math.round(media.duration / 1000)}
         aria-disabled={!can}
-        className={`relative h-[22px] rounded-[6px] ${ring}`}
+        className={`relative h-[22px] soft-6 ${ring}`}
         onPointerDown={(e) => {
           if (!can) return;
           e.currentTarget.setPointerCapture(e.pointerId);

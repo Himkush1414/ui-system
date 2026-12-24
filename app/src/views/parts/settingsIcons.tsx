@@ -1,6 +1,7 @@
 // Settings page icons: a white filled icon of the set (docs/ICONS.md) on a
 // coloured rounded tile with a soft top light, from 20 px in the sidebar to
 // 44 px in a page header. The notch's own is ours.
+import { soft } from "../../lib/shape";
 import { Icon, type IconName } from "./Icon";
 
 const PAGE_ICONS: Record<string, IconName> = {
@@ -73,7 +74,7 @@ export function PageTile({ id, color, size, shadow }: { id: string; color: strin
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.24,
+        ...soft(size * 0.24),
         background: `linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,0) 58%), linear-gradient(0deg, rgba(0,0,0,.10), rgba(0,0,0,0) 40%), ${color}`,
         boxShadow: `inset 0 ${size > 30 ? 1 : 0.5}px 0 rgba(255,255,255,.42), inset 0 0 0 0.5px rgba(0,0,0,.18)${shadow ? ", 0 3px 10px rgba(0,0,0,.22)" : ""}`,
       }}

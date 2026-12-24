@@ -2,6 +2,7 @@
  *  (dock, top bar, popups) in frames over one of UI's own wallpapers, every
  *  one in demo mode (lib/demo.ts), so nothing of the real PC can appear. The
  *  native glass those views ask for is drawn here with CSS. */
+import { soft } from "../lib/shape";
 import { useEffect, useRef, useState } from "react";
 import { pathOf, type NotchShape } from "../lib/notch";
 
@@ -155,7 +156,7 @@ export default function Showcase() {
               top: r.y + g.rect[1] + g.look.slide[1],
               width: g.rect[2],
               height: g.rect[3],
-              borderRadius: g.radius,
+              ...soft(g.radius),
               background: `rgba(${tr},${tg},${tb},${ta})`,
               boxShadow: `inset 0 0 0 1px rgba(${sr},${sg},${sb},${sa}), 0 8px 30px rgba(0,0,0,.25)`,
               backdropFilter: `blur(${g.look.blur}px) saturate(1.6)`,
@@ -177,7 +178,7 @@ export default function Showcase() {
               top: r.y + it.y,
               width: it.w,
               height: it.h,
-              borderRadius: it.r,
+              ...soft(it.r),
               background: `rgba(${tr},${tg},${tb},${ta})`,
               boxShadow: `inset 0 0 0 1px rgba(${sr},${sg},${sb},${sa}), 0 10px 32px rgba(0,0,0,.22)`,
               backdropFilter: `blur(${p.look.blur}px) saturate(1.6)`,

@@ -42,6 +42,7 @@ pub mod names;
 pub mod safety;
 pub mod shortcuts;
 pub mod launcher;
+pub mod shape;
 pub mod notes;
 pub mod popup;
 pub mod uiprofile;

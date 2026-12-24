@@ -159,7 +159,7 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
       className={`relative flex h-full shrink-0 items-center ${edit ? "touch-none cursor-grab active:cursor-grabbing" : ""}`}
       style={{ zIndex: lifted === id ? 3 : undefined }}
     >
-      {edit && <span aria-hidden className="absolute inset-x-[2px] inset-y-[3px] rounded-[8px] transition-[background] duration-150" style={{ background: lifted === id ? "var(--uis-accent-fill)" : dark ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)", boxShadow: lifted === id ? "0 4px 12px rgba(0,0,0,.35)" : "inset 0 0 0 .5px rgba(255,255,255,.28)" }} />}
+      {edit && <span aria-hidden className="absolute inset-x-[2px] inset-y-[3px] soft-8 transition-[background] duration-150" style={{ background: lifted === id ? "var(--uis-accent-fill)" : dark ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)", boxShadow: lifted === id ? "0 4px 12px rgba(0,0,0,.35)" : "inset 0 0 0 .5px rgba(255,255,255,.28)" }} />}
       <span className="relative flex h-full items-center" inert={edit}>{inner}</span>
       {edit && !tab && (
         <button type="button" aria-label={`Take ${name} off the bar`} title="Take away" onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(id as StatusItem)} className={`absolute left-[-4px] top-[0px] flex size-[13px] cursor-default items-center justify-center rounded-full bg-[#2c2f37] text-white shadow-[inset_0_0_0_.5px_rgba(255,255,255,.45)] hover:bg-[#d6453d] ${ring}`}>
@@ -183,15 +183,15 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
           return piece(`tab:${k}`, true, a.name, <Tab a={a} front={k === front} named={named} most={fit.width} h={h} dark={dark} fgHwnd={fg?.hwnd ?? null} onMenu={(el) => onTabMenu(el, a)} />);
         })}
         {cut && (
-          <button type="button" aria-label={`${now.tabs.length - tabs.length} more open apps`} title="All windows" onClick={() => void ipc.action("task-view")} className={`flex h-[22px] items-center rounded-[7px] px-[7px] text-[.88em] font-semibold tabular-nums hover:bg-white/[.14] ${ring}`}>+{now.tabs.length - tabs.length}</button>
+          <button type="button" aria-label={`${now.tabs.length - tabs.length} more open apps`} title="All windows" onClick={() => void ipc.action("task-view")} className={`flex h-[22px] items-center soft-8 px-[7px] text-[.88em] font-semibold tabular-nums hover:bg-white/[.14] ${ring}`}>+{now.tabs.length - tabs.length}</button>
         )}
       </div>
       <div ref={leftGroup} className="flex h-full items-center">{now.left.map(sign)}</div>
       {/* Not at the right: a notch would lie over them. */}
       {edit && (
         <span className="ml-[14px] flex shrink-0 items-center gap-[6px]">
-          <button type="button" onClick={(e) => onAdd(e.currentTarget)} className={`flex h-[22px] items-center gap-[4px] rounded-[7px] px-[9px] text-[12px] font-medium ${dark ? "bg-white/[.16] hover:bg-white/25" : "bg-black/[.1] hover:bg-black/[.16]"} ${ring}`}><Icon name="plus" size={12} />Signs</button>
-          <button type="button" onClick={onDone} className={`h-[22px] rounded-[7px] bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Done</button>
+          <button type="button" onClick={(e) => onAdd(e.currentTarget)} className={`flex h-[22px] items-center gap-[4px] soft-8 px-[9px] text-[12px] font-medium ${dark ? "bg-white/[.16] hover:bg-white/25" : "bg-black/[.1] hover:bg-black/[.16]"} ${ring}`}><Icon name="plus" size={12} />Signs</button>
+          <button type="button" onClick={onDone} className={`h-[22px] soft-8 bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Done</button>
         </span>
       )}
       <div className="flex-1" />
@@ -224,8 +224,8 @@ function Tab({ a, front, named, most, h, dark, fgHwnd, onMenu }: { a: RunningApp
       }}
       className={`group flex h-full items-center px-[2px] ${ring}`}
     >
-      <span className={`flex items-center gap-[6px] rounded-[8px] px-[7px] transition-colors duration-100 ${front ? (dark ? "bg-white/[.2]" : "bg-black/[.12]") : dark ? "group-hover:bg-white/[.12]" : "group-hover:bg-black/[.07]"}`} style={{ height: Math.min(24, h - 6), maxWidth: named ? most - 4 : undefined }}>
-        {src ? <img src={src} alt="" width={16} height={16} draggable={false} className="size-[16px] shrink-0" /> : <span className="size-[16px] shrink-0 rounded-[4px] bg-white/25" />}
+      <span className={`flex items-center gap-[6px] soft-8 px-[7px] transition-colors duration-100 ${front ? (dark ? "bg-white/[.2]" : "bg-black/[.12]") : dark ? "group-hover:bg-white/[.12]" : "group-hover:bg-black/[.07]"}`} style={{ height: Math.min(24, h - 6), maxWidth: named ? most - 4 : undefined }}>
+        {src ? <img src={src} alt="" width={16} height={16} draggable={false} className="size-[16px] shrink-0" /> : <span className="size-[16px] shrink-0 soft-4 bg-white/25" />}
         {named && <span className={`truncate leading-[1.3] ${front ? "font-bold" : "font-medium"}`}>{a.name}</span>}
       </span>
     </button>

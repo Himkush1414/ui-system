@@ -48,7 +48,7 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
   );
   const small = (icon: Parameters<typeof RoundButton>[0]["icon"], text: string, onClick: () => void, on = false) => <RoundButton icon={icon} label={text} size={26} iconSize={15} on={on} onClick={onClick} />;
   const arrow = (way: -1 | 1, text: string, onClick: () => void) => (
-    <button type="button" aria-label={text} title={text} onClick={onClick} className={`absolute top-1/2 z-10 flex h-[62px] w-[24px] -translate-y-1/2 items-center justify-center rounded-[10px] opacity-55 transition-[opacity,background] hover:opacity-100 ${softer} ${ring} ${way < 0 ? "left-[5px]" : "right-[5px]"}`}>
+    <button type="button" aria-label={text} title={text} onClick={onClick} className={`absolute top-1/2 z-10 flex h-[62px] w-[24px] -translate-y-1/2 items-center justify-center soft-10 opacity-55 transition-[opacity,background] hover:opacity-100 ${softer} ${ring} ${way < 0 ? "left-[5px]" : "right-[5px]"}`}>
       <Icon name={way < 0 ? "left" : "right"} size={15} />
     </button>
   );
@@ -58,8 +58,8 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
       {home && !edit && media?.playing && n.paint.art && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-[linear-gradient(to_top,color-mix(in_srgb,var(--n-accent)_30%,transparent),transparent)]" />}
       <div className="relative flex h-[34px] shrink-0 items-center justify-between gap-[10px]">
         <span className="flex min-w-0 flex-1 items-center gap-[3px]">
-          <button type="button" aria-label="Home" title="Home" onClick={() => (onEdit(false), onTab("home"))} className={`-ml-[4px] mr-[8px] flex h-[30px] min-w-0 items-center gap-[9px] rounded-[9px] px-[4px] text-[14.5px] font-semibold ${ring}`}>
-            {home && <img src={logoAt(22)} alt="" draggable={false} width={22} height={22} className="rounded-[6px]" />}
+          <button type="button" aria-label="Home" title="Home" onClick={() => (onEdit(false), onTab("home"))} className={`-ml-[4px] mr-[8px] flex h-[30px] min-w-0 items-center gap-[9px] soft-10 px-[4px] text-[14.5px] font-semibold ${ring}`}>
+            {home && <img src={logoAt(22)} alt="" draggable={false} width={22} height={22} className="soft-6" />}
             <span className="truncate">
               {home ? (edit ? "Edit Home" : "Home") : first}
               {!home && more.length > 0 && <span style={{ color: own ? hex(readable(rgb(own)!, dark ? [22, 22, 26] : [246, 246, 249])) : "var(--n-accent)" }}> {more.join(" ")}</span>}
@@ -74,7 +74,7 @@ export function MacFrame({ p, at, go, panel, dots }: { p: PagesProps; at: number
         {!home && (
           <span className="flex flex-1 justify-end">
             {media?.playing && tab !== "music" && (
-              <button type="button" aria-label={`Playing: ${media.title}`} title={media.title ?? undefined} onClick={() => onTab("music")} className={`flex h-[24px] items-end gap-[2px] rounded-[8px] px-[7px] pb-[6px] text-[var(--n-accent)] ${softer} ${ring}`}>
+              <button type="button" aria-label={`Playing: ${media.title}`} title={media.title ?? undefined} onClick={() => onTab("music")} className={`flex h-[24px] items-end gap-[2px] soft-8 px-[7px] pb-[6px] text-[var(--n-accent)] ${softer} ${ring}`}>
                 {[0.5, 0.85, 1, 0.65, 0.45].map((h, i) => <span key={i} className="block w-[2.2px] origin-bottom rounded-full bg-current" style={{ height: 12 * h, animation: reduce ? undefined : `uis-notch-bar ${600 + i * 110}ms ease-in-out ${i * 70}ms infinite alternate` }} />)}
               </button>
             )}
@@ -153,7 +153,7 @@ function Home({ p, at, onBoard }: { p: PagesProps; at: number; onBoard: (i: numb
               onPointerMove={(e) => held && setDrag({ ...drag, dx: e.clientX - drag.x })}
               onPointerUp={end}
               onPointerCancel={end}
-              className={`absolute bottom-0 top-0 rounded-[16px] ${edit ? `cursor-grab touch-none active:cursor-grabbing ${ring}` : ""}`}
+              className={`absolute bottom-0 top-0 soft-16 ${edit ? `cursor-grab touch-none active:cursor-grabbing ${ring}` : ""}`}
               style={{
                 left: `${(x / CELLS) * 100}%`,
                 width: `calc(${(t.cells / CELLS) * 100}% - ${edit ? 6 : 0}px)`,
@@ -220,7 +220,7 @@ function Chooser({ list, onChange }: { list: TileInfo[]; onChange: (tiles: strin
           const on = ids.includes(t.id);
           const room = used + t.cells <= CELLS;
           return (
-            <button key={t.id} type="button" aria-pressed={on} disabled={!on && !room} title={t.hint} onClick={() => onChange(on ? ids.filter((x) => x !== t.id) : [...ids, t.id])} className={`flex min-w-0 flex-col justify-between rounded-[13px] p-[9px] text-left transition-[background,opacity,transform] active:scale-[.97] disabled:opacity-45 ${soft} ${softer} ${ring}`} style={{ boxShadow: on ? `inset 0 0 0 1.5px color-mix(in srgb, ${t.color} 70%, transparent)` : undefined }}>
+            <button key={t.id} type="button" aria-pressed={on} disabled={!on && !room} title={t.hint} onClick={() => onChange(on ? ids.filter((x) => x !== t.id) : [...ids, t.id])} className={`flex min-w-0 flex-col justify-between soft-13 p-[9px] text-left transition-[background,opacity,transform] active:scale-[.97] disabled:opacity-45 ${soft} ${softer} ${ring}`} style={{ boxShadow: on ? `inset 0 0 0 1.5px color-mix(in srgb, ${t.color} 70%, transparent)` : undefined }}>
               <span className="flex min-w-0 items-center gap-[7px]">
                 <span className="shrink-0" style={{ color: t.color }}><Icon name={t.icon} size={16} fill /></span>
                 <span className="truncate text-[12px] font-semibold">{t.label}</span>
@@ -258,12 +258,12 @@ function TileBody({ id, t, p }: { id: MacTile; t: TileInfo; p: PagesProps }) {
 }
 
 const body = "flex size-full min-w-0 flex-col justify-center";
-const whole = `rounded-[13px] text-left transition-colors ${softer} ${ring}`;
+const whole = `soft-13 text-left transition-colors ${softer} ${ring}`;
 
 function Sign({ t, onOpen }: { t: TileInfo; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} aria-label={`Open: ${t.label}`} className={`${body} ${whole} items-center gap-[9px]`}>
-      <span className="flex size-[38px] items-center justify-center rounded-[11px]" style={{ background: `color-mix(in srgb, ${t.color} 88%, black)`, color: "#fff" }}>
+      <span className="flex size-[38px] items-center justify-center soft-10" style={{ background: `color-mix(in srgb, ${t.color} 88%, black)`, color: "#fff" }}>
         <Icon name={t.icon} size={21} fill />
       </span>
       <span className="max-w-full truncate text-[12.5px] font-semibold">{t.label}</span>
@@ -288,7 +288,7 @@ function Song({ media, onOpen }: { media: MediaState | null; onOpen: () => void 
   if (!media?.title)
     return (
       <button type="button" onClick={onOpen} className={`${body} ${whole} !flex-row items-center !justify-start gap-[14px]`}>
-        <span className={`flex aspect-square h-full max-h-[104px] shrink-0 items-center justify-center rounded-[18px] ${soft}`}><Icon name="music" size={34} fill /></span>
+        <span className={`flex aspect-square h-full max-h-[104px] shrink-0 items-center justify-center soft-20 ${soft}`}><Icon name="music" size={34} fill /></span>
         <span className="min-w-0">
           <span className="block text-[14.5px] font-semibold">Nothing plays</span>
           <span className="mt-[3px] block text-[12px] leading-[1.35] opacity-70">Start a song in any app.</span>
@@ -298,9 +298,9 @@ function Song({ media, onOpen }: { media: MediaState | null; onOpen: () => void 
   const many = (media.players?.length ?? 0) > 1;
   return (
     <div ref={swipe.tile} {...swipe.props} data-song data-wheel={many || undefined} className="flex size-full min-w-0 touch-none items-center gap-[13px]">
-      <button type="button" data-pull aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} onClick={onOpen} className={`relative aspect-square h-full max-h-[108px] shrink-0 rounded-[19px] ${ring}`}>
-        {media.art ? <img src={media.art} alt="" draggable={false} className="size-full rounded-[19px] object-cover" /> : <span className={`flex size-full items-center justify-center rounded-[19px] ${soft}`}><Icon name="music" size={34} fill /></span>}
-        {media.app && <span className="absolute -bottom-[3px] -right-[3px] rounded-[9px] bg-[rgba(18,18,22,.9)] p-[3px]"><AppIcon source={media.app} size={20} /></span>}
+      <button type="button" data-pull aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} onClick={onOpen} className={`relative aspect-square h-full max-h-[108px] shrink-0 soft-20 ${ring}`}>
+        {media.art ? <img src={media.art} alt="" draggable={false} className="size-full soft-20 object-cover" /> : <span className={`flex size-full items-center justify-center soft-20 ${soft}`}><Icon name="music" size={34} fill /></span>}
+        {media.app && <span className="absolute -bottom-[3px] -right-[3px] soft-10 bg-[rgba(18,18,22,.9)] p-[3px]"><AppIcon source={media.app} size={20} /></span>}
       </button>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[15px] font-bold leading-[1.3]">{media.title}</span>

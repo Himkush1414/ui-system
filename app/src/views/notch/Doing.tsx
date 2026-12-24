@@ -28,12 +28,12 @@ export function TimersPage({ timers, focus, onFocus }: { timers: UiTimer[]; focu
       <div className="flex min-h-0 flex-col justify-between gap-[7px]">
         <div className="grid grid-cols-3 gap-[6px]">
           {PRESETS.map((m) => (
-            <button key={m} type="button" onClick={() => start(m)} className={`h-[36px] rounded-[11px] text-[12.5px] font-medium tabular-nums ${soft} ${softer} ${ring}`}>
+            <button key={m} type="button" onClick={() => start(m)} className={`h-[36px] soft-10 text-[12.5px] font-medium tabular-nums ${soft} ${softer} ${ring}`}>
               {m === 60 ? "1 h" : `${m} min`}
             </button>
           ))}
         </div>
-        <div className={`flex h-[38px] items-center rounded-[12px] px-[4px] ${soft}`}>
+        <div className={`flex h-[38px] items-center soft-13 px-[4px] ${soft}`}>
           <RoundButton icon="minus" label="Less" size={28} onClick={() => setMinutes((v) => Math.max(1, v - (v > 10 ? 5 : 1)))} />
           <span className="flex-1 text-center text-[13.5px] font-semibold tabular-nums">{minutes} min</span>
           <RoundButton icon="plus" label="More" size={28} onClick={() => setMinutes((v) => Math.min(600, v + (v >= 10 ? 5 : 1)))} />
@@ -47,7 +47,7 @@ export function TimersPage({ timers, focus, onFocus }: { timers: UiTimer[]; focu
             if (!focus) start(25, "Focus");
             onFocus(!focus);
           }}
-          className={`flex h-[44px] items-center gap-[10px] rounded-[13px] px-[12px] text-left ${ring} ${focus ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}
+          className={`flex h-[44px] items-center gap-[10px] soft-13 px-[12px] text-left ${ring} ${focus ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}
         >
           <Icon name="focus" size={19} />
           <span className="min-w-0 leading-[1.25]">
@@ -97,7 +97,7 @@ function Big({ icon, label, title, on, onClick, disabled, away }: { icon: IconNa
       title={away ? `${title ?? label}: opens Windows' settings` : title}
       disabled={disabled}
       onClick={onClick}
-      className={`relative flex min-h-0 min-w-0 flex-col justify-between rounded-[14px] p-[10px] text-left transition-[background,transform] duration-150 active:scale-[.97] disabled:opacity-40 ${ring} ${on ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}
+      className={`relative flex min-h-0 min-w-0 flex-col justify-between soft-13 p-[10px] text-left transition-[background,transform] duration-150 active:scale-[.97] disabled:opacity-40 ${ring} ${on ? "bg-[var(--uis-accent-fill)] text-white" : `${soft} ${softer}`}`}
     >
       <Icon name={icon} size={20} fill={on} />
       {away && (
@@ -161,9 +161,9 @@ export function DesktopsPage() {
   return (
     <div {...strip.list} className="uis-scroll-x flex h-full items-center gap-[14px] overflow-x-auto px-[2px]">
       {d.desktops.map((x, i) => (
-        <button key={x.id || i} type="button" aria-label={`Go to ${x.name}`} aria-current={d.current === i} onClick={() => void ipc.desktopSwitch(i)} className={`group w-[164px] shrink-0 rounded-[14px] text-center ${ring} ${i === 0 ? "ml-auto" : ""} ${i === d.desktops.length - 1 ? "mr-auto" : ""}`}>
+        <button key={x.id || i} type="button" aria-label={`Go to ${x.name}`} aria-current={d.current === i} onClick={() => void ipc.desktopSwitch(i)} className={`group w-[164px] shrink-0 soft-13 text-center ${ring} ${i === 0 ? "ml-auto" : ""} ${i === d.desktops.length - 1 ? "mr-auto" : ""}`}>
           <span
-            className="block aspect-[16/10] w-full rounded-[12px] bg-cover bg-center transition-transform duration-200 group-hover:scale-[1.02]"
+            className="block aspect-[16/10] w-full soft-13 bg-cover bg-center transition-transform duration-200 group-hover:scale-[1.02]"
             style={{
               backgroundImage: walls[i]?.image ? `url("${walls[i].image}")` : undefined,
               backgroundColor: walls[i]?.color ?? "color-mix(in srgb, currentColor 12%, transparent)",
@@ -230,7 +230,7 @@ export function AlertsPage({ notices, history, nameOnly, onClearHistory, onSetup
               <RoundButton icon="close" label={`Take ${items[0].app} off this list`} size={24} iconSize={12} onClick={() => void ipc.noticeHide(items.map((i) => i.id))} />
             </div>
             {items.slice(0, 6).map((i) => (
-              <button key={i.id} type="button" aria-label={`Open ${i.app}`} onClick={() => void ipc.noticeOpen(i.id).then(close).catch(() => {})} className={`flex w-full items-center gap-[10px] rounded-[10px] px-[12px] py-[4px] text-left ${ring} ${softer}`}>
+              <button key={i.id} type="button" aria-label={`Open ${i.app}`} onClick={() => void ipc.noticeOpen(i.id).then(close).catch(() => {})} className={`flex w-full items-center gap-[10px] soft-10 px-[12px] py-[4px] text-left ${ring} ${softer}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-medium">{nameOnly ? "Notification" : i.title || i.app}</span>
                   {!nameOnly && i.body && <span className="block truncate text-[12px] opacity-75">{i.body.replace(/\n/g, "  ")}</span>}
@@ -241,7 +241,7 @@ export function AlertsPage({ notices, history, nameOnly, onClearHistory, onSetup
           </Tile>
         ))}
         {ask && (
-          <div className="flex items-center justify-between gap-[12px] rounded-[14px] px-[12px] py-[9px] text-[12.5px]">
+          <div className="flex items-center justify-between gap-[12px] soft-13 px-[12px] py-[9px] text-[12.5px]">
             <span className="opacity-80">{notices.access === "off" ? "Notifications of your apps can show here too, if you allow it." : notices.access === "denied" ? "Windows does not allow reading notifications. Its privacy settings can change that." : "This Windows does not let apps read notifications. Our own messages still show."}</span>
             {notices.access === "off" && <Solid onClick={() => onSetup("messages", "Notifications of your apps")}>Settings</Solid>}
             {notices.access === "denied" && <Solid onClick={() => void ipc.openSettingsPage("ms-settings:privacy-notifications")}>Open</Solid>}
@@ -343,7 +343,7 @@ export function ControlsPage({ power }: { power: PowerState | null }) {
 /** A page of Windows' settings: there is no public way to switch it from here. */
 function Small({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={`${label}, opens Windows' settings`} title={`${label}: opens Windows' settings`} onClick={onClick} className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-[3px] rounded-[14px] px-[3px] ${ring} ${soft} ${softer}`}>
+    <button type="button" aria-label={`${label}, opens Windows' settings`} title={`${label}: opens Windows' settings`} onClick={onClick} className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-[3px] soft-13 px-[3px] ${ring} ${soft} ${softer}`}>
       <Icon name={icon} size={18} />
       <span className="w-full truncate text-center text-[10.5px]">{label}</span>
     </button>
@@ -353,8 +353,8 @@ function Small({ icon, label, onClick }: { icon: IconName; label: string; onClic
 /** A real switch, with a small door to its list of networks or devices. */
 function Radio({ label, note, icon, on, disabled, onClick, onMore }: { label: string; note: string; icon: React.ReactNode; on: boolean; disabled?: boolean; onClick: () => void; onMore: () => void }) {
   return (
-    <span className={`col-span-2 flex min-w-0 overflow-hidden rounded-[14px] transition-colors duration-200 ${on ? "bg-[var(--uis-accent-fill)] text-white" : soft} ${disabled ? "opacity-40" : ""}`}>
-      <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick} className={`flex min-w-0 flex-1 items-center gap-[9px] rounded-[14px] pl-[11px] text-left ${ring}`}>
+    <span className={`col-span-2 flex min-w-0 overflow-hidden soft-13 transition-colors duration-200 ${on ? "bg-[var(--uis-accent-fill)] text-white" : soft} ${disabled ? "opacity-40" : ""}`}>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick} className={`flex min-w-0 flex-1 items-center gap-[9px] soft-13 pl-[11px] text-left ${ring}`}>
         {icon}
         <span className="min-w-0 leading-[1.25]">
           <span className="block truncate text-[12px] font-medium">{label}</span>

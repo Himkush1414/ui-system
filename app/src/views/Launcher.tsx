@@ -107,7 +107,7 @@ export default function Launcher() {
       <div
         role="dialog"
         aria-label="Search"
-        className="flex max-h-full w-full flex-col overflow-hidden rounded-[22px]"
+        className="flex max-h-full w-full flex-col overflow-hidden soft-24"
         style={{
           color: text,
           // Nearly solid: a page cannot blur what is behind its window, and
@@ -178,7 +178,7 @@ export default function Launcher() {
                     aria-selected={i === sel}
                     onMouseMove={() => setSel(i)}
                     onClick={() => void open(r)}
-                    className="flex h-[44px] cursor-default items-center gap-[11px] rounded-[14px] px-[10px]"
+                    className="flex h-[44px] cursor-default items-center gap-[11px] soft-16 px-[10px]"
                     style={{ background: i === sel ? "var(--uis-accent-fill)" : undefined, color: i === sel ? "#fff" : undefined }}
                   >
                     <ResultIcon r={r} src={r.kind === "app" ? icons[r.target!] : undefined} />
@@ -208,14 +208,14 @@ function ResultIcon({ r, src }: { r: Result; src?: string }) {
   if (r.kind === "sum") return tile("sum", "#FF9F0A");
   if (r.kind === "windows") return tile("general", "#8E8E93");
   // Its picture is on the way: a quiet tile, not a letter that flashes up.
-  if (src === undefined && r.kind === "app") return <span aria-hidden className="size-[28px] shrink-0 rounded-[7px] bg-current opacity-10" />;
+  if (src === undefined && r.kind === "app") return <span aria-hidden className="size-[28px] shrink-0 soft-8 bg-current opacity-10" />;
   // Ours: the tile of the page it is on, as in Settings.
   if (r.kind === "setting") {
     const page = r.page!.split(":")[0];
     return tile(page, PAGE_COLORS[page] ?? "#5E5CE6");
   }
   return (
-    <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center rounded-[7px] text-[12px] font-bold text-white" style={{ background: "#0A84FF" }}>
+    <span aria-hidden className="flex size-[28px] shrink-0 items-center justify-center soft-8 text-[12px] font-bold text-white" style={{ background: "#0A84FF" }}>
       {(r.title[0] ?? "?").toUpperCase()}
     </span>
   );

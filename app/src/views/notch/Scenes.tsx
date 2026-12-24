@@ -46,7 +46,7 @@ export function Scenes({ n, media, onAway }: { n: N; media: MediaState | null; o
     return () => clearTimeout(t);
   }, [id, at.turn]);
   return (
-    <button type="button" aria-label={`${SCENES.find((s) => s.id === id)?.label}. Show the buttons`} onClick={onAway} className={`relative block size-full cursor-default overflow-hidden rounded-[18px] text-left ${ring}`} data-scene={id}>
+    <button type="button" aria-label={`${SCENES.find((s) => s.id === id)?.label}. Show the buttons`} onClick={onAway} className={`relative block size-full cursor-default overflow-hidden soft-20 text-left ${ring}`} data-scene={id}>
       {shown.map((s, i) => {
         const Draw = DRAW[s.id];
         const last = i === shown.length - 1;
@@ -170,7 +170,7 @@ function Song({ n, now, media, still, turn }: SceneProps) {
   return (
     <span className="absolute inset-0 isolate flex items-center gap-[24px] px-[24px] text-white">
       <ArtGlow art={media?.art} />
-      {media?.art && <img src={media.art} alt="" draggable={false} className="size-[146px] shrink-0 rounded-[24px] object-cover shadow-[0_14px_36px_rgba(0,0,0,.45)]" style={run(still, `uis-scene-tilt 8s ease-in-out infinite alternate ${turn % 2 ? "reverse" : ""}`)} />}
+      {media?.art && <img src={media.art} alt="" draggable={false} className="size-[146px] shrink-0 soft-24 object-cover shadow-[0_14px_36px_rgba(0,0,0,.45)]" style={run(still, `uis-scene-tilt 8s ease-in-out infinite alternate ${turn % 2 ? "reverse" : ""}`)} />}
       <span className="min-w-0">
         <Time n={n} now={now} size={80} />
         <span className="mt-[14px] block truncate pl-[3px] text-[16px] font-semibold">{media?.title}</span>

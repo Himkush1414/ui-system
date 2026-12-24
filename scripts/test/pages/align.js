@@ -34,7 +34,8 @@ if (view === "launcher") {
   const head = [...card.querySelectorAll("div")].find((d) => /^Apps$/i.test(d.textContent));
   near("a heading over the icons", words(head).left, box(rows[0].firstElementChild).left, 1);
   // Round inside round: the outer corner less the room between them.
-  const radius = (el) => parseFloat(win.getComputedStyle(el).borderTopLeftRadius);
+  // A soft corner begins 1.2 radii out (lib/shape.ts).
+  const radius = (el) => parseFloat(win.getComputedStyle(el).borderTopLeftRadius) / (/^(round)?$/.test(win.getComputedStyle(el).cornerTopLeftShape ?? "") ? 1 : 1.2);
   near("the corners of the chosen row", radius(rows[0]), radius(card) - (box(rows[0]).left - box(card).left));
   // How far a shadow goes: its blur and its spread, less where it is moved to.
   for (const s of win.getComputedStyle(card).boxShadow.split(/,(?![^(]*\))/).filter((x) => !/inset/.test(x))) {
@@ -43,7 +44,7 @@ if (view === "launcher") {
     if (c.left < room - x - 0.6 || win.innerWidth - c.right < room + x - 0.6 || win.innerHeight - c.bottom < room + y - 0.6) bad.push(`a shadow is cut at the window's edge: ${s.trim()}`);
   }
 } else if (view === "overview") {
-  const pics = [...doc.querySelectorAll(".rounded-\\[8px\\]")].map(box).sort((a, b) => a.top - b.top || a.left - b.left);
+  const pics = [...doc.querySelectorAll(".soft-8")].map(box).sort((a, b) => a.top - b.top || a.left - b.left);
   if (pics.length !== 6) bad.push(`${pics.length} windows`);
   const gaps = pics.slice(1).flatMap((r, i) => (Math.abs(r.top - pics[i].top) < 1 ? [r.left - pics[i].right] : []));
   near("the room between windows", Math.max(...gaps), Math.min(...gaps), 0.1);

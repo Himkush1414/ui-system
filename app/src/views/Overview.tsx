@@ -131,7 +131,7 @@ export default function Overview() {
       {wins.map((w) => (
         <div
           key={w.hwnd}
-          className="pointer-events-none absolute rounded-[8px]"
+          className="pointer-events-none absolute soft-8"
           style={{ left: w.to[0], top: w.to[1], width: w.to[2], height: w.to[3], boxShadow: "0 14px 44px rgba(0,0,0,.42), 0 2px 8px rgba(0,0,0,.25)", opacity: shown ? 1 : 0, transition: shown ? `opacity ${Math.round(220 / speed)}ms ease ${Math.round(260 / speed)}ms` : "opacity 80ms ease" }}
         />
       ))}
@@ -144,7 +144,7 @@ export default function Overview() {
       {shown && h && (
         <>
           <div
-            className="pointer-events-none absolute rounded-[13px]"
+            className="pointer-events-none absolute soft-13"
             style={{ left: h.to[0] - 5, top: h.to[1] - 5, width: h.to[2] + 10, height: h.to[3] + 10, boxShadow: "0 0 0 3px var(--uis-accent, #0A84FF), 0 8px 30px rgba(0,0,0,.35)" }}
           />
           <Label w={h} />

@@ -1,6 +1,7 @@
 // The widgets at the left of the floating dock (lib/dock.ts, "window"): our
 // start button and "+", a clock, the song, the battery and a folder. Each is a
 // tile of dark glass, as high as the icons' slab allows.
+import { soft } from "../../lib/shape";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { ipc, on, type MediaState, type Pin, type PowerState } from "../../lib/ipc";
 import { iconUrl, useIcon } from "../../lib/icons";
@@ -35,7 +36,7 @@ export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, on
   /** One pixel of the display, whatever its scaling. */
   const line = 1 / dpr;
   const tile = (id: DockWidget): CSSProperties => ({
-    width: wide(id), height: h, borderRadius: h * 0.24,
+    width: wide(id), height: h, ...soft(h * 0.24),
     background: dark ? "linear-gradient(180deg, rgba(24,27,34,.5), rgba(10,12,17,.56))" : "linear-gradient(180deg, rgba(34,38,48,.6), rgba(20,23,31,.66))",
     boxShadow: `inset 0 0 0 ${line}px rgba(255,255,255,.13), inset 0 ${line}px ${line}px rgba(255,255,255,.1), 0 1px 2px rgba(0,0,0,.18)`,
   });
@@ -87,7 +88,7 @@ function Flip({ h, w, line, hours, reduce }: { h: number; w: number; line: numbe
   const now = useClock(false);
   const [a, b] = clock(now, { hours }).replace(/[^\d:.]/g, "").split(/[:.]/);
   const flap = (text: string) => (
-    <span className="relative flex flex-1 items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#262b36_0_49%,#1b1f28_51%)]" style={{ borderRadius: h * 0.24, boxShadow: `inset 0 0 0 ${line}px rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.25)` }}>
+    <span className="relative flex flex-1 items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#262b36_0_49%,#1b1f28_51%)]" style={{ ...soft(h * 0.24), boxShadow: `inset 0 0 0 ${line}px rgba(255,255,255,.14), 0 1px 3px rgba(0,0,0,.25)` }}>
       <span key={text} className="font-bold tabular-nums tracking-[-.04em]" style={{ fontSize: h * 0.6, lineHeight: 1, animation: reduce ? undefined : "uis-dock-flap 420ms var(--ease-spring) both" }}>{text}</span>
       <span aria-hidden className="absolute inset-x-0 bg-[rgba(8,9,13,.62)]" style={{ height: 2 * line, top: Math.round((h / 2) / line) * line - line }} />
     </span>
@@ -153,10 +154,10 @@ function Player({ h, reduce }: { h: number; reduce: boolean }) {
   );
   const s = h * 0.78;
   return (
-    <span className="relative flex size-full items-center overflow-hidden" style={{ gap: h * 0.16, padding: `0 ${h * 0.11}px`, borderRadius: "inherit" }}>
+    <span className="relative flex size-full items-center overflow-hidden" style={{ gap: h * 0.16, padding: `0 ${h * 0.11}px`, borderRadius: "inherit", ["cornerShape" as string]: "inherit" }}>
       {/* The cover's colours, far out of focus, behind its own song. */}
       {m?.art && <img key={m.art} src={m.art} alt="" aria-hidden draggable={false} className="pointer-events-none absolute left-0 top-1/2 h-[220%] w-[70%] -translate-y-1/2 object-cover opacity-45" style={{ filter: "blur(16px) saturate(1.25)", maskImage: "linear-gradient(90deg, #000 20%, transparent)", animation: reduce ? undefined : "uis-dock-fade 500ms ease both" }} />}
-      <span className="relative block shrink-0 overflow-hidden" style={{ width: s, height: s, borderRadius: s * 0.23 }}>
+      <span className="relative block shrink-0 overflow-hidden" style={{ width: s, height: s, ...soft(s * 0.23) }}>
         {m?.art ? <img src={m.art} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-white/10"><Icon name="music" size={Math.round(s * 0.5)} fill /></span>}
         {m?.playing && (
           <span aria-hidden className="absolute flex items-end" style={{ right: s * 0.09, bottom: s * 0.09, height: s * 0.24, gap: s * 0.035 }}>

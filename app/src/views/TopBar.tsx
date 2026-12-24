@@ -777,7 +777,7 @@ function Item(props: {
       }}
     >
       <span
-        className={`pointer-events-none absolute inset-x-[1px] top-1/2 h-[22px] -translate-y-1/2 rounded-[6px] transition-colors duration-100 ${
+        className={`pointer-events-none absolute inset-x-[1px] top-1/2 h-[22px] -translate-y-1/2 soft-6 transition-colors duration-100 ${
           props.pressed ? "bg-white/20" : "bg-white/0 group-hover:bg-white/[.13] group-active:bg-white/20"
         }`}
       />

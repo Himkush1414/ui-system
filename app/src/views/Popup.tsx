@@ -2,6 +2,7 @@
 // sized to the content and sits on the system acrylic backdrop (Windows 11);
 // it closes when it loses focus, on Escape, or after an item runs.
 
+import { soft } from "../lib/shape";
 import { MOTION, POP_SHIFT, css, timed } from "../lib/motion";
 import { BarItemsPanel } from "./parts/BarWindow";
 import { DockFolderPanel, DockWidgetsPanel } from "./parts/DockPanels";
@@ -394,7 +395,7 @@ export default function Popup() {
       <div
         className="uis-scroll overflow-y-auto overflow-x-hidden"
         style={{
-          borderRadius: radius,
+          ...soft(radius),
           zoom: dd.size,
           // Small screens: never taller than the room it opens into (below
           // the top bar; above a bottom dock; the screen's height beside a
@@ -476,7 +477,7 @@ function Btn(props: { children: ReactNode; onClick: () => void; primary?: boolea
       ref={props.r}
       type="button"
       onClick={props.onClick}
-      className={`h-[28px] flex-1 rounded-[8px] text-[13px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/40 ${
+      className={`h-[28px] flex-1 soft-8 text-[13px] font-medium outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/40 ${
         props.primary ? "text-white" : props.dark ? "bg-white/[.14]" : "bg-black/[.07]"
       }`}
       style={props.primary ? { background: "var(--uis-accent)" } : undefined}

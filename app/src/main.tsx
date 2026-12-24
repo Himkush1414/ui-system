@@ -72,7 +72,7 @@ function Broken() {
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-[12px] text-[14px] text-white">
       Settings stopped working.
-      <button type="button" className="h-[30px] rounded-[8px] bg-white/15 px-[14px] hover:bg-white/25" onClick={() => location.reload()}>
+      <button type="button" className="h-[30px] soft-8 bg-white/15 px-[14px] hover:bg-white/25" onClick={() => location.reload()}>
         Open again
       </button>
     </div>

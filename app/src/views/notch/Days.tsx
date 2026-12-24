@@ -146,12 +146,12 @@ export function NotesPage() {
   return (
     <div className="grid h-full grid-cols-[176px_minmax(0,1fr)] gap-[10px]">
       <div className="flex min-h-0 flex-col gap-[6px]">
-        <button type="button" onClick={add} className={`flex h-[30px] shrink-0 items-center gap-[7px] rounded-[10px] bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-[10px] text-[12.5px] font-medium ${ring} ${softer}`}>
+        <button type="button" onClick={add} className={`flex h-[30px] shrink-0 items-center gap-[7px] soft-10 bg-[color-mix(in_srgb,currentColor_10%,transparent)] px-[10px] text-[12.5px] font-medium ${ring} ${softer}`}>
           <Icon name="plus" size={14} fill /> New note
         </button>
         <div className="uis-scroll min-h-0 flex-1 space-y-[2px] overflow-y-auto">
           {notes.map((n) => (
-            <button key={n.id} type="button" aria-current={n.id === note.id} onClick={() => setOpen(n.id)} className={`block w-full rounded-[10px] px-[10px] py-[5px] text-left ${ring} ${n.id === note.id ? "bg-[color-mix(in_srgb,currentColor_16%,transparent)]" : softer}`}>
+            <button key={n.id} type="button" aria-current={n.id === note.id} onClick={() => setOpen(n.id)} className={`block w-full soft-10 px-[10px] py-[5px] text-left ${ring} ${n.id === note.id ? "bg-[color-mix(in_srgb,currentColor_16%,transparent)]" : softer}`}>
               <span className="block truncate text-[12.5px] font-medium">{title(n)}</span>
               <span className="block text-[11px] opacity-65">{age(n.at, now)}</span>
             </button>

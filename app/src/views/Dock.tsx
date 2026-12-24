@@ -7,6 +7,7 @@
 // (hover, the enter/exit ramp, a bounce). React re-renders only when the item
 // list changes.
 
+import { soft } from "../lib/shape";
 import { MOTION, css } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fileUrl, ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
@@ -1334,8 +1335,8 @@ function DockIcon(props: {
           props.onContextMenu(e.currentTarget);
         }}
       >
-        {props.style === "window" && <span aria-hidden className="absolute" style={{ inset: -size * 0.045, borderRadius: "26%", background: props.dark ? "rgba(255,255,255,.15)" : "rgba(255,255,255,.5)", boxShadow: `inset 0 0 0 ${size / props.rest / (window.devicePixelRatio || 1)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6})`, opacity: props.lit ? 1 : 0, transform: props.lit ? "none" : "scale(.86)", transition: props.reduce ? undefined : "opacity 200ms ease, transform 260ms var(--ease-move)" }} />}
-        {tile && <span aria-hidden className="absolute inset-0" style={{ borderRadius: "24%", background: props.dark ? "linear-gradient(180deg,rgba(58,59,66,.62),rgba(26,27,32,.66))" : "linear-gradient(180deg,rgba(255,255,255,.78),rgba(236,239,245,.66))", boxShadow: `inset 0 0 0 ${Math.max(0.5, size / 110)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6}), 0 ${size * 0.03}px ${size * 0.09}px rgba(0,0,0,.28)` }} />}
+        {props.style === "window" && <span aria-hidden className="absolute" style={{ inset: -size * 0.045, ...soft("26%"), background: props.dark ? "rgba(255,255,255,.15)" : "rgba(255,255,255,.5)", boxShadow: `inset 0 0 0 ${size / props.rest / (window.devicePixelRatio || 1)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6})`, opacity: props.lit ? 1 : 0, transform: props.lit ? "none" : "scale(.86)", transition: props.reduce ? undefined : "opacity 200ms ease, transform 260ms var(--ease-move)" }} />}
+        {tile && <span aria-hidden className="absolute inset-0" style={{ ...soft("24%"), background: props.dark ? "linear-gradient(180deg,rgba(58,59,66,.62),rgba(26,27,32,.66))" : "linear-gradient(180deg,rgba(255,255,255,.78),rgba(236,239,245,.66))", boxShadow: `inset 0 0 0 ${Math.max(0.5, size / 110)}px rgba(255,255,255,${props.dark ? 0.16 : 0.6}), 0 ${size * 0.03}px ${size * 0.09}px rgba(0,0,0,.28)` }} />}
         {!plain || look.appear !== "none" ? (
           <IconArt
             key={turn.wave}

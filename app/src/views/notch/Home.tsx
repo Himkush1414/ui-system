@@ -125,7 +125,7 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
   const today = data.days[0];
   return (
     <span className="flex min-w-0 max-w-[52%] flex-col items-center gap-[2px]">
-    <button type="button" aria-label={`${city.name}: ${Math.round(data.now.temp)} degrees, ${data.now.sky.text}. Open the weather`} onClick={onOpen} className={`flex min-w-0 max-w-full items-center gap-[13px] rounded-[20px] py-[7px] pl-[10px] pr-[13px] text-left transition-colors ${softer} ${ring}`}>
+    <button type="button" aria-label={`${city.name}: ${Math.round(data.now.temp)} degrees, ${data.now.sky.text}. Open the weather`} onClick={onOpen} className={`flex min-w-0 max-w-full items-center gap-[13px] soft-20 py-[7px] pl-[10px] pr-[13px] text-left transition-colors ${softer} ${ring}`}>
       <span className="shrink-0 text-[var(--n-accent)]">
         <Icon name={data.now.sky.icon} size={44} />
       </span>
@@ -151,9 +151,9 @@ function Outside({ n, onOpen, onPick }: { n: Settings["notch"]; onOpen: () => vo
 function SongCard({ media, onOpen, swipe }: { media: MediaState; onOpen: () => void; /** Pulled aside: the next player. */ swipe: ReturnType<typeof usePlayers> }) {
   const many = (media.players?.length ?? 0) > 1;
   return (
-    <div data-song ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className="relative isolate flex h-[74px] touch-none shrink-0 items-center gap-[13px] overflow-hidden rounded-[37px] pl-[9px] pr-[16px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]">
+    <div data-song ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className="relative isolate flex h-[74px] touch-none shrink-0 items-center gap-[13px] overflow-hidden soft-36 pl-[9px] pr-[16px] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]">
       <ArtGlow art={media.art} />
-      <button type="button" aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} data-pull onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-[13px] rounded-[30px] text-left ${ring}`}>
+      <button type="button" aria-label={`${media.title}${media.artist ? `, ${media.artist}` : ""}. Open the music page`} data-pull onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-[13px] soft-30 text-left ${ring}`}>
         <span className="relative size-[56px] shrink-0">
           {media.art ? (
             <img src={media.art} alt="" draggable={false} className="size-full rounded-full object-cover shadow-[0_3px_12px_rgba(0,0,0,.4)]" />

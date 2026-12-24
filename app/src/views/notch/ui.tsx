@@ -20,7 +20,7 @@ export const Host = createContext<{
 export const useHost = () => useContext(Host);
 
 export function Tile({ children, className = "" }: { children?: ReactNode; className?: string }) {
-  return <div className={`rounded-[16px] bg-[color-mix(in_srgb,currentColor_8%,transparent)] ${className}`}>{children}</div>;
+  return <div className={`soft-16 bg-[color-mix(in_srgb,currentColor_8%,transparent)] ${className}`}>{children}</div>;
 }
 
 export function RoundButton({ icon, children, label, onClick, disabled, size = 32, iconSize, solid, on, fill }: { icon?: IconName; children?: ReactNode; label: string; onClick: () => void; disabled?: boolean; size?: number; iconSize?: number; solid?: boolean; on?: boolean; fill?: boolean }) {
@@ -123,7 +123,7 @@ export function Field({ value, onChange, onEnter, placeholder, label, icon, area
   const look = `min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-current placeholder:opacity-70 select-text`;
   if (area) return <textarea {...props} className={`uis-scroll size-full resize-none leading-[1.5] ${look}`} />;
   return (
-    <div className={`flex h-[34px] min-w-0 flex-1 items-center gap-[8px] rounded-[11px] px-[11px] focus-within:ring-2 focus-within:ring-[var(--uis-accent)] ${soft}`}>
+    <div className={`flex h-[34px] min-w-0 flex-1 items-center gap-[8px] soft-10 px-[11px] focus-within:ring-2 focus-within:ring-[var(--uis-accent)] ${soft}`}>
       {icon && (
         <span className="opacity-70">
           <Icon name={icon} size={16} />

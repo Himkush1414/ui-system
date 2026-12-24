@@ -5,7 +5,7 @@
 //! window (not topmost, so the WebView's icons draw over it) holds
 //!
 //!   root (slides for smart hide)
-//!   └─ glass container, clipped to an anti-aliased rounded rectangle
+//!   └─ glass container, clipped to a soft box (shape.rs)
 //!      ├─ blur: DWM's host backdrop (the desktop and windows behind, blurred),
 //!      │        faded in by the Blur setting
 //!      └─ tint: the glass colour
@@ -30,6 +30,7 @@ use windows::Win32::Graphics::Dwm::DwmSetWindowAttribute;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::System::WinRT::{CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_STA, DQTYPE_THREAD_CURRENT};
+use crate::shape::{snap, Soft};
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetMessageW, PostThreadMessageW, TranslateMessage, MSG, WM_APP};
 
 type Job = Box<dyn FnOnce(&mut State) + Send>;
@@ -77,17 +78,17 @@ struct Glass {
     /// Slides.
     root: ContainerVisual,
     glass: ContainerVisual,
-    clip_geom: CompositionRoundedRectangleGeometry,
+    clip_geom: Soft,
     blur: SpriteVisual,
     tint_brush: CompositionColorBrush,
     stroke: ShapeVisual,
-    stroke_geom: CompositionRoundedRectangleGeometry,
+    stroke_geom: Soft,
     stroke_brush: CompositionColorBrush,
     /// Reflection: light across the top of the slab and a faint caustic along
     /// the bottom, where light bends through the thickness of the glass.
     sheen: [CompositionColorGradientStop; 4],
     /// Bright inner rim, the light caught by the slab's edges.
-    rim_geom: CompositionRoundedRectangleGeometry,
+    rim_geom: Soft,
     rim: [CompositionColorGradientStop; 3],
     /// Soft shadow under the slab: faint rounded layers, each a little larger and
     /// lower (light from above). Off (transparent) unless the style asks for it.
@@ -221,8 +222,8 @@ impl State {
                 shadow.push((v, geo, b));
             }
             let glass = c.CreateContainerVisual()?;
-            let clip_geom = c.CreateRoundedRectangleGeometry()?;
-            glass.SetClip(&c.CreateGeometricClipWithGeometry(&clip_geom)?)?;
+            let clip_geom = Soft::new(c)?;
+            glass.SetClip(&c.CreateGeometricClipWithGeometry(&clip_geom.geometry)?)?;
             let blur = c.CreateSpriteVisual()?;
             blur.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
             blur.SetBrush(&c.CreateHostBackdropBrush()?)?;
@@ -240,14 +241,14 @@ impl State {
             root.Children()?.InsertAtTop(&glass)?;
 
             let stroke = c.CreateShapeVisual()?;
-            let stroke_geom = c.CreateRoundedRectangleGeometry()?;
-            let shape = c.CreateSpriteShapeWithGeometry(&stroke_geom)?;
+            let stroke_geom = Soft::new(c)?;
+            let shape = c.CreateSpriteShapeWithGeometry(&stroke_geom.geometry)?;
             let stroke_brush = c.CreateColorBrushWithColor(Color { R: 255, G: 255, B: 255, A: 36 })?;
             shape.SetStrokeBrush(&stroke_brush)?;
             shape.SetStrokeThickness(1.0)?;
             stroke.Shapes()?.Append(&shape)?;
-            let rim_geom = c.CreateRoundedRectangleGeometry()?;
-            let rim_shape = c.CreateSpriteShapeWithGeometry(&rim_geom)?;
+            let rim_geom = Soft::new(c)?;
+            let rim_shape = c.CreateSpriteShapeWithGeometry(&rim_geom.geometry)?;
             let (rim_brush, rim) = gradient(c, &[0.0, 0.5, 1.0])?;
             rim_shape.SetStrokeBrush(&rim_brush)?;
             rim_shape.SetStrokeThickness(1.25)?;
@@ -268,14 +269,11 @@ impl Glass {
         let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
         self.glass.SetOffset(Vector3 { x, y, z: 0.0 })?;
         self.glass.SetSize(Vector2 { x: w, y: h })?;
-        self.clip_geom.SetSize(Vector2 { x: w, y: h })?;
-        self.clip_geom.SetCornerRadius(Vector2 { x: r, y: r })?;
+        self.clip_geom.set(0.0, 0.0, w, h, r)?;
         // The hairline sits half a pixel inside the edge so it is not clipped.
         self.stroke.SetOffset(Vector3 { x, y, z: 0.0 })?;
         self.stroke.SetSize(Vector2 { x: w, y: h })?;
-        self.stroke_geom.SetOffset(Vector2 { x: 0.5, y: 0.5 })?;
-        self.stroke_geom.SetSize(Vector2 { x: (w - 1.0).max(0.0), y: (h - 1.0).max(0.0) })?;
-        self.stroke_geom.SetCornerRadius(Vector2 { x: (r - 0.5).max(0.0), y: (r - 0.5).max(0.0) })?;
+        self.stroke_geom.set(0.5, 0.5, w - 1.0, h - 1.0, r - 0.5)?;
         for (k, (v, g, _)) in self.shadow.iter().enumerate() {
             let i = 1.6 * (k + 1) as f32;
             let dy = 1.1 * (k + 1) as f32;
@@ -286,9 +284,7 @@ impl Glass {
         }
         // The rim runs just inside the hairline.
         let i = 1.6;
-        self.rim_geom.SetOffset(Vector2 { x: i, y: i })?;
-        self.rim_geom.SetSize(Vector2 { x: (w - 2.0 * i).max(0.0), y: (h - 2.0 * i).max(0.0) })?;
-        self.rim_geom.SetCornerRadius(Vector2 { x: (r - i).max(0.0), y: (r - i).max(0.0) })?;
+        self.rim_geom.set(i, i, w - 2.0 * i, h - 2.0 * i, r - i)?;
         Ok(())
     }
 }
@@ -312,7 +308,7 @@ pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f
     let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
     let s = scale_of(&window);
-    let [x, y, w, hh] = rect.map(|v| (v * s) as f32);
+    let [x, y, w, hh] = snap(rect[0] * s, rect[1] * s, rect[2] * s, rect[3] * s);
     let r = (radius * s) as f32;
     let clip = clip.map(|c| c.map(|v| (v * s) as f32));
     run(move |st| {
@@ -598,7 +594,9 @@ pub async fn glass_items(window: tauri::WebviewWindow, items: Vec<Item>, look: L
         let n = items.len();
         for (i, it) in items.iter().enumerate() {
             if let Ok(g) = st.panel(h, &format!("{prefix}{i}")) {
-                let _ = g.place(it.x as f32 * s, it.y as f32 * s, it.w as f32 * s, it.h as f32 * s, it.r as f32 * s);
+                let k = f64::from(s);
+                let [x, y, w, h] = snap(it.x * k, it.y * k, it.w * k, it.h * k);
+                let _ = g.place(x, y, w, h, it.r as f32 * s);
                 g.paint(look, hc);
                 let _ = g.root.SetOpacity(1.0);
             }

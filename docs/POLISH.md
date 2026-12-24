@@ -40,3 +40,11 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 * 12-24, everything that moves: 20 one-off curves were 7 in truth. They have names now
   (`lib/motion.ts` EASES, `--ease-*` in the styles): out, move, spring, pop, land, dip, pen.
   A test refuses any other curve in the code.
+* 12-24, every corner: circles met their straight sides with a small kink, and there were
+  26 radii. One curve now (a superellipse, exponent 2.5) for the pages (`soft-<n>`), the
+  notch and the native glass (`lib/shape.ts`, `shape.rs`), on one scale of 11 radii. A test
+  holds the three to the same curve and refuses a radius of its own.
+* 12-24, native glass: panes and the plates on them are placed on whole pixels.
+* 12-24, measured in the running app at 100 %, 60 Hz (`frames-live.ps1`): 12 movements of
+  the notch, dock, top bar, a panel and the overview, about 120 frames each. The usual
+  frame 16.7 ms, 95 % under 16.8 ms, 4 late frames in all, the longest 34 ms.

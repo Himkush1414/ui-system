@@ -28,9 +28,9 @@ function Switch({ on, onChange, label, dark }: { on: boolean; onChange: (v: bool
 }
 function Choice<T extends string>({ value, options, onChange, label, dark }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string; dark: boolean }) {
   return (
-    <span role="radiogroup" aria-label={label} className={`flex rounded-[9px] p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
+    <span role="radiogroup" aria-label={label} className={`flex soft-10 p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
       {options.map(([v, name]) => (
-        <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)} className={`h-[22px] rounded-[7px] px-[9px] text-[12px] font-medium ${ring} ${v === value ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>
+        <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)} className={`h-[22px] soft-8 px-[9px] text-[12px] font-medium ${ring} ${v === value ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>
           {name}
         </button>
       ))}
@@ -102,9 +102,9 @@ export function DockQuick({ s, dark, onClose }: Props) {
       {/* More of them than one line holds. */}
       <div className="px-[14px] pb-[5px] pt-[6px]">
         <div className="pb-[5px]">Style</div>
-        <div role="radiogroup" aria-label="Style" className={`grid grid-cols-3 gap-[2px] rounded-[9px] p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
+        <div role="radiogroup" aria-label="Style" className={`grid grid-cols-3 gap-[2px] soft-10 p-[2px] ${dark ? "bg-white/10" : "bg-black/[.06]"}`}>
           {DOCK_STYLES.map((x) => (
-            <button key={x.id} type="button" role="radio" aria-checked={x.id === d.style} title={x.hint} onClick={() => set(["style"], x.id)} className={`h-[24px] min-w-0 truncate rounded-[7px] px-[4px] text-[12px] font-medium ${x.id === "window" ? "col-span-2" : ""} ${ring} ${x.id === d.style ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>
+            <button key={x.id} type="button" role="radio" aria-checked={x.id === d.style} title={x.hint} onClick={() => set(["style"], x.id)} className={`h-[24px] min-w-0 truncate soft-8 px-[4px] text-[12px] font-medium ${x.id === "window" ? "col-span-2" : ""} ${ring} ${x.id === d.style ? (dark ? "bg-white/20" : "bg-white shadow-[0_1px_2px_rgba(0,0,0,.18)]") : "opacity-70 hover:opacity-100"}`}>
               {x.label}
             </button>
           ))}
@@ -142,7 +142,7 @@ export function TopBarQuick({ s, dark, onClose }: Props) {
       </Line>
       {b.look === "window" ? (
         <Line label="Drag tabs and signs">
-          <button type="button" onClick={() => (void ipc.broadcast("topbar-edit", true), onClose())} className={`h-[24px] rounded-[7px] bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Arrange</button>
+          <button type="button" onClick={() => (void ipc.broadcast("topbar-edit", true), onClose())} className={`h-[24px] soft-8 bg-[var(--uis-accent-fill)] px-[11px] text-[12px] font-semibold text-white hover:brightness-110 ${ring}`}>Arrange</button>
         </Line>
       ) : <Line label="Icons">
         <Choice dark={dark} label="Where the icons are" value={b.mode === "left" ? "left" : "macbook"} options={[["macbook", "Both sides"], ["left", "Left"]]} onChange={(v) => set(["mode"], v)} />

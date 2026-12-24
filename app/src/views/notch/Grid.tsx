@@ -33,8 +33,8 @@ export function GridPage({ p }: { p: PagesProps }) {
   return (
     <div role="group" aria-label="All pages" data-grid className="uis-scroll grid size-full auto-rows-[minmax(62px,1fr)] gap-[6px] overflow-y-auto" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
       {all.map((t) => (
-        <button key={t.id} type="button" aria-label={t.label} onClick={() => p.onTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-[3px] rounded-[15px] px-[5px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_12%,transparent)] transition-[background,transform] duration-150 active:scale-[.96] ${soft} ${softer} ${ring}`}>
-          <span className="flex size-[27px] items-center justify-center rounded-[8.5px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.28),0_1px_3px_rgba(0,0,0,.3)]" style={light(PAGE_LIGHT[t.id] ?? (t.id === "music" ? "#e0508a" : t.id === "home" ? "#5a6fd8" : "#6f7686"))}>
+        <button key={t.id} type="button" aria-label={t.label} onClick={() => p.onTab(t.id)} className={`flex min-w-0 flex-col items-center justify-center gap-[3px] soft-16 px-[5px] shadow-[inset_0_1px_0_color-mix(in_srgb,currentColor_12%,transparent)] transition-[background,transform] duration-150 active:scale-[.96] ${soft} ${softer} ${ring}`}>
+          <span className="flex size-[27px] items-center justify-center soft-8 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.28),0_1px_3px_rgba(0,0,0,.3)]" style={light(PAGE_LIGHT[t.id] ?? (t.id === "music" ? "#e0508a" : t.id === "home" ? "#5a6fd8" : "#6f7686"))}>
             <Icon name={t.icon} size={17} fill />
           </span>
           <span className="w-full truncate text-center text-[11.5px] font-medium leading-[1.2]">{t.label.split(" and ")[0].replace(" monitor", "")}</span>

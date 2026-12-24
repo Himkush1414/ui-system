@@ -5,6 +5,7 @@
 // wallpaper). Click a card to go there (Windows' own switch).
 // Read only: it never creates, closes, renames or reorders a desktop.
 
+import { soft } from "../../lib/shape";
 import { useEffect, useState } from "react";
 import { ipc, on, type DesktopsState } from "../../lib/ipc";
 
@@ -66,7 +67,7 @@ export function DesktopStrip(props: {
               style={{
                 width: geo.cardW,
                 height: geo.cardH,
-                borderRadius: Math.round(geo.cardW * 0.047),
+                ...soft(Math.round(geo.cardW * 0.047)),
                 background: wall?.image
                   ? `center / cover no-repeat url("${wall.image}")`
                   : (wall?.color ?? (dark ? "linear-gradient(160deg, rgba(120,130,160,.45), rgba(40,44,60,.55))" : "linear-gradient(160deg, rgba(255,255,255,.75), rgba(210,215,230,.65))")),

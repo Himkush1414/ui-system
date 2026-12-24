@@ -10,6 +10,18 @@
   --color-warn: #ffd60a;
 }
 
+/* Corners: one scale (lib/shape.ts), and one curve: the notch's own. A plain
+   round corner meets its straight side with a jump in the bend, which the eye
+   sees as a dent; this one begins 1.2 radii away and passes where the circle
+   would. superellipse(1.3219) is |x|^2.5 + |y|^2.5 = 1, as in notch.rs. */
+@utility soft-* {
+  border-radius: calc(--value(integer) * 1px);
+  @supports (corner-shape: squircle) {
+    border-radius: calc(--value(integer) * 1.2px);
+    corner-shape: superellipse(1.3219);
+  }
+}
+
 :root {
   color-scheme: dark;
   font-family: var(--font-sans);

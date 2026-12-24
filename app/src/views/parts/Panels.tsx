@@ -90,7 +90,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
       <div className="flex items-center justify-between px-[14px]">
         <span className="flex items-center gap-[6px] font-semibold">
           {onBack && (
-            <button type="button" aria-label="Back" onClick={onBack} className={`-ml-[4px] rounded-[5px] px-[4px] ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
+            <button type="button" aria-label="Back" onClick={onBack} className={`-ml-[4px] soft-6 px-[4px] ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
               <Icon name="left" size={14} />
             </button>
           )}
@@ -123,7 +123,7 @@ export function NetworkPanel({ dark, onRun, onBack }: PanelProps & { onBack?: ()
               key={n.ssid}
               type="button"
               onClick={() => guard(n.connected ? ipc.wifiDisconnect() : ipc.wifiConnect(n.ssid))}
-              className={`flex h-[32px] w-full items-center gap-[10px] rounded-[6px] px-[9px] text-left ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}
+              className={`flex h-[32px] w-full items-center gap-[10px] soft-6 px-[9px] text-left ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}
             >
               <Circle on={n.connected} label={n.ssid} size={24}>
                 <Wifi size={13} level={wifiBars(n.signal)} />
@@ -261,7 +261,7 @@ export function ControlCenter({ dark, onRun }: PanelProps) {
   const { err, guard } = useError();
   if (page === "network")
     return (
-      <div data-glass={18} className="w-[316px] overflow-hidden rounded-[18px]">
+      <div data-glass={18} className="w-[316px] overflow-hidden soft-20">
         <NetworkPanel dark={dark} onRun={onRun} onBack={() => setPage("main")} />
       </div>
     );
@@ -286,7 +286,7 @@ export function ControlCenter({ dark, onRun }: PanelProps) {
         <CcPill dark={dark} on={false} icon={<Bell size={16} />} title="Notifications" label="Notifications" onDisc={() => ipc.action("notifications")} />
         <CcPill dark={dark} on={false} icon={<Moon size={16} />} title="Night light" sub="Settings ›" label="Night light (opens Settings)" onDisc={() => ipc.openSettingsPage("ms-settings:nightlight")} />
 
-        <div data-glass={22} className="col-span-4 rounded-[22px] px-[14px] pb-[13px] pt-[10px]">
+        <div data-glass={22} className="col-span-4 soft-24 px-[14px] pb-[13px] pt-[10px]">
           <div className="pb-[8px] text-[12.5px] font-semibold">Sound</div>
           <VolumeSlider dark={dark} height={18} />
         </div>

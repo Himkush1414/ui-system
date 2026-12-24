@@ -1,5 +1,6 @@
 // The closed notch: the time, the date and the little face; an app's small
 // icon before and after a message; and the message itself.
+import { soft } from "../../lib/shape";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Settings } from "../../lib/settings";
 import { ipc, type MediaState, type PowerState } from "../../lib/ipc";
@@ -309,7 +310,7 @@ function Now({ media, k, height, moving }: { media: MediaState; k: number; heigh
   return (
     <span className="flex items-center" style={{ gap: 10 * k }}>
       <span className="relative shrink-0" style={{ width: size, height: size }}>
-        {media.art ? <img src={media.art} alt="" draggable={false} className="size-full object-cover" style={{ borderRadius: size * 0.27 }} /> : <span className="flex size-full items-center justify-center"><Icon name="music" size={size * 0.8} fill /></span>}
+        {media.art ? <img src={media.art} alt="" draggable={false} className="size-full object-cover" style={{ ...soft(size * 0.27) }} /> : <span className="flex size-full items-center justify-center"><Icon name="music" size={size * 0.8} fill /></span>}
         {media.app && <span className="absolute rounded-full" style={{ right: -4 * k, bottom: -3 * k, filter: "drop-shadow(0 0 1.5px rgba(0,0,0,.8))" }}><AppIcon source={media.app} size={Math.round(12 * k)} /></span>}
       </span>
       <span className="truncate font-semibold" style={{ maxWidth: 168 * k, fontSize: 13.5 * k }}>{media.title}</span>

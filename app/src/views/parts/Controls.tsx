@@ -6,6 +6,7 @@
 // matching Settings page. The plus circle edits: add, remove, drag to reorder.
 // And the privacy panel behind the indicator (macOS 27.3).
 
+import { soft } from "../../lib/shape";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, type GlassLook, type MediaState, type PrivacyState } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
@@ -145,7 +146,7 @@ function Piece({ c, children, editing, onRemove, onClick, drag }: { c: Ctl; chil
         className={`flex size-full items-center rounded-full outline-none transition-transform duration-100 ${editing ? "cursor-grab" : "hover:bg-white/[.08] active:bg-white/[.16]"} ${
           c.size === "s" ? "justify-center" : "justify-start gap-[8px] px-[14px]"
         }`}
-        style={{ borderRadius: radius(c.size) }}
+        style={{ ...soft(radius(c.size)) }}
       >
         {children}
       </button>
@@ -169,7 +170,7 @@ export function NowPlaying() {
   return (
     <div className="flex size-full flex-col justify-between self-stretch py-[12px]">
       <div className="flex items-center gap-[9px]">
-        <span className="flex size-[36px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white/[.14]">{art && <img src={art} width={26} height={26} alt="" draggable={false} />}</span>
+        <span className="flex size-[36px] shrink-0 items-center justify-center overflow-hidden soft-10 bg-white/[.14]">{art && <img src={art} width={26} height={26} alt="" draggable={false} />}</span>
         <div className="min-w-0 text-left">
           <div className="truncate text-[12.5px] font-semibold leading-tight">{m?.title ?? "Not Playing"}</div>
           {m?.artist && <div className="truncate text-[11px] leading-tight opacity-60">{m.artist}</div>}
@@ -329,7 +330,7 @@ export function PrivacyPanel({ dark, onRun, state }: Props & { state: PrivacySta
         <button
           key={k.key}
           type="button"
-          className="mx-[5px] flex w-[calc(100%-10px)] items-start gap-[9px] rounded-[8px] px-[9px] py-[5px] text-left outline-none hover:bg-white/[.10]"
+          className="mx-[5px] flex w-[calc(100%-10px)] items-start gap-[9px] soft-8 px-[9px] py-[5px] text-left outline-none hover:bg-white/[.10]"
           onClick={() => onRun({ do: "settings", page: k.page })}
         >
           <span className="mt-[5px] size-[8px] shrink-0 rounded-full" style={{ background: k.color }} />
@@ -340,7 +341,7 @@ export function PrivacyPanel({ dark, onRun, state }: Props & { state: PrivacySta
         </button>
       ))}
       <div className={`mx-[10px] my-[5px] h-px ${dark ? "bg-white/[.12]" : "bg-black/[.1]"}`} />
-      <button type="button" className="mx-[5px] w-[calc(100%-10px)] rounded-[6px] px-[9px] py-[3px] text-left hover:bg-white/[.10]" onClick={() => onRun({ do: "settings", page: "ms-settings:privacy" })}>
+      <button type="button" className="mx-[5px] w-[calc(100%-10px)] soft-6 px-[9px] py-[3px] text-left hover:bg-white/[.10]" onClick={() => onRun({ do: "settings", page: "ms-settings:privacy" })}>
         Privacy & security settings…
       </button>
     </div>
@@ -359,7 +360,7 @@ export function NotificationsPanel({ dark, onRun }: Props) {
     <div className="w-[300px] px-[6px] pb-[6px] pt-[10px]">
       <div className="px-[8px] pb-[6px] font-semibold">Notifications</div>
       {rows.map(([icon, label, act]) => (
-        <button key={label} type="button" onClick={() => onRun(act)} className={`flex w-full items-center gap-[10px] rounded-[8px] px-[8px] py-[5px] text-left outline-none ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
+        <button key={label} type="button" onClick={() => onRun(act)} className={`flex w-full items-center gap-[10px] soft-8 px-[8px] py-[5px] text-left outline-none ${dark ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
           <span className="flex size-[28px] shrink-0 items-center justify-center rounded-full" style={glassIcon(false)}>
             {icon}
           </span>

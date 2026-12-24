@@ -60,7 +60,7 @@ export function CityField({ first, onPick, focus }: { first?: string; onPick: (c
       {text.trim().length > 1 && (
         <div className="uis-scroll grid min-h-0 grid-cols-2 gap-x-[6px] overflow-y-auto">
           {found.map((c) => (
-            <button key={`${c.name}${c.lat}${c.lon}`} type="button" onClick={() => onPick(c)} className={`flex h-[28px] min-w-0 items-baseline gap-[7px] rounded-[8px] px-[9px] leading-[28px] text-left ${softer} ${ring}`}>
+            <button key={`${c.name}${c.lat}${c.lon}`} type="button" onClick={() => onPick(c)} className={`flex h-[28px] min-w-0 items-baseline gap-[7px] soft-8 px-[9px] leading-[28px] text-left ${softer} ${ring}`}>
               <span className="truncate text-[12.5px] font-medium">{c.name}</span>
               <span className="min-w-[40px] flex-1 truncate text-[11px] opacity-75">{cityPlace(c)}</span>
             </button>
@@ -96,7 +96,7 @@ export function Places({ w }: { w: W }) {
   return (
     <div className="flex flex-col gap-[4px]">
       {list.map((c, i) => (
-        <div key={`${c.lat},${c.lon}`} className={`group flex h-[34px] items-center gap-[9px] rounded-[10px] pl-[11px] pr-[4px] ${soft}`}>
+        <div key={`${c.lat},${c.lon}`} className={`group flex h-[34px] items-center gap-[9px] soft-10 pl-[11px] pr-[4px] ${soft}`}>
           <Icon name={i ? "pin" : "home"} size={15} fill={!i} />
           <span className="min-w-0 flex-1 truncate text-[12.5px]">
             <span className="font-medium">{c.name}</span> <span className="opacity-75">{cityPlace(c)}</span>
@@ -106,7 +106,7 @@ export function Places({ w }: { w: W }) {
         </div>
       ))}
       {list.length < MOST_PLACES && (
-        <button type="button" onClick={() => setAdding(true)} className={`flex h-[32px] items-center gap-[9px] rounded-[10px] px-[11px] text-left text-[12.5px] ${softer} ${ring}`}>
+        <button type="button" onClick={() => setAdding(true)} className={`flex h-[32px] items-center gap-[9px] soft-10 px-[11px] text-left text-[12.5px] ${softer} ${ring}`}>
           <Icon name="plus" size={15} /> Add a place
         </button>
       )}
@@ -234,7 +234,7 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
   const [lo, hi] = [Math.min(...data.days.map((d) => d.lo)), Math.max(...data.days.map((d) => d.hi))];
   const wet = data.hours.some((h) => amount(h.rain, h.chance));
   return (
-    <div {...turn} tabIndex={list.length > 1 ? 0 : undefined} role="group" aria-roledescription="place" aria-label={`Weather in ${city.name}`} className={`grid h-full touch-none grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] gap-[14px] rounded-[14px] ${ring}`}
+    <div {...turn} tabIndex={list.length > 1 ? 0 : undefined} role="group" aria-roledescription="place" aria-label={`Weather in ${city.name}`} className={`grid h-full touch-none grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] gap-[14px] soft-13 ${ring}`}
       onKeyDown={(e) => {
         const way = e.target === e.currentTarget ? { ArrowRight: 1, ArrowLeft: -1 }[e.key] : undefined;
         if (!way) return;
@@ -254,7 +254,7 @@ export function WeatherPage({ n }: { n: Settings["notch"] }) {
           )}
         </div>
         <div>
-          <button type="button" onClick={() => setEditing(true)} className={`-ml-[6px] flex max-w-full items-center gap-[6px] rounded-[8px] px-[6px] py-[1px] text-[14px] font-semibold ${softer} ${ring}`} title="Places">
+          <button type="button" onClick={() => setEditing(true)} className={`-ml-[6px] flex max-w-full items-center gap-[6px] soft-8 px-[6px] py-[1px] text-[14px] font-semibold ${softer} ${ring}`} title="Places">
             {at === 0 && list.length > 1 && <Icon name="home" size={13} fill />}
             <span className="truncate">{city.name}</span>
             <Icon name="edit" size={12} />
