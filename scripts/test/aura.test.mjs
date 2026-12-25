@@ -144,6 +144,11 @@ for (const orbAt of ["centre", "left", "none"]) {
         area += x * ny - nx * y;
       });
       assert.ok(Math.abs(area / 2) > 1000, "an outline without a body");
+      // It is a slab: straight above and below, round only at its corners, and
+      // nowhere thinner than it is high.
+      const ends = points.map(([x]) => x), [lo, hi] = [Math.min(...ends), Math.max(...ends)];
+      assert.ok(Math.abs(area / 2) > (hi - lo) * (shape.high - 2 * inset) * 0.9 - shape.high * shape.high * 0.35, "a slab that is thinner somewhere");
+      if (orbAt === "none") assert.equal(points.filter((_, k) => { const [a, b, c] = [points[k], points[(k + 1) % points.length], points[(k + 2) % points.length]]; return ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) * Math.sign(area) < -1e-6; }).length, 0, "it bends the wrong way");
     }
     if (all.length === 2) {
       // The two ends beside the orb are each other's mirror.

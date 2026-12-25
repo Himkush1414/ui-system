@@ -8,7 +8,7 @@
 import { groupKey, isGroup, joined, placedIn, withGroups, type AuraGroup } from "../lib/auraGroups";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Aura, between, glide, sides, type AuraIn, type Drawn, type Glide } from "../lib/aura";
-import { halves, measureHalves, paintHalves, type GlassLook } from "../lib/auraHalves";
+import { ball, halves, measureHalves, paintHalves, type GlassLook } from "../lib/auraHalves";
 import { TIP_MAX_W, geometry } from "../lib/dock";
 import { iconUrl, useIcon } from "../lib/icons";
 import { DEMO, ipc, on, onOwn, type BrowserProfile, type Foreground, type MediaState, type Pin, type PowerState, type RunningApp, type ViewMonitor } from "../lib/ipc";
@@ -257,11 +257,12 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
       orbR.current = s.orb.r;
     }
     // Windows' blur, a hair inside the outline that is painted.
-    const key = `${[s.from, s.to, s.orb.x, s.orb.ring, s.high].map((v) => v.toFixed(1))},${s.there.toFixed(2)},${d.blur},${d.radius},${xy(0, 0)}`;
+    const key = `${[s.from, s.to, s.orb.x, s.orb.ring, s.orb.r, s.high].map((v) => v.toFixed(1))},${s.there.toFixed(2)},${d.blur},${d.radius},${xy(0, 0)}`;
     if (key !== S.glass) {
       S.glass = key;
       const both = halves(s, 0.5 / dpr);
-      void ipc.glassOutlines(both.map((o) => o.points.map(([x, y]) => xy(x, y))), s.there * Math.min(1, ...both.map((o) => o.there)) * Math.min(1, d.blur / 24), [0, 0, 0, 0]);
+      const round = ball(s, 1 / dpr);
+      void ipc.glassOutlines([...both.map((o) => o.points), ...(round.length ? [round] : [])].map((p) => p.map(([x, y]) => xy(x, y))), s.there * Math.min(1, ...both.map((o) => o.there)) * Math.min(1, d.blur / 24), [0, 0, 0, 0]);
     }
     tip(D.icons);
   }
@@ -314,7 +315,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     const o = c.width / 2 - r;
     const near = S.hovering && S.pointer !== null ? Math.max(-1, Math.min(1, (S.pointer - S.aura.at(long / 2)) / (m.s * 4))) : 0;
     const lean: [number, number] = across ? [near, 0] : [0, near];
-    const ok = draw(to, c.width, c.height, [{ name: "orb", shader: ORB_SHADER, part: [o, o, r * 2, r * 2], uniforms: orbUniforms(orbLook, S.mood, S.phase, S.level, !dark, lean) }]);
+    const ok = draw(to, c.width, c.height, [{ name: "orb", shader: ORB_SHADER, part: [o, o, r * 2, r * 2], uniforms: orbUniforms(orbLook, S.mood, S.phase, S.level, !dark, lean, 1) }]);
     c.dataset.drawn = ok ? "gl" : "plain";
     if (!ok) to.clearRect(0, 0, c.width, c.height), plain(to, r * 2, orbLook, o);
   }

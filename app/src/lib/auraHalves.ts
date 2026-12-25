@@ -95,8 +95,8 @@ export function halves(s: Shape, inset = 0): { points: Point[]; there: number }[
   const outer = (x: number, dir: 1 | -1, room: number): Point[] => {
     // From the bottom edge up to the top one, around the outer end.
     const c = softCorner(Math.max(0, s.radius - inset), Math.min(h, room));
-    const low = [...c].map(([a, b]): Point => [x - dir * b, -h + a]);
-    return [...low, ...[...c].reverse().map(([a, b]): Point => [x - dir * b, h - a])];
+    const low = [...c].reverse().map(([a, b]): Point => [x - dir * b, -h + a]);
+    return [...low, ...c.map(([a, b]): Point => [x - dir * b, h - a])];
   };
   if (!s.orb.ring) {
     const [a, b] = [s.from + inset, s.to - inset];
@@ -115,6 +115,9 @@ export function halves(s: Shape, inset = 0): { points: Point[]; there: number }[
   }
   return out;
 }
+
+/** The orb as an outline, for the blur behind it. */
+export const ball = (s: Shape, inset: number): Point[] => (s.orb.ring && s.orb.r > 2 ? Array.from({ length: 48 }, (_, i): Point => [s.orb.x + (s.orb.r - inset) * Math.cos((i * Math.PI) / 24), (s.orb.r - inset) * Math.sin((i * Math.PI) / 24)]) : []);
 
 export type GlassLook = { tint: [number, number, number, number]; stroke: [number, number, number, number]; edge: number; reflection: number; shadow: number };
 const css = ([r, g, b, a]: number[], k = 1) => `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${(a * k).toFixed(4)})`;
@@ -136,25 +139,34 @@ export function paintHalves(c: CanvasRenderingContext2D, s: Shape, xy: (x: numbe
     return g;
   };
   const px = 1 / dpr;
+  /** A soft shadow around a shape, and nothing under it: it is glass. */
+  const shade = (p: Path2D, strength: number) => {
+    if (look.shadow <= 0) return;
+    c.save();
+    const outside = new Path2D();
+    outside.rect(...box.all);
+    outside.addPath(p);
+    c.clip(outside, "evenodd");
+    c.shadowColor = `rgba(0,0,0,${(strength * look.shadow).toFixed(3)})`;
+    // (A shadow's measures are in pixels of the canvas, whatever the scale.)
+    [c.shadowBlur, c.shadowOffsetY] = [9, 3.4].map((v) => v * Math.max(1, dpr));
+    c.fillStyle = "#000";
+    c.fill(p);
+    c.restore();
+  };
+  if (s.orb.ring && s.orb.r > 1) {
+    const p = new Path2D();
+    p.arc(...xy(s.orb.x, 0), s.orb.r, 0, 7);
+    c.globalAlpha = s.there;
+    shade(p, 0.3);
+  }
   const [body, rims] = [halves(s), halves(s, 1.6 * px)];
   const sheen = down([[0, 0.3 * look.reflection], [0.22, 0.07 * look.reflection], [0.62, 0], [1, 0.1 * look.reflection]]);
   const rim = down([[0, 0.7 * look.edge], [0.5, 0.1 * look.edge], [1, 0.32 * look.edge]]);
   body.forEach(({ points, there }, i) => {
     const p = path(points);
     c.globalAlpha = there * s.there;
-    if (look.shadow > 0) {
-      c.save();
-      const outside = new Path2D();
-      outside.rect(...box.all);
-      outside.addPath(p);
-      c.clip(outside, "evenodd");
-      c.shadowColor = `rgba(0,0,0,${(0.36 * look.shadow).toFixed(3)})`;
-      // (A shadow's measures are in pixels of the canvas, whatever the scale.)
-      [c.shadowBlur, c.shadowOffsetY] = [9, 3.4].map((v) => v * Math.max(1, dpr));
-      c.fillStyle = "#000";
-      c.fill(p);
-      c.restore();
-    }
+    shade(p, 0.36);
     c.fillStyle = css(look.tint);
     c.fill(p);
     c.fillStyle = sheen;

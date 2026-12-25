@@ -1833,7 +1833,7 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
       {style === "aura" && (
         <svg className="absolute inset-0 size-full" viewBox="0 0 142 70" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <radialGradient id="aura-orb" cx="36%" cy="28%" r="80%"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#c3c7d0" /><stop offset="1" stopColor="#3a3d47" /></radialGradient>
+            <radialGradient id="aura-orb" cx="36%" cy="28%" r="80%"><stop offset="0" stopColor="#fff" /><stop offset=".4" stopColor="#fff" stopOpacity=".45" /><stop offset="1" stopColor="#fff" stopOpacity=".7" /></radialGradient>
           </defs>
           {["M56 29.5H20Q10 29.5 10 39.5V52.5Q10 62.5 20 62.5H56Q60.5 62.5 59 58.2Q56 46 59 33.8Q60.5 29.5 56 29.5Z", "M86 29.5H122Q132 29.5 132 39.5V52.5Q132 62.5 122 62.5H86Q81.5 62.5 83 58.2Q86 46 83 33.8Q81.5 29.5 86 29.5Z"].map((p) => <path key={p} d={p} fill={glass} stroke={`rgba(255,255,255,${dark ? 0.28 : 0.75})`} strokeWidth=".8" />)}
           <circle cx="71" cy="46" r="9" fill="url(#aura-orb)" />

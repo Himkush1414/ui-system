@@ -68,8 +68,10 @@ const colour = (hex: string): number[] => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => (v / 255) ** 2.2);
 };
 /** `phase`: how far its inner clock is, in seconds (moved by the caller by
- *  `flow`, so that a change of speed never makes it jump). `level`: 0 to 1. */
-export function orbUniforms(l: OrbLook, m: OrbMood, phase: number, level: number, light: boolean, look: [number, number] = [0, 0]): Record<string, number | number[]> {
+ *  `flow`, so that a change of speed never makes it jump). `level`: 0 to 1.
+ *  `clear`: 0, a ball full of smoke, to 1, clear glass with a breath of it: small
+ *  and full, it would look like a ball of metal (the Aura dock). */
+export function orbUniforms(l: OrbLook, m: OrbMood, phase: number, level: number, light: boolean, look: [number, number] = [0, 0], clear = 0): Record<string, number | number[]> {
   return {
     base: colour(l.baseColor), ca: colour(l.colorA), cb: colour(l.colorB), cc: colour(l.colorC),
     flowing: [l.startTime + phase * l.speed * 0.12, l.seed % 97, l.rotation * (Math.PI / 180), l.distortion * m.churn],
@@ -79,7 +81,7 @@ export function orbUniforms(l: OrbLook, m: OrbMood, phase: number, level: number
     extra: [l.caustics, l.grain, Math.max(0.5, l.grainSize), light ? 1 : 0],
     state: [m.ripple, m.lens, m.pulse * level, m.glow],
     tint: [...m.tint, m.tinted],
-    clock: phase, look,
+    clock: phase, look, clearness: clear,
   };
 }
 
@@ -88,7 +90,7 @@ precision highp float;
 uniform vec2 size, look;
 uniform vec3 base, ca, cb, cc;
 uniform vec4 flowing, clusters, body, glass, extra, state, tint;
-uniform float clock;
+uniform float clock, clearness;
 in vec2 at;
 out vec4 color;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -160,9 +162,12 @@ void main() {
   float e = .06;
   float h0 = smoke(q);
   vec2 slope = vec2(smoke(q + vec2(e, 0.)) - h0, smoke(q + vec2(0., e)) - h0) / e;
-  float relief = dot(slope, normalize(vec2(-.6, -.8))) * body.w * .11 + wave * .3;
+  float relief = dot(slope, normalize(vec2(-.6, -.8))) * body.w * .11 * (1. - .75 * clearness) + wave * .3;
   col *= 1. + clamp(relief, -.45, .5);
   col += max(0., relief) * .07;
+  // Clear: the smoke is thin, and never black.
+  float thin = dot(col, vec3(.3, .55, .15));
+  col = mix(col, col * .3 + .3 + .16 * thin, clearness * .85);
   // Thick at the rim, lit from the upper left; a second light comes back from below.
   float rim = pow(1. - z, 2.4);
   col *= mix(1., .5, smoothstep(.62, .98, r) * (1. - extra.w * .45));
@@ -178,8 +183,10 @@ void main() {
   float line = smoothstep(.93, .985, r) * smoothstep(1.005, .985, r);
   float up = .5 - .5 * p.y;
   vec3 sheen = mix(vec3(.93, .97, 1.), vec3(1., .97, .93), up);
-  col = mix(col, vec3(1.), glass.z * .2 * window * (.35 + .65 * d));
-  col += sheen * glass.z * (spot * .85 + back * .34 + line * (.12 + .4 * d) + rim * .07);
+  float calm = 1. - .45 * clearness;
+  col = mix(col, vec3(1.), glass.z * .2 * window * (.35 + .65 * d) * calm);
+  float lights = glass.z * (spot * .85 * calm + back * .34 * calm + line * (.12 + .4 * d) + rim * .07);
+  col += sheen * lights;
   // The colours of thin glass, only at the rim and hardly.
   col += (vec3(.5) + .5 * cos(6.283 * (vec3(0., .33, .67) + r * 1.9 + p.x * .2)) - .5) * rim * .09 * glass.w;
   col += pow(max(0., 1. - abs(smoke(q * 1.3 + 3.) - .5) * 5.), 2.) * extra.x * .22 * sheen * (.3 + .7 * r);
@@ -191,5 +198,7 @@ void main() {
   col *= 1. + state.z * .22;
   float g = hash(floor(at * size / extra.z) + floor(clock * 0.)) - .5;
   col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)) + g * extra.y * .07;
-  color = vec4(clamp(col, 0., 1.), 1.) * cover;
+  // What is behind it shows, least where it is thick, lit or full of smoke.
+  float full = clamp(.3 + .3 * (1. - thin) + .3 * rim + lights * .9 + tint.a * .4, 0., 1.);
+  color = vec4(clamp(col, 0., 1.), 1.) * cover * mix(1., full, clearness);
 }`;

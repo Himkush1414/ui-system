@@ -16,6 +16,9 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 
 ## Log
 
+* 12-25, Aura Dock again: the first one was disliked for its metal. Now the glass, icons, spacing and
+  magnification of the Mac x Window Dock, in two halves around a small clear orb (`lib/auraHalves.ts`).
+  The first one is kept in `app/src/archive`, used nowhere.
 * 12-24, Aura Dock: page tests at the bottom, left and right, light and dark. The first live check
   passed by its numbers, but its pictures showed three faults: no app icon was drawn in the real app
   (now they are, with a letter if one cannot be read, and the live test looks at the log), a hard line
