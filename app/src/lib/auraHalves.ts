@@ -5,6 +5,7 @@
 // scripts/test/aura.test.mjs. Points are (along the dock, up from its middle).
 import type { AuraMeasure, Shape } from "./aura";
 import type { Geo } from "./dock";
+import { ORB_MARGIN } from "./liquid/orb.ts";
 import { REACH } from "./shape.ts";
 
 export type Point = [number, number];
@@ -156,7 +157,7 @@ export function paintHalves(c: CanvasRenderingContext2D, s: Shape, xy: (x: numbe
   };
   if (s.orb.ring && s.orb.r > 1) {
     const p = new Path2D();
-    p.arc(...xy(s.orb.x, 0), s.orb.r, 0, 7);
+    p.arc(...xy(s.orb.x, 0), Math.max(0, s.orb.r - ORB_MARGIN / dpr), 0, 7);
     c.globalAlpha = s.there;
     shade(p, 0.3);
   }

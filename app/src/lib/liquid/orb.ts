@@ -63,6 +63,10 @@ export function toward(now: OrbMood, to: OrbMood, dt: number, tau = 0.22): boole
   return left > 0;
 }
 
+/** The ball is this much smaller than its box, on each side, in pixels of the
+ *  screen (`ro` in the shader): what is drawn around it goes by that. */
+export const ORB_MARGIN = 2;
+
 const colour = (hex: string): number[] => {
   const n = /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0x808080;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => (v / 255) ** 2.2);
@@ -167,10 +171,10 @@ void main() {
   col += max(0., relief) * .07;
   // Clear: the smoke is thin, and never black.
   float thin = dot(col, vec3(.3, .55, .15));
-  col = mix(col, col * .3 + .3 + .16 * thin, clearness * .85);
+  col = mix(col, col * .2 + .56 + .2 * thin, clearness * .92);
   // Thick at the rim, lit from the upper left; a second light comes back from below.
   float rim = pow(1. - z, 2.4);
-  col *= mix(1., .5, smoothstep(.62, .98, r) * (1. - extra.w * .45));
+  col *= mix(1., mix(.5, .74, clearness), smoothstep(.62, .98, r) * (1. - extra.w * .45));
   vec3 L = normalize(vec3(-.52, -.7, .62));
   float d = max(0., dot(n, L));
   float gloss = mix(90., 14., clamp(glass.y, 0., 1.));
@@ -199,6 +203,6 @@ void main() {
   float g = hash(floor(at * size / extra.z) + floor(clock * 0.)) - .5;
   col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)) + g * extra.y * .07;
   // What is behind it shows, least where it is thick, lit or full of smoke.
-  float full = clamp(.3 + .3 * (1. - thin) + .3 * rim + lights * .9 + tint.a * .4, 0., 1.);
+  float full = clamp(.16 + .22 * (1. - thin) + .3 * rim + lights * .9 + tint.a * .5, 0., 1.);
   color = vec4(clamp(col, 0., 1.), 1.) * cover * mix(1., full, clearness);
 }`;

@@ -13,7 +13,7 @@ import { TIP_MAX_W, geometry } from "../lib/dock";
 import { iconUrl, useIcon } from "../lib/icons";
 import { DEMO, ipc, on, onOwn, type BrowserProfile, type Foreground, type MediaState, type Pin, type PowerState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { canGlass, draw, keepReady } from "../lib/liquid/gl";
-import { MOODS, ORB, ORB_SHADER, orbUniforms, toward, type OrbLook, type OrbState } from "../lib/liquid/orb";
+import { MOODS, ORB, ORB_MARGIN, ORB_SHADER, orbUniforms, toward, type OrbLook, type OrbState } from "../lib/liquid/orb";
 import { groupByProfile, isBrowser, shortName } from "../lib/profiles";
 import { a11yGlass, setOverride, type Settings } from "../lib/settings";
 import { soft } from "../lib/shape";
@@ -261,7 +261,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     if (key !== S.glass) {
       S.glass = key;
       const both = halves(s, 0.5 / dpr);
-      const round = ball(s, 1 / dpr);
+      const round = ball(s, (ORB_MARGIN + 0.5) / dpr);
       void ipc.glassOutlines([...both.map((o) => o.points), ...(round.length ? [round] : [])].map((p) => p.map(([x, y]) => xy(x, y))), s.there * Math.min(1, ...both.map((o) => o.there)) * Math.min(1, d.blur / 24), [0, 0, 0, 0]);
     }
     tip(D.icons);
