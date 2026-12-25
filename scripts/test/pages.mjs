@@ -48,6 +48,7 @@ const RUNS = {
   // The background is there in every frame of opening and closing.
   ...Object.fromEntries(["attached", "floating", "side", "deck", "bead", "mac", "full", "drop", "prism"].map((s) => [`motion-${s}`, { size: "1000x420", script: "motion", scenes: [`${s}~&notch=closed&cfg=style:${s};paint.back:aurora;idle:always;messages.song:false`], bad: (r) => r.bad }])),
   popups: { view: "popup", size: "1200x800", script: "popups", scenes: ["volume", "control-center", "notification-center"].map((k) => `${k}~&popup=${k}`), bad: (r) => r.bad },
+  ...Object.fromEntries([1, 1.25, 1.5, 2].map((scale) => [`control-${scale * 100}`, { view: "popup", size: "1200x800", scale, modes: "dark,light", script: "control", scenes: ["control~&popup=control-center"], bad: (r) => r.bad }])),
   tabs: { size: "1000x420", script: "tabs", scenes: ["tabs~&notch=open&tab=setup"], bad: (r) => r.bad },
   players: { size: "1000x420", script: "players", scenes: ["players~&notch=open&tab=home"], bad: (r) => r.bad },
   // Home's rows at every scaling of Windows.

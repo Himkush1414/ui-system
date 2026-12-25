@@ -102,11 +102,14 @@ export function FloatFrame({ dark, children, onClose, text = false, width }: { d
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    // From the frame, which fills its window: the panel may still be sliding in
+    // (Popup.tsx, `enter`), and the glass would stay where that slide was.
+    const o = el.getBoundingClientRect();
     const items = [...el.querySelectorAll<HTMLElement>("[data-glass]")]
       .filter((g) => visible(g, el))
       .map((g) => {
         const r = g.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height, r: Number(g.dataset.glass) };
+        return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, r: Number(g.dataset.glass) };
       });
     const lk = look(style, dark, d);
     const tint = text ? (dark ? 0.5 : 0.55) : style === "glass" ? 0 : 0.12;

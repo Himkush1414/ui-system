@@ -226,7 +226,7 @@ function ccDisc(on: boolean, dark: boolean) {
 function CcPill(props: { dark: boolean; on: boolean; icon: ReactNode; title: string; sub?: string | null; label: string; onDisc?: () => void; onText?: () => void }) {
   const { dark } = props;
   return (
-    <div data-glass={26} className="col-span-2 flex h-[52px] min-w-0 items-center gap-[9px] rounded-full pl-[8px] pr-[12px]">
+    <div data-glass={24} className="col-span-2 flex h-[48px] min-w-0 items-center gap-[9px] rounded-full pl-[6px] pr-[12px]">
       <button type="button" aria-label={props.label} aria-pressed={props.on} onClick={props.onDisc ?? props.onText} className="flex size-[36px] shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-white/50" style={ccDisc(props.on, dark)}>
         {props.icon}
       </button>
@@ -241,7 +241,7 @@ function CcPill(props: { dark: boolean; on: boolean; icon: ReactNode; title: str
 /** A round control: its own glass, the icon only (its name on hover). */
 function CcRound({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <button type="button" data-glass={26} aria-label={label} title={label} onClick={onClick} className="flex size-[52px] items-center justify-center justify-self-center rounded-full outline-none transition-[filter] hover:brightness-125 focus-visible:ring-2 focus-visible:ring-white/50">
+    <button type="button" data-glass={24} aria-label={label} title={label} onClick={onClick} className="flex size-[48px] items-center justify-center rounded-full outline-none transition-[filter] hover:brightness-125 focus-visible:ring-2 focus-visible:ring-white/50">
       {icon}
     </button>
   );
@@ -286,11 +286,12 @@ export function ControlCenter({ dark, onRun }: PanelProps) {
         <CcPill dark={dark} on={false} icon={<Bell size={16} />} title="Notifications" label="Notifications" onDisc={() => ipc.action("notifications")} />
         <CcPill dark={dark} on={false} icon={<Moon size={16} />} title="Night light" sub="Settings ›" label="Night light (opens Settings)" onDisc={() => ipc.openSettingsPage("ms-settings:nightlight")} />
 
-        <div data-glass={22} className="col-span-4 soft-24 px-[14px] pb-[13px] pt-[10px]">
-          <div className="pb-[8px] text-[12.5px] font-semibold">Sound</div>
+        <div data-glass={22} className="col-span-4 soft-24 px-[14px] py-[11px]">
+          <div className="mb-[8px] text-[12.5px] font-semibold leading-[18px]">Sound</div>
           <VolumeSlider dark={dark} height={18} />
         </div>
 
+        <div className="col-span-4 flex justify-center gap-[12px]">
         <CcRound icon={<Mirror size={19} />} label="Project (Win P)" onClick={() => onRun({ do: "sys", name: "project" })} />
         {power?.hasBattery ? (
           <CcRound icon={<Saver size={19} />} label="Energy (opens Settings)" onClick={() => onRun({ do: "settings", page: "ms-settings:batterysaver" })} />
@@ -299,6 +300,7 @@ export function ControlCenter({ dark, onRun }: PanelProps) {
         )}
         <CcRound icon={<Gear size={19} />} label="Windows Settings" onClick={() => onRun({ do: "sys", name: "settings" })} />
         <CcRound icon={<Switches size={19} />} label="Windows quick settings" onClick={() => onRun({ do: "sys", name: "quick-settings" })} />
+        </div>
       </div>
       {err && <div className="px-[4px] pt-[8px] text-[12.5px] text-[#FF453A]">{err}</div>}
     </div>

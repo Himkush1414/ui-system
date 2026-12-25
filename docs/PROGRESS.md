@@ -23,7 +23,20 @@ Where work stands, so it can resume after a pause ("continue").
 * FEEDBACK ROUND OF 25 DECEMBER: merged with #260, built and INSTALLED while Off. Defender's custom scan of `release-out`: no
   threats. `fresh-install.ps1`: first install, update and uninstall leave nothing of ours. Not tested for real: a file dragged
   INTO the notch (`file-drag.ps1` does not run while the owner has something on the shelf).
-* WAITING FOR THE OWNER: the README and its new pictures (`reference/readme-draft`, local), not pushed.
+* README (order of 25 December, evening): new hero, three other notch shapes, Control Centre retaken after its layout was
+  mended, Settings shows Live Wallpaper. Local in `reference/readme-draft`, NOT pushed: waiting for the owner's word.
+
+### Next, waiting for the owner's go (NOT started)
+
+* A. Settings, Dock page: instead of the style picker a list, one dock per row, all nine, each with a picture of how that
+  dock really looks (from the demo window) and its name.
+* B. Status wings: a blurred box is still behind the two curved wings. Take it away, so that only the curved shapes remain,
+  and make them better.
+* C. Status icons at the right (the four-dot group that opens network, sound, brightness and others): the icons are not in the
+  middle of their tabs. Centre every one, checked at all scalings.
+* D. Top bar page: the on/off switch does not work. And a top bar that slides in must never cover the notch: it goes around
+  or behind it, and the notch stays seen and clickable.
+* E. Any other polish found.
 * DONE: #258 (the flag); live check of the Mac x Window Dock and the Pro Dock PASS (29 s), a saved Aura choice shows the
   Mac x Window Dock, Windows normal after it; release built and reinstalled on 25 December while Off (0.1.0, not published).
   Right after the check an Explorer window took 2.7 % of the points for a few seconds and went by itself: `click-grid.ps1`
