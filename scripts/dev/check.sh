@@ -37,7 +37,7 @@ part() {
 }
 lane_types() { win -C app 'npx tsc --noEmit'; }
 lane_small() { win -C app 'npm test --silent'; }
-lane_pages() { win "node scripts/test/pages.mjs --resume $tree .git/pages-passed.json"; }
+lane_pages() { win "node scripts/test/pages.mjs --resume $(git rev-parse "$tree:app" "$tree:scripts/readme/web-shots.mjs" | tr -d '\n') .git/pages-passed.json"; }
 lane_clippy() { win 'cargo clippy --workspace --all-targets --quiet -- -D warnings'; }
 lane_rust() { win 'cargo test --workspace --quiet'; }
 part scan scripts/test/secret-scan.sh

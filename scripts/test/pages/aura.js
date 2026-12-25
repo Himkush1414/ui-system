@@ -52,7 +52,7 @@ for (const k of pins) {
 }
 check(`the orb is large: ${now().m.orb * 2} beside icons of ${now().m.s}`, now().m.orb * 2 <= now().m.s * 1.3 && now().shape.orb.ring > now().shape.orb.r + 6);
 // One for each window of a browser.
-await run([app(pins[0], [11]), { ...app("chrome", [31, 32]), exe: "C:/x/chrome.exe" }]);
+await run([app(pins[0], [11]), { ...app("chrome", [31, 32]), exe: "C:\\x\\chrome.exe" }]);
 check(`windows of a browser: ${now().icons.filter((x) => x.key.startsWith("chrome")).length}`, now().icons.filter((x) => x.key.startsWith("chrome")).length === 2);
 await run([app(pins[0], [11])]);
 check("the window that closed is still drawn", !doc.querySelector('[data-pic^="chrome"]'));

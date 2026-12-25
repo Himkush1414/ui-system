@@ -1,6 +1,6 @@
 // The real pages, tested in Edge without a window (nothing appears on the
 // screen, the app does not run, the demo's invented data only). Built once,
-// then side by side. Run by scripts/dev/check.sh.
+// then one after the other. Run by scripts/dev/check.sh.
 //
 //   node scripts/test/pages.mjs [name ...]      (Windows' node, for Edge)
 //
@@ -9,6 +9,7 @@
 //                   (pages/a11y.js)
 // eyes, drop, ...   pages/<name>.js: what someone does there, and its result
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { freemem, tmpdir } from "node:os";
@@ -94,12 +95,14 @@ const RUNS = {
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 
-// --resume <hash of all files> <list>: what passed with exactly these files is
-// written down there and not run again, so a run that had to stop goes on.
+// --resume <hash of the app and of web-shots.mjs> <list>: what passed is written
+// down there with all it depends on (those, its own script, how it is run) and
+// not run again while none of it has changed. So a run that had to stop goes on.
 const wanted = process.argv.slice(2);
 const [, hash, list] = wanted[0] === "--resume" ? wanted.splice(0, 3) : [];
-const before = list && existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : {};
-const passed = new Set(before.hash === hash ? before.passed : []);
+const known = list && existsSync(list) ? (JSON.parse(readFileSync(list, "utf8")).keys ?? {}) : {};
+const keyOf = (name) => createHash("sha1").update([hash, readFileSync(file(RUNS[name].script), "utf8"), JSON.stringify(RUNS[name]), String(RUNS[name].bad)].join("\n")).digest("hex");
+const passed = new Set(list ? Object.keys(RUNS).filter((n) => known[n] === keyOf(n)) : []);
 const [FLOOR, PATIENCE] = [3, 5 * 60_000];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A name, or the start of several ("layouts" is every layouts-...).
@@ -157,38 +160,34 @@ try {
     took.push([Math.round((Date.now() - from) / 1000), name]);
     if (!wrong.length) {
       passed.add(name);
-      if (list) writeFileSync(list, JSON.stringify({ hash, passed: [...passed] }));
+      if (list) writeFileSync(list, JSON.stringify({ keys: Object.assign(known, { [name]: keyOf(name) }) }));
       return;
     }
     if (alone) return wrong.forEach(([where, what]) => fault(where, what));
     [done, controls] = [done0, controls0];
     again.push([[name, t], wrong]);
   };
-  // Three browsers at most, and only while there is memory for them: this PC has
-  // others at work, and they come first (docs/STANDING-RULES.md, 7). The first one
-  // needs 3 GB free, each more another 0.7 GB. Under 3 GB all wait; when it stays
-  // so for five minutes the run stops, and says so.
+  // One test and its one browser at a time, and only with 3 GB of memory free: this
+  // PC has others at work, and they come first (docs/STANDING-RULES.md, 7). Under
+  // that it waits; when it stays so for five minutes it stops, and says so.
   const queue = [...todo];
   const free = () => freemem() / 2 ** 30;
   let since = 0;
-  const room = (n) => {
+  const room = () => {
     const now = free();
     low = Math.min(low, now);
     if (now >= FLOOR) since = 0;
     else if (Date.now() - (since ||= Date.now()) > PATIENCE) short = true;
-    return now >= FLOOR + n * 0.7;
+    return now >= FLOOR;
   };
   const watch = setInterval(() => (low = Math.min(low, free())), 1000);
-  await Promise.all([0, 1, 2].map(async (n) => {
-    await sleep(n * 1500);
-    while (queue.length && !short) {
-      if (room(n)) await one(queue.shift());
-      else await sleep(2000);
-    }
-  }));
+  while (queue.length && !short) {
+    if (room()) await one(queue.shift());
+    else await sleep(2000);
+  }
   clearInterval(watch);
   for (const [item, wrong] of again) {
-    while (!short && !room(0)) await sleep(2000);
+    while (!short && !room()) await sleep(2000);
     if (short) break;
     console.log(`  LATE ${item[0]}, run again alone after: ${wrong.map(([, what]) => what).slice(0, 3).join("; ")}`);
     await one(item, true);
@@ -200,7 +199,7 @@ try {
   rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 console.log(`  longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(", ")}`);
-console.log(`  free memory: ${atFirst.toFixed(1)} GB before, ${low.toFixed(1)} at the lowest, ${(freemem() / 2 ** 30).toFixed(1)} after; ${Math.round((Date.now() - t0) / 1000)} s${early ? `; ${early} passed before with these files` : ""}`);
+console.log(`  free memory: ${atFirst.toFixed(1)} GB before, ${low.toFixed(1)} at the lowest, ${(freemem() / 2 ** 30).toFixed(1)} after; ${Math.round((Date.now() - t0) / 1000)} s${early ? `; ${early} passed before, unchanged since` : ""}`);
 if (short) console.log(`pages: STOPPED, free memory stayed under ${FLOOR} GB; ${rest} not passed yet`);
 else console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${chosen.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls${late ? `, ${late} run twice` : ""})`);
 process.exit(short ? 3 : bad ? 1 : 0);
