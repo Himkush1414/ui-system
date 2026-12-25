@@ -26,7 +26,7 @@ public static class Grid {
     R r; GetWindowRect(h, out r);
     return n + " " + s + " rect=" + r.L + "," + r.T + "," + r.Rt + "," + r.B;
   }
-  public static int Run(int cols, int rows) {
+  public static int Run(int cols, int rows, int tries) {
     SetProcessDPIAware();
     var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; var n = new Dictionary<IntPtr, int>();
     for (int i = 0; i < cols; i++) for (int j = 0; j < rows; j++) {
@@ -35,7 +35,8 @@ public static class Grid {
     }
     Console.WriteLine("screen " + b.Width + "x" + b.Height + ", " + cols * rows + " points");
     foreach (var k in n) Console.WriteLine("  {0,5:N1} %  {1}", 100.0 * k.Value / (cols * rows), Name(k.Key));
-    int islands = 0;
+    int islands = 0; bool passing = false;
+    foreach (var k in n) if (Name(k.Key).Contains(" XamlExplorerHostIslandWindow ")) passing = true;
     EnumWindows((h, l) => {
       var s = new StringBuilder(128); GetClassNameW(h, s, 128);
       if (s.ToString() == "XamlExplorerHostIslandWindow" && IsWindowVisible(h)) {
@@ -44,9 +45,12 @@ public static class Grid {
       }
       return true;
     }, IntPtr.Zero);
+    // Windows' own previews come and go: one that took points and has gone since is
+    // told, and the grid is asked again. Only one that stays is a dead place.
+    if (islands == 0 && passing) { Console.WriteLine("  NOTE an Explorer window took clicks for a moment and has gone; asked again in 4 s"); System.Threading.Thread.Sleep(4000); return tries > 0 ? Run(cols, rows, tries - 1) : 1; }
     Console.WriteLine(islands == 0 ? "click-grid: PASS, no invisible Explorer window" : "click-grid: " + islands + " Explorer window(s) over the screen: FAIL");
     return islands;
   }
 }
 '@
-exit [Math]::Min(1, [Grid]::Run(80, 45))
+exit [Math]::Min(1, [Grid]::Run(80, 45, 2))

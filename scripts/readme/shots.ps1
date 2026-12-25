@@ -15,7 +15,7 @@ $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $marker = Join-Path $env:APPDATA "UISystem\suspended"; $cfg = Join-Path $env:APPDATA "UISystem\config.json"
 if (-not (Test-Path $marker)) { throw "UI is On; turn it Off first" }
 if (@(Get-Process ui-system -ErrorAction SilentlyContinue).Count) { throw "UI is already running; stop it first" }
-New-Item -ItemType Directory -Force -Path $Out | Out-Null
+$Out = (New-Item -ItemType Directory -Force -Path $Out).FullName   # .NET saves relative to another folder
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;

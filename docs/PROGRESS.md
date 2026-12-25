@@ -17,9 +17,12 @@ Where work stands, so it can resume after a pause ("continue").
   PR #257, branch `change/aura-waits-for-reference-20261225055523` (an orb of clear glass; over a white window it was
   still grey, and had a double ring). The orb (`lib/liquid/orb.ts`) is as it was given; its values are not to be changed.
   No new notch types before a reference comes either.
-* NEXT: (1) live check, bursts of 2 minutes: Mac x Window Dock and Pro Dock, click grid after each;
-  (2) release build and reinstall while Off, then tell the owner to open it (the installed app is of 24 Dec, 06:35);
-  (3) README pictures; the README is shown to the owner BEFORE any push (`reference/readme-draft/`, local).
+* DONE: #258 (the flag); live check of the Mac x Window Dock and the Pro Dock PASS (29 s), a saved Aura choice shows the
+  Mac x Window Dock, Windows normal after it; release built and reinstalled on 25 December while Off (0.1.0, not published).
+  Right after the check an Explorer window took 2.7 % of the points for a few seconds and went by itself: `click-grid.ps1`
+  tells of such a one now and asks again.
+* NEXT: the owner looks at the README (`reference/readme-draft/preview.html`, local). Only after that word: README.md and
+  `assets/` from there to their places, and the push.
 * Waiting for the owner: Sarah, online lyrics, agent status, notch services, update key, weather contact, currency
   widget, names; `docs/WSL-PLAN.md`; whether `target\debug` may be cleared (over 8 GB; C: has 9.3 GB free).
 
