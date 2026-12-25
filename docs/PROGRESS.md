@@ -2,7 +2,39 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
-## START HERE: at work on 2026-12-24
+## START HERE: stopped on 2026-12-24, 18:20, at the owner's word
+
+**First, before any test:** ask whether Windows Explorer was restarted, then look (read only) whether an
+`XamlExplorerHostIslandWindow` still lies above the taskbar. While it is there, no click check of a dock can pass.
+
+* MERGED: Parts A, B, C and all of Part E (#230 to #253). `main` is #253 and these notes.
+* PARKED, PR #254 (branch `change/docks-at-rest-20261224124651`), NOT merged: its full check was stopped on the way.
+  Passed: types, all 40 quick tests, page tests of the Aura and Pro Dock. In it: the orb comes to rest 9 s after the last
+  thing that happened; empty tiles of the Pro Dock show what belongs there; a value of the wrong kind in config.json
+  leaves the defaults instead of breaking the page; `frames-live.ps1` fails when a page broke; `styles-live.ps1` names
+  what covers a dock. To go on: switch to that branch, then `RESUME_PR=254 scripts/dev/ship.sh "..."` or a full check first.
+* NEXT, in this order: (0) make the page tests lighter, see the diagnosis; (1) finish #254; (2) the last live check: all docks'
+  clicks, the Pro Dock for the first time, the Aura Dock at rest; (3) release build and reinstall while Off, then tell the
+  owner to open it (the installed app is still the one of 24 Dec, 06:35); (4) README pictures from the real app; (5) show
+  the README to the owner BEFORE any push. Its draft and the picture list: `reference/readme-draft/` (local only).
+
+DIAGNOSIS of 24 December, 18:15 (the owner saw lag and dead places for clicks):
+* Lag: ours, for the most part. While a full check ran, `pages.mjs` had 97 Edge processes open, about 6 GB of the 15.7 GB
+  in this PC, beside Chrome, WSL (1.5 GB) and 1.5 GB of compressed memory: 2.5 GB free, processor 23 %. After closing ours
+  (112 processes, by their ids): 5.6 GB free, processor 5 %. Up to 7 browsers at a time are too many here: at most 2 to 3,
+  and fewer when under 5 GB are free.
+* Stopping a run from Linux left its Windows half alive (node and Edge). A stop must close those by their ids too.
+* Dead places: not a window of ours. Dream UI was Off, nothing of ours ran. A grid of 3600 points: 75.6 % Chrome,
+  4.4 % the taskbar, 20 % `XamlExplorerHostIslandWindow` of explorer.exe (0,804, 1920 x 228, topmost, nothing to be seen in it).
+  A small window of ours under it got no click. It was not there at 16:40 and was at 17:51, so one of our live tests
+  may have set it off; that is not proven. Explorer also used one whole core with nothing going on.
+  Resting the pointer on the taskbar did not clear it. The owner restarts Explorer personally; we do not.
+* VOID: the Aura Dock's movement figures of the first live run (its page had broken because the script sent a wrong
+  value). Measured again: 4 x 120 frames, median 16.7 ms, longest 16.8, none late; with the orb drifting 9.9 % of one core
+  (0.35 % of the PC), graphics 1.8 %. At rest with #254: not measured live yet.
+* Live, new types Drop and Prism: PASS. Clicks on the docks in the last build: NOT checked (covered); nine styles passed at 16:40.
+
+## At work on 2026-12-24
 
 Order of today (local: `reference/work-orders/16-today-24-dec.md`): finish #230, Part A from
 A3, Part B, Part C (side panel last), `docs/SARAH-PLAN.md` (a plan only), and Part D, the
@@ -81,8 +113,8 @@ README, last and shown to the owner before the push.
   The ReactDrops code is not used: its licence forbids passing its parts on, and this repository is public.
 * E6, Aura Dock DONE in code and page tests: two halves of glass around an orb, one timeline for everything,
   groups, an edit mode, its own settings on its nine dots; all shaders are our own (the ReactDrops licence
-  forbids passing its components on, and this repository is public). Movement live: 4 x 120 frames, median
-  16.7 ms, longest 17.1, none late. Live check of all ten dock styles PASS after the corrections. Owed: its cost at rest.
+  forbids passing its components on, and this repository is public). Its movement
+  figures: see the diagnosis above. Live check of all ten dock styles PASS at 16:40. Owed: its cost at rest.
 * E6, Pro Dock DONE: the floating dock's parts and more (`DOCK_WIDGETS`, `PRO_WIDGETS`); the nine dots open its own
   settings there and then (`DockOwn.tsx`), never the Settings app. The Mac x Window Dock is as it was. No badges:
   Windows gives them to nobody but the taskbar. Page tests at 100, 125, 150 and 200 %. Owed: its live check.
