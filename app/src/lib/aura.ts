@@ -32,6 +32,8 @@ export type AuraMeasure = {
   M: number; reach: number;
   /** Tips of the glass beside the orb are this round. */
   melt: number;
+  /** From the orb's middle to the first icon's place (else worked out of `ring`). */
+  inner?: number;
 };
 export type AuraWish = { iconVh: number; scale: number; orb: boolean; orbSize: number; magnify: boolean; range: number; marginVh: number; gap: number };
 
@@ -56,7 +58,7 @@ export function measure(w: AuraWish, mon: { long: number; height: number }, coun
 }
 
 /** On the way from one set of measures to another. */
-export const between = (a: AuraMeasure, b: AuraMeasure, t: number): AuraMeasure => ({ ...b, ...Object.fromEntries((['s', 'gap', 'pad', 'high', 'radius', 'orb', 'ring', 'melt'] as const).map((k) => [k, a[k] + (b[k] - a[k]) * t])) });
+export const between = (a: AuraMeasure, b: AuraMeasure, t: number): AuraMeasure => ({ ...b, ...Object.fromEntries((['s', 'gap', 'pad', 'high', 'radius', 'orb', 'ring', 'melt', 'inner'] as const).flatMap((k) => (a[k] === undefined || b[k] === undefined ? [] : [[k, a[k]! + (b[k]! - a[k]!) * t]]))) });
 
 /** Half of a raised cosine's integral: how much the magnification has pushed
  *  aside up to `d` icons from the pointer. Odd, flat beyond the reach. */
@@ -67,7 +69,7 @@ const pushed = (d: number, reach: number) => {
 const bump = (d: number, reach: number) => (Math.abs(d) >= reach ? 0 : 0.5 + 0.5 * Math.cos((Math.PI * d) / reach));
 
 type One = { grow: Glide; off: Glide; lift: Glide; press: Glide; side: Side; rest: number; gone: boolean; born: number };
-export type Drawn = { key: string; /** Its middle, and how large it is, CSS px. */ x: number; size: number; /** Above the middle line. */ up: number; /** 0: not there. */ there: number; /** How much of a mark under it. */ mark: number };
+export type Drawn = { key: string; /** Its middle, and how large it is, CSS px. */ x: number; size: number; /** Above the middle line. */ up: number; /** 0: not there. */ there: number; /** How much of a mark under it. */ mark: number; /** How far it has come (1) or gone (0), as itself. */ grow: number };
 export type Shape = {
   /** The body from end to end; the space for the orb; how much of it all is there. */
   from: number; to: number; orb: { x: number; r: number; ring: number }; high: number; radius: number; melt: number; there: number;
@@ -88,6 +90,8 @@ export type AuraIn = {
   /** Being started: it breathes until its window is there. */
   starting?: Set<string>;
   speed: number; still: boolean;
+  /** How quick icons grow under the pointer, 1/s. */
+  quick?: number;
 };
 
 export class Aura {
@@ -117,7 +121,7 @@ export class Aura {
       if (glide(g, to, rate * w, dt, near)) moves = true;
     };
     go(this.form, i.shown ? 1 : 0, 13);
-    go(this.amount, i.pointer !== null && !i.drag && i.shown ? 1 : 0, 26);
+    go(this.amount, i.pointer !== null && !i.drag && i.shown ? 1 : 0, i.quick ?? 26);
     go(this.orbR, i.orbScale, 11);
     if (i.pointer !== null) {
       if (this.lit.x < 0.02) this.light = at(i.pointer);
@@ -173,7 +177,7 @@ export class Aura {
     const room = (key: string) => (m.s + m.gap) * this.all.get(key)!.grow.x;
     const long = (keys: string[]) => keys.reduce((a, k) => a + room(k), 0);
     const [L, R] = [list("left"), list("right")];
-    const inner = i.orbAt === "none" ? 0 : m.ring * 0.86 + m.pad * 0.5;
+    const inner = i.orbAt === "none" ? 0 : (m.inner ?? m.ring * 0.86 + m.pad * 0.5);
     const [ll, rl] = [long(L), long(R)];
     // The orb is the anchor in the middle of the screen; without it, or with it
     // at the left, the whole is centred.
@@ -247,7 +251,9 @@ export class Aura {
       x = reachOut(x);
       // Through the orb: into it on one side, out of it on the other.
       const inOrb = i.orbAt === "none" || dragged ? 1 : smooth(m.ring * 0.72 + m.s * 0.22, m.ring * 0.86 + m.s * 0.48, Math.abs(x - orbX));
-      const pop = o.gone ? o.grow.x : back(o.grow.x);
+      // An icon of the halves (`inner`) grows evenly with its place in the glass;
+      // the first design's swung past the end.
+      const pop = o.gone || m.inner !== undefined ? o.grow.x : back(o.grow.x);
       const there = Math.max(0, Math.min(1, o.grow.x * 1.4)) * surfaced * inOrb;
       icons.push({
         key,
@@ -257,6 +263,7 @@ export class Aura {
         up: dragged ? dragged.up : (size - m.s) / 2 + o.lift.x,
         there,
         mark: (this.marks.get(key)?.x ?? 0) * there * (dragged ? 0 : 1),
+        grow: o.grow.x,
       });
     }
     this.drawnAt = new Map(icons.map((d) => [d.key, d.x]));

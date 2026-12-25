@@ -75,16 +75,16 @@ export const DEFAULTS = {
     window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
     /** The Pro dock's own parts, as `window` has them, and what it does at rest. */
     pro: { widgets: ["launcher", "clock", "music", "quick", "recent", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true, /** Light goes across the glass now and then while nobody touches it. */ glint: true },
-    /** The dock of liquid glass around an orb (lib/aura.ts). `orb.look`: only
-     *  what was changed from ORB (lib/liquid/orb.ts). */
+    /** Two halves of glass around an orb (lib/aura.ts, lib/auraHalves.ts); the
+     *  glass is that of all docks (`opacity`, `blur`, `edge`, ...). `orb.look`:
+     *  only what was changed from ORB (lib/liquid/orb.ts). Its first design had
+     *  `coloured`, `glass` and `light` here: such values are left behind. */
     aura: {
       orb: { on: true, at: "centre" as "centre" | "left", size: 1, preset: "smoke", look: {} as Partial<OrbLook> },
       /** Only what runs, and what the dock itself has. */
       runningOnly: false,
-      /** Icons keep a breath of their own colours. */
-      coloured: false,
-      /** How much glass there is, 0 (clear) to 1, and how much light it catches. */
-      glass: 0.5, light: 0.6,
+      /** In their own colours, or as clear glass. */
+      icons: "colour" as "colour" | "glass",
       /** Apps that share a tile (lib/auraGroups.ts). */
       groups: [] as AuraGroup[],
     },

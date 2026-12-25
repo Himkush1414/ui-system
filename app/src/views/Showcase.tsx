@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { pathOf, type NotchShape } from "../lib/notch";
 
 type Rect = { x: number; y: number; w: number; h: number; visible?: boolean };
-type Look = { tint: number[]; stroke: number[]; blur: number; slide: [number, number] };
+type Look = { tint: number[]; stroke: number[]; blur: number; slide: [number, number]; edge?: number; reflection?: number };
 type Glass = { rect: [number, number, number, number]; radius: number; look: Look };
 type Track = { restStart: number; restLen: number; pitch: number; m: number; reach: number; mainLen: number; margin: number; dockH: number; radius: number; pos: string; w: number; h: number; target: number; pointer: number | null };
 
@@ -77,7 +77,7 @@ export default function Showcase() {
       else if (kind === "place") setRects((r) => ({ ...r, [frame]: { x: data.x, y: data.y, w: data.w, h: data.h, visible: data.visible !== false } }));
       else if (kind === "glass_outlines") setOutlines((o) => ({ ...o, [frame]: data }));
       else if (kind === "glass_style") {
-        Object.assign(look, { tint: data.tint, stroke: data.stroke, blur: data.blur });
+        Object.assign(look, { tint: data.tint, stroke: data.stroke, blur: data.blur, edge: data.edge ?? 0, reflection: data.reflection ?? 0 });
         setGlass((g) => (g[key] ? { ...g, [key]: { ...g[key], look: { ...look } } } : g));
       } else if (kind === "glass_slide") {
         look.slide = [data.dx, data.dy];
@@ -159,16 +159,19 @@ export default function Showcase() {
               width: g.rect[2],
               height: g.rect[3],
               ...soft(g.radius),
-              background: `rgba(${tr},${tg},${tb},${ta})`,
+              // Light from above and along the foot (glass.rs `paint`).
+              background: `linear-gradient(rgba(255,255,255,${0.3 * (g.look.reflection ?? 0)}), rgba(255,255,255,${0.07 * (g.look.reflection ?? 0)}) 22%, rgba(255,255,255,0) 62%, rgba(255,255,255,${0.1 * (g.look.reflection ?? 0)})), rgba(${tr},${tg},${tb},${ta})`,
               boxShadow: `inset 0 0 0 var(--line) rgba(${sr},${sg},${sb},${sa}), var(--lift-3)`,
               backdropFilter: `blur(${g.look.blur}px) saturate(1.6)`,
             }}
-          />
+          >
+            {!!g.look.edge && <span style={{ position: "absolute", inset: "var(--line)", ...soft(Math.max(0, g.radius - 1)), padding: "var(--line)", background: `linear-gradient(rgba(255,255,255,${0.7 * g.look.edge}), rgba(255,255,255,${0.1 * g.look.edge}) 50%, rgba(255,255,255,${0.32 * g.look.edge}))`, mask: "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)" }} />}
+          </div>
         );
       })}
       {Object.entries(outlines).flatMap(([frame, o]) => {
         const r = rects[frame];
-        return r ? o.outlines.map((p, i) => <div key={`${frame}/o${i}`} data-outline={i} style={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, clipPath: `polygon(${p.map(([x, y]) => `${x}px ${y}px`).join(",")})`, opacity: o.opacity, backdropFilter: "blur(24px) saturate(1.4)" }} />) : [];
+        return r ? o.outlines.map((p, i) => <div key={`${frame}/o${i}`} data-outline={i} style={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, clipPath: `polygon(${p.map(([x, y]) => `${x}px ${y}px`).join(",")})`, opacity: o.opacity, backdropFilter: "blur(24px) saturate(1.6)" }} />) : [];
       })}
       {Object.entries(pieces).flatMap(([key, p]) => {
         const r = rects[key.split("/")[0]];

@@ -20,7 +20,7 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Part | What | Click path | Merged |
 |---|---|---|---|
 | C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
-| E6 | Aura Dock: two halves of liquid glass around an orb, with its own settings, groups and an edit mode | Settings > Dock > Style > Aura Dock; then the nine dots on the dock itself | #247 |
+| E6 | Aura Dock: the glass and icons of the Mac x Window Dock in two halves, curved around a small orb, with its own settings, groups and an edit mode | Settings > Dock > Style > Aura Dock; then the nine dots on the dock itself | #247 |
 | E6 | Pro Dock: everything the Mac x Window Dock has, and more: day, quick tiles, recent apps, battery rings, a light that passes over it | Settings > Dock > Style > Pro Dock; its nine dots open its own settings | #248 |
 | E4 | Lyrics: the song at the left, its words at the right, from your own .lrc or text files | Notch > Music > the CC button; the folder: gear > Music | #249 |
 | E5 | Battery rings: this PC and connected Bluetooth devices, in the notch, docks with tiles, top bar and Settings > Home | By themselves when there is something to show; General > Batteries of connected devices; Notch > gear > Messages | #250 |

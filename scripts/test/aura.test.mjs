@@ -1,7 +1,12 @@
 // The Aura dock's one simulation: nothing touches the orb, nothing overlaps or
 // jumps, the pointer stays on what it is on, and all of it comes to rest.
 import assert from "node:assert/strict";
-import { Aura, glide, measure, outlines, sides } from "../../app/src/lib/aura.ts";
+import { Aura, glide, measure as first, outlines, sides } from "../../app/src/lib/aura.ts";
+import { halves, innerEnd, measureHalves } from "../../app/src/lib/auraHalves.ts";
+
+/** The floating dock's slab for icons of 48 px (lib/dock.ts, geometry). */
+const slab = (n) => { const s = n > 20 ? 40 : 48; return { s, pitchGap: s * 0.3, pad: s * 0.27, dockH: Math.round(s / 0.54), margin: 9, radius: s * 0.4, M: 1.33, reach: 3.4 }; };
+const measure = (w, mon, n, dpr) => measureHalves(slab(n), w.orbSize, w.orb, dpr);
 
 const wish = { iconVh: 6, scale: 1.33, orb: true, orbSize: 1, magnify: true, range: 1.7, marginVh: 0.85, gap: 0.3 };
 const mon = { long: 1920, height: 1080 };
@@ -117,17 +122,49 @@ for (const hz of [15, 30, 144]) {
   assert.equal(a.step(i, 1 / 60), false);
   assert.ok(a.draw(i).icons.every((x) => x.there === 1 && Math.abs(x.size - i.m.s) < 0.01));
 }
-// The blur stays inside the glass and never under the orb.
+// The first design's outline (archive/AuraDockFirst.tsx) still holds.
+console.assert(first(wish, mon, 9, 1).high > 0 && outlines({ from: 0, to: 400, orb: { x: 200, r: 30, ring: 40 }, high: 75, radius: 37, melt: 4, there: 1, swell: { x: 0, h: 0, w: 1 } }).length === 2);
+// The glass keeps to its slab and never touches the orb: also at every scaling.
 for (const orbAt of ["centre", "left", "none"]) {
   const a = new Aura();
   const i = { ...make(8, 1, orbAt), pointer: 800 };
   settle(a, i);
   const { shape } = a.draw(i);
-  const all = outlines(shape);
-  assert.equal(all.length, orbAt === "centre" ? 2 : 1);
-  for (const pts of all) for (const [x, y] of pts) {
-    assert.ok(x >= shape.from && x <= shape.to && y >= -shape.high / 2 && y <= shape.high / 2 + shape.swell.h, `${x}, ${y} is outside`);
-    if (orbAt !== "none") assert.ok(Math.hypot(x - shape.orb.x, Math.min(y, shape.high / 2)) >= shape.orb.r + 1, "the blur is under the orb");
+  for (const inset of [0, 0.5, 1.6]) {
+    const all = halves(shape, inset);
+    assert.equal(all.length, orbAt === "centre" ? 2 : 1);
+    for (const { points, there } of all) {
+      assert.equal(there, 1);
+      assert.ok(points.length > 30 && points.length <= 256, `${points.length} points`);
+      let area = 0;
+      points.forEach(([x, y], k) => {
+        assert.ok(x >= shape.from + inset - 1e-6 && x <= shape.to - inset + 1e-6 && Math.abs(y) <= shape.high / 2 - inset + 1e-6, `${x}, ${y} is outside`);
+        if (orbAt !== "none") assert.ok(Math.hypot(x - shape.orb.x, y) >= shape.orb.r + 4, `the glass is ${Math.hypot(x - shape.orb.x, y) - shape.orb.r} px from the orb`);
+        const [nx, ny] = points[(k + 1) % points.length];
+        area += x * ny - nx * y;
+      });
+      assert.ok(Math.abs(area / 2) > 1000, "an outline without a body");
+    }
+    if (all.length === 2) {
+      // The two ends beside the orb are each other's mirror.
+      const near = all.map((o) => Math.min(...o.points.map(([x]) => Math.abs(x - shape.orb.x))));
+      assert.ok(Math.abs(near[0] - near[1]) < 1e-6);
+    }
+  }
+}
+// The inner end: it follows the orb (widest in the middle), its tips are round,
+// and nowhere is there a sharp corner.
+for (const [half, ring, tip] of [[44.5, 35, 11.5], [30, 24, 7.8], [89, 71, 23]]) {
+  const line = innerEnd(half, ring, tip);
+  const middle = line.reduce((m, p) => (Math.abs(p[1]) < Math.abs(m[1]) ? p : m));
+  assert.ok(Math.abs(middle[0] - ring) < 0.3 && Math.min(...line.map((p) => p[0])) > ring * 0.5);
+  assert.ok(Math.abs(line[0][1] - half) < 1e-6 && Math.abs(line.at(-1)[1] + half) < 1e-6);
+  for (let k = 1; k < line.length; k++) assert.ok(line[k][1] < line[k - 1][1] + 1e-6, "it goes back up");
+  for (let k = 1; k < line.length - 1; k++) {
+    const [a, b, c] = [line[k - 1], line[k], line[k + 1]];
+    let turn = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]));
+    if (turn > Math.PI) turn = 2 * Math.PI - turn;
+    assert.ok(turn < 0.45, `a corner of ${turn.toFixed(2)} at ${b}`);
   }
 }
 console.log("aura: forms, turns back, magnifies, grows, shrinks and reorders without a jump PASS");

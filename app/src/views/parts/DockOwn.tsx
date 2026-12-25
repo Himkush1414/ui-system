@@ -58,8 +58,8 @@ export default function DockOwn({ s, dark, pins, onClose }: { s: Settings; dark:
       <div role="tabpanel" aria-label={page} className="h-[312px] overflow-y-auto overscroll-contain pr-[4px] [scrollbar-gutter:stable] [scrollbar-width:thin]">
         {page === "Look" && (
           <>
-            {at("Glass", d.aura.glass, ["aura", "glass"], 0, 1, 0.02, "From clear to deep")}
-            {at("Light", d.aura.light, ["aura", "light"], 0, 1, 0.02, "How much the glass catches, also from the pointer")}
+            {at("Glass tint", d.opacity, ["opacity"], 0, 1, 0.01, "From clear to tinted")}
+            {at("Light at its edge", d.edge, ["edge"], 0, 1, 0.01)}
             {at("Blur behind it", d.blur, ["blur"], 0, 24, 1)}
             {at("Icon size", d.iconSizeVh, ["iconSizeVh"], 3.5, 10, 0.1)}
             {at("Room between icons", d.gap, ["gap"], 0.1, 0.7, 0.01)}
@@ -100,7 +100,8 @@ export default function DockOwn({ s, dark, pins, onClose }: { s: Settings; dark:
         )}
         {page === "Icons" && (
           <>
-            <Row label="Icons of glass"><Pick label="Icons of glass" value={d.aura.coloured ? "colour" : "clear"} options={[["clear", "Clear"], ["colour", "Coloured"]]} onChange={(v) => set(["aura", "coloured"], v === "colour")} /></Row>
+            <Row label="Icons"><Pick label="Icons" value={d.aura.icons} options={[["colour", "Full colour"], ["glass", "Glass"]]} onChange={(v) => set(["aura", "icons"], v)} /></Row>
+            {onOff("One for each browser window", d.window.perWindow, ["window", "perWindow"], "With the picture of its profile")}
             {onOff("Running apps only", d.aura.runningOnly, ["aura", "runningOnly"], "Pinned apps show once they run")}
             {onOff("Magnification", d.magnification.enabled, ["magnification", "enabled"])}
             {at("How much they grow", d.magnification.scale, ["magnification", "scale"], 1.05, 1.8, 0.01)}

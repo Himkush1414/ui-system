@@ -52,3 +52,37 @@ states only).
   the glass Windows itself blurs, and we never see it.
 * Glass that wobbles with every movement of the pointer; bounces past the end by
   more than a hair; rainbow rims.
+
+# Second round, 25 December 2026: why the first Aura Dock was wrong
+
+The owner disliked it: silver, heavy, another world than the Mac x Window Dock.
+So: what do docks that look expensive do? Read again, principles only; no code,
+art or asset was taken. Design showcases (Dribbble, Behance) gave no page that
+could be read, so this rests on articles, component pages and dock projects.
+
+| What makes it look premium | Where it was seen | What the new Aura Dock does |
+|---|---|---|
+| Colour belongs to the icons, the glass stays quiet. All-clear icons are "too much glass" | TechRadar on macOS Tahoe; BGR on Janum Trivedi's dock concept | Real icons in full colour; glass icons are an option |
+| Few effects. Many at once were called "gaudy" and "glitchy" | OMG! Ubuntu on Dhruva Dock | No metal, no colour splitting, no swelling surface. One signature: the orb |
+| Depth from one thin light line and one soft shadow | Glass docks on 21st.dev and Framer; OMG! Ubuntu on Liquid Glass for GNOME | The very hairline, rim, sheen and shadow of the Mac x Window Dock |
+| Glass needs a real blur of what is behind it | Framer's Refraction Dock; kwin-effects-glass | Windows' own blur, in the outline of each half |
+| Magnification is a bell curve and pushes the neighbours aside, never in steps | flutter_mac_dock, Magic UI, Framer docks | A raised cosine, a spring that can turn round at any moment, one clock for icons and ends |
+| Icons stay sharp when they grow: drawn at their full size | Windhawk's macOS dock mod; complaints about soft icons on MacRumors | Drawn at the largest size and made smaller, on whole pixels at rest |
+| The dock does not change its length for nothing | Plank's bug list (it shrank while an icon was only moved) | It changes length only when an app comes or goes |
+| Movement must say something. "Motion for motion's sake is not usability" | Nielsen Norman Group on Liquid Glass | A breath of glass around an icon that comes or goes, then nothing |
+| A shader that always runs costs battery | OMG! Ubuntu (59 to 38 % in one test) | Only the orb is a shader, and it rests after 9 seconds |
+
+Measures kept from the Mac x Window Dock, not invented anew: icon size, padding,
+space between icons, corner, distance to the screen edge, tint and blur. The orb
+is one icon wide, with a quarter of an icon of free space around it.
+
+Pages: [BGR](https://bgr.com/tech/this-mac-dynamic-dock-concept-is-everything-we-want-for-the-next-macos-update),
+[Refraction Dock](https://www.framer.com/community/marketplace/components/refraction-dock/),
+[Glass Dock](https://www.framer.com/community/marketplace/components/glass-dock/),
+[21st.dev](https://21st.dev/@ruixen.ui/components/dock),
+[Magic UI](https://magicui.design/docs/components/dock),
+[flutter_mac_dock](https://pub.dev/packages/flutter_mac_dock),
+[Windhawk](https://windhawk.net/mods/macos-style-dock),
+[Plank](https://bugs.launchpad.net/bugs/1492943),
+[MacRumors](https://forums.macrumors.com/threads/im-sorry-but-liquid-glass-looks-cheap.2466055/page-2);
+TechRadar, OMG! Ubuntu, Nielsen Norman Group and kwin-effects-glass by name.

@@ -18,7 +18,7 @@ export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "bare", label: "Icons only", hint: "No glass, only your icons." },
   { id: "window", label: NAMES.macDock, hint: "Floats with smaller icons, and widgets at its left." },
   { id: "pro", label: NAMES.proDock, hint: "Clock, player, quick tiles, recent apps, and its own settings." },
-  { id: "aura", label: NAMES.auraDock, hint: "Two halves of liquid glass around an orb." },
+  { id: "aura", label: NAMES.auraDock, hint: "Two halves of the same glass, curved around a small orb." },
 ];
 export type DockMark = "dot" | "line";
 
@@ -43,6 +43,9 @@ export const PRO_WIDGETS: typeof DOCK_WIDGETS = [
 ];
 /** Docks that float, with smaller icons and widgets at their left. */
 export const floats = (s: DockStyle) => s === "window" || s === "pro";
+/** Docks of one family: the same slab, icon size and room below the icons. The
+ *  Aura dock is one of them, without widgets. */
+export const family = (s: DockStyle) => floats(s) || s === "aura";
 /** The widgets and folder of the dock there is: the Pro dock has its own. */
 export const partsOf = (d: Pick<Settings["dock"], "style" | "window" | "pro">) => (d.style === "pro" ? d.pro : d.window);
 /** Parts of the slab's height: above and below a widget, between two of them,
@@ -142,7 +145,7 @@ export function geometry(st: Settings, mon: { width: number; height: number }, i
   // (M - 1) · reach pitches to the dock's length.
   const reach = 2 * d.magnification.range;
   const perS = (icons + (M - 1) * reach) * (1 + d.gap) - d.gap + 2 * d.padding + separators * 0.9;
-  const own = floats(d.style);
+  const own = family(d.style);
   const units = leadOf(d, battery);
   const each = perS + units / ICON_PART;
   const fit = each > 0 ? Math.floor(avail / each) : 160;

@@ -1,21 +1,24 @@
-// The Aura dock: liquid glass around an orb. One simulation (lib/aura.ts), one
-// loop, one canvas for all its glass (lib/liquid); the page itself is only
-// buttons without a look, for clicks, names and the keyboard. Windows blurs
-// what is behind, in the same outline (glass.rs glass_outlines). The loop runs
-// while something moves; at rest only the orb is drawn, a few times a second.
+// The Aura dock: the floating dock's slab of glass in two halves that curve
+// around a small orb. One simulation (lib/aura.ts) and one loop for all that
+// moves. Icons are the very ones of the other docks (DockIcon); the glass is
+// painted here with Windows' own blur behind it, in the same outline
+// (lib/auraHalves.ts, glass.rs glass_outlines); only the orb is a shader. The
+// loop runs while something moves; at rest the orb alone is drawn, a few times
+// a second, and after a while nothing at all.
 import { groupKey, isGroup, joined, placedIn, withGroups, type AuraGroup } from "../lib/auraGroups";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Aura, between, glide, measure, outlines, sides, type AuraIn, type Drawn, type Glide } from "../lib/aura";
-import { logoAt } from "../lib/brand";
-import { TIP_MAX_W } from "../lib/dock";
-import { iconUrl } from "../lib/icons";
-import { DEMO, ipc, on, onOwn, type Foreground, type MediaState, type Pin, type PowerState, type RunningApp, type ViewMonitor } from "../lib/ipc";
-import { AURA_SHADER, GLYPH_SHADER } from "../lib/liquid/auraGlass";
-import { canGlass, draw, keepReady, type Job } from "../lib/liquid/gl";
-import { beads, bin, letter, tray, drawnGlyph, glyphOf, type Glyph } from "../lib/liquid/glyph";
+import { Aura, between, glide, sides, type AuraIn, type Drawn, type Glide } from "../lib/aura";
+import { halves, measureHalves, paintHalves, type GlassLook } from "../lib/auraHalves";
+import { TIP_MAX_W, geometry } from "../lib/dock";
+import { iconUrl, useIcon } from "../lib/icons";
+import { DEMO, ipc, on, onOwn, type BrowserProfile, type Foreground, type MediaState, type Pin, type PowerState, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { canGlass, draw, keepReady } from "../lib/liquid/gl";
 import { MOODS, ORB, ORB_SHADER, orbUniforms, toward, type OrbLook, type OrbState } from "../lib/liquid/orb";
+import { groupByProfile, isBrowser, shortName } from "../lib/profiles";
 import { a11yGlass, setOverride, type Settings } from "../lib/settings";
-import { NOBODY, buildItems, type AppItem, type Item } from "./Dock";
+import { soft } from "../lib/shape";
+import { DockIcon, buildItems, type AppItem, type Item, type Who } from "./Dock";
+import { NineDots, StaySign } from "./parts/DockWidgets";
 import { plain } from "./parts/Orb";
 import type { DockAppMenu } from "./Popup";
 
@@ -27,7 +30,7 @@ type Tile = { key: string; name: string; stays: boolean; item: Item | null; grou
 const PANEL = "§panel";
 const DRAG_PX = 5;
 
-export default function AuraDock({ settings, mon, apps, pins, fg, power, trashItems }: { settings: Settings; mon: ViewMonitor; apps: RunningApp[]; pins: Pin[]; fg: Foreground | null; power: PowerState | null; trashItems: number }) {
+export default function AuraDock({ settings, mon, apps, pins, fg, power, trashItems, who }: { settings: Settings; mon: ViewMonitor; apps: RunningApp[]; pins: Pin[]; /** Whose browser windows they are. */ who: Who; fg: Foreground | null; power: PowerState | null; trashItems: number }) {
   const d = settings.dock;
   const look = d.aura;
   const pos = d.position;
@@ -39,32 +42,33 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
 
   // -------------------------------------------------------------- what is in it
   const tiles = useMemo((): Tile[] => {
-    const all = buildItems(pins, apps, settings, [], NOBODY).filter((x) => x.kind !== "separator" && !(look.runningOnly && x.kind === "app" && !x.app));
+    const all = buildItems(pins, apps, settings, [], who).filter((x) => x.kind !== "separator" && !(look.runningOnly && x.kind === "app" && !x.app));
     const by = new Map(all.map((item): [string, Tile] => [item.key, { key: item.key, name: (item as AppItem).name, stays: item.kind !== "app" || item.pinned, item }]));
     // Apps that share a tile. With what runs alone, each shows by itself.
     const groups = look.runningOnly ? [] : look.groups;
     for (const g of groups) by.set(groupKey(g), { key: groupKey(g), name: g.name, stays: true, item: null, group: g });
     const pinned = (k: string) => (by.get(k)?.item as AppItem | undefined)?.pinned === true;
-    return [...withGroups(all.map((x) => x.key), groups, pinned).map((k) => by.get(k)!), { key: PANEL, name: "This dock", stays: true, item: null }];
-  }, [pins, apps, settings, look.runningOnly, look.groups]);
+    return [{ key: PANEL, name: "This dock", stays: true, item: null }, ...withGroups(all.map((x) => x.key), groups, pinned).map((k) => by.get(k)!)];
+  }, [pins, apps, settings, look.runningOnly, look.groups, who]);
   const running = useMemo(() => new Set(tiles.filter((t) => d.showRunningDots && (t.group ? t.group.items.some((p) => apps.some((a) => a.key === p.key)) : t.item?.kind === "app" && t.item.app)).map((t) => t.key)), [tiles, apps, d.showRunningDots]);
   const [order, setOrder] = useState<string[] | null>(null); // while one is dragged, and until it is saved
   const placed = useMemo(() => (order ? [...tiles].sort((a, b) => rank(order, a.key) - rank(order, b.key)) : tiles), [tiles, order]);
   const split = useRef<number | undefined>(undefined);
-  const halves = useMemo(() => {
+  const parts = useMemo(() => {
     const h = sides(placed, orbAt, split.current);
     split.current = h.left.length || undefined;
     return h;
   }, [placed, orbAt]);
   const long = across ? mon.width : mon.height;
-  const m = useMemo(
-    () => measure({ iconVh: d.iconSizeVh, scale: d.magnification.scale, magnify: d.magnification.enabled, range: d.magnification.range, orb: orbAt !== "none", orbSize: look.orb.size, marginVh: d.edgeMarginVh, gap: d.gap }, { long: long - (across ? 0 : 64), height: mon.height }, tiles.length, dpr),
-    [d, orbAt, look.orb.size, mon, tiles.length, dpr, long, across],
-  );
+  // The floating dock's own measures; the orb takes the room of two icons.
+  const g = useMemo(() => geometry(settings, mon, tiles.length + (orbAt === "none" ? 0 : 2), 0, dpr), [settings, mon, tiles.length, orbAt, dpr]);
+  const m = useMemo(() => measureHalves(g, look.orb.size, orbAt !== "none", dpr), [g, look.orb.size, orbAt, dpr]);
+  /** Icons stand a little above the slab's middle: there are marks below them. */
+  const raise = g.padBottom + g.s / 2 - g.dockH / 2;
+  const maxSize = g.s * g.M;
 
   // ------------------------------------------------------------ its window
-  const over = Math.ceil(m.s * (0.9 + (m.M - 1)) + 34); // room above it: risen icons, a name, one that is dragged off
-  const zone = Math.ceil(m.middle + m.high / 2 + (across ? over : Math.max(over, TIP_MAX_W + 40)));
+  const zone = g.zoneH;
   const [W, H] = across ? [mon.width, zone] : [zone, mon.height];
   const origin: [number, number] = pos === "bottom" ? [0, mon.height - H] : pos === "left" ? [0, 0] : [mon.width - W, 0];
   useEffect(() => void ipc.place(origin[0], origin[1], W, H), [origin[0], origin[1], W, H]);
@@ -77,13 +81,21 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
   const canvas = useRef<HTMLCanvasElement>(null);
   const orbEl = useRef<HTMLCanvasElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
-  const els = useRef(new Map<string, HTMLButtonElement>());
-  const glyphs = useRef(new Map<string, Glyph>());
+  const els = useRef(new Map<string, HTMLElement>());
+  const pics = useRef(new Map<string, HTMLElement>());
+  const dots = useRef(new Map<string, HTMLElement>());
+  const films = useRef(new Map<string, HTMLElement>());
+  const keysEl = useRef<HTMLSpanElement>(null);
+  // What has gone is drawn until it has vanished.
+  const seen = useRef(new Map<string, Tile>());
+  const [, redraw] = useState(0);
+  for (const t of tiles) seen.current.set(t.key, t);
+  const [ready, setReady] = useState(false);
   const orbSide = Math.ceil(m.orb * 2.3 * dpr);
   const orbLook: OrbLook = useMemo(() => ({ ...ORB, ...look.orb.look }), [look.orb.look]);
 
   const S = useRef({
-    aura: new Aura(), last: 0, raf: 0, timer: 0, dirty: true, ready: false,
+    aura: new Aura(), last: 0, raf: 0, timer: 0, dirty: true, moved: false, ready: false,
     pointer: null as number | null, hovering: false, menu: false, press: null as string | null,
     drag: null as null | { key: string; id: number; from: [number, number]; grab: [number, number]; x: number; up: number; active: boolean; out: boolean; /** Held over this tile: let go, and they share one. */ into: string | null; over: string | null; since: number }, click: true,
     starting: new Map<string, number>(),
@@ -138,8 +150,10 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     return () => clearInterval(t);
   }, []);
 
+  /** Over the dock's own two buttons nothing grows. */
+  const onKeys = () => S.pointer !== null && Math.abs(S.pointer - S.aura.at(-1e4, PANEL)) < (m.s + m.gap) / 2;
   const input = (): AuraIn => ({
-    m: S.size, middle: long / 2, orbAt, left: halves.left, right: halves.right, running, pointer: S.menu || S.drag?.active ? null : S.pointer, shown: !S.hidden && S.ready,
+    m: S.size, middle: long / 2, orbAt, left: parts.left, right: parts.right, running, quick: 42, pointer: S.menu || S.drag?.active || onKeys() ? null : S.pointer, shown: !S.hidden && S.ready,
     orbScale: { idle: 1, music: 1, listening: 1.04, thinking: 0.96, searching: 1.03, speaking: 1.02, success: 1.06, error: 0.95 }[state],
     drag: S.drag?.active ? { key: S.drag.key, x: S.drag.x, up: S.drag.up } : null, press: S.press, starting: new Set(S.starting.keys()), speed: settings.animations.speed, still,
   });
@@ -173,7 +187,9 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
       asleep = left === 0;
       S.phase += slow ? 0 : dt * S.mood.flow * left * left * (3 - 2 * left);
     }
-    if (S.dirty || moves) paintGlass(i);
+    // The last picture is the one at rest, on whole pixels.
+    if (S.dirty || moves || S.moved) paintGlass(i, !moves);
+    S.moved = moves;
     // Hidden and dissolved: nothing left to click, nothing drawn.
     if (S.hidden && !S.gone && S.aura.form.x <= 0.001) {
       S.gone = true;
@@ -198,12 +214,12 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     return () => (document.removeEventListener("visibilitychange", seen), cancelAnimationFrame(S.raf), clearTimeout(S.timer), clearTimeout(S.hideTimer), void ipc.glassOutlines([], 0, [0, 0, 0, 0]));
   }, []);
 
-  const tintOf = (): [[number, number, number], number] => {
-    const [r, g, b] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
-    const base: [number, number, number, number] = dark ? [r * 0.5, g * 0.5, b * 0.56, 0.16 + 0.5 * look.glass] : [r, g, b, 0.2 + 0.5 * look.glass];
-    const t = a11yGlass(settings, base, [0, 0, 0, 0]).tint;
-    return [[t[0] / 255, t[1] / 255, t[2] / 255], t[3]];
-  };
+  /** As the slab of the other docks (Dock.tsx, `glassStyle`). */
+  const glass = useMemo((): GlassLook => {
+    const [r, gr, b] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
+    const a = a11yGlass(settings, [r, gr, b, d.opacity], dark ? [255, 255, 255, 0.1 + 0.14 * d.edge] : [0, 0, 0, 0.1]);
+    return { ...a, edge: d.edge, reflection: d.reflection, shadow: d.shadow };
+  }, [settings, d, dark]);
   /** The part of the window the canvas covers: only as long as it needs to be. */
   const area = useMemo((): Rect => {
     const half = tiles.length * (m.s + m.gap) * 0.5 + m.pad + m.ring + (m.M - 1) * (m.s + m.gap) * m.reach * 0.6 + m.s * 3;
@@ -211,65 +227,81 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     return span(a, Math.min(long, long - a), 0, zone);
   }, [tiles.length, m, long, span, zone, orbAt]);
 
-  function paintGlass(i: AuraIn) {
+  function paintGlass(i: AuraIn, rest: boolean) {
     const c = canvas.current;
     const to = c?.getContext("2d");
     if (!c || !to) return;
     const D = S.aura.draw(i);
+    const s = D.shape;
+    const px = (v: number) => (rest ? Math.round(v * dpr) / dpr : v);
+    [s.from, s.to, s.orb.x] = [px(s.from), px(s.to), px(s.orb.x)];
     // For the page tests: what is where.
-    if (DEMO) (window as unknown as { uisAura: object }).uisAura = { ...D, m, form: S.aura.form.x };
-    const [ax, ay] = area;
-    const [tint, alpha] = tintOf();
-    const { shape: s } = D;
-    const glow = MOODS[state].tint.map((v) => v * S.mood.tinted * 0.7) as [number, number, number];
-    // Where the canvas begins along the dock, and its middle line across it.
-    const org = pos === "bottom" ? [ax, H - m.middle - ay] : pos === "left" ? [ay, m.middle - ax] : [ay, W - m.middle - ax];
-    const jobs: Omit<Job, "w" | "h">[] = [{
-      name: "aura", shader: AURA_SHADER,
-      uniforms: {
-        dpr, axis: pos === "bottom" ? 0 : pos === "left" ? 1 : 2, org: [...org, 0, 0], body: [s.high, s.radius],
-        ends: [s.from, s.to, s.melt, s.there], orb: [s.orb.x, s.orb.r, s.orb.ring, 0], swell: [s.swell.x, s.swell.h, s.swell.w, 0],
-        light: [D.light.x, still ? 0 : D.light.on, 0, 0], tint, glow, look: [alpha, 0.35 + look.light, 0, dark ? 1 : 0],
-      },
-    }];
-    const drawnIcons = [...D.icons].sort((a, b) => Number(a.key === i.drag?.key) - Number(b.key === i.drag?.key));
-    for (const x of drawnIcons) {
-      const g = glyphs.current.get(x.key);
-      const [ix, iy] = xy(x.x, x.up);
-      const el = els.current.get(x.key);
-      if (el) el.style.transform = `translate3d(${ix - m.s / 2}px, ${iy - m.s / 2}px, 0) scale(${Math.max(0.01, x.size / m.s)})`;
-      if (!g || x.there <= 0.01 || x.size < 2) continue;
-      const own = d.appScale[x.key] ?? 1;
-      const side = x.size * own * dpr;
-      // On whole pixels at rest; while it moves, wherever it is.
-      const rest = Math.abs(x.size - m.s) < 0.01;
-      const [l, t] = [(ix - ax) * dpr - side / 2, (iy - ay) * dpr - side / 2].map((v) => (rest ? Math.round(v) : v));
-      const [pl, pt, n] = [Math.floor(l) - 1, Math.floor(t) - 1, Math.ceil(side) + 3];
-      jobs.push({
-        name: "glyph", shader: GLYPH_SHADER, part: [pl, pt, n, n],
-        pictures: { field: { key: `f:${g.key}`, make: () => g.field }, art: { key: `a:${g.key}`, make: () => g.art, steps: true } },
-        uniforms: { spot: [l - pl, t - pt, side, 0], range: [...g.range, (D.light.x - x.x) / (m.s * 1.5), 0], look: [look.coloured ? 1 : 0, dark ? 1 : 0, x.there * (i.drag?.key === x.key && S.drag?.out ? 0.62 : 1), S.drag?.into === x.key ? 1 : still ? 0 : D.light.on * Math.exp(-(((D.light.x - x.x) / (m.s * 1.3)) ** 2))] },
-      });
-    }
-    const ok = draw(to, c.width, c.height, jobs);
-    c.dataset.drawn = ok ? "gl" : "plain";
-    if (!ok) plainGlass(to, D, tint, alpha, ax, ay);
-    to.setTransform(dpr, 0, 0, dpr, 0, 0);
-    marks(to, D.icons, ax, ay);
+    if (DEMO) (window as unknown as { uisAura: object }).uisAura = { ...D, m, raise, form: S.aura.form.x };
+    const [ax, ay, aw, ah] = area;
+    to.setTransform(1, 0, 0, 1, 0, 0);
+    to.clearRect(0, 0, c.width, c.height);
+    to.setTransform(dpr, 0, 0, dpr, -ax * dpr, -ay * dpr);
+    const [top, bottom] = across ? [xy(0, s.high / 2)[1], xy(0, -s.high / 2)[1]] : [s.from, s.to];
+    paintHalves(to, s, xy, glass, dpr, { top, bottom, all: [ax, ay, aw, ah] });
+    c.dataset.drawn = "glass";
+    for (const x of D.icons) place(x, rest, i);
+    // Gone, and nothing of it left to see.
+    const there = new Set(D.icons.map((x) => x.key));
+    const now = new Set(live.current.tiles.map((t) => t.key));
+    const old = [...seen.current.keys()].filter((k) => !there.has(k) && !now.has(k));
+    if (old.length) old.forEach((k) => seen.current.delete(k)), redraw((n) => n + 1);
     // The orb's own canvas goes with it.
     if (orbEl.current) {
       const [ox, oy] = xy(s.orb.x, 0);
       orbEl.current.style.transform = `translate3d(${Math.round((ox - orbSide / dpr / 2) * dpr) / dpr}px, ${Math.round((oy - orbSide / dpr / 2) * dpr) / dpr}px, 0)`;
       orbR.current = s.orb.r;
     }
-    // Windows' blur, a hair inside the outline that is drawn.
-    const key = `${s.from.toFixed(1)},${s.to.toFixed(1)},${s.orb.x.toFixed(1)},${s.orb.ring.toFixed(1)},${s.swell.h.toFixed(1)},${s.swell.h > 0.1 ? s.swell.x.toFixed(0) : 0},${s.there.toFixed(2)},${d.blur},${dark},${xy(0, 0)}`;
+    // Windows' blur, a hair inside the outline that is painted.
+    const key = `${[s.from, s.to, s.orb.x, s.orb.ring, s.high].map((v) => v.toFixed(1))},${s.there.toFixed(2)},${d.blur},${d.radius},${xy(0, 0)}`;
     if (key !== S.glass) {
       S.glass = key;
-      const blurred = outlines(s).map((o) => o.map(([x, y]) => xy(x, y)));
-      void ipc.glassOutlines(blurred, s.there * Math.min(1, d.blur / 24), [0, 0, 0, 0]);
+      const both = halves(s, 0.5 / dpr);
+      void ipc.glassOutlines(both.map((o) => o.points.map(([x, y]) => xy(x, y))), s.there * Math.min(1, ...both.map((o) => o.there)) * Math.min(1, d.blur / 24), [0, 0, 0, 0]);
     }
     tip(D.icons);
+  }
+  /** One icon, its button, its mark, and the film of glass it comes and goes in. */
+  function place(x: Drawn, rest: boolean, i: AuraIn) {
+    const held = i.drag?.key === x.key;
+    if (x.key === PANEL) {
+      const el = keysEl.current;
+      const [kx, ky] = xy(x.x, 0);
+      const at = (v: number, long: number) => Math.round((v - long / 2) * dpr) / dpr;
+      if (el) (el.style.transform = `translate3d(${at(kx, el.offsetWidth)}px, ${at(ky, el.offsetHeight)}px, 0)`), (el.style.opacity = `${x.there}`), (el.style.visibility = x.there < 0.01 ? "hidden" : "visible");
+      return;
+    }
+    let [ix, iy] = xy(x.x, x.up + raise);
+    // On whole pixels at rest; while it moves, wherever it is.
+    if (rest && !held && Math.abs(x.size - m.s) < 0.01) [ix, iy] = [ix, iy].map((v) => Math.round((v - m.s / 2) * dpr) / dpr + m.s / 2);
+    const spot = `translate3d(${ix}px, ${iy}px, 0) translate(-50%, -50%)`;
+    const b = els.current.get(x.key);
+    if (b) b.style.transform = `translate3d(${ix - m.s / 2}px, ${iy - m.s / 2}px, 0) scale(${Math.max(0.01, x.size / m.s)})`;
+    const p = pics.current.get(x.key);
+    if (p) {
+      p.style.transform = `${spot} scale(${Math.max(0.001, x.size / maxSize)})`;
+      p.style.opacity = `${Math.max(0, Math.min(1, x.there)) * (held && S.drag?.out ? 0.75 : 1)}`;
+      p.style.filter = i.press === x.key ? "brightness(.62)" : S.drag?.into === x.key ? "brightness(1.12)" : x.grow < 0.97 && !i.still ? `blur(${((1 - x.grow) * m.s * 0.07).toFixed(2)}px)` : "";
+      p.style.zIndex = held ? "2" : "";
+    }
+    // A breath of glass around it while it comes or goes, and nothing after.
+    const f = films.current.get(x.key);
+    if (f) {
+      f.style.opacity = i.still ? "0" : `${Math.max(0, 4 * x.grow * (1 - x.grow)) * 0.8}`;
+      f.style.transform = `${spot} scale(${(x.size / maxSize) * (1.14 - 0.1 * x.grow)})`;
+    }
+    const o = dots.current.get(x.key);
+    if (o) {
+      const [dx, dy] = xy(x.x, g.mark.at - g.dockH / 2);
+      const half = g.mark.size / 2;
+      const on = (v: number, now: boolean) => (now ? Math.round((v - half) * dpr) / dpr : v - half);
+      o.style.transform = `translate3d(${on(dx, rest || !across)}px, ${on(dy, rest || across)}px, 0)`;
+      o.style.opacity = `${x.mark < 0.02 ? 0 : x.mark}`;
+    }
   }
   const orbR = useRef(0);
   function paintOrb() {
@@ -286,95 +318,43 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     c.dataset.drawn = ok ? "gl" : "plain";
     if (!ok) to.clearRect(0, 0, c.width, c.height), plain(to, r * 2, orbLook, o);
   }
-  /** Without a graphics card: the same outline and the icons as they are. */
-  function plainGlass(g: CanvasRenderingContext2D, D: ReturnType<Aura["draw"]>, tint: number[], alpha: number, ax: number, ay: number) {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-    g.setTransform(dpr, 0, 0, dpr, -ax * dpr, -ay * dpr);
-    g.globalAlpha = D.shape.there;
-    for (const o of outlines(D.shape, 0, 28)) {
-      g.beginPath();
-      o.forEach(([x, y], k) => g[k ? "lineTo" : "moveTo"](...xy(x, y)));
-      g.closePath();
-      g.fillStyle = `rgba(${tint.map((v) => v * 255).join()},${Math.min(1, alpha + 0.2)})`;
-      g.fill();
-      g.strokeStyle = dark ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.85)";
-      g.stroke();
-    }
-    for (const x of D.icons) {
-      const p = glyphs.current.get(x.key);
-      if (!p) continue;
-      const [ix, iy] = xy(x.x, x.up);
-      g.globalAlpha = Math.max(0, Math.min(1, x.there));
-      g.filter = look.coloured ? "none" : "grayscale(1)";
-      g.drawImage(p.art, ix - x.size / 2, iy - x.size / 2, x.size, x.size);
-    }
-    g.filter = "none";
-    g.globalAlpha = 1;
-  }
-  /** Under what runs, and only there: a bead of light. */
-  function marks(g: CanvasRenderingContext2D, icons: Drawn[], ax: number, ay: number) {
-    const h = Math.max(3, m.s * 0.075);
-    const w = h;
-    const down = -(m.s / 2 + (m.high / 2 - m.s / 2) * 0.52);
-    for (const x of icons) {
-      if (x.mark < 0.02) continue;
-      const front = (tiles.find((t) => t.key === x.key)?.item as AppItem | undefined)?.app?.windows.some((v) => v.hwnd === fg?.hwnd);
-      const [cx, cy] = xy(x.x, down);
-      const l = (front ? w * 3.2 : w) * x.mark;
-      const [bw, bh] = across ? [l, h * x.mark] : [h * x.mark, l];
-      g.globalAlpha = x.mark;
-      g.fillStyle = front ? settings.appearance.accent : dark ? "rgba(255,255,255,.92)" : "rgba(20,22,30,.78)";
-      g.beginPath();
-      g.roundRect(cx - ax - bw / 2, cy - ay - bh / 2, bw, bh, Math.min(bw, bh) / 2);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  }
+  const named = (t: Tile | undefined) => {
+    const p = (t?.item as AppItem | undefined)?.who;
+    return !t || t.key === PANEL ? "" : p ? `${t.name}  \u00b7  ${shortName(p.name)}` : t.name;
+  };
   function tip(icons: Drawn[]) {
     const el = tipEl.current;
     if (!el) return;
     const drag = S.drag?.active ? S.drag : null;
-    const key = drag ? drag.key : S.hovering && !S.menu && !S.hidden && S.pointer !== null ? S.aura.hit(input(), S.pointer) : null;
+    const key = drag ? drag.key : S.hovering && !S.menu && !S.hidden && S.pointer !== null && !onKeys() ? S.aura.hit(input(), S.pointer) : null;
     const x = icons.find((k) => k.key === key);
-    const say = drag ? (drag.into ? (isGroup(drag.into) ? `Into ${tiles.find((t) => t.key === drag.into)?.name}` : `Group with ${tiles.find((t) => t.key === drag.into)?.name}`) : drag.out && isGroup(drag.key) ? "Ungroup" : drag.out && pins.some((p) => p.key === drag.key) ? "Remove" : "") : (tiles.find((t) => t.key === key)?.name ?? "");
+    const say = drag ? (drag.into ? (isGroup(drag.into) ? `Into ${tiles.find((t) => t.key === drag.into)?.name}` : `Group with ${tiles.find((t) => t.key === drag.into)?.name}`) : drag.out && isGroup(drag.key) ? "Ungroup" : drag.out && pins.some((p) => p.key === drag.key) ? "Remove" : "") : named(tiles.find((t) => t.key === key));
     if (!x || !say) return void (el.style.opacity = "0");
     if (el.textContent !== say) el.textContent = say;
-    const [tx, ty] = xy(x.x, x.up + x.size / 2 + m.s * 0.2);
+    const [tx, ty] = xy(x.x, x.up + raise + x.size / 2 + m.s * 0.15);
     const by = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
     el.style.transform = `translate3d(${Math.round(tx * dpr) / dpr}px, ${Math.round(ty * dpr) / dpr}px, 0) ${by}`;
     el.style.opacity = "1";
   }
 
-  // Their pictures, made into glass once.
+  // It comes when its pictures are there; one that never comes keeps nobody away.
   useEffect(() => {
     let alive = true;
-    const get = async (t: Tile): Promise<Glyph | null> => {
-      if (t.group) {
-        const four = t.group.items.slice(0, 4);
-        const got = await Promise.all(four.map(async (p) => ((await iconUrl(p.icon).catch(() => null)) ? glyphOf(p.icon, (await iconUrl(p.icon))!) : null)));
-        return drawnGlyph(`§g:${dark}:${four.map((p) => p.icon).join("|")}`, tray(got.map((g) => g?.art ?? null), dark));
-      }
-      if (t.key === PANEL) return dark ? drawnGlyph("§beads", beads) : drawnGlyph("§beads-light", beads, [0.72, 1.7]);
-      if (t.item?.kind === "trash") return drawnGlyph(`§bin${trashItems > 0}`, bin(trashItems > 0));
-      if (t.item?.kind === "uis") return glyphOf("§uis", logoAt(24));
-      if (t.item?.kind !== "app") return null;
-      const url = await iconUrl(t.item.icon);
-      const g = url ? await glyphOf(t.item.icon, url) : null;
-      if (!g) void ipc.log("aura: an icon could not be read, its letter stands for it");
-      return g ?? drawnGlyph(`§letter:${t.name}`, letter(t.name));
-    };
-    void Promise.race([Promise.allSettled(tiles.map(async (t) => {
-      const g = await get(t);
-      if (alive && g) glyphs.current.set(t.key, g), kick();
-    })), new Promise((r) => setTimeout(r, 1200))]).then(() => {
-      if (S.ready) return;
+    const come = () => {
+      if (!alive || S.ready) return;
       S.ready = true;
       S.last = performance.now();
+      setReady(true);
       kick();
+    };
+    const icons = tiles.flatMap((t) => (t.group ? t.group.items.slice(0, 4).map((p) => p.icon) : t.item?.kind === "app" ? [t.item.icon] : []));
+    const got = icons.map(async (src) => {
+      if (!(await iconUrl(src).catch(() => null))) void ipc.log("aura: an icon could not be read, a blank tile stands for it");
     });
-    return () => void (alive = false);
-  }, [tiles, trashItems, kick, dark]);
+    const t = window.setTimeout(come, 1200);
+    void Promise.allSettled(got).then(come);
+    return () => ((alive = false), clearTimeout(t));
+  }, [tiles, kick]);
 
   // -------------------------------------------------------- shown and hidden
   const rest = () => (S.aura.rest()[1] > S.aura.rest()[0] ? S.aura.rest() : ([long / 2 - 60, long / 2 + 60] as [number, number]));
@@ -457,8 +437,8 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
       }, d.away.on ? d.away.leave : settings.reveal.hideDelayMs);
     applyRef.current();
   };
-  const live = useRef({ tiles, halves, pins });
-  live.current = { tiles, halves, pins };
+  const live = useRef({ tiles, parts, pins });
+  live.current = { tiles, parts, pins };
   useEffect(() => {
     const place = (e: PointerEvent) => back(e.clientX, e.clientY);
     const move = (e: PointerEvent) => {
@@ -519,11 +499,11 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
   });
   /** The others make room where it is held. */
   function reorder(D: { key: string; x: number }, past?: string): string[] {
-    const keys = [...live.current.halves.left, ...live.current.halves.right].filter((k) => k !== D.key);
+    const keys = [...live.current.parts.left, ...live.current.parts.right].filter((k) => k !== D.key && k !== PANEL);
     const ends = new Set(live.current.tiles.filter((t) => t.item?.kind !== "app" && !t.group).map((t) => t.key));
     const apps = keys.filter((k) => !ends.has(k));
     const n = apps.filter((k) => (k === past ? true : S.aura.at(0, k) < D.x)).length;
-    const next = [...apps.slice(0, n), D.key, ...apps.slice(n), ...keys.filter((k) => ends.has(k))];
+    const next = [PANEL, ...apps.slice(0, n), D.key, ...apps.slice(n), ...keys.filter((k) => ends.has(k))];
     setOrder((o) => (o?.join("\n") === next.join("\n") ? o : next));
     return next;
   }
@@ -531,8 +511,9 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     const { tiles, pins } = live.current;
     const tile = tiles.find((t) => t.key === D.key);
     const it = tile?.item as AppItem | undefined;
-    const pinOf = (x: AppItem): Pin => pins.find((p) => p.key === x.key) ?? { key: x.key, name: x.name, target: x.target ?? x.key, icon: x.icon };
-    const all = tiles.map((t) => t.key);
+    const pinOf = (x: AppItem): Pin => pins.find((p) => p.key === x.key) ?? { key: x.key, name: x.of?.name ?? x.name, target: x.target ?? x.key, icon: x.icon };
+    order = order && order.filter((k) => k !== PANEL);
+    const all = tiles.map((t) => t.key).filter((k) => k !== PANEL);
     const later = () => window.setTimeout(() => setOrder(null), 250);
     const groups = look.groups;
     const saved = (g: AuraGroup[]) => ({ dock: { aura: { groups: g } } });
@@ -561,7 +542,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     // Among the kept ones, or right after the last of them: it is kept too.
     const pin = it.pinned || keys.slice(n + 1).some((k) => kept.has(k)) || (n > 0 && kept.has(keys[n - 1]));
     const by = new Map(pins.map((p) => [p.key, p]));
-    const next = keys.filter((k) => kept.has(k) || (k === it.key && pin)).map((k) => by.get(k) ?? { key: it.key, name: it.name, target: it.target ?? it.key, icon: it.icon });
+    const next = keys.filter((k) => kept.has(k) || (k === it.key && pin)).map((k) => by.get(k) ?? pinOf(it));
     next.push(...pins.filter((p) => !keys.includes(p.key)));
     const moved = placedIn(now, groups);
     if (next.map((p) => p.key).join("\n") === pins.map((p) => p.key).join("\n") && moved.every((g, i) => g.after === groups[i].after)) return setOrder(null);
@@ -585,9 +566,11 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     if (!it) return open(t, el, "dock-own");
     if (it.kind === "trash") return open(t, el, "dock-trash", { items: trashItems });
     if (it.kind !== "app") return open(t, el, "dock-uis");
-    const target = it.target ?? it.key;
-    const data: DockAppMenu = { name: it.name, target, exe: it.app?.exe ?? (/\.exe$/i.test(it.icon) ? it.icon : null), pinned: it.pinned, pin: { key: it.key, name: it.name, target, icon: it.icon }, windows: it.app?.windows ?? [], fgHwnd: fg?.hwnd ?? null, scale: d.appScale[it.key] ?? 1, profilesOff: !settings.active.browserProfiles };
-    open(t, el, "dock-app", data);
+    open(t, el, "dock-app", about(it));
+  };
+  const about = (it: AppItem, profiles?: (BrowserProfile | null)[]): DockAppMenu => {
+    const [key, name, target] = [it.of?.key ?? it.key, it.of?.name ?? it.name, it.target ?? it.key];
+    return { name, target, exe: it.app?.exe ?? (/\.exe$/i.test(it.icon) ? it.icon : null), pinned: it.pinned, pin: { key, name, target, icon: it.icon }, windows: it.app?.windows ?? [], fgHwnd: fg?.hwnd ?? null, scale: d.appScale[key] ?? 1, profiles, profilesOff: !settings.active.browserProfiles };
   };
   const click = async (t: Tile, el: HTMLElement) => {
     if (!S.click) return;
@@ -598,6 +581,11 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     if (it.kind === "uis") return ipc.openUiSettings();
     if (it.kind !== "app") return;
     const wins = it.app?.windows ?? [];
+    if (settings.active.browserProfiles && wins.length > 1 && isBrowser(it.app?.exe)) {
+      // Windows of several people in one icon: which one is asked.
+      const whose = await Promise.race([ipc.windowProfiles(wins.map((w) => w.hwnd)).catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 400))]);
+      if (whose && groupByProfile(wins, whose, it.name).length > 1) return open(t, el, "dock-profiles", about(it, whose));
+    }
     if (!wins.length) {
       S.starting.set(it.key, window.setTimeout(() => ended(it.key), 9000));
       setStarts(S.starting.size);
@@ -627,17 +615,47 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
       if (e.defaultPrevented) return;
       e.preventDefault();
       const el = els.current.get(PANEL);
-      if (el) open(tiles.at(-1)!, el, "dock-own");
+      if (el) open(tiles[0], el, "dock-own");
     }}>
       <canvas ref={canvas} data-aura={state} aria-hidden width={Math.round(area[2] * dpr)} height={Math.round(area[3] * dpr)} className="pointer-events-none absolute" style={box(area)} />
       {orbAt !== "none" && <canvas ref={orbEl} data-orb={state} aria-hidden width={orbSide} height={orbSide} className="pointer-events-none absolute left-0 top-0" style={{ width: orbSide / dpr, height: orbSide / dpr, willChange: "transform" }} />}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        {[...seen.current.values()].filter((t) => t.key !== PANEL).map((t) => {
+          const gone = !tiles.includes(t);
+          const it = t.item;
+          const app = it?.kind === "app" ? it : null;
+          const front = !gone && !!app?.app?.windows.some((w) => w.hwnd === fg?.hwnd);
+          const own = d.appScale[app?.of?.key ?? t.key] ?? 1;
+          return (
+            <span key={t.key} data-pic={t.key} className="contents">
+              <span ref={keep(films, t.key)} className="absolute left-0 top-0" style={{ width: maxSize, height: maxSize, opacity: 0, ...soft("27%"), background: dark ? "linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.08))" : "linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.3))", boxShadow: `inset 0 0 0 ${maxSize / g.s / dpr}px rgba(255,255,255,${dark ? 0.4 : 0.9})` }} />
+              {t.group ? (
+                <span ref={keep(pics, t.key)} className="absolute left-0 top-0 grid grid-cols-2 place-content-center place-items-center" style={{ width: maxSize, height: maxSize, gap: maxSize * 0.07, ...soft("26%"), background: dark ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.55)", boxShadow: `inset 0 0 0 ${maxSize / g.s / dpr}px rgba(255,255,255,${dark ? 0.18 : 0.7})`, willChange: "transform" }}>
+                  {t.group.items.slice(0, 4).map((p) => <Little key={p.key} icon={p.icon} size={maxSize * 0.34} />)}
+                </span>
+              ) : it && it.kind !== "separator" && (
+                <DockIcon
+                  item={it} size={maxSize} rest={g.s} elRef={keep(pics, t.key)} dotRef={keep(dots, t.key)} trashFull={trashItems > 0} dim={false} onContextMenu={nothing} onPointerDown={nothing} onClick={nothing}
+                  showDot={!gone && running.has(t.key)} mark={front ? "line" : "dot"} markColor={front ? "var(--uis-accent)" : undefined} markSize={g.mark.size} markLight={dark} markLong={(across ? 0.34 : 0.24) * g.s} upright={!across} dark={dark} origin="50% 50%"
+                  even={d.evenIcons} scale={own} icons={look.icons === "glass" ? { ...d.icons, look: "glass" } : d.icons} wave={ready ? 1 : 0} delay={0} style="window" mirror={false} lit={front} who={app?.who} reduce={still}
+                />
+              )}
+              {t.group && <span ref={keep(dots, t.key)} className="absolute left-0 top-0 rounded-full" style={{ width: g.mark.size, height: g.mark.size, opacity: 0, background: dark ? "rgba(255,255,255,.92)" : "rgba(0,0,0,.78)" }} />}
+            </span>
+          );
+        })}
+      </div>
       {orbAt !== "none" && <OrbButton size={m.orb * 2} at={xy(orbAt === "centre" ? long / 2 : S.aura.at(long / 2), 0)} onOpen={() => void ipc.launcherOpen().then((ok) => ok || ipc.openUiSettings())} />}
-      {tiles.map((t) => (
+      <span ref={keysEl} role="group" aria-label="This dock" className="absolute left-0 top-0 flex items-center justify-between" style={{ flexDirection: across ? "column" : "row", [across ? "width" : "height"]: g.s, [across ? "height" : "width"]: g.dockH * 0.8, color: dark ? "rgba(255,255,255,.92)" : "rgba(20,22,28,.8)" }}>
+        <button ref={keep(els, PANEL)} type="button" data-tile={PANEL} aria-label="This dock: how it looks" title="This dock: how it looks" onClick={(e) => open(tiles[0], e.currentTarget, "dock-own")} className={key} style={{ [across ? "width" : "height"]: "100%", [across ? "height" : "width"]: "56%" }}><NineDots size={g.dockH * 0.27} /></button>
+        <button type="button" role="switch" aria-checked={d.stay} aria-label="Always show the dock" title={d.stay ? "Pinned: always there. Click for smart hide" : "Smart hide: it goes when a window is in its place. Click to pin it"} onClick={() => void setOverride(["dock"], { stay: !d.stay, away: { on: false } })} className={key} style={{ [across ? "width" : "height"]: "100%", [across ? "height" : "width"]: "40%" }}><StaySign size={Math.round(g.dockH * 0.23)} stay={d.stay} dark={dark} /></button>
+      </span>
+      {tiles.filter((t) => t.key !== PANEL).map((t) => (
         <button
           key={t.key}
-          ref={(el) => void (el ? els.current.set(t.key, el) : els.current.delete(t.key))}
+          ref={keep(els, t.key)}
           type="button"
-          aria-label={t.key === PANEL ? "This dock: how it looks" : t.name}
+          aria-label={named(t)}
           data-tile={t.key}
           className="absolute left-0 top-0 cursor-default touch-none rounded-[26%] outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]"
           style={{ width: m.s, height: m.s }}
@@ -645,7 +663,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
             if (e.button !== 0 || S.menu) return;
             S.press = t.key;
             kick();
-            if (t.item?.kind !== "app" && !t.group) return;
+            if ((t.item?.kind !== "app" || t.item.extra) && !t.group) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             const [x, up] = back(e.clientX, e.clientY);
             S.drag = { key: t.key, id: e.pointerId, from: [x, up], grab: [x - S.aura.at(long / 2, t.key), up], x, up, active: false, out: false, into: null, over: null, since: 0 };
@@ -663,6 +681,15 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
       />
     </div>
   );
+}
+const nothing = () => {};
+const key = "flex cursor-default items-center justify-center rounded-[28%] outline-none transition-[background,transform] duration-150 hover:bg-[color-mix(in_srgb,currentColor_15%,transparent)] active:scale-[.92] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]";
+/** An element in one of the maps for as long as it is there. */
+const keep = (all: { current: Map<string, HTMLElement> }, key: string) => (el: HTMLElement | null) => void (el ? all.current.set(key, el) : all.current.delete(key));
+/** One of the four in a group's tile. */
+function Little({ icon, size }: { icon: string; size: number }) {
+  const src = useIcon(icon);
+  return src ? <img src={src} alt="" draggable={false} style={{ width: size, height: size }} /> : <span style={{ width: size, height: size }} />;
 }
 const rank = (order: string[], key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
 

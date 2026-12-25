@@ -1833,13 +1833,12 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
       {style === "aura" && (
         <svg className="absolute inset-0 size-full" viewBox="0 0 142 70" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <radialGradient id="aura-orb" cx="36%" cy="28%" r="80%"><stop offset="0" stopColor="#fff" /><stop offset=".4" stopColor="#b9bdc8" /><stop offset="1" stopColor="#1d1f27" /></radialGradient>
-            <mask id="aura-cut"><rect width="142" height="70" fill="#fff" /><circle cx="71" cy="46" r="17" fill="#000" /></mask>
+            <radialGradient id="aura-orb" cx="36%" cy="28%" r="80%"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#c3c7d0" /><stop offset="1" stopColor="#3a3d47" /></radialGradient>
           </defs>
-          <rect x="11.5" y="30.5" width="119" height="31" rx="15.5" mask="url(#aura-cut)" fill={dark ? "rgba(70,72,86,.6)" : "rgba(255,255,255,.55)"} stroke="rgba(255,255,255,.55)" />
-          <circle cx="71" cy="46" r="13" fill="url(#aura-orb)" />
-          {[25, 43, 99, 117].map((x) => <rect key={x} x={x - 6.5} y={39} width="13" height="13" rx="4" fill="rgba(255,255,255,.82)" stroke="#fff" strokeWidth=".6" />)}
-          {[25, 99].map((x) => <circle key={x} cx={x} cy={56.6} r="1.3" fill={dark ? "#fff" : "#222"} />)}
+          {["M56 29.5H20Q10 29.5 10 39.5V52.5Q10 62.5 20 62.5H56Q60.5 62.5 59 58.2Q56 46 59 33.8Q60.5 29.5 56 29.5Z", "M86 29.5H122Q132 29.5 132 39.5V52.5Q132 62.5 122 62.5H86Q81.5 62.5 83 58.2Q86 46 83 33.8Q81.5 29.5 86 29.5Z"].map((p) => <path key={p} d={p} fill={glass} stroke={`rgba(255,255,255,${dark ? 0.28 : 0.75})`} strokeWidth=".8" />)}
+          <circle cx="71" cy="46" r="9" fill="url(#aura-orb)" />
+          {[[21, 0], [36, 1], [51, 2], [91, 3], [106, 0], [121, 1]].map(([x, c]) => <rect key={x} x={x - 6} y={37.5} width="12" height="12" rx="3.4" fill={apps[c]} />)}
+          {[21, 91].map((x) => <circle key={x} cx={x} cy={55.6} r="1.2" fill={dark ? "#fff" : "#222"} />)}
         </svg>
       )}
       {own && (

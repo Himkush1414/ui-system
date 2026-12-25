@@ -67,6 +67,23 @@ export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, on
   );
 }
 
+/** The "i": full while the dock is always there. */
+export function StaySign({ size, stay, dark }: { size: number; stay: boolean; dark: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" width={size} height={size} fill="none" strokeLinecap="round">
+      <circle cx={10} cy={10} r={8} stroke="currentColor" strokeWidth={1.7} fill={stay ? "currentColor" : "none"} style={{ transition: "fill 180ms ease" }} />
+      <path d="M10 9.3v4.6" stroke={stay ? (dark ? "#20242c" : "#fff") : "currentColor"} strokeWidth={2} />
+      <circle cx={10} cy={6.1} r={1.2} fill={stay ? (dark ? "#20242c" : "#fff") : "currentColor"} />
+    </svg>
+  );
+}
+/** Nine dots of a dock that open its own settings. */
+export const NineDots = ({ size }: { size: number }) => (
+  <svg aria-hidden viewBox="0 0 20 20" width={size} height={size} fill="currentColor">
+    {[1.6, 8, 14.4].flatMap((y) => [1.6, 8, 14.4].map((x) => <rect key={`${x},${y}`} x={x} y={y} width={4} height={4} rx={1.35} />))}
+  </svg>
+);
+
 /** Nine dots of our own: opens the app grid, else the search, else Settings. */
 function Start({ h, w, dark, stay, onStay, onPlus }: { h: number; w: number; dark: boolean; stay: boolean; onStay: () => void; onPlus: (el: HTMLElement) => void }) {
   const color = dark ? "rgba(255,255,255,.92)" : "rgba(20,22,28,.8)";
@@ -83,11 +100,7 @@ function Start({ h, w, dark, stay, onStay, onPlus }: { h: number; w: number; dar
           <Icon name="plus" size={Math.round(h * 0.25)} />
         </button>
         <button type="button" role="switch" aria-checked={stay} aria-label="Always show the dock" title={stay ? "Pinned: always there. Click for smart hide" : "Smart hide: it goes when a window is in its place. Click to pin it"} onClick={onStay} className={`flex h-full flex-1 items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`}>
-          <svg aria-hidden viewBox="0 0 20 20" width={Math.round(h * 0.3)} height={Math.round(h * 0.3)} fill="none" strokeLinecap="round">
-            <circle cx={10} cy={10} r={8} stroke="currentColor" strokeWidth={1.7} fill={stay ? "currentColor" : "none"} style={{ transition: "fill 180ms ease" }} />
-            <path d="M10 9.3v4.6" stroke={stay ? (dark ? "#20242c" : "#fff") : "currentColor"} strokeWidth={2} />
-            <circle cx={10} cy={6.1} r={1.2} fill={stay ? (dark ? "#20242c" : "#fff") : "currentColor"} />
-          </svg>
+          <StaySign size={Math.round(h * 0.3)} stay={stay} dark={dark} />
         </button>
       </span>
     </span>
@@ -102,9 +115,7 @@ function ProStart({ h, w, dark, stay, onStay, onOwn }: { h: number; w: number; d
   return (
     <span className="flex flex-col items-center justify-between" style={{ width: w, height: h, color: dark ? "rgba(255,255,255,.92)" : "rgba(20,22,28,.8)" }}>
       <button type="button" data-own aria-label="This dock: how it looks" title="This dock: how it looks" onClick={(e) => onOwn(e.currentTarget)} className={`flex w-full items-center justify-center rounded-[28%] ${hover} ${press} ${ring}`} style={{ height: h * 0.56 }}>
-        <svg aria-hidden viewBox="0 0 20 20" width={h * 0.36} height={h * 0.36} fill="currentColor">
-          {[1.6, 8, 14.4].flatMap((y) => [1.6, 8, 14.4].map((x) => <rect key={`${x},${y}`} x={x} y={y} width={4} height={4} rx={1.35} />))}
-        </svg>
+        <NineDots size={h * 0.36} />
       </button>
       <span className="flex w-full" style={{ height: h * 0.4 }}>
         <button type="button" aria-label="Search" title="Search" onClick={() => void ipc.launcherOpen().then((ok) => ok || ipc.gridOpen())} className={small}><Icon name="search" size={Math.round(h * 0.24)} /></button>

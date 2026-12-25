@@ -16,7 +16,7 @@ import { fileUrl, ipc, on, onOwn, type Foreground, type Pin, type PowerState, ty
 import { a11yGlass, applyCssVars, setOverride, useLive, type Settings } from "../lib/settings";
 import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
-import { ON_TILE, TIP_MAX_W, floats, geometry, onWallpaper, partsOf, plainIcons, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
+import { ON_TILE, TIP_MAX_W, family, floats, geometry, onWallpaper, partsOf, plainIcons, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
 import { rgb } from "../lib/colour";
 import AuraDock from "./AuraDock";
 import { TrashIcon } from "./parts/TrashIcon";
@@ -92,7 +92,7 @@ export function buildItems(all: Pin[], apps: RunningApp[], s: Settings, widgets:
   }
   // One icon for each window of a browser: its title is that of the tab in front.
   // (Windows tells windows, not tabs; what is in a browser is never read.)
-  if (floats(s.dock.style) && partsOf(s.dock).perWindow)
+  if (family(s.dock.style) && partsOf(s.dock).perWindow)
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       if (it.kind !== "app" || !it.app || !isBrowser(it.app.exe) || !it.app.windows.length) continue;
@@ -202,12 +202,12 @@ export default function Dock() {
     if (live) applyCssVars(live.settings);
   }, [live?.settings]);
 
-  const own = live && floats(live.settings.dock.style) && partsOf(live.settings.dock).perWindow && live.settings.active.browserProfiles;
+  const own = live && family(live.settings.dock.style) && partsOf(live.settings.dock).perWindow && live.settings.active.browserProfiles;
   const who = useWho(apps, !!own);
   const recent = useRecent(apps, pins ?? NO_PINS, live?.settings.dock.style === "pro" && live.settings.dock.pro.widgets.includes("recent"));
 
   if (!live || !mon || !pins || !live.settings.dock.enabled) return null;
-  if (live.settings.dock.style === "aura") return <AuraDock settings={live.settings} mon={mon} apps={apps} pins={pins} fg={fg} power={power} trashItems={recycle?.items ?? 0} />;
+  if (live.settings.dock.style === "aura") return <AuraDock settings={live.settings} mon={mon} apps={apps} pins={pins} fg={fg} power={power} trashItems={recycle?.items ?? 0} who={who} />;
   const widgets = widgetsOf(live.settings.dock, cells.length > 0);
   return <DockSurface cells={cells} recent={recent} settings={live.settings} mon={mon} items={buildItems(pins, apps, live.settings, widgets, who)} widgets={widgets} power={power} apps={apps} pins={pins} fg={fg} trashItems={recycle?.items ?? 0} />;
 }
@@ -1332,7 +1332,7 @@ const AS_IS: IconFit = { k: 1, dx: 0, dy: 0 };
 /** Our own picture fills its tile: as large as the other icons are made. */
 const LOGO_FIT: IconFit = { k: 0.92, dx: 0, dy: 0, solid: true };
 
-function DockIcon(props: {
+export function DockIcon(props: {
   item: Item; size: number; /** Its size at rest. */ rest: number; trashFull: boolean; dim: boolean; onContextMenu: (el: HTMLElement) => void;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void; elRef: (el: HTMLDivElement | null) => void; dotRef: (el: HTMLDivElement | null) => void;
   showDot: boolean; mark: DockMark; markColor?: string; markSize: number; markLight: boolean; markLong: number; upright: boolean; dark: boolean; origin: string; onClick: (e: React.MouseEvent<HTMLElement>) => void;

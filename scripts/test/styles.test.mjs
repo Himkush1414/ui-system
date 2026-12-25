@@ -59,4 +59,13 @@ for (const [id, st] of Object.entries(STYLES)) {
   }
   assert.equal(resolve({ theme: "mac-classic", overrides: { dock: { away: true, style: "aura" } } }, []).settings.dock.style, "aura");
 }
+// Choices made for the first Aura dock go on with the one there is now: its
+// style, orb, groups and what runs; its metal and its clear icons do not.
+{
+  const groups = [{ id: "1", name: "Work", after: "", items: [] }];
+  const { aura, style } = resolve({ theme: "mac-classic", overrides: { dock: { style: "aura", aura: { coloured: false, glass: 0.9, light: 1, runningOnly: true, groups, orb: { size: 1.1, preset: "ink" } } } } }, []).settings.dock;
+  assert.equal(style, "aura");
+  assert.deepEqual([aura.icons, aura.runningOnly, aura.groups, aura.orb.size, aura.orb.preset, aura.orb.on], ["colour", true, groups, 1.1, "ink", true]);
+  assert.ok(!("coloured" in aura || "glass" in aura || "light" in aura));
+}
 console.log(`styles: ${Object.keys(STYLES).length} modules, ${n} switches PASS`);
