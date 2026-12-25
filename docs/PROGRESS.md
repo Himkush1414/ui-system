@@ -2,7 +2,22 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
-## START HERE: stopped on 2026-12-24, 18:20, at the owner's word
+## START HERE: 2026-12-25
+
+* The dead place above the taskbar is gone (read-only grid, `scripts/test/click-grid.ps1`: 95.6 % Chrome, 4.4 % taskbar).
+* MERGED with #254, checked in one go: the dock fixes of 24 December, the light test tools, and the NEW AURA DOCK
+  (glass, icons, spacing and magnification of the Mac x Window Dock, two halves around a small clear orb).
+  The first one is in `app/src/archive`, out of the picker; saved Aura choices go on with the new one.
+* Checks now run one part after the other, one page test at a time, each with 3 GB of memory free; run
+  `scripts/dev/check.sh` again to go on after "STOPPED". The first run today still had 3 browsers at once: 0.7 GB free at
+  the lowest. One at a time: 2.2 GB at the lowest.
+* NEXT: (1) live check, bursts of 2 minutes: Pro Dock, new Aura Dock and its cost at rest, click grid after each;
+  (2) release build and reinstall while Off, then tell the owner to open it (the installed app is of 24 Dec, 06:35);
+  (3) README pictures; the README is shown to the owner BEFORE any push (`reference/readme-draft/`, local).
+* Waiting for the owner: Sarah, online lyrics, agent status, notch services, update key, weather contact, currency
+  widget, names; `docs/WSL-PLAN.md`; whether `target\debug` may be cleared (over 8 GB; C: has 9.3 GB free).
+
+## Before: stopped on 2026-12-24, 18:20, at the owner's word
 
 **First, before any test:** ask whether Windows Explorer was restarted, then look (read only) whether an
 `XamlExplorerHostIslandWindow` still lies above the taskbar. While it is there, no click check of a dock can pass.
