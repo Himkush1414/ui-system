@@ -102,3 +102,22 @@ Three projects share this PC's drives and memory (owner, 22 Dec 2026).
 * The build stays compact, measured first: LTO, strip, unused dependencies, dead CSS,
   doubled icons. Whatever hurts smooth movement or the watchdog's tests is dropped.
   Installer size, installed size and memory at rest go into PROGRESS.md.
+
+## 7. Light testing
+
+The owner's PC lagged badly on 24 December 2026, mostly because of our own tests
+(owner, 25 Dec 2026). Other projects run beside us: never touch their processes,
+caches or WSL distros.
+
+* Page and picture tests: at most 3 browsers at a time, one test run at a time, at
+  Below Normal priority. After every run, what we started is closed by its id, and
+  then it is checked that no browser of ours is left.
+* No test leaves anything running. Free memory is written down before and after each
+  burst. Under 3 GB free: pause and wait. If it stays low: stop.
+* No parallel builds. Builds at Below Normal priority. Heavy work only when needed.
+* A live test that seems to cause dead places for clicks in Explorer, or lag: run the
+  live tests one by one, light, with the grid of click points after each, find the
+  one, and repair or drop it. Explorer is never restarted by us.
+* At the end of each part, the memory and processor use of our own work is reported.
+* WSL is looked at only: no `wsl --shutdown`, no distro stopped, no `.wslconfig`
+  changed. The proposal is in WSL-PLAN.md; the owner applies it.
