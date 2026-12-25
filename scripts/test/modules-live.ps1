@@ -20,6 +20,7 @@ $marker = Join-Path $dir "suspended"; $cfg = Join-Path $dir "config.json"
 $log = Join-Path $env:LOCALAPPDATA "UISystem\logs\app.log"
 if (-not (Test-Path $marker)) { throw "UI System is On; turn it Off first" }
 if (@(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { throw "UI System is already running" }
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $fails = 0; $t0 = [DateTime]::Now
 function Check($name, $ok, $detail) { if ($ok) { "  PASS $name" } else { "  FAIL $name  $detail"; $script:fails++ } }

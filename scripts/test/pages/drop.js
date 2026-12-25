@@ -40,4 +40,33 @@ await filter("All");
 bench.emit("drop-got", { files: [files[0]], text: null });
 await pause(200);
 check("the same file twice is one card", text().split("Lake.jpg").length === 2);
+// Something is dragged over cards that are there: they stay where they are, the
+// zone lies over them, and goes when what was dropped is in its place.
+{
+  const card = () => doc.querySelector('[title^="Lake.jpg"]');
+  const zone = () => doc.querySelector("[data-zone=over]");
+  const place = () => { const r = card().getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); };
+  const [el, at] = [card(), place()];
+  bench.emit("drop-over", true);
+  await pause(220);
+  check("no zone over the cards", !!zone() && +doc.defaultView.getComputedStyle(zone()).opacity > 0.95);
+  check("the cards are made anew under the zone", card() === el && place() === at);
+  bench.emit("drop-over", false);
+  await pause(220);
+  check("the zone stays", !zone() && place() === at);
+}
+// Dragged out: Windows gets a card to show, its place dims, and comes back.
+{
+  const card = doc.querySelector('[title^="Lake.jpg"]');
+  const r = card.getBoundingClientRect();
+  const send = (type, d) => card.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, clientX: r.left + 20 + d, clientY: r.top + 20, button: type === "pointermove" ? -1 : 0, buttons: 1 }));
+  send("pointerdown", 0);
+  await pause(80);
+  send("pointermove", 12);
+  await pause(160);
+  const sent = bench.calls.filter(([c]) => c === "drag_out").at(-1)?.[1];
+  check("no picture for Windows to show", sent?.paths?.[0] === files[0] && sent.card?.png.startsWith("data:image/png;base64,") && sent.card.x > 0 && sent.card.y > 0);
+  await pause(600);
+  check("its place does not come back", doc.defaultView.getComputedStyle(card).opacity === "1");
+}
 return { bad };

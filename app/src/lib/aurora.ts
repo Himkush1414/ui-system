@@ -1,7 +1,7 @@
 // The aurora on the closed notch's bottom edge: soft curtains of light that
 // reach as far as the song has played. Pure (no page, no clock of its own):
 // tested in Node, painted by views/notch/SongLine.tsx.
-import { hex, mix, readable, rgb, type Rgb } from "./colour.ts";
+import { mix, readable, rgb, type Rgb } from "./colour.ts";
 import { flatOf, type NotchShape } from "./notch.ts";
 
 const { PI, abs, atan2, ceil, cos, exp, hypot, max, min, round, sin } = Math;
@@ -155,5 +155,4 @@ export function tonesFor(found: Rgb[], accent: string, on: Rgb): Rgb[] {
   const all = [first, ...own, turned(first, 0.07), turned(first, -0.08)].slice(0, 3);
   return all.map((c) => readable(c, on, 4));
 }
-export const toneKey = (t: Rgb[]) => t.map(hex).join(",");
 export const farApart = (a: Rgb, b: Rgb) => abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]);

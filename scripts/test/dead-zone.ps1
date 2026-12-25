@@ -84,6 +84,7 @@ while ([G]::Idle() -lt 20000 -and [DateTime]::Now -lt $end) { Start-Sleep -Milli
 if ([G]::Idle() -lt 20000) { "SKIP (the PC is in use)"; exit 2 }
 # Asked again: the owner may have started the app during the wait.
 if (-not (Test-Path $marker) -or @(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { "SKIP (the app was started meanwhile)"; exit 2 }
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker); $t0 = [DateTime]::Now
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $on = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch','statusWings','sidePanel','appGrid') { $on[$m] = @{ enabled = $true } }

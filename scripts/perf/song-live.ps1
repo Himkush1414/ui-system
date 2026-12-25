@@ -42,6 +42,7 @@ function Sample($name) {
   "  {0,-20} {1,6} % of one core, {2} % of the PC, {3} MB  {4}" -f $name, $o.cpuAvgOneCorePct, $o.cpuAvgPct, $o.memoryMB, ($o.oneCorePctByKind | ConvertTo-Json -Compress)
 }
 function Song { & node (Join-Path $here 'song-page.mjs') $Port }
+& (Join-Path $PSScriptRoot '..\test\keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker); $t0 = [DateTime]::Now; $cursor = [S]::Cursor()
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $mods = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $mods[$m] = @{ enabled = $false } }

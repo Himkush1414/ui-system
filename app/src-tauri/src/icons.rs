@@ -88,6 +88,93 @@ fn icon_png_at(source: &str, size: i32, out: PathBuf) -> Result<PathBuf, String>
     }
 }
 
+/// The profile's own picture out of a browser's window icon. Chromium draws the
+/// browser's logo and, as a full circle in one quarter of it, the profile's
+/// picture (measured 25 Dec 2026: the upper right quarter, in all sizes). As a
+/// badge the whole icon would be the same little logo for every profile. None:
+/// there is no such circle, or it could not be told from the logo.
+pub fn avatar_png(ico: &str, exe: &str, size: usize) -> Result<Option<PathBuf>, String> {
+    let made = |p: &str| std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    let out = cache_path(&format!("{ico}@avatar{size}@{}", made(ico)));
+    if !out.exists() {
+        let side = 256;
+        let (icon, logo) = (raw(ico, side)?, raw(exe, side)?);
+        let Some(q) = quarter(&icon, &logo) else { return Ok(None) };
+        save(&round(&icon, q, size), &out)?;
+    }
+    SHOWN.lock().unwrap_or_else(|e| e.into_inner()).insert(out.clone());
+    Ok(Some(out))
+}
+
+fn raw(source: &str, n: i32) -> Result<Pixels, String> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(parsing_name(source)), None).map_err(|e| e.to_string())?;
+        let hbm: HBITMAP = factory.GetImage(SIZE { cx: n, cy: n }, SIIGBF_ICONONLY).map_err(|e| e.to_string())?;
+        let px = pixels(hbm);
+        let _ = DeleteObject(hbm.into());
+        px
+    }
+}
+
+/// Which quarter (right, lower) of `icon` holds a circle that is not in `logo`,
+/// while the other three are the logo's.
+fn quarter(icon: &Pixels, logo: &Pixels) -> Option<(bool, bool)> {
+    if icon.w != logo.w || icon.h != logo.h || icon.w != icon.h || icon.w < 32 {
+        return None;
+    }
+    let half = icon.w / 2;
+    let at = |p: &Pixels, x: usize, y: usize| {
+        let i = (y * p.w + x) * 4;
+        let a = p.px[i + 3] as i32;
+        [p.px[i] as i32 * a / 255, p.px[i + 1] as i32 * a / 255, p.px[i + 2] as i32 * a / 255, a]
+    };
+    let mut other = [0usize; 4];
+    for y in 0..icon.h {
+        for x in 0..icon.w {
+            let (a, b) = (at(icon, x, y), at(logo, x, y));
+            if (0..4).any(|i| (a[i] - b[i]).abs() > 48) {
+                other[(y >= half) as usize * 2 + (x >= half) as usize] += 1;
+            }
+        }
+    }
+    let all: usize = other.iter().sum();
+    let (i, &most) = other.iter().enumerate().max_by_key(|(_, n)| **n)?;
+    // A circle covers 78 % of its quarter; parts of it may look like the logo.
+    (most * 100 > half * half * 30 && (all - most) * 100 < half * half * 8).then_some((i & 1 == 1, i & 2 == 2))
+}
+
+/// The circle in that quarter, `size` px, its edge smooth.
+fn round(p: &Pixels, (right, lower): (bool, bool), size: usize) -> Pixels {
+    let half = p.w / 2;
+    let (x0, y0) = (if right { half } else { 0 }, if lower { half } else { 0 });
+    let k = half as f64 / size as f64;
+    let mut px = Vec::with_capacity(size * size * 4);
+    for y in 0..size {
+        for x in 0..size {
+            let (from, to) = (|v: usize| (v as f64 * k) as usize, |v: usize| (((v + 1) as f64 * k).ceil() as usize).min(half));
+            let (mut sum, mut n) = ([0u32; 4], 0u32);
+            for sy in from(y)..to(y) {
+                for sx in from(x)..to(x) {
+                    let i = ((y0 + sy) * p.w + x0 + sx) * 4;
+                    let a = p.px[i + 3] as u32;
+                    for (s, c) in sum.iter_mut().zip([p.px[i] as u32 * a, p.px[i + 1] as u32 * a, p.px[i + 2] as u32 * a, a]) {
+                        *s += c;
+                    }
+                    n += 1;
+                }
+            }
+            // A pixel inside the circle, or the logo behind it would show as a rim.
+            let r = size as f64 / 2.0;
+            let far = ((x as f64 + 0.5 - r).powi(2) + (y as f64 + 0.5 - r).powi(2)).sqrt();
+            let edge = (r - 0.6 - far + 0.5).clamp(0.0, 1.0);
+            let a = sum[3].max(1);
+            px.extend([(sum[0] / a) as u8, (sum[1] / a) as u8, (sum[2] / a) as u8, ((sum[3] / n.max(1)) as f64 * edge).round() as u8]);
+        }
+    }
+    Pixels { px, w: size, h: size }
+}
+
 /// RGBA, top-down.
 struct Pixels {
     px: Vec<u8>,
@@ -199,5 +286,42 @@ mod tests {
         assert!(!tile(&medium) && tile(&|x, y| medium(x, y) || frame(x, y)));
         assert!(!tile(&|_, _| true) && !tile(&|_, _| false) && !tile(&frame));
         assert!(!tile(&|x, y| (30..220).contains(&x) && (90..160).contains(&y)), "a wide sign is an icon of its own");
+    }
+
+    /// A logo (a dark disc) with, for a profile, a bright circle in a quarter.
+    fn icon(n: usize, badge: Option<(bool, bool)>) -> Pixels {
+        let mut px = vec![0u8; n * n * 4];
+        for y in 0..n {
+            for x in 0..n {
+                let inside = |cx: f64, cy: f64, r: f64| (x as f64 + 0.5 - cx).powi(2) + (y as f64 + 0.5 - cy).powi(2) < r * r;
+                let (h, i) = (n as f64 / 2.0, (y * n + x) * 4);
+                if inside(h, h, h) {
+                    px[i..i + 4].copy_from_slice(&[40, 90, 60, 255]);
+                }
+                if let Some((right, lower)) = badge {
+                    let c = |on: bool| if on { h * 1.5 } else { h / 2.0 };
+                    if inside(c(right), c(lower), h / 2.0) {
+                        px[i..i + 4].copy_from_slice(&[250, 180, 90, 255]);
+                    }
+                }
+            }
+        }
+        Pixels { px, w: n, h: n }
+    }
+    #[test]
+    fn the_profile_is_cut_out_of_the_logo() {
+        let logo = icon(256, None);
+        for q in [(true, false), (true, true), (false, true)] {
+            let own = icon(256, Some(q));
+            assert_eq!(quarter(&own, &logo), Some(q));
+            let r = round(&own, q, 64);
+            let at = |x: usize, y: usize| &r.px[(y * 64 + x) * 4..(y * 64 + x) * 4 + 4];
+            assert_eq!(at(32, 32), &[250, 180, 90, 255]);
+            assert_eq!((at(0, 0)[3], at(63, 63)[3]), (0, 0), "clear corners");
+            // No rim of the logo: whatever can be seen is the picture.
+            assert!(r.px.chunks(4).all(|p| p[3] < 40 || p[0] > 200), "the logo shows at the edge");
+        }
+        assert_eq!(quarter(&logo, &logo), None, "one profile only: just the logo");
+        assert_eq!(quarter(&icon(64, None), &logo), None, "other sizes");
     }
 }

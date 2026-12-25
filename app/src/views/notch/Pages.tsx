@@ -158,7 +158,7 @@ function Leaves(p: PagesProps) {
       <div key={tab} role="tabpanel" aria-label={tab === "setup" ? "Notch settings" : tab === "home" ? "Home" : TILES.find((x) => x.id === tab)?.label} className={`min-h-0 min-w-0 flex-1 ${icons === "side" || icons === "list" ? "" : icons === "below" ? "pb-[9px] pt-[3px]" : "pt-[8px]"}`} style={reduce ? undefined : { ["--way" as string]: way, animation: "uis-notch-page 220ms var(--ease-move) both" }}>
         <Safe name={tab}>
         {tab === "home" && icons !== "arrows" && icons !== "bar" && <HomePage n={p.n} media={p.media} onTab={onTab} onSetup={p.onSetup} focus={p.focus} onFocus={p.onFocus} onAway={p.onAway} plain={p.homePlain} onPlain={p.onHomePlain} />}
-        {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} colours={p.n.songLine.on && p.n.songLine.style === "wave"} lyrics={p.n.lyrics} />}
+        {tab === "music" && <MusicPage media={p.media} eyes={p.n.face.kind} art={p.n.paint.art} colours={p.n.songLine.on && p.n.songLine.style === "wave"} lyrics={p.n.lyrics} beside={p.n.music.beside} />}
         {tab === "search" && <SearchPage />}
         {tab === "calendar" && <CalendarPage />}
         {tab === "notes" && <NotesPage />}

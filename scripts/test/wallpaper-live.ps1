@@ -47,6 +47,7 @@ public static class W {
 }
 '@
 [void][W]::SetProcessDPIAware()
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $fails = 0; $t0 = [DateTime]::Now; $id = ''
 function Check($name, $ok, $detail) { if ($ok) { "  PASS $name" } else { "  FAIL $name  $detail"; $script:fails++ } }

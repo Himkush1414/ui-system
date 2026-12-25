@@ -8,6 +8,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import type { Settings } from "../../lib/settings";
 import { ipc, type MediaState, type PowerState } from "../../lib/ipc";
 import { clock, dateText, styleOf, type NotchTile } from "../../lib/notch";
+import { gridOf, whole, type Grid } from "../../lib/crisp";
+import { usePx } from "../parts/Crisp";
 import { useClock, useSomeone } from "../../lib/shellHooks";
 import { lay, next, type Activity, type Box, type Has, type IdleScene, type Move } from "../../lib/idle";
 import { Icon, type IconName } from "../parts/Icon";
@@ -38,7 +40,7 @@ export type Mood = "calm" | "sleepy" | "surprised" | "happy";
 /** Our own little fellow: two eyes and their brows, plain shapes. He blinks,
  *  glances around, and shows how things are. Every pose is a transform, so
  *  Windows' compositor eases it and nothing is laid out again. */
-export function Face({ height, mood, look, brows, color, lively, shut, bright, dizzy }: { height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; /** Listening with its eyes closed. */ shut?: boolean; /** Alone in the notch: they shine a little more. */ bright?: boolean; dizzy?: boolean }) {
+export function Face({ grid: given, height, mood, look, brows, color, lively, shut, bright, dizzy }: { /** Drawn in another drawing: its pixels. */ grid?: Grid; height: number; mood: Mood; look: [number, number]; brows: boolean; color?: string; lively: boolean; /** Listening with its eyes closed. */ shut?: boolean; /** Alone in the notch: they shine a little more. */ bright?: boolean; dizzy?: boolean }) {
   const id = useId().replace(/[^\w]/g, "");
   const [blinks, setBlink] = useState(false);
   // Their light swells once after a blink and sinks again: two slow
@@ -87,6 +89,9 @@ export function Face({ height, mood, look, brows, color, lively, shut, bright, d
   const happy = mood === "happy" && !blink;
   const lid = blink ? 0.1 : mood === "sleepy" ? 0.42 : mood === "surprised" ? 1.14 : 1;
   const ease = (ms: number) => ({ transition: `transform ${ms}ms var(--ease-spring), opacity 140ms ease`, transformBox: "fill-box" as const, transformOrigin: "center" });
+  const px = usePx();
+  const grid = given ?? gridOf({ w: 22, h: 22, mid: 17 }, height, px);
+  const [eyeW, eyeH, eyeY] = [grid.len(6, 2), grid.len(11, 2), grid.y(8.2)];
   // The eye it looks towards comes a little closer: the head seems to turn.
   const eye = (side: -1 | 1) => {
     const x = 17 + side * 5.6;
@@ -97,7 +102,7 @@ export function Face({ height, mood, look, brows, color, lively, shut, bright, d
       <g key={side} style={{ ...ease(230), transform: `translate(${lx * 3.2}px, ${ly * 2.6}px)` }}>
         <ellipse cx={x} cy={13.7} rx={7.6} ry={10.4} fill={`url(#bloom${id})`} style={{ transition: `opacity ${blink ? 120 : 2200}ms ease-in-out, transform ${blink ? 95 : 260}ms var(--ease-out)`, transformBox: "fill-box", transformOrigin: "center", transform: `scale(${near}, ${blink ? 0.45 : happy ? 0.8 : 0.4 + 0.6 * lid})`, opacity: `calc(var(--n-bloom, 1) * ${blink ? 0.3 : bright ? 1 : breath ? 0.78 : 0.5})` }} />
         {/* The lid falls fast and evenly, and opens softly. */}
-        <rect x={x - 3} y={8.2} width={6} height={11} rx={3} fill="currentColor" style={{ ...ease(170), transition: `transform ${blink ? 95 : 260}ms ${blink ? "var(--ease-dip)" : "var(--ease-out)"}, opacity 140ms ease`, transform: `scale(${(mood === "surprised" ? 1.12 : blink ? 1.06 : 1) * near}, ${lid})`, opacity: happy || dizzy ? 0 : 1 }} />
+        <rect x={grid.side(side, 5.6, eyeW)} y={eyeY} width={eyeW} height={eyeH} rx={eyeW / 2} fill="currentColor" style={{ ...ease(170), transition: `transform ${blink ? 95 : 260}ms ${blink ? "var(--ease-dip)" : "var(--ease-out)"}, opacity 140ms ease`, transform: `scale(${(mood === "surprised" ? 1.12 : blink ? 1.06 : 1) * near}, ${lid})`, opacity: happy || dizzy ? 0 : 1 }} />
         {dizzy && <Dizzy x={x} y={13.7} r={4.9} width={1.35} />}
         <path d={`M${x - 3.4} 15.4c1-3.6 5.8-3.6 6.8 0`} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" style={{ ...ease(200), opacity: happy ? 1 : 0, transform: `scale(${happy ? 1 : 0.6})` }} />
         {brows && <path d={`M${x - 3.2} ${side < 0 ? 4.7 : 4.1}q3.2 -1.9 6.4 ${side < 0 ? -0.6 : 0.6}`} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" style={{ ...ease(260), transform: `translateY(${lift + ly * 0.8}px) rotate(${tilt}deg)` }} />}
@@ -105,7 +110,7 @@ export function Face({ height, mood, look, brows, color, lively, shut, bright, d
     );
   };
   return (
-    <svg aria-hidden viewBox="6 0 22 22" height={height} width={height} className="block shrink-0 overflow-visible" style={{ color: color || undefined }} data-mood={mood}>
+    <svg aria-hidden viewBox="6 0 22 22" height={given ? height : grid.height} width={given ? height : grid.width} className="block shrink-0 overflow-visible" style={{ color: color || undefined }} data-mood={mood}>
       <defs>
         {/* A soft fall-off, not a straight one: the light has no rim. */}
         <radialGradient id={`bloom${id}`}>
@@ -212,6 +217,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   const plain = look2 === "line" || look2 === "spread" || look2 === "camera";
   const song = look2 === "camera" && n.mac.closed === "song" && playing && media?.title ? media : null;
   const [scene, count] = useActivity(n.activity, awake || !!badge || still || reduce || !!song, { eyes: n.face.on, date: !!date, sides: plain, only: look2 === "bead" || look2 === "wide" || look2 === "orb" || look2 === "facets" });
+  const px = usePx();
   const alone = scene === "eyes";
   const wander = useWander(alone);
   // Where each mark goes, from where it is now; nothing is laid out again.
@@ -226,7 +232,7 @@ export function ClosedNotch({ k, n, cx, mood, awake, playing, bars, still, reduc
   }, [scene, k, look2, plain]);
   const mark = (id: Box["id"], what: ReactNode) => {
     const m = scene ? moves[id] : undefined;
-    const style: CSSProperties = { transform: m && (m.dx || m.scale !== 1) ? `translateX(${m.dx}px) scale(${m.scale})` : undefined, opacity: m && !m.shown ? 0 : 1, transition: reduce ? undefined : scene ? "transform 620ms var(--ease-spring), opacity 320ms ease" : "transform 200ms var(--ease-move), opacity 120ms ease" };
+    const style: CSSProperties = { transform: m && (m.dx || m.scale !== 1) ? `translateX(${Math.round(m.dx * px) / px}px) scale(${m.scale})` : undefined, opacity: m && !m.shown ? 0 : 1, transition: reduce ? undefined : scene ? "transform 620ms var(--ease-spring), opacity 320ms ease" : "transform 200ms var(--ease-move), opacity 120ms ease" };
     return <span data-mark={id} className="flex shrink-0 items-center" style={style}>{what}</span>;
   };
   const timeMark = mark("time", <TimeMark look={n.clock} now={now} k={k} height={room} />);
@@ -392,15 +398,16 @@ function Now({ media, k, height, moving }: { media: MediaState; k: number; heigh
 /** Three bars of sound: they move for a while after the song starts and while
  *  the cursor is near, then rest, so an idle notch costs nothing. */
 function Bars({ k, moving, five }: { k: number; moving: boolean; five?: boolean }) {
+  const px = usePx();
   const [awhile, setAwhile] = useState(true);
   useEffect(() => {
     const t = window.setTimeout(() => setAwhile(false), 12_000);
     return () => clearTimeout(t);
   }, []);
   return (
-    <span aria-hidden data-aside className={`flex ${five ? "items-center" : "items-end"}`} style={{ gap: 2 * k, height: (five ? 15 : 12) * k }}>
+    <span aria-hidden data-aside className={`flex ${five ? "items-center" : "items-end"}`} style={{ gap: whole(2 * k, px), height: whole((five ? 15 : 12) * k, px) }}>
       {(five ? [0.45, 0.8, 1, 0.65, 0.4] : [0.55, 1, 0.7]).map((h, i) => (
-        <span key={i} className={`block rounded-full bg-[var(--n-accent)] ${five ? "" : "origin-bottom"}`} style={{ width: 2.5 * k, height: `${h * 100}%`, animation: moving && awhile ? `uis-notch-bar ${620 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` : undefined }} />
+        <span key={i} className={`block rounded-full bg-[var(--n-accent)] ${five ? "" : "origin-bottom"}`} style={{ width: whole(2.5 * k, px), height: whole((five ? 15 : 12) * k * h, px), animation: moving && awhile ? `uis-notch-bar ${620 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` : undefined }} />
       ))}
     </span>
   );

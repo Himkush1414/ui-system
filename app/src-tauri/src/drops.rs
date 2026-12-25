@@ -22,13 +22,14 @@ use std::time::Instant;
 use tauri::Emitter;
 use windows::core::{implement, w, Ref, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, POINT, POINTL, RECT, S_OK};
-use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL, TYMED_ISTREAM};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER, IDataObject, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL, TYMED_ISTREAM};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::{
     IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_DIB, CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+use windows::Win32::UI::Shell::{CLSID_DragDropHelper, IDropTargetHelper};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// All files of one drop out of an app together.
@@ -226,11 +227,25 @@ fn effect(allowed: DROPEFFECT) -> DROPEFFECT {
     [DROPEFFECT_COPY, DROPEFFECT_LINK].into_iter().find(|e| allowed.0 & e.0 != 0).unwrap_or(DROPEFFECT_NONE)
 }
 
+fn told(e: *mut DROPEFFECT) -> DROPEFFECT {
+    if e.is_null() { DROPEFFECT_NONE } else { unsafe { *e } }
+}
+
+/// Windows' helper that draws the dragged picture, and the window it is over.
+struct Seen(IDropTargetHelper, HWND);
+// SAFETY: made and used only on the thread that registers the drop target: OLE
+// calls a target there and nowhere else (RegisterDragDrop).
+unsafe impl Send for Seen {}
+unsafe impl Sync for Seen {}
+
 #[implement(IDropTarget)]
 struct Target {
     folder: PathBuf,
     tell: Box<dyn Fn(Told) + Send + Sync>,
     good: AtomicBool,
+    /// Shows the picture of what is dragged while it is over us: Windows draws
+    /// it only over windows that ask for it.
+    seen: Option<Seen>,
 }
 
 impl Target {
@@ -243,36 +258,51 @@ impl Target {
 
 #[allow(non_snake_case)]
 impl IDropTarget_Impl for Target_Impl {
-    fn DragEnter(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
+    fn DragEnter(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, at: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
         self.good.store(d.as_ref().is_some_and(takes), Relaxed);
         self.answer(e);
+        if let (Some(Seen(s, h)), Some(d)) = (&self.seen, d.as_ref()) {
+            let _ = unsafe { s.DragEnter(*h, d, &POINT { x: at.x, y: at.y }, told(e)) };
+        }
         if self.good.load(Relaxed) {
             (self.tell)(Told::Over(true));
         }
         Ok(())
     }
-    fn DragOver(&self, _: MODIFIERKEYS_FLAGS, _: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
+    fn DragOver(&self, _: MODIFIERKEYS_FLAGS, at: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
         self.answer(e);
+        if let Some(Seen(s, _)) = &self.seen {
+            let _ = unsafe { s.DragOver(&POINT { x: at.x, y: at.y }, told(e)) };
+        }
         Ok(())
     }
     fn DragLeave(&self) -> windows::core::Result<()> {
+        if let Some(Seen(s, _)) = &self.seen {
+            let _ = unsafe { s.DragLeave() };
+        }
         if self.good.swap(false, Relaxed) {
             (self.tell)(Told::Over(false));
         }
         Ok(())
     }
-    fn Drop(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
+    fn Drop(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, at: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
         self.answer(e);
+        if let (Some(Seen(s, _)), Some(d)) = (&self.seen, d.as_ref()) {
+            let _ = unsafe { s.Drop(d, &POINT { x: at.x, y: at.y }, told(e)) };
+        }
         if !self.good.swap(false, Relaxed) {
             return Ok(());
         }
         let _busy = crate::pulse::busy();
         let got = d.as_ref().and_then(|d| read(d, &self.folder));
+        // What came is said first: the zone goes when it is already in its place.
+        let nothing = got.is_none();
+        if let Some(g) = got {
+            (self.tell)(Told::Got(g));
+        }
         (self.tell)(Told::Over(false));
-        match got {
-            Some(g) => (self.tell)(Told::Got(g)),
-            None if !e.is_null() => unsafe { *e = DROPEFFECT_NONE },
-            None => {}
+        if nothing && !e.is_null() {
+            unsafe { *e = DROPEFFECT_NONE };
         }
         Ok(())
     }
@@ -340,7 +370,7 @@ fn make(owner: Option<HWND>, folder: PathBuf, tell: Box<dyn Fn(Told) + Send + Sy
         let window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, w!("DreamUiDrop"), w!(""), WS_POPUP, 0, 0, 1, 1, owner, None, None, None)?;
         // 1 of 255: not to be seen, but there for the mouse.
         SetLayeredWindowAttributes(window, COLORREF(0), 1, LWA_ALPHA)?;
-        let target: IDropTarget = Target { folder, good: AtomicBool::new(false), tell }.into();
+        let target: IDropTarget = Target { folder, good: AtomicBool::new(false), tell, seen: CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok().map(|s| Seen(s, window)) }.into();
         if let Err(e) = RegisterDragDrop(window, &target) {
             let _ = DestroyWindow(window);
             return Err(e);
@@ -467,7 +497,7 @@ mod tests {
     fn drag(o: &IDataObject, folder: &Path, allowed: DROPEFFECT) -> (Vec<Told>, DROPEFFECT) {
         let heard = Arc::new(Mutex::new(Vec::new()));
         let h = heard.clone();
-        let t: IDropTarget = Target { folder: folder.into(), good: AtomicBool::new(false), tell: Box::new(move |t| h.lock().unwrap().push(t)) }.into();
+        let t: IDropTarget = Target { folder: folder.into(), good: AtomicBool::new(false), seen: None, tell: Box::new(move |t| h.lock().unwrap().push(t)) }.into();
         let at = POINTL { x: 1, y: 1 };
         let mut e = allowed;
         unsafe {
@@ -503,7 +533,7 @@ mod tests {
         let list = vec![r"C:\Test\Lake at dawn.jpg".to_string(), r"C:\Test\Größe 測試.txt".to_string()];
         let o = object(&[(CF_HDROP.0, -1, dropfiles(&list))]);
         let (heard, e) = drag(&o, &folder("files"), DROPEFFECT(7));
-        assert_eq!(heard, [Told::Over(true), Told::Over(false), Told::Got(Got { files: list, text: None })]);
+        assert_eq!(heard, [Told::Over(true), Told::Got(Got { files: list, text: None }), Told::Over(false)]);
         assert_eq!(e, DROPEFFECT_COPY);
     }
 
@@ -520,7 +550,7 @@ mod tests {
         let o = object(&[(descriptors(), -1, descriptor(&[(r"..\..\evil.txt", false), ("Folder", true)])), (contents(), 0, b"hello".to_vec())]);
         let (heard, e) = drag(&o, &f, DROPEFFECT_COPY);
         let path = f.join("evil.txt");
-        assert_eq!(heard.last(), Some(&Told::Got(Got { files: vec![path.to_string_lossy().into_owned()], text: None })));
+        assert_eq!(heard.get(1), Some(&Told::Got(Got { files: vec![path.to_string_lossy().into_owned()], text: None })));
         assert_eq!((std::fs::read(&path).unwrap(), e), (b"hello".to_vec(), DROPEFFECT_COPY));
         assert!(std::fs::read_to_string(format!("{}:Zone.Identifier", path.display())).unwrap().contains("ZoneId=3"));
         // The same name again: beside the first one, never over it.
@@ -537,7 +567,7 @@ mod tests {
         assert_eq!(heard.len(), 3);
         std::fs::remove_dir_all(&f).unwrap();
         let (heard, _) = drag(&object(&[(CF_UNICODETEXT.0, -1, wide("A line\nand another"))]), &f, DROPEFFECT_COPY);
-        assert_eq!(heard.last(), Some(&Told::Got(Got { files: vec![], text: Some("A line\nand another".into()) })));
+        assert_eq!(heard.get(1), Some(&Told::Got(Got { files: vec![], text: Some("A line\nand another".into()) })));
         assert!(!f.exists(), "a text makes no file");
     }
 

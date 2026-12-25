@@ -12,7 +12,7 @@ import type { Shown } from "../lib/batteries";
 import { soft } from "../lib/shape";
 import { MOTION, css } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fileUrl, ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { a11yGlass, applyCssVars, setOverride, useLive, type Settings } from "../lib/settings";
 import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
@@ -21,8 +21,9 @@ import { rgb } from "../lib/colour";
 import AuraDock from "./AuraDock";
 import { TrashIcon } from "./parts/TrashIcon";
 import { DockWidgets } from "./parts/DockWidgets";
+import { WhoBadge } from "./parts/WhoBadge";
 import { usePower } from "../lib/shellHooks";
-import { badgeOf, groupByProfile, isBrowser, profileInTitle, shortName, windowName } from "../lib/profiles";
+import { groupByProfile, isBrowser, matched, shortName, telling, windowName } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
 import { APP_NAME, logoAt } from "../lib/brand";
 import type { DockAppMenu } from "./Popup";
@@ -133,7 +134,9 @@ function useRecent(apps: RunningApp[], pins: Pin[], on: boolean): Pin[] {
 export type Who = Map<number, BrowserProfile>;
 export const NOBODY: Who = new Map();
 /** Whose browser windows these are: the name and picture each window gives the
- *  taskbar (profiles.rs), or the name in its title. A new window has them a
+ *  taskbar (profiles.rs), or the name in its title. The switch for it is the dock's
+ *  own (an icon for each browser window); the module "Browser profile menu" is only
+ *  the list a click opens, and without it there were no pictures here at all. A new window has them a
  *  moment after it opened, so it is asked again a few times. */
 function useWho(apps: RunningApp[], on: boolean): Who {
   const [who, setWho] = useState<Who>(NOBODY);
@@ -160,12 +163,12 @@ function useWho(apps: RunningApp[], on: boolean): Who {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, on, again]);
   if (!on) return NOBODY;
-  const known = [...who.values()];
-  const rest = wins.flatMap((w): [number, BrowserProfile][] => {
-    const p = who.has(w.hwnd) ? null : profileInTitle(w.title, known);
-    return p ? [[w.hwnd, p]] : [];
-  });
-  return rest.length ? new Map([...who, ...rest]) : who;
+  const all: Who = new Map();
+  for (const a of apps) {
+    if (!isBrowser(a.exe)) continue;
+    matched(a.windows, a.windows.map((w) => who.get(w.hwnd) ?? null)).forEach((f, i) => f.who && telling(f.who) && all.set(a.windows[i].hwnd, f.who));
+  }
+  return all;
 }
 
 export default function Dock() {
@@ -202,7 +205,7 @@ export default function Dock() {
     if (live) applyCssVars(live.settings);
   }, [live?.settings]);
 
-  const own = live && family(live.settings.dock.style) && partsOf(live.settings.dock).perWindow && live.settings.active.browserProfiles;
+  const own = live && family(live.settings.dock.style) && partsOf(live.settings.dock).perWindow;
   const who = useWho(apps, !!own);
   const recent = useRecent(apps, pins ?? NO_PINS, live?.settings.dock.style === "pro" && live.settings.dock.pro.widgets.includes("recent"));
 
@@ -1317,17 +1320,8 @@ function Glint({ radius, busy }: { radius: number; busy: () => boolean }) {
   ) : null;
 }
 
-/** Whose window it is, at the icon's lower right corner. */
-function WhoBadge({ who, size, dark }: { who: BrowserProfile; size: number; dark: boolean }) {
-  const s = size * 0.42;
-  const { letter, color } = badgeOf(who);
-  return (
-    <span data-who={who.id} aria-hidden className="absolute flex items-center justify-center overflow-hidden rounded-full font-bold text-white" style={{ width: s, height: s, right: -size * 0.035, bottom: -size * 0.03, fontSize: s * 0.56, lineHeight: 1, background: who.picture ? (dark ? "#24262c" : "#fff") : color, boxShadow: `0 0 0 ${size * 0.028}px ${dark ? "rgba(30,32,38,.92)" : "rgba(255,255,255,.95)"}, 0 ${size * 0.02}px ${size * 0.05}px rgba(0,0,0,.35)` }}>
-      {who.picture ? <img src={fileUrl(who.picture)} alt="" draggable={false} className="size-full object-cover" /> : letter}
-    </span>
-  );
-}
-
+/** A grey line close round it, and the usual shadow a little stronger. */
+const LOST = "drop-shadow(0 0 .6px rgba(28,36,52,.75)) drop-shadow(0 0 .8px rgba(28,36,52,.45)) drop-shadow(0 1px 2px rgba(0,0,0,.35))";
 const AS_IS: IconFit = { k: 1, dx: 0, dy: 0 };
 /** Our own picture fills its tile: as large as the other icons are made. */
 const LOGO_FIT: IconFit = { k: 0.92, dx: 0, dy: 0, solid: true };
@@ -1352,9 +1346,11 @@ export function DockIcon(props: {
   const src = useIcon(item.kind === "app" ? item.icon : null);
   const look = props.icons;
   const plain = plainIcons(look);
-  const measured = useIconFit(props.even || !plain ? src : null);
-  const fit = props.even || look.shape !== "own" || look.look === "glass" ? measured : AS_IS;
   const tile = props.style === "tiles";
+  const measured = useIconFit(props.even || !plain || !props.dark ? src : null);
+  // Its own dark edge on light glass, only for a picture that is nearly white.
+  const edge = !props.dark && !tile && measured.pale && plain ? LOST : "";
+  const fit = props.even || look.shape !== "own" || look.look === "glass" ? measured : AS_IS;
   const own = props.scale * (tile ? ON_TILE : 1);
   const k = fit.k * own;
   // Decided when it arrives: a later change must not play it again.
@@ -1388,7 +1384,7 @@ export function DockIcon(props: {
             key={turn.wave}
             wait={wait}
             src={item.kind === "uis" ? logoAt(props.rest) : src}
-            node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
+            node={item.kind === "trash" ? <TrashIcon size={size} full={props.trashFull} light={!props.dark && !tile} /> : <div className="rounded-[22%] bg-white/15" style={{ width: size, height: size }} />}
             size={size}
             fit={item.kind === "uis" ? (props.even || look.shape !== "own" || look.look === "glass" ? LOGO_FIT : { ...LOGO_FIT, k: 1 }) : fit}
             scale={own}
@@ -1398,7 +1394,7 @@ export function DockIcon(props: {
             reduce={props.reduce}
           />
         ) : item.kind === "trash" ? (
-          <span className="relative block" style={{ transform: tile ? `scale(${ON_TILE})` : undefined }}><TrashIcon size={size} full={props.trashFull} /></span>
+          <span className="relative block" style={{ transform: tile ? `scale(${ON_TILE})` : undefined }}><TrashIcon size={size} full={props.trashFull} light={!props.dark && !tile} /></span>
         ) : item.kind === "uis" ? (
           <img src={logoAt(props.rest)} width={size} height={size} draggable={false} alt="" style={{ position: "relative", transform: `scale(${(props.even ? LOGO_FIT.k : 1) * own})`, width: size, height: size, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))" }} />
         ) : src ? (
@@ -1412,7 +1408,7 @@ export function DockIcon(props: {
               position: "relative",
               width: size,
               height: size,
-              filter: "drop-shadow(0 1px 2px rgba(0,0,0,.25))",
+              filter: edge || "drop-shadow(0 1px 2px rgba(0,0,0,.25))",
               transform: k !== 1 || fit.dx || fit.dy ? `translate(${fit.dx * own * size}px, ${fit.dy * own * size}px) scale(${k})` : undefined,
             }}
           />

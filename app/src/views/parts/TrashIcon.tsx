@@ -4,7 +4,7 @@
 // shows through the glass and crumpled sheets rise above the rim.
 import { useId } from "react";
 
-export function TrashIcon({ size, full }: { size: number; full: boolean }) {
+export function TrashIcon({ size, full, light }: { size: number; full: boolean; /** On light glass: smoked, so clear glass on clear glass can be seen. */ light?: boolean }) {
   const id = useId().replace(/:/g, "");
   const g = (n: string) => `${n}-${id}`;
   const u = (n: string) => `url(#${g(n)})`;
@@ -64,6 +64,8 @@ export function TrashIcon({ size, full }: { size: number; full: boolean }) {
       <path d={body} fill={u("glass")} />
       <path d={body} fill={u("depth")} />
 
+      {light && <path d={body} fill="#3d4a60" opacity=".3" />}
+
       {/* ribs, following the taper */}
       <g clipPath={u("clip")} stroke="#ffffff" strokeOpacity=".42" strokeWidth="1.6" strokeLinecap="round">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
@@ -92,7 +94,8 @@ export function TrashIcon({ size, full }: { size: number; full: boolean }) {
       {/* rim: a glass lip catching the light */}
       <ellipse cx="64" cy="26" rx="40" ry="9" fill="none" stroke={u("rim")} strokeWidth="4" />
       <path d="M26 24 A40 9 0 0 1 102 24" fill="none" stroke="#ffffff" strokeOpacity=".9" strokeWidth="1.3" />
-      <path d={body} fill="none" stroke="#8e98a6" strokeOpacity=".45" strokeWidth="1" />
+      <path d={body} fill="none" stroke={light ? "#4d5a70" : "#8e98a6"} strokeOpacity={light ? 0.75 : 0.45} strokeWidth={light ? 2 : 1} />
+      {light && <ellipse cx="64" cy="26" rx="42" ry="11" fill="none" stroke="#4d5a70" strokeOpacity=".6" strokeWidth="1.6" />}
     </svg>
   );
 }

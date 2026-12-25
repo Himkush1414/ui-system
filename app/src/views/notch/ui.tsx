@@ -1,9 +1,10 @@
 // The small parts every page of the notch is made of.
 import type { NotchShape } from "../../lib/notch";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ipc, on, type KeptName } from "../../lib/ipc";
+import { ipc, on, type DragCard, type DragWhat, type KeptName } from "../../lib/ipc";
 import { useIcon } from "../../lib/icons";
 import { HOLD_MS, glide, intent, letGo, wheelBy } from "../../lib/strip";
+import { dragCard, inTime, lifted as goes, type CardLook } from "./dragCard";
 import { Icon, type IconName } from "../parts/Icon";
 
 export const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]";
@@ -225,26 +226,22 @@ export function useKept<T>(name: KeptName, empty: T, valid: (v: unknown) => v is
 /** Press and move: drag something out of the notch into another app. A plain
  *  click stays a click. */
 export function useDragOut() {
-  const { hold } = useHost();
-  const from = useRef<[number, number] | null>(null);
+  const { hold, reduce } = useHost();
+  const from = useRef<{ x: number; y: number; el: Element; card: Promise<DragCard | null> } | null>(null);
   const dragged = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const start = (what: () => Parameters<typeof ipc.dragOut>[0]) => ({
+  const start = (what: () => DragWhat, look: () => CardLook) => ({
     onPointerDown: (e: React.PointerEvent) => {
       dragged.current = false;
-      if (e.button === 0) from.current = [e.clientX, e.clientY];
+      if (e.button === 0) from.current = { x: e.clientX, y: e.clientY, el: e.currentTarget, card: dragCard(look()) };
     },
     onPointerMove: (e: React.PointerEvent) => {
       const f = from.current;
-      if (!f || !(e.buttons & 1) || Math.hypot(e.clientX - f[0], e.clientY - f[1]) < 6) return;
+      if (!f || !(e.buttons & 1) || Math.hypot(e.clientX - f.x, e.clientY - f.y) < 6) return;
       from.current = null;
       dragged.current = true;
       hold(true);
-      ipc
-        .dragOut(what())
-        .then(() => setError(null))
-        .catch((x) => setError(String(x)))
-        .finally(() => hold(false));
+      void sendOut(what(), f.card, f.el, reduce, setError).finally(() => hold(false));
     },
     onPointerUp: () => (from.current = null),
     onClickCapture: (e: React.MouseEvent) => {
@@ -252,6 +249,17 @@ export function useDragOut() {
     },
   });
   return { start, error };
+}
+
+async function sendOut(what: DragWhat, card: Promise<DragCard | null>, el: Element | null, reduce: boolean, fail: (e: string | null) => void) {
+  const back = goes(el, reduce);
+  try {
+    back(await ipc.dragOut(what, await inTime(card)));
+    fail(null);
+  } catch (x) {
+    back("none");
+    fail(String(x));
+  }
 }
 
 export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
@@ -272,8 +280,8 @@ export function useStrip() {
   const el = useRef<HTMLDivElement>(null);
   const [lifted, setLifted] = useState<string | number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const press = useRef<{ x: number; y: number; at: number; left: number; what: null | (() => Parameters<typeof ipc.dragOut>[0]); mode: "wait" | "scroll"; track: { x: number; t: number }[] } | null>(null);
-  const pending = useRef<{ key: string | number; what: () => Parameters<typeof ipc.dragOut>[0] } | null>(null);
+  const press = useRef<{ x: number; y: number; at: number; left: number; what: null | (() => DragWhat); el: Element | null; card: Promise<DragCard | null> | null; mode: "wait" | "scroll"; track: { x: number; t: number }[] } | null>(null);
+  const pending = useRef<{ key: string | number; what: () => DragWhat; look: () => CardLook; el: Element } | null>(null);
   const moved = useRef(false);
   const timer = useRef(0);
   const frame = useRef(0);
@@ -318,7 +326,7 @@ export function useStrip() {
       pending.current = null;
       // A finger scrolls the list by itself; fields keep their own presses.
       if (e.button !== 0 || e.pointerType === "touch" || (e.target as HTMLElement).closest("input, textarea, [role=slider]")) return;
-      press.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, left: el.current?.scrollLeft ?? 0, what: it?.what ?? null, mode: "wait", track: [] };
+      press.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, left: el.current?.scrollLeft ?? 0, what: it?.what ?? null, el: it?.el ?? null, card: it ? dragCard(it.look()) : null, mode: "wait", track: [] };
       if (it) timer.current = window.setTimeout(() => press.current?.mode === "wait" && setLifted(it.key), HOLD_MS);
     },
     onPointerMove: (e: React.PointerEvent) => {
@@ -335,14 +343,8 @@ export function useStrip() {
           const what = p.what!;
           press.current = null;
           hold(true);
-          ipc
-            .dragOut(what())
-            .then(() => setError(null))
-            .catch((x) => setError(String(x)))
-            .finally(() => {
-              hold(false);
-              setLifted(null);
-            });
+          setLifted(null);
+          void sendOut(what(), p.card!, p.el, reduce, setError).finally(() => hold(false));
           return;
         }
         p.mode = "scroll";
@@ -368,9 +370,9 @@ export function useStrip() {
     },
   };
   /** For one item: what it is when it is dragged out. */
-  const item = (key: string | number, what: () => Parameters<typeof ipc.dragOut>[0]) => ({
+  const item = (key: string | number, what: () => DragWhat, look: () => CardLook) => ({
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.button === 0) pending.current = { key, what };
+      if (e.button === 0) pending.current = { key, what, look, el: e.currentTarget };
     },
     style: { transform: lifted === key ? "scale(.95)" : undefined, opacity: lifted === key ? 0.8 : undefined, transition: "transform 140ms ease, opacity 140ms ease" },
   });

@@ -2,11 +2,12 @@
 import type { CSSProperties } from "react";
 import type { Mood } from "./Closed";
 import { spiral } from "../../lib/poke";
+import type { Grid } from "../../lib/crisp";
 
 export type Act = "" | "wave" | "wave2" | "up" | "special";
 /** With music: eyes closed, a hand on one headphone or both, notes in the air. */
 export type Listen = "" | "shut" | "left" | "right" | "both" | "notes";
-export type Part = { lx: number; ly: number; lid: number; shut: boolean; mood: Mood; brows: boolean; act: Act; listen: Listen; id: string; own: boolean; bright: boolean; dizzy: boolean };
+export type Part = { lx: number; ly: number; lid: number; shut: boolean; mood: Mood; brows: boolean; act: Act; listen: Listen; id: string; own: boolean; bright: boolean; dizzy: boolean; /** The pixels it is drawn on. */ grid: Grid };
 
 export const ease = (ms: number, extra?: CSSProperties): CSSProperties => ({ transition: `transform ${ms}ms var(--ease-spring), opacity 160ms ease`, transformBox: "fill-box", transformOrigin: "center", ...extra });
 /** Pupils are the colour of what is behind the eyes (Notch.tsx: dark, or white on a light notch). */

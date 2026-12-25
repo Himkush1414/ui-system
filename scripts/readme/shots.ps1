@@ -42,6 +42,7 @@ public static class UisS {
 '@
 [void][UisS]::SetProcessDPIAware()
 $wh = $Size.Split('x')
+& (Join-Path $PSScriptRoot '..\test\keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg)
 $p = Start-Process $app -PassThru
 $t0 = [DateTime]::Now

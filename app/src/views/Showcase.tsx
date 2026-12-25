@@ -201,14 +201,14 @@ export default function Showcase() {
           <svg style={{ position: "absolute", inset: 0, filter: "blur(8px)" }} width="100%" height="100%" aria-hidden>
             <path d={pathOf(notch.shape)} fill="none" stroke={`rgba(0,0,0,${0.35 * (notch.look.shadow ?? 0)})`} strokeWidth={10} />
           </svg>
-          <svg style={{ position: "absolute", inset: 0 }} width="100%" height="100%" aria-hidden>
+          <svg style={{ position: "absolute", inset: 0, clipPath: `path("${pathOf(notch.shape)}")` }} width="100%" height="100%" aria-hidden>
             <defs>
               <linearGradient id="notch-edge" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stopColor="#fff" stopOpacity="0" />
                 <stop offset="1" stopColor="#fff" stopOpacity={notch.look.stroke[3]} />
               </linearGradient>
             </defs>
-            <path d={pathOf(notch.shape)} fill="none" stroke="url(#notch-edge)" />
+            <path d={pathOf(notch.shape)} fill="none" stroke="url(#notch-edge)" strokeWidth={2 / devicePixelRatio} strokeLinejoin="round" />
           </svg>
         </div>
       )}

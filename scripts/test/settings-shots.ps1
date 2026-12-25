@@ -59,6 +59,7 @@ public static class UisZ {
 }
 '@
 [UisZ]::Dpi()
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg)
 $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 $stage = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $here 'stage.ps1') + '"'), '-Seconds', '110', '-StopFile', ('"' + $stop + '"') -PassThru -WindowStyle Hidden

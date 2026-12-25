@@ -44,6 +44,7 @@ public static class SC {
   public static void Close(IntPtr h) { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
 }
 '@
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $fails = 0; $t0 = [DateTime]::Now; $p = $null; $kids = New-Object System.Collections.ArrayList
 function Check($name, $ok, $detail) { if ($ok) { "  PASS $name" } else { "  FAIL $name  $detail"; $script:fails++ } }

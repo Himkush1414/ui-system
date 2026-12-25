@@ -631,6 +631,7 @@ pub fn run() {
             overview::overview_close,
             saver::saver_active,
             profiles::window_profiles,
+            profiles::profile_report,
             system::brightness::brightness_get,
             system::brightness::brightness_set,
             system::media::media_state,

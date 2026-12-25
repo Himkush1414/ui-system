@@ -5,7 +5,8 @@
 // steady nod when nothing can be heard) and listen: eyes closed, a hand on the
 // headphone. Every movement is a short transform between two poses and then
 // over; no code runs per frame, and nothing at all while it is not seen.
-import { OrbEyes } from "./OrbEyes";
+import { gridOf } from "../../lib/crisp";
+import { usePx } from "../parts/Crisp";
 import { EASE } from "../../lib/motion";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DEMO } from "../../lib/ipc";
@@ -190,7 +191,6 @@ const DESIGNS: Record<EyesKind, Design> = {
   alien: { draw: Alien, hands: { ...HAND, fill: "skin", special: pair(12.6, 11, 6, "open") }, gear: { half: 11.6, ear: 12, top: -1.4, shell: ["#ffe14d", "#d99a00"], band: "#f2c230" } },
   fox: { draw: Fox, hands: { x: 9, y: 20.5, kind: "paw", fill: "fur", special: [null, [7, 17.5, -10, "open"]] }, gear: { half: 11.2, ear: 13.6, top: 0.6, shell: ["#8fe0ff", "#2a8fd0"], band: "#4bb3e8" } },
   panda: { draw: Panda, hands: { x: 9, y: 20.5, kind: "paw", special: [null, [8.6, 19.6, -30, "hold"]] }, gear: { half: 11.4, ear: 13.4, top: -0.8, shell: ["#a8f0b0", "#36a854"], band: "#58c46c" } },
-  orb: { draw: OrbEyes, hands: { ...HAND, special: [null, null] }, gear: { half: 13.1, ear: 12.8, top: -1.6, shell: ACCENT, band: METAL } },
   halo: { draw: Halo, hands: { ...HAND, special: [null, null] }, gear: { half: 13.1, ear: 12.6, top: -1.4, shell: ACCENT, band: METAL } },
 };
 
@@ -206,18 +206,20 @@ function Drawn({ kind, height, mood, look, brows, color, lively, music, bright, 
   const lid = blink || shut || closed ? 0.08 : mood === "sleepy" ? 0.45 : 1;
   // The headband goes where the brows are.
   const seen = brows && !music;
+  const px = usePx();
+  const wide = kind !== "normal";
+  const grid = gridOf(wide ? { w: 34, h: 24, mid: 17 } : { w: 27, h: 24, mid: 17, top: -1 }, height * (wide ? 1.12 : 24 / 22), px);
   // The one it always had, exactly as it was.
   if (kind === "normal" && !music) return <Face height={height} mood={mood} look={look} brows={brows} color={color} lively={lively} bright={bright} shut={closed} dizzy={dizzy} />;
-  const p: Part = { lx, ly, lid, shut, mood, brows: seen, act, listen, id, own: !color, bright: !!bright, dizzy };
+  const p: Part = { lx, ly, lid, shut, mood, brows: seen, act, listen, id, own: !color, bright: !!bright, dizzy, grid };
   // Drawn 34 x 24 around the same middle as Face, with room for hands beside it.
-  const wide = kind !== "normal";
   return (
-    <svg ref={head} aria-hidden viewBox={wide ? "0 0 34 24" : "3.5 -1 27 24"} height={height * (wide ? 1.12 : 24 / 22)} className="block shrink-0 overflow-visible" style={{ color: color || undefined, transformOrigin: "50% 90%" }} data-eyes={kind} data-listen={listen || undefined}>
+    <svg ref={head} aria-hidden viewBox={wide ? "0 0 34 24" : "3.5 -1 27 24"} width={grid.width} height={grid.height} preserveAspectRatio="xMinYMin" className="block shrink-0 overflow-visible" style={{ color: color || undefined, transformOrigin: "50% 90%" }} data-eyes={kind} data-listen={listen || undefined}>
       <g>
         {kind === "normal" ? (
           // The very same drawing: Face is an svg of its own, 22 x 22 at (6, 0).
           <g transform="translate(6 0)">
-            <Face height={22} mood={shut ? "calm" : mood} look={look[0] || look[1] ? look : [lx, ly]} brows={seen} lively={lively} shut={shut || closed} dizzy={dizzy} />
+            <Face grid={grid} height={22} mood={shut ? "calm" : mood} look={look[0] || look[1] ? look : [lx, ly]} brows={seen} lively={lively} shut={shut || closed} dizzy={dizzy} />
           </g>
         ) : (
           d.draw(p)
@@ -321,16 +323,20 @@ function Wide({ lx, ly, lid, mood, brows, dizzy }: Part) {
 }
 
 /** Two lit panels, an aerial, and square hands. */
-function Robot({ lx, ly, lid, mood, act }: Part) {
+function Robot({ lx, ly, lid, mood, act, grid }: Part) {
+  // The frame's line and the panels lie on whole pixels.
+  const line = grid.len(1.5);
+  const [left, right, top, end] = [grid.side(-1, 9, 0) , grid.side(1, 9, 0), grid.y(5.6), grid.y(19.2)];
+  const [w, h] = [grid.len(3.8, 2), grid.len(5.8, 2)];
   const happy = mood === "happy";
   return (
     <>
       <path d="M17 5.4V2.6" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" />
       <circle cx={17} cy={1.7} r={1.5} fill="var(--n-accent)" style={ease(200, { transform: act === "special" ? "scale(1.7)" : undefined })} />
-      <rect x={8} y={5.6} width={18} height={13.6} rx={4.4} fill="none" stroke="currentColor" strokeWidth={1.5} />
+      <rect x={left - line / 2} y={top - line / 2} width={right - left + line} height={end - top + line} rx={4.4} fill="none" stroke="currentColor" strokeWidth={line} />
       {SIDES.map((s) => (
         <g key={s} style={ease(200, { transform: `translate(${lx * 1.8 + (act === "special" ? s * -1 : 0)}px, ${ly * 1.6}px)` })}>
-          <rect x={17 + s * 4 - 1.9} y={9.4} width={3.8} height={5.8} rx={1.4} fill="var(--n-accent)" style={ease(110, { transform: `scaleY(${happy ? 0.55 : lid})` })} />
+          <rect x={grid.side(s, 4, w)} y={grid.y(9.4)} width={w} height={h} rx={1.4} fill="var(--n-accent)" style={ease(110, { transform: `scaleY(${happy ? 0.55 : lid})` })} />
         </g>
       ))}
     </>
@@ -396,9 +402,14 @@ const SHAPES = {
   heart: [".....", "##.##", "#####", "#####", ".###.", "..#.."],
 };
 /** Eyes on an old screen: little squares that jump from one shape to another. */
-function Pixel({ lx, ly, lid, shut, mood, act }: Part) {
+function Pixel({ lx, ly, lid, shut, mood, act, grid }: Part) {
   const shape = shut || lid < 0.2 ? "shut" : act === "special" ? "heart" : mood === "happy" || act === "up" ? "happy" : mood === "surprised" ? "wow" : mood === "sleepy" ? "sleepy" : "open";
-  const cell = 1.7;
+  // A square is a whole number of screen pixels, with a gap of one where there is room.
+  const cell = grid.len(1.7);
+  const gap = cell * grid.u >= 3 ? 1 / grid.u : 0;
+  const [top, mouth] = [grid.y(6.6), grid.y(18.2)];
+  const middle = grid.side(-1, 0, cell);
+  const apart = Math.max(6, 3.25 * cell);
   // The bright dot in the eye moves by whole squares, as on such a screen.
   const [gx, gy] = [2 + Math.round(lx * 1.2), 2 + Math.round(ly * 1.2)];
   return (
@@ -406,13 +417,13 @@ function Pixel({ lx, ly, lid, shut, mood, act }: Part) {
       {SIDES.map((s) => (
         <g key={s} fill={shape === "heart" ? "#ff5d7d" : "currentColor"}>
           {SHAPES[shape].map((line, y) =>
-            [...line].map((c, x) => c === "#" && !(shape === "open" && x === gx && (y === gy || y === gy + 1)) && <rect key={`${x}${y}`} x={17 + s * 6 - 2.5 * cell + x * cell + 0.12} y={6.6 + y * cell + 0.12} width={cell - 0.24} height={cell - 0.24} rx={0.25} />),
+            [...line].map((c, x) => c === "#" && !(shape === "open" && x === gx && (y === gy || y === gy + 1)) && <rect key={`${x}${y}`} x={grid.side(s, apart, 5 * cell) + x * cell} y={top + y * cell} width={cell - gap} height={cell - gap} rx={gap ? 0.2 : 0} />),
           )}
         </g>
       ))}
       <g fill="var(--n-accent)">
         {[-1, 0, 1].map((x) => (
-          <rect key={x} x={17 + x * cell - cell / 2 + 0.12} y={18.2 + (x && mood !== "surprised" ? -cell : 0) + 0.12} width={cell - 0.24} height={cell - 0.24} rx={0.25} />
+          <rect key={x} x={middle + x * cell} y={mouth + (x && mood !== "surprised" ? -cell : 0)} width={cell - gap} height={cell - gap} rx={gap ? 0.2 : 0} />
         ))}
       </g>
     </>

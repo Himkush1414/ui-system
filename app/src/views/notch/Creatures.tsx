@@ -338,7 +338,7 @@ export function Dragon({ lx, ly, lid, shut, mood, act, listen, id, own }: Part) 
 }
 
 /** One curved visor; its eyes are light. With a song it shows the sound. */
-export function Visor({ lx, ly, lid, shut, mood, act, listen, id }: Part) {
+export function Visor({ lx, ly, lid, shut, mood, act, listen, id, grid }: Part) {
   const bars = listen === "notes" || listen === "shut" || listen === "both";
   const wide = mood === "surprised" ? 1.25 : 1;
   return (
@@ -373,7 +373,7 @@ export function Visor({ lx, ly, lid, shut, mood, act, listen, id }: Part) {
             {SIDES.map((s) => (
               <g key={s}>
                 <ellipse cx={17 + s * 4.6} cy={12.1} rx={4.2} ry={4.8} fill={`url(#ledglow${id})`} />
-                <rect x={17 + s * 4.6 - 1.75} y={9} width={3.5} height={6.2} rx={1.75} fill={`url(#led${id})`} style={ease(lid < 0.2 ? 80 : 180, { transform: `scale(${wide}, ${shut ? 0.08 : mood === "happy" || act === "special" ? 0.42 : lid})` })} />
+                <rect x={grid.side(s, 4.6, grid.len(3.5, 2))} y={grid.y(9)} width={grid.len(3.5, 2)} height={grid.len(6.2, 2)} rx={grid.len(3.5, 2) / 2} fill={`url(#led${id})`} style={ease(lid < 0.2 ? 80 : 180, { transform: `scale(${wide}, ${shut ? 0.08 : mood === "happy" || act === "special" ? 0.42 : lid})` })} />
               </g>
             ))}
           </g>

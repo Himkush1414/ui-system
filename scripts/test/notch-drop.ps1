@@ -75,6 +75,7 @@ $tag = "dream-ui-drop-$PID"
 $tmp = Join-Path $env:TEMP $tag; New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $file = Join-Path $tmp "Test file.txt"; [IO.File]::WriteAllText($file, "made by the test")
 $result = Join-Path $tmp "got.txt"; $stop = Join-Path $tmp "stop"
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $snips = Join-Path $dir "notch\snippets.bin"; $hadSnips = Test-Path $snips
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json

@@ -2,6 +2,8 @@
 // was. All vectors and text, drawn again once a minute (once a second with
 // seconds on) and never in between.
 import { useId, type ReactNode } from "react";
+import { whole, within } from "../../lib/crisp";
+import { usePx } from "../parts/Crisp";
 import { clock, type ClockFace, type ClockLook } from "../../lib/notch";
 
 type Props = { look: ClockLook; now: Date; k: number; height: number };
@@ -13,7 +15,8 @@ export function parts(now: Date, look: Partial<ClockLook>): { hour: string; minu
 }
 
 export function TimeMark({ look, now, k, height }: Props): ReactNode {
-  const size = Math.round(height * 0.82);
+  const px = usePx();
+  const size = within(height * 0.82, height, px);
   const { hour, minute, half } = parts(now, look);
   const sec = String(now.getSeconds()).padStart(2, "0");
   switch (look.face) {
@@ -32,7 +35,7 @@ export function TimeMark({ look, now, k, height }: Props): ReactNode {
       return (
         <span className="flex items-center leading-none tabular-nums" style={{ gap: 3.5 * k, fontSize: 15 * k }}>
           <span className="font-bold">{hour}</span>
-          <span className="rounded-full bg-[var(--n-accent)]" style={{ width: 3 * k, height: 3 * k }} />
+          <span className="rounded-full bg-[var(--n-accent)]" style={{ width: whole(3 * k, px, 2), height: whole(3 * k, px, 2) }} />
           <span className="font-light">{minute}</span>
           {look.seconds && <span className="font-light opacity-65">{sec}</span>}
         </span>
@@ -41,10 +44,10 @@ export function TimeMark({ look, now, k, height }: Props): ReactNode {
       return (
         <span className="flex items-center" style={{ gap: 2.5 * k }}>
           {[hour, minute, ...(look.seconds ? [sec] : [])].map((v, i) => (
-            <span key={i} className="relative flex items-center justify-center overflow-hidden bg-[color-mix(in_srgb,currentColor_17%,transparent)] font-bold leading-none tabular-nums" style={{ height: height * 0.7, minWidth: height * 0.78, padding: `0 ${3.5 * k}px`, borderRadius: 4.5 * k, fontSize: height * 0.49 }}>
+            <span key={i} className="relative flex items-center justify-center overflow-hidden bg-[color-mix(in_srgb,currentColor_17%,transparent)] font-bold leading-none tabular-nums" style={{ height: within(height * 0.7, height, px), minWidth: whole(height * 0.78, px), padding: `0 ${3.5 * k}px`, borderRadius: 4.5 * k, fontSize: height * 0.49 }}>
               {/* The new number falls into place, as on an airport's board. */}
               <span key={v} style={{ animation: "uis-clock-flip 320ms var(--ease-out) both", transformOrigin: "50% 0" }}>{v}</span>
-              <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--n-pupil)] opacity-55" />
+              <span className="absolute inset-x-0 h-[var(--hair)] bg-[var(--n-pupil)] opacity-55" style={{ top: whole(height * 0.35, px) }} />
             </span>
           ))}
         </span>

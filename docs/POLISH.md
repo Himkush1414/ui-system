@@ -16,6 +16,31 @@ checked again when it changes. The bar: STANDING-RULES.md, section 4.
 
 ## Log
 
+* 12-25, wide notch, box and rough curves (owner's report, all measured on the real notch):
+  * the "box" was the shadow: 7 flat strokes in steps of 2 px, darkest at the screen's edge. Now 14 fine steps that
+    fall off softly, and nearly nothing at the top edge where the notch hangs;
+  * the edge light lay half inside and half outside the outline, so it smeared over two rows of pixels. It is drawn
+    inside the glass now, clipped by the same path, exactly one pixel;
+  * the page is clipped by that same path half a pixel further in, so glass and page no longer both paint the edge;
+  * the window's own outline cut soft edge pixels in 71 of 72 cases (9 types, 4 scalings, open and closed). Now in 1,
+    by 2 % strength.
+
+  ![edge](images/polish/12-25-full-notch-edge.png)
+* 12-25, small faces and eyes: one eye of each small face was sharp and the other soft, because a face was 15.6 px wide.
+  Faces, the straight-edged eyes (Normal, Pixel, Robot, Visor), icons, bars and clock cards now lie on whole device
+  pixels at every scaling (`lib/crisp.ts`, `crisp.test.mjs`: 100 to 200 %). All 16 pairs of eyes and all 9 types looked
+  at, at 100, 125, 150 and 200 %. The round eyes were already true vectors and stay as they were.
+
+  ![faces](images/polish/12-25-full-notch-faces.png)
+  ![eyes](images/polish/12-25-eyes-125.png)
+* 12-25, the "Orb" eyes are gone (kept in `app/src/archive`); who had them has Normal. The Drop's own orb stays. With
+  them went the lids that floated over the Prism's small eyes.
+* 12-25, top bar: a fine dark line close round white icons and words (and the reverse in light mode), so they can be
+  read over a pale wallpaper. Light docks: icons that are nearly white get a grey line, and the glass bin is smoked.
+* 12-25, Music page in two halves; seen in 5 types, one and two players, `pages.mjs music` and `layouts-*`.
+* 12-25, dragging out of the notch shows a card under the cursor (Windows' own drag picture), the place dims and springs
+  back when nothing took it. Over the notch the dragged picture no longer vanishes, and the drop zone lies over the
+  cards instead of taking their place, so nothing jumps.
 * 12-25, Aura Dock again: the first one was disliked for its metal. Now the glass, icons, spacing and
   magnification of the Mac x Window Dock, in two halves around a small clear orb (`lib/auraHalves.ts`).
   The first one is kept in `app/src/archive`, used nowhere.

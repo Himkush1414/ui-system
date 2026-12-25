@@ -3,6 +3,7 @@
 // the size. Search (Settings, the launcher, the notch) finds every row here:
 // the index is read from this file (lib/searchIndex.ts), so the labels are
 // written out in the rows.
+import { BESIDE } from "../../lib/beside";
 import { wear } from "../../lib/notchPick";
 import { ORB, ORB_PRESETS, type OrbLook } from "../../lib/liquid/orb";
 import { BeadLook, type BeadColours } from "../parts/GlassBead";
@@ -392,7 +393,7 @@ const BROWED: EyesKind[] = ["normal", "wide", "glasses"];
 
 function EyesSection({ n }: SectionProps) {
   const { reduce } = useHost();
-  const orbs = n.face.kind === "orb" || n.style === "drop";
+  const orbs = n.style === "drop";
   const off = !n.face.on;
   return (
     <>
@@ -825,6 +826,8 @@ function ClockSection({ n }: SectionProps) {
       <Row label="Moving bars while something plays" hint="They rest after a few seconds, so an idle notch costs nothing.">
         <Switch label="Moving bars while something plays" on={n.songSign} onChange={(v) => set(["songSign"], v)} />
       </Row>
+      <Row label="Beside the song" hint={BESIDE.find((b) => b.id === n.music.beside)?.hint}><span /></Row>
+      <Chips label="Beside the song" value={n.music.beside} options={BESIDE.map((b) => [b.id, b.label] as const)} onChange={(v) => set(["music", "beside"], v)} />
       <Row label="Lyrics" hint="A button beside the player. The words come from .lrc or .txt files of your own.">
         <Switch label="Lyrics" on={n.lyrics} onChange={(v) => set(["lyrics"], v)} />
       </Row>

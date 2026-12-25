@@ -6,9 +6,8 @@
 # %LOCALAPPDATA%\Programs\UISystem. It adds only these, and records each one in
 # install.json so the uninstaller removes exactly what was added:
 #   * Start menu and desktop shortcuts "Dream UI" (never replacing one that exists)
-#   * HKCU Run value "UISystemRecover" (restores Windows at logon if Dream UI
-#     ever crashed with changes applied), and "UISystem" (start with Windows)
-#     only with UIS_STARTUP=1; otherwise switch it on in Settings > General
+#   * HKCU Run value "UISystem" (start with Windows) only with UIS_STARTUP=1;
+#     otherwise switch it on in Settings > General
 #   * HKCU Apps & features entry "UISystem"
 # Nothing outside these is created, changed, moved or deleted. Your settings
 # (%APPDATA%\UISystem) are kept across reinstalls.
@@ -174,9 +173,14 @@ try {
     }
   }
 
-  # ---------------------------------------------------------- start with Windows + logon recovery
+  # ---------------------------------------------------------- start with Windows
+  # Earlier versions also added "UISystemRecover", which ran at every sign-in. The
+  # app sets a RunOnce value while it has changed something, which is enough: the
+  # old one, if it is ours, goes.
+  $was = (Get-ItemProperty $RunKey -Name 'UISystemRecover' -ErrorAction SilentlyContinue).UISystemRecover
+  if ($was -and $was -like "*$Dir*") { Remove-ItemProperty $RunKey -Name 'UISystemRecover' -Force; Say 'removed the start-up entry of an earlier version (no longer needed)' }
   $runValues = @()
-  $want = @{ 'UISystem' = "`"$Exe`" --autostart"; 'UISystemRecover' = "`"$Watchdog`" --recover-if-dirty" }
+  $want = @{ 'UISystem' = "`"$Exe`" --autostart" }
   foreach ($entry in $want.Keys) {
     $cur = (Get-ItemProperty $RunKey -Name $entry -ErrorAction SilentlyContinue).$entry
     if ($cur -and ($cur -notlike "*$Dir*")) { Say "kept your existing Run value $entry (not replaced)"; continue }

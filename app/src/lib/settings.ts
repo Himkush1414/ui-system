@@ -9,6 +9,7 @@ import { hex, readable, rgb } from "./colour";
 import type { AuraGroup } from "./auraGroups";
 import { auraOffered, type DockMark, type DockWidget, type DockStyle, type IconLook } from "./dock";
 import type { OrbLook } from "./liquid/orb";
+import { besideOf, type Beside } from "./beside.ts";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchArrange, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
 import { BOARDS } from "./macTiles";
@@ -199,7 +200,7 @@ export const DEFAULTS = {
     clock: { hours: "auto", seconds: false, date: "short", face: "text", color: "accent" } as ClockLook,
     /** The little face beside the time. */
     face: { on: false, kind: "normal" as EyesKind, music: true, size: 1, brows: true, follow: false, moods: true, /** They take notice of clicks and the mouse. */ playful: true, color: "", /** Before the skies became backgrounds of the whole notch (paint.back): read once, below. */ back: "none" as SkyId },
-    /** The colours of its glass orbs: the "Orb" eyes, and the drop's. */
+    /** The colours of the drop's glass orb. */
     orb: { baseColor: "#dfe9ff", colorA: "#050a24", colorB: "#1f3f9e", colorC: "#7fb0ff" },
     /** While nobody touches it: the time or the date is gone for a moment, or
      *  the time moves aside for the eyes (lib/idle.ts). */
@@ -208,6 +209,8 @@ export const DEFAULTS = {
     songSign: false,
     /** The words of the song, from a folder of one's own (lyrics.rs). */
     lyrics: true,
+    /** What stands beside the song on the Music page (lib/beside.ts). */
+    music: { beside: "auto" as Beside },
     /** How much of the song has played: "aurora", soft light along the closed
      *  notch's bottom edge (views/notch/SongLine), or "wave", the player's line
      *  in flowing colours. */
@@ -351,6 +354,7 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   // A dock that is not offered now: the floating one, and the choice stays saved.
   if (s.dock.style === "aura" && !auraOffered) s = { ...s, dock: { ...s.dock, style: "window" } };
   // Eyes that are gone (the owl) or not known here.
+  if (besideOf(s.notch.music.beside) !== s.notch.music.beside) s = { ...s, notch: { ...s.notch, music: { beside: "auto" } } };
   if (eyesOf(s.notch.face.kind) !== s.notch.face.kind) s = { ...s, notch: { ...s.notch, face: { ...s.notch.face, kind: "normal" } } };
   // The sky behind the eyes is a background of the whole notch now. What was
   // chosen for the notch itself since then stays.

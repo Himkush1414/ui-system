@@ -49,7 +49,8 @@ function look(page) {
       const scrolls = (axis) => /auto|scroll/.test(s[`overflow${axis}`]);
       const inside = { left: Math.max(box.left, b.left), right: Math.min(box.right, b.right), top: Math.max(box.top, b.top), bottom: Math.min(box.bottom, b.bottom) };
       if (inside.right <= inside.left || inside.bottom <= inside.top) { box = null; break; }
-      if (!scrolls("Y") && !cut && (ink.top < b.top - 0.75 || ink.bottom > b.bottom + 0.75) && lines === 1) { say(`cut above or below by ${Math.max(b.top - ink.top, ink.bottom - b.bottom).toFixed(1)} px: "${words(el)}"`); cut = true; }
+      // The words of a song run out of sight softly, above and below.
+      if (!scrolls("Y") && !el.closest("[data-words]") && !cut && (ink.top < b.top - 0.75 || ink.bottom > b.bottom + 0.75) && lines === 1) { say(`cut above or below by ${Math.max(b.top - ink.top, ink.bottom - b.bottom).toFixed(1)} px: "${words(el)}"`); cut = true; }
       if (!scrolls("X") && !cut && s.textOverflow !== "ellipsis" && (ink.left < b.left - 1 || ink.right > b.right + 1) && !e.querySelector(":scope [style*='animation']")) { say(`cut at the side by ${Math.max(b.left - ink.left, ink.right - b.right).toFixed(1)} px: "${words(el)}"`); cut = true; }
       box = inside;
       // It ends in "…" there: nothing of it goes further.

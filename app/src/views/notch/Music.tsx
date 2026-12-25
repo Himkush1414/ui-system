@@ -11,6 +11,8 @@ import { Icon } from "../parts/Icon";
 import { AppIcon, LineSlider, RoundButton, Tile, ring, useHost } from "./ui";
 import { Buddy } from "./Buddy";
 import { LyricsView } from "./Lyrics";
+import { BesideSong } from "./Beside";
+import type { Beside } from "../../lib/beside";
 
 const NONE: Rgb[] = [];
 /** The liveliest colours of the song's picture, at most `most`. */
@@ -57,7 +59,7 @@ export function ArtGlow({ art }: { art: string | null | undefined }) {
 /** Someone who reads along finds the words again when the notch opens next. */
 let reads = DEMO && new URLSearchParams(location.search).get("words") === "1";
 
-export function MusicPage({ media, eyes, art, colours, lyrics }: { /** The button for the words. */ lyrics: boolean; media: MediaState | null; eyes: EyesKind; art: boolean; /** The played part in flowing colours. */ colours: boolean }) {
+export function MusicPage({ media, eyes, art, colours, lyrics, beside }: { beside: Beside; /** The button for the words. */ lyrics: boolean; media: MediaState | null; eyes: EyesKind; art: boolean; /** The played part in flowing colours. */ colours: boolean }) {
   const { reduce } = useHost();
   const swipe = usePlayers(media);
   // On its own dark, blurred picture, whatever the notch's colours are.
@@ -67,6 +69,27 @@ export function MusicPage({ media, eyes, art, colours, lyrics }: { /** The butto
   if (!media?.title) return <Quiet eyes={eyes} />;
   if (words && lyrics) return <LyricsView media={media} onClose={() => read(false)} />;
   const many = (media.players?.length ?? 0) > 1;
+  if (beside !== "full")
+    return (
+      <div className="flex h-full flex-col gap-[5px]">
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-[8px]">
+          <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className="relative isolate flex min-h-0 min-w-0 touch-none flex-col justify-between gap-[4px] overflow-hidden soft-24 px-[14px] pb-[7px] pt-[13px] text-white shadow-[inset_0_0_0_var(--line)_rgba(255,255,255,.12)]" style={{ ["--n-accent" as string]: accent ?? "#fff" }}>
+            <ArtGlow art={media.art} />
+            <div className="flex min-h-[44px] flex-1 items-center gap-[13px]">
+              <Art media={media} small />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-semibold leading-[1.25] tracking-[-.01em]">{media.title}</div>
+                <div className="mt-[1px] truncate text-[12.5px] font-medium opacity-85">{media.artist || " "}</div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center justify-center gap-[4px]"><Buttons media={media} /></div>
+            <Progress media={media} reduce={reduce} colours={colours} />
+          </div>
+          <BesideSong want={beside} media={media} lyrics={lyrics} onRead={() => read(true)} onPick={swipe.go} />
+        </div>
+        <PlayerDots media={media} onPick={swipe.go} />
+      </div>
+    );
   return (
     <div className="flex h-full flex-col gap-[5px]">
     <div data-picture ref={swipe.tile} {...swipe.props} data-wheel={many || undefined} className={`relative isolate flex min-h-0 flex-1 touch-none flex-col justify-between gap-[4px] overflow-hidden soft-24 px-[14px] pb-[7px] pt-[12px] text-white shadow-[inset_0_0_0_var(--line)_rgba(255,255,255,.12)]`} style={{ ["--n-accent" as string]: accent ? `color-mix(in srgb, ${accent} 42%, white)` : "#fff" }}>
@@ -79,13 +102,9 @@ export function MusicPage({ media, eyes, art, colours, lyrics }: { /** The butto
             <div className="mt-[2px] truncate text-[13.5px] font-medium opacity-85">{media.artist || " "}</div>
           </div>
           <div className="flex items-center gap-[4px]">
-            {media.canShuffle && <RoundButton icon="shuffle" label={media.shuffle ? "Shuffle is on" : "Shuffle"} size={32} iconSize={17} on={!!media.shuffle} onClick={() => void ipc.mediaDo("shuffle")} />}
-            <RoundButton icon="previous" label="Previous" size={40} iconSize={27} disabled={!media.canPrevious} onClick={() => void ipc.mediaDo("previous")} />
-            <RoundButton icon={media.playing ? "pause" : "play"} label={media.playing ? "Pause" : "Play"} size={46} iconSize={33} onClick={() => void ipc.mediaDo("play-pause")} />
-            <RoundButton icon="next" label="Next" size={40} iconSize={27} disabled={!media.canNext} onClick={() => void ipc.mediaDo("next")} />
-            {media.canRepeat && <RoundButton icon={media.repeat === "track" ? "repeat-one" : "repeat"} label={{ none: "Repeat", list: "Repeating all", track: "Repeating this song" }[media.repeat ?? "none"]} size={32} iconSize={17} on={!!media.repeat && media.repeat !== "none"} onClick={() => void ipc.mediaDo("repeat")} />}
+            <Buttons media={media} />
             {lyrics && <RoundButton icon="captions" label="Lyrics" size={32} iconSize={17} onClick={() => read(true)} />}
-            <Volume />
+            <span className="ml-[10px] flex min-w-0 flex-1"><Volume /></span>
           </div>
         </div>
       </div>
@@ -93,6 +112,19 @@ export function MusicPage({ media, eyes, art, colours, lyrics }: { /** The butto
     </div>
       <PlayerDots media={media} onPick={swipe.go} />
     </div>
+  );
+}
+
+/** Shuffle, back, play, on, repeat: only those this player knows. */
+function Buttons({ media }: { media: MediaState }) {
+  return (
+    <>
+      {media.canShuffle && <RoundButton icon="shuffle" label={media.shuffle ? "Shuffle is on" : "Shuffle"} size={32} iconSize={17} on={!!media.shuffle} onClick={() => void ipc.mediaDo("shuffle")} />}
+      <RoundButton icon="previous" label="Previous" size={40} iconSize={27} disabled={!media.canPrevious} onClick={() => void ipc.mediaDo("previous")} />
+      <RoundButton icon={media.playing ? "pause" : "play"} label={media.playing ? "Pause" : "Play"} size={46} iconSize={33} onClick={() => void ipc.mediaDo("play-pause")} />
+      <RoundButton icon="next" label="Next" size={40} iconSize={27} disabled={!media.canNext} onClick={() => void ipc.mediaDo("next")} />
+      {media.canRepeat && <RoundButton icon={media.repeat === "track" ? "repeat-one" : "repeat"} label={{ none: "Repeat", list: "Repeating all", track: "Repeating this song" }[media.repeat ?? "none"]} size={32} iconSize={17} on={!!media.repeat && media.repeat !== "none"} onClick={() => void ipc.mediaDo("repeat")} />}
+    </>
   );
 }
 
@@ -202,13 +234,13 @@ export function usePlayers(media: MediaState | null) {
   return { tile, props, go };
 }
 
-function Volume() {
+export function Volume() {
   const audio = useAudio();
   const [level, setLevel] = useHeld(audio?.level ?? 0, (v) => void ipc.audioSet(v));
   if (!audio?.available) return null;
   const waves = volumeWaves(audio);
   return (
-    <span className="ml-[10px] flex min-w-0 flex-1 items-center gap-[4px]">
+    <span className="flex min-w-0 flex-1 items-center gap-[4px]">
       <RoundButton icon={audio.muted ? "mute" : waves === 0 ? "volume0" : waves === 1 ? "volume1" : "volume"} label={audio.muted ? "Unmute" : "Mute"} size={30} iconSize={18} onClick={() => void ipc.audioSet(undefined, !audio.muted)} />
       <LineSlider
         label="Volume"
@@ -237,9 +269,9 @@ function Quiet({ eyes }: { eyes: EyesKind }) {
 }
 
 /** The song's picture with the player's small icon in its corner. */
-function Art({ media }: { media: MediaState }) {
+function Art({ media, small }: { media: MediaState; small?: boolean }) {
   return (
-    <span className="relative block aspect-square h-full max-h-[132px] min-h-[72px] shrink-0">
+    <span className={`relative block aspect-square h-full shrink-0 ${small ? "max-h-[76px] min-h-[44px]" : "max-h-[132px] min-h-[72px]"}`}>
       {media.art ? (
         <img src={media.art} alt="" draggable={false} className="block size-full soft-16 object-cover shadow-[var(--lift-3)]" />
       ) : (

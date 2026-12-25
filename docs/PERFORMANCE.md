@@ -70,6 +70,25 @@ clock. Now it lies still at both sizes and only the outline moves over it; the p
 is built and painted before anything moves. The one slow frame left is the first
 picture of a song's cover. Not yet measured: the glass itself, on a real screen.
 
+### Everything that moves (25 Dec 2026)
+
+`frames-live.ps1`, the real app (debug build) over our own stage, 60 Hz: 2 seconds from the start of each movement.
+
+| Movement | Late frames | Longest between two |
+|---|---|---|
+| Notch at rest; Attached and Mac Notch open and close | 0 | 17.2 ms |
+| Full Notch opens and closes, five times each | 3 of 1,204 | 50.0 ms |
+| Music page in use (sound bars moving), Music to shelf | 0 | 16.9 ms |
+| Dock and top bar hide and show | 0 | 16.8 ms |
+| Control Centre, window overview | 0 | 16.9 ms |
+
+The Full Notch's late frames did not come back at the same movement when it was measured four times more (7 of 8 without
+any), so they are the PC's (other work ran beside it), not a step of ours that takes too long.
+
+Settings (`settings-open.ps1`): first seen 0.64 to 0.85 s after the click (debug build; most of it is the web view
+starting), no black frame. There was empty glass for 50 to 340 ms and then the whole page at once; now the page paints
+first, unseen, and is there 80 ms after its glass, in a soft fade (one opening measured).
+
 ## Live wallpaper (21 Dec 2026)
 
 `scripts\test\wallpaper-live.ps1 -Measure 15`, debug build, one 1920 x 1080

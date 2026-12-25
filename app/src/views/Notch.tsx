@@ -6,12 +6,13 @@
 import { useWireless } from "./parts/Rings";
 import { cellsOf, news } from "../lib/batteries";
 import { hairlines } from "../lib/shape";
+import { Zoomed } from "./parts/Crisp";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { hex, luminance, mix, readable, rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { tonesFor } from "../lib/aurora";
 import { DEMO, ipc, on, onOwn, type MediaState, type Notices, type UiTimer, type ViewMonitor, type Wireless } from "../lib/ipc";
 import { pageFor,
-  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, SIZE, clipFrames, rideFrames, firstStage, moveLength, pathOf, shapeFor, stage, startMove, stateFor, styleOf, under, watchesEdge, windowSize,
+  BADGE_MS, CLOSING, DOTS, MESSAGE_MS, OPENING, PEEK_EVERY_MIN, PEEK_MS, ROW, SIZE, clipFrames, rideFrames, firstStage, moveLength, clipOf, shapeFor, stage, startMove, stateFor, styleOf, under, watchesEdge, windowSize,
   type Move, type NotchFacts, type NotchShape, type NotchLayout, type NotchState, type NotchTile,
 } from "../lib/notch";
 import type { Reminder } from "../lib/remind";
@@ -226,7 +227,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   // Under a chosen background the glass has its ground colour, never black.
   const ahead = wide || called;
   const under1 = paintAt(n.paint, ahead).back;
-  const own = !isGlass(under1) && !gradientOf(n.paint, ahead) ? backColors(under1, songColour)?.[0] : null;
+  const flows = gradientOf(n.paint, ahead);
+  const own = flows ? mix(rgb(flows.from) ?? BLACK, rgb(flows.to) ?? BLACK, 0.5) : !isGlass(under1) ? backColors(under1, songColour)?.[0] : null;
   const [r0, g0, b0] = (stuff?.tint ?? own ?? rgb(wide ? n.paint.open : n.paint.closed) ?? (dark ? [14, 14, 18] : [246, 246, 249])).map(Math.round);
   useEffect(() => {
     const g = a11yGlass(s, [r0, g0, b0, tintAt], light ? [255, 255, 255, Math.min(1, n.edge * 2)] : [255, 255, 255, Math.max(stuff?.edge ?? 0, n.edge)]);
@@ -279,8 +281,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
     void ipc.notchShape(shape, w * speed, z, animate);
     tellNow();
     for (const a of el.getAnimations()) a.cancel();
-    el.style.clipPath = `path("${pathOf(shape)}")`;
-    if (animate) el.animate({ clipPath: clipFrames(m) }, { duration: ms, easing: "linear" });
+    el.style.clipPath = clipOf(shape, mon.scale);
+    if (animate) el.animate({ clipPath: clipFrames(m, mon.scale) }, { duration: ms, easing: "linear" });
     // Coming out and going away, what is on the glass travels with it.
     const rides = ride.current;
     if (rides) {
@@ -789,7 +791,9 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
             {pages && (
               <div style={{ width: opened.w / win.k, height: opened.h / win.k, zoom: win.k, ["--zoom" as string]: win.k, ...hairlines(devicePixelRatio, win.k) }}>
                 <Guard name="notch pages" again>
+                <Zoomed by={win.k}>
                 <Pages n={n} tiles={tiles} tab={page} onTab={setTab} setup={setup} onSetup={askSetup} media={media} timers={timers} notices={notices} history={history} power={power} onClearHistory={() => setHistory([])} focus={focus} onFocus={setFocus} over={over} onAway={setAway} edit={edit} onEdit={setEdit} homePlain={homePlain} onHomePlain={() => setHomePlain(true)} />
+                </Zoomed>
                 </Guard>
               </div>
             )}

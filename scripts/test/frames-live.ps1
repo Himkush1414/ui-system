@@ -12,10 +12,12 @@
   runs with --dev-dry-apply. No mouse or keyboard input, no pictures taken.
   config.json and the Off marker are written back byte for byte. Under 2 minutes.
 
+  -Notch full (or another type): only that one, opened and closed four times.
+
   -Dock aura (or another style): only that dock. It hides and shows, then rests
   for 12 s while its processor, graphics and memory use is read.
 #>
-param([string]$Bin = "target\debug", [int]$WaitSeconds = 200, [string]$Dock = '')
+param([string]$Bin = "target\debug", [int]$WaitSeconds = 200, [string]$Dock = '', [string]$Notch = '')
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -51,6 +53,7 @@ function Time($name, $view, [scriptblock]$do) {
   "  {0,-24} {1}" -f $name, ($worst -replace '^.*frames ', '').Trim()
   [void]$all.Add([int]($worst -replace '^.*over1\.5x=(\d+).*$', '$1'))
 }
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker); $t0 = [DateTime]::Now; $fails = 0
 $c = [Text.Encoding]::UTF8.GetString($cfgBytes) | ConvertFrom-Json
 $off = @{}; foreach ($m in 'dock','topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor') { $off[$m] = @{ enabled = $false } }
@@ -69,6 +72,15 @@ try {
   Start-Sleep -Seconds 5
   Tell '--dev-confirm' 'keep'; Start-Sleep -Milliseconds 700
   Tell '--dev-uncover' 'on'; Start-Sleep -Milliseconds 1500
+  if ($Notch) {
+    # One type of notch only, several times: is a late frame chance, or always there?
+    Patch ('{"overrides":{"notch":{"style":"' + $Notch + '"}}}'); Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 1200
+    foreach ($n in 1..4) {
+      Time "notch $Notch opens $n" 'notch' { Tell '--dev-notch' 'open:timers' }
+      Time "notch $Notch closes $n" 'notch' { Tell '--dev-notch' 'closed' }
+    }
+    return
+  }
   if ($Dock) {
     # No notch: what is measured is the dock.
     Patch ('{"modules":{"notch":{"enabled":false},"topBar":{"enabled":false}},"overrides":{"dock":{"style":"' + $Dock + '"}}}'); Start-Sleep -Milliseconds 2500
@@ -88,10 +100,16 @@ try {
     return
   }
   Time 'at rest' 'notch' { }
-  foreach ($s in 'attached', 'mac') {
+  foreach ($s in 'attached', 'mac', 'full') {
     Patch ('{"overrides":{"notch":{"style":"' + $s + '"}}}'); Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 1200
     Time "notch $s opens" 'notch' { Tell '--dev-notch' 'open:timers' }
     Time "notch $s closes" 'notch' { Tell '--dev-notch' 'closed' }
+    if ($s -eq 'full') {
+      Tell '--dev-notch' 'open:music'; Start-Sleep -Milliseconds 900
+      Time 'the Music page in use' 'notch' { }
+      Time 'from Music to the shelf' 'notch' { Tell '--dev-notch' 'open:shelf' }
+      Tell '--dev-notch' 'closed'; Start-Sleep -Milliseconds 700
+    }
   }
   Tell '--dev-notch' 'off'
   foreach ($w in @('dock', 'dock'), @('topbar', 'topbar')) {

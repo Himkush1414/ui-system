@@ -16,7 +16,7 @@ const NIGHT: Rgb[] = [[58, 42, 102], [31, 61, 99], [66, 40, 74]];
 const GONE_MS = 220;
 
 type Found = { state: "looking" } | { state: "none"; folder: string | null } | { state: "there"; words: Lyrics };
-function useLyrics(title: string, artist: string): Found {
+export function useLyrics(title: string, artist: string, wanted = true): Found {
   const [found, setFound] = useState<Found>({ state: "looking" });
   const [again, setAgain] = useState(0);
   useEffect(() => {
@@ -26,6 +26,7 @@ function useLyrics(title: string, artist: string): Found {
   useEffect(() => {
     let alive = true;
     setFound({ state: "looking" });
+    if (!wanted) return;
     void (async () => {
       const text = await ipc.lyricsFind(title, artist).catch(() => null);
       const words = text ? parseLyrics(text) : null;
@@ -33,7 +34,7 @@ function useLyrics(title: string, artist: string): Found {
       if (alive) setFound(words?.lines.length ? { state: "there", words } : { state: "none", folder });
     })();
     return () => void (alive = false);
-  }, [title, artist, again]);
+  }, [title, artist, again, wanted]);
   return found;
 }
 
@@ -70,12 +71,12 @@ export function LyricsView({ media, onClose }: { media: MediaState; onClose: () 
           <RoundButton icon="captions" label="Close the lyrics" size={30} iconSize={17} on onClick={close} />
         </span>
       </div>
-      {found.state === "there" ? <Words key={`${media.title}|${media.artist}`} words={found.words} media={media} reduce={reduce} /> : found.state === "none" ? <None folder={found.folder} /> : <span className="flex-1" />}
+      {found.state === "there" ? <Words key={`${media.title}|${media.artist}`} words={found.words} media={media} reduce={reduce} /> : found.state === "none" ? <NoWords folder={found.folder} /> : <span className="flex-1" />}
     </div>
   );
 }
 
-function Words({ words, media, reduce }: { words: Lyrics; media: MediaState; reduce: boolean }) {
+export function Words({ words, media, reduce, small }: { words: Lyrics; media: MediaState; reduce: boolean; /** In half a page. */ small?: boolean }) {
   // Without a place in the song nobody knows which line it is: they are read.
   const runs = words.timed && lengthKnown(media);
   const { lines } = words;
@@ -149,8 +150,8 @@ function Words({ words, media, reduce }: { words: Lyrics; media: MediaState; red
               role="listitem"
               aria-current={runs && i === now ? "true" : undefined}
               onClick={() => seek && l.at !== null && void ipc.mediaDo("seek", l.at)}
-              className={`origin-left py-[4px] pr-[10px] text-[17px] font-semibold leading-[1.3] tracking-[-.01em] ${seek && l.at !== null ? "cursor-pointer" : ""}`}
-              style={{ opacity: !runs ? 0.94 : i === now ? 1 : hands ? 0.7 : Math.max(0.34, 0.62 - far * 0.08), transform: runs && i !== now ? "scale(.965)" : undefined, transition: reduce ? undefined : "opacity 420ms ease, transform 420ms var(--ease-move)" }}
+              className={`origin-left pr-[10px] ${small ? "py-[3px] text-[15px]" : "py-[4px] text-[17px]"} font-semibold leading-[1.3] tracking-[-.01em] ${seek && l.at !== null ? "cursor-pointer" : ""}`}
+              style={{ opacity: !runs ? 0.94 : i === now ? 1 : /* Never under 4.5:1, light or dark. */ hands ? 0.8 : Math.max(0.66, 0.8 - far * 0.05), transform: runs && i !== now ? "scale(.965)" : undefined, transition: reduce ? undefined : "opacity 420ms ease, transform 420ms var(--ease-move)" }}
             >
               {l.text || <span aria-label="Music" className="tracking-[.3em] opacity-70">•••</span>}
             </div>
@@ -162,14 +163,14 @@ function Words({ words, media, reduce }: { words: Lyrics; media: MediaState; red
 }
 
 /** Nothing for this song: said plainly, with the one thing that helps. */
-function None({ folder }: { folder: string | null }) {
+export function NoWords({ folder, small }: { folder: string | null; small?: boolean }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-[8px]">
-      <span className="text-[17px] font-semibold">No lyrics</span>
+      <span className={`${small ? "text-[15px]" : "text-[17px]"} font-semibold`}>No lyrics</span>
       <span className="max-w-[300px] text-[12.5px] leading-[1.45] opacity-80">
         {folder ? `Nothing for this song in “${folder}”. Name the file “Artist - Title.lrc” or “.txt”.` : "Choose a folder with .lrc or .txt files of your own. Nothing is looked up on the internet."}
       </span>
-      <button type="button" onClick={() => void ipc.lyricsChoose()} className={`mt-[2px] h-[28px] soft-10 bg-white/15 px-[13px] text-[12.5px] font-medium transition-colors hover:bg-white/25 ${ring}`}>{folder ? "Another folder" : "Choose a folder"}</button>
+      <button type="button" onClick={() => void ipc.lyricsChoose()} className={`mt-[2px] h-[28px] soft-10 bg-[color-mix(in_srgb,currentColor_15%,transparent)] px-[13px] text-[12.5px] font-medium transition-colors hover:bg-[color-mix(in_srgb,currentColor_25%,transparent)] ${ring}`}>{folder ? "Another folder" : "Choose a folder"}</button>
     </div>
   );
 }

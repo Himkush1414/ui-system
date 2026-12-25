@@ -111,7 +111,7 @@ export function ClipboardPage() {
       ) : (
         <div {...strip.list} className="uis-scroll-x flex min-h-0 flex-1 gap-[9px] overflow-x-auto pb-[4px]">
           {items.map((c) => (
-            <div key={c.id} className={`group relative flex w-[146px] shrink-0 flex-col overflow-hidden soft-13 ${soft}`} {...strip.item(c.id, () => ({ clip: c.id }))}>
+            <div key={c.id} className={`group relative flex w-[146px] shrink-0 flex-col overflow-hidden soft-13 ${soft}`} {...strip.item(c.id, () => ({ clip: c.id }), () => (c.kind === "image" ? { image: c.thumb, icon: undefined, text: "Picture" } : c.kind === "files" ? { icon: c.files[0], text: base(c.files[0] ?? "Files"), count: c.count } : { text: c.text }))}>
               <button type="button" aria-label={`Copy ${c.kind === "image" ? "the picture" : c.kind === "files" ? base(c.files[0] ?? "files") : c.text.slice(0, 60)}`} onClick={() => run(ipc.clipDo("copy", c.id).then(() => setCopied(c.id)))} className={`min-h-0 flex-1 cursor-default overflow-hidden soft-13 text-left ${ring}`}>
                 <Preview c={c} />
               </button>
@@ -189,7 +189,7 @@ export function ShelfPage({ over }: { over: boolean }) {
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { hold } = useHost();
+  const { hold, reduce } = useHost();
   const drag = useDragOut();
   const paths = useMemo(() => held.filter((h) => typeof h === "string"), [held]);
   useEffect(() => void ipc.filesInfo(paths).then(setFiles).catch(() => setFiles([])), [paths]);
@@ -219,7 +219,7 @@ export function ShelfPage({ over }: { over: boolean }) {
       <RoundButton icon="close" label="Close" size={28} onClick={() => setWriting(false)} />
     </span>
   );
-  if (over || !held.length)
+  if (!held.length)
     return (
       <div className={`flex h-full flex-col items-center justify-center gap-[12px] soft-20 border-2 border-dashed px-[24px] transition-colors duration-150 ${over ? "border-[var(--n-accent)] bg-[color-mix(in_srgb,var(--n-accent)_16%,transparent)]" : "border-[color-mix(in_srgb,currentColor_26%,transparent)]"}`}>
         <span className={`transition-transform duration-200 ${over ? "scale-[1.15] text-[var(--n-accent)]" : "opacity-75"}`}>
@@ -252,7 +252,14 @@ export function ShelfPage({ over }: { over: boolean }) {
   const there = shown.flatMap((c) => (c.f ? [c.f.path] : []));
   const note = error ?? drag.error ?? (gone > 0 ? `${gone} not found` : "");
   return (
-    <div className="flex h-full flex-col gap-[8px]">
+    <div className="relative h-full">
+      {/* Over the cards, which stay where they are: nothing jumps when the drag
+          leaves again, and what is dropped is there when the zone goes. */}
+      <div data-zone={over ? "over" : undefined} aria-hidden={!over} className={`pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-[10px] soft-20 border-2 border-dashed border-[var(--n-accent)] bg-[color-mix(in_srgb,var(--n-accent)_16%,transparent)] transition-[opacity,visibility] duration-150 ${over ? "" : "invisible opacity-0"}`}>
+        <span className={`text-[var(--n-accent)] transition-transform duration-200 ${over && !reduce ? "scale-[1.15]" : ""}`}><Icon name="shelf" size={36} fill /></span>
+        <span className="text-[17px] font-semibold">Drop here</span>
+      </div>
+    <div className={`flex h-full flex-col gap-[8px] transition-opacity duration-150 ${over ? "opacity-15" : ""}`}>
       <div className="flex h-[32px] shrink-0 items-center gap-[4px]">
         {writing ? (
           field
@@ -271,7 +278,7 @@ export function ShelfPage({ over }: { over: boolean }) {
               ))}
             </span>
             {there.length > 1 && (
-              <span {...drag.start(() => ({ paths: there, moves }))} title="Drag all these files" aria-label="Drag all these files" className={`flex size-[28px] shrink-0 cursor-grab items-center justify-center rounded-full ${softer}`}>
+              <span {...drag.start(() => ({ paths: there, moves }), () => ({ icon: there[0], text: base(there[0]), count: there.length }))} title="Drag all these files" aria-label="Drag all these files" className={`flex size-[28px] shrink-0 cursor-grab items-center justify-center rounded-full ${softer}`}>
                 <Icon name="grip" size={15} />
               </span>
             )}
@@ -285,7 +292,7 @@ export function ShelfPage({ over }: { over: boolean }) {
           <div
             key={key}
             className={`group relative flex flex-col items-center justify-center overflow-hidden soft-13 px-[6px] ${soft} ${softer} ${f ? "" : "col-span-2"}`}
-            {...drag.start(() => (typeof h === "string" ? { paths: [h], moves } : { text: h.text }))}
+            {...drag.start(() => (typeof h === "string" ? { paths: [h], moves } : { text: h.text }), () => (typeof h === "string" ? { icon: h, text: f?.name ?? base(h) } : { text: h.text }))}
             title={f ? `${f.name}${f.folder ? "" : `, ${size(f.size)}`}` : undefined}
           >
             {f ? (
@@ -302,6 +309,7 @@ export function ShelfPage({ over }: { over: boolean }) {
           </div>
         ))}
       </div>
+    </div>
     </div>
   );
 }
@@ -329,10 +337,10 @@ export function useShelfDrop(enabled: boolean, onOver: (over: boolean) => void) 
       back.current.onOver(v);
     };
     const got = (files: string[], text?: string | null) => {
-      over(false);
       const [now, save] = latest.current;
       const more: Held[] = [...files, ...(text ? [{ text, at: Date.now() }] : [])];
       if (more.length) save(putOn(now, more), true);
+      over(false);
       ipc.orbNote(more.length > 0);
     };
     const uns = [

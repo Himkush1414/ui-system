@@ -15,6 +15,7 @@ $backup = Join-Path $dir "config.before-import.json"
 $log = Join-Path $env:LOCALAPPDATA "UISystem\logs\app.log"
 if (-not (Test-Path $marker)) { throw "UI is On; turn it Off first" }
 if (@(Get-Process ui-system -ErrorAction SilentlyContinue).Count) { throw "UI is already running; stop it first" }
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg)
 $hadBackup = Test-Path $backup
 $file = Join-Path $env:TEMP "uis-profile-test-$PID.json"

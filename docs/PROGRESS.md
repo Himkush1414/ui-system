@@ -17,11 +17,21 @@ Where work stands, so it can resume after a pause ("continue").
   PR #257, branch `change/aura-waits-for-reference-20261225055523` (an orb of clear glass; over a white window it was
   still grey, and had a double ring). The orb (`lib/liquid/orb.ts`) is as it was given; its values are not to be changed.
   No new notch types before a reference comes either.
+* A LIVE TEST WAS CUT SHORT by us (a pipe into `Select-Object -First 1`) and did not put the owner's settings back. They were
+  put together again from readings: the notch, the modules and the dock's style exactly as that morning, the rest as of
+  23 December. Told to the owner. Live tests now keep a copy on disk first (`scripts/test/keep.ps1`).
 * DONE: #258 (the flag); live check of the Mac x Window Dock and the Pro Dock PASS (29 s), a saved Aura choice shows the
   Mac x Window Dock, Windows normal after it; release built and reinstalled on 25 December while Off (0.1.0, not published).
   Right after the check an Explorer window took 2.7 % of the points for a few seconds and went by itself: `click-grid.ps1`
   tells of such a one now and asks again.
-* NEXT: the owner looks at the README (`reference/readme-draft/preview.html`, local). Only after that word: README.md and
+* AT WORK, the owner's feedback of 25 December (local: `reference/work-orders/22-feedback-new-build-25-dec.md`):
+  1 crisp wide notch, 2 profile pictures in the dock, 3 Music page in halves, the drag part and the three polish points
+  of 4, and the notes of 5 (`SECURITY-NOTES.md`): in this change. Then: live measurements (`frames-live.ps1`,
+  `settings-open.ps1`, `notch-edge.ps1`; they wait for a quiet PC), fresh install, upgrade and uninstall test, Defender
+  scan, release, reinstall while Off, new README pictures (not pushed).
+* C: went down to 6.7 GB on 25 December: WSL's swap file (2.0 GB) and two crash dumps of another project's Node
+  (2.6 GB, `%TEMP%\wsl-crashes`). Not ours, left alone, told to the owner.
+* The owner looks at the README (`reference/readme-draft/preview.html`, local). Only after that word: README.md and
   `assets/` from there to their places, and the push.
 * Waiting for the owner: Sarah, online lyrics, agent status, notch services, update key, weather contact, currency
   widget, names; `docs/WSL-PLAN.md`; whether `target\debug` may be cleared (over 8 GB; C: has 9.3 GB free).

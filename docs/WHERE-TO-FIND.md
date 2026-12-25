@@ -22,6 +22,8 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
 | E6 | Aura Dock: the glass and icons of the Mac x Window Dock in two halves, curved around a small orb, with its own settings, groups and an edit mode | Hidden for now, waits for the owner's reference (one flag, `AURA_OFFERED` in `app/src/lib/dock.ts`) | #247 |
 | E6 | Pro Dock: everything the Mac x Window Dock has, and more: day, quick tiles, recent apps, battery rings, a light that passes over it | Settings > Dock > Style > Pro Dock; its nine dots open its own settings | #248 |
+| 25-12 1 | Music page in two halves: words, sound, or players beside the song; "Full width" is the old one | Notch > gear > Music > Beside the song | (this change) |
+| 25-12 2 | Which browser windows have a profile picture, and why one has not | Settings > Dock (Mac x Window or Pro) > Browser profiles | (this change) |
 | E4 | Lyrics: the song at the left, its words at the right, from your own .lrc or text files | Notch > Music > the CC button; the folder: gear > Music | #249 |
 | E5 | Battery rings: this PC and connected Bluetooth devices, in the notch, docks with tiles, top bar and Settings > Home | By themselves when there is something to show; General > Batteries of connected devices; Notch > gear > Messages | #250 |
 | E7 | Agents, for developers: which Claude Code projects changed lately | Notch > gear > Weather and screen time > Agents, for developers (off at first; not in the Store build) | #251 |

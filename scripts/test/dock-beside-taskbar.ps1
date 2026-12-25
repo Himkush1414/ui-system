@@ -31,6 +31,7 @@ public static class UisD {
 '@
 [void][UisD]::SetProcessDPIAware()
 function Arg($json) { '"' + ($json -replace '"', '\"') + '"' }
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $stop = Join-Path $env:TEMP "uis-stage-stop-$PID"
 $fails = 0; $p = $null; $t0 = [DateTime]::Now

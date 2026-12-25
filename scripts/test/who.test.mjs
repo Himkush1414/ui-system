@@ -1,7 +1,7 @@
 // Browser windows and their profiles (app/src/lib/who.ts), all made up.
 //   node scripts/test/who.test.mjs
 import assert from "node:assert/strict";
-import { badgeOf, profileInTitle, shortName, windowName } from "../../app/src/lib/who.ts";
+import { badgeOf, profileInTitle, shortName, windowName, matched, telling } from "../../app/src/lib/who.ts";
 
 const p = (id, name) => ({ id, name, picture: null });
 const joe = p("Default", "Joe"), work = p("Profile 1", "Work"), two = p("Profile 2", "Joe");
@@ -34,4 +34,16 @@ assert.deepEqual(b, badgeOf(p("Default", "Joe")));
 assert.equal(b.letter, "J");
 assert.notEqual(b.color, badgeOf(two).color, "the same name in two profiles: two colours");
 assert.equal(badgeOf(p("x", "\u{1F600} fun")).letter, "\u{1F600}");
+// What each window tells, one browser at a time.
+const at = (title) => ({ title });
+const pic = { ...joe, picture: "a.png", named: true };
+const lone = { id: "Default", name: "Default profile", picture: null, named: false };
+const web = { id: joe.id, name: "Default profile", picture: null, named: false };
+assert.ok(telling(pic) && telling({ ...lone, picture: "a.png" }) && !telling(lone) && telling(joe));
+assert.deepEqual(matched([at("x")], [pic]), [{ who: pic, by: "window", why: "" }]);
+assert.deepEqual(matched([at("x")], [lone]), [{ who: lone, by: "", why: "one" }], "one profile, no name: nothing to show");
+assert.deepEqual(matched([at("App"), at("x")], [web, pic])[0], { who: pic, by: "sibling", why: "" }, "a web app's window is its profile's");
+assert.deepEqual(matched([at("x"), at("News - Google Chrome - Joe"), at("News - Google Chrome")], [pic, { miss: "silent" }, { miss: "silent" }]).map((f) => [f.by, f.why]), [["window", ""], ["title", ""], ["", "silent"]]);
+assert.deepEqual(matched([at("x")], [{ miss: "closed" }])[0].why, "closed");
+assert.deepEqual(matched([at("x")], [null])[0].why, "silent");
 console.log("who: PASS");

@@ -76,6 +76,7 @@ function Answer($what) { Start-Process $app -ArgumentList "--dev-confirm", $what
 if (@(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { throw "UI System is already running; stop it first" }
 if ((Status).applied) { throw "changes are applied before the test" }
 $markerWas = if (Test-Path $marker) { [IO.File]::ReadAllBytes($marker) } else { $null }
+& (Join-Path $PSScriptRoot 'keep.ps1')   # a copy on disk first
 $cfg = Join-Path $env:APPDATA "UISystem\config.json"; $cfgWas = [IO.File]::ReadAllBytes($cfg)
 $mods = @{}; foreach ($m in 'topBar','clock','controlCentre','hotCorners','desktopStrip','windowOverview','rightPanel','grabDesktops','screensaver','browserProfiles','launcher','quickNotes','systemMonitor','notch') { $mods[$m] = @{ enabled = $false } }
 $mods.dock = @{ enabled = $true; replaceTaskbar = $true }

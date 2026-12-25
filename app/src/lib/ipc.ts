@@ -28,6 +28,9 @@ export type Agents = { running: boolean; projects: { name: string; ago: number; 
 /** One display's brightness. percent null: it cannot be read or changed by apps.
  *  refused: it took a value but did not keep it (HDR, its own settings). */
 export type Brightness = { display: string; percent: number | null; refused: boolean };
+export type DragWhat = { clip?: number; paths?: string[]; text?: string; moves?: boolean };
+/** The picture under the cursor (a PNG) and where in it the cursor is, in pixels. */
+export type DragCard = { png: string; x: number; y: number };
 export type AudioState = { available: boolean; level: number; muted: boolean; device: string };
 export type NetState = {
   wifiPresent: boolean; wifiOn: boolean | null; wifiConnected: boolean; ssid: string | null; signal: number;
@@ -74,7 +77,9 @@ export type Notices = { access: "off" | "allowed" | "denied" | "missing"; items:
 export type PrivacyState = { microphone: string[]; camera: string[]; location: string[] };
 
 export type ShortcutState = { startMenu: boolean; desktop: boolean; startMenuForeign: boolean; desktopForeign: boolean };
-export type BrowserProfile = { id: string; name: string; picture: string | null };
+export type BrowserProfile = { id: string; name: string; picture: string | null; /** The browser gave it a name; with one profile only, it does not. */ named?: boolean };
+/** Why a browser window has no profile (profiles.rs). */
+export type ProfileMiss = { miss: "closed" | "silent" | "no-profile" };
 
 export type DesktopsState = { desktops: { id: string; name: string }[]; current: number | null };
 
@@ -214,6 +219,7 @@ export const ipc = {
   orbNote: (ok: boolean): void => void ipc.broadcast("orb-note", ok ? "success" : "error").catch(() => {}),
   /** Browser profile of each window (name and picture only; profiles.rs). */
   windowProfiles: (hwnds: number[]) => invoke<(BrowserProfile | null)[]>("window_profiles", { hwnds }),
+  profileReport: (hwnds: number[]) => invoke<(BrowserProfile | ProfileMiss)[]>("profile_report", { hwnds }),
   media: () => invoke<MediaState>("media_state"),
   mediaKey: (key: "play-pause" | "next" | "previous") => invoke<MediaState>("media_key", { key }),
   /** The notch: its glass, its clickable shape, its media buttons (on the very session shown). */
@@ -231,7 +237,7 @@ export const ipc = {
   clipDo: (action: "copy" | "pin" | "delete" | "pause" | "clear", id?: number) => invoke("clip_do", { action, id: id ?? null }),
   clipAdd: (text: string) => invoke("clip_add", { text }),
   /** Drag a clipboard item or files out into any app; answers when dropped. */
-  dragOut: (what: { clip?: number; paths?: string[]; text?: string; moves?: boolean }) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, text: what.text ?? null, moves: !!what.moves }),
+  dragOut: (what: DragWhat, card?: DragCard | null) => invoke<string>("drag_out", { clip: what.clip ?? null, paths: what.paths ?? null, text: what.text ?? null, moves: !!what.moves, card: card ?? null }),
   /** What the notch's pages keep (kept.rs). */
   /** What the app takes: memory by page, disk space by kind (footprint.rs). */
   footprint: () => invoke<Footprint>("footprint"),

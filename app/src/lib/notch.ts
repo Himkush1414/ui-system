@@ -11,10 +11,10 @@ export type NotchTile =
   | "screentime" | "launch" | "tools" | "desktops" | "alerts" | "controls" | "agents";
 export type NotchIdle = "smart" | "always" | "sometimes" | "hover";
 /** The eyes to choose from. "normal" are the ones it always had. */
-export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda" | "halo" | "orb";
+export type EyesKind = "normal" | "wide" | "robot" | "cat" | "smiley" | "glasses" | "ghost" | "pixel" | "ninja" | "dragon" | "visor" | "astro" | "alien" | "fox" | "panda" | "halo";
 export const EYES: { id: EyesKind; label: string }[] = [
   { id: "normal", label: "Normal" }, { id: "wide", label: "Wide" }, { id: "robot", label: "Robot" }, { id: "cat", label: "Cat" }, { id: "smiley", label: "Smiley" }, { id: "glasses", label: "Glasses" }, { id: "ghost", label: "Ghost" }, { id: "pixel", label: "Pixel" }, { id: "ninja", label: "Ninja" },
-  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" }, { id: "halo", label: "Halo" }, { id: "orb", label: "Orb" },
+  { id: "dragon", label: "Dragon" }, { id: "visor", label: "Visor" }, { id: "astro", label: "Astro" }, { id: "alien", label: "Alien" }, { id: "fox", label: "Fox" }, { id: "panda", label: "Panda" }, { id: "halo", label: "Halo" },
 ];
 /** The eyes a saved name means: a design that is gone (the owl) or not known
  *  yet is "normal". */
@@ -356,10 +356,19 @@ export function moveLength(m: Move): number {
   return 1000 * Math.min(1.5, Math.max(0.05, Math.log(Math.max(1, far / 0.25)) / (slow * m.w)));
 }
 
+/** The same outline `by` px further in, everywhere: also around the hollow
+ *  curves, whose middle stays where it is. */
+export const inset = (sh: NotchShape, by: number): NotchShape =>
+  sh.s > 0.01 ? { ...sh, y: sh.y - by, w: Math.max(0, sh.w - 2 * by), r: Math.max(0, sh.r - by), s: sh.s + by } : { ...sh, y: sh.y + by, w: Math.max(0, sh.w - 2 * by), h: Math.max(0, sh.h - 2 * by), r: Math.max(0, sh.r - by) };
+/** What the page may paint on: half a screen pixel inside the glass. The glass
+ *  alone makes the edge; with both on the same line every soft pixel of a curve
+ *  was painted twice, and the light along the edge lay under the page. */
+export const clipOf = (sh: NotchShape, scale: number) => `path("${pathOf(inset(sh, 0.5 / scale))}")`;
+
 /** The moving outline as key frames for the contents' clip. */
-export function clipFrames(m: Move, frames = 30): string[] {
+export function clipFrames(m: Move, scale = 1, frames = 30): string[] {
   const length = moveLength(m);
-  return Array.from({ length: frames + 1 }, (_, i) => `path("${pathOf(shapeOf(i === frames ? m.to : moveAt(m, m.since + (length * i) / frames).at))}")`);
+  return Array.from({ length: frames + 1 }, (_, i) => clipOf(shapeOf(i === frames ? m.to : moveAt(m, m.since + (length * i) / frames).at), scale));
 }
 
 /** The same movement up and down, for what lies on the glass; `rest`: its place. */

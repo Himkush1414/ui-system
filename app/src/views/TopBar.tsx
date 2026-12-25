@@ -674,7 +674,7 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         fontSize: t.fontSize * s.appearance.textScale,
         // A soft halo of the opposite tone keeps the text readable on any wallpaper.
         textShadow: t.textShadow ? (dark ? "var(--lift-1), 0 0 1px rgba(0,0,0,.30)" : "0 0 3px rgba(255,255,255,.75), 0 0 1px rgba(255,255,255,.6)") : undefined,
-        filter: t.textShadow ? (dark ? "drop-shadow(0 1px 1.5px rgba(0,0,0,.35))" : "drop-shadow(0 0 1.5px rgba(255,255,255,.5))") : undefined,
+        filter: t.textShadow ? (dark ? "drop-shadow(0 0 .7px rgba(0,0,0,.85)) drop-shadow(0 .5px 2.5px rgba(0,0,0,.55))" : "drop-shadow(0 0 .8px rgba(255,255,255,.7)) drop-shadow(0 0 2.5px rgba(255,255,255,.6))") : undefined,
         paddingLeft: 19 - 9,
         paddingRight: 14 - 7,
       }}

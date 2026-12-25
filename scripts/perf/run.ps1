@@ -42,6 +42,7 @@ public static class UisP {
   }
 }
 '@
+& (Join-Path $PSScriptRoot '..\test\keep.ps1')   # a copy on disk first
 $cfgBytes = [IO.File]::ReadAllBytes($cfg); $markerBytes = [IO.File]::ReadAllBytes($marker)
 $p = $null; $t0 = [DateTime]::Now
 function Sample($sec, $label) { & powershell -NoProfile -ExecutionPolicy Bypass -File $measure -AppPid $p.Id -Seconds $sec -Label $label }

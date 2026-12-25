@@ -35,6 +35,8 @@ export type IconFit = {
   k: number; dx: number; dy: number;
   /** A tile of its own: opaque nearly to its corners. */
   solid?: boolean;
+  /** Nearly white all over, and no tile: it would be lost on light glass. */
+  pale?: boolean;
 };
 const FIT = new Map<string, IconFit>();
 const FIT_TARGET = 0.92;
@@ -71,7 +73,13 @@ export function iconFit(url: string): Promise<IconFit> {
       // Centre the visible part (in tile fractions, after scaling).
       const inset = Math.round(content * n * 0.16);
       const solid = content > 0.6 && [[x0 + inset, y0 + inset], [x1 - inset, y0 + inset], [x0 + inset, y1 - inset], [x1 - inset, y1 - inset]].every(([x, y]) => a[(y * n + x) * 4 + 3] > 220);
-      const f = { solid, k, dx: (0.5 - (x0 + x1 + 1) / 2 / n) * k, dy: (0.5 - (y0 + y1 + 1) / 2 / n) * k };
+      let [seen, white] = [0, 0];
+      for (let i = 0; i < a.length; i += 4)
+        if (a[i + 3] > 60) {
+          seen++;
+          if (Math.min(a[i], a[i + 1], a[i + 2]) > 205) white++;
+        }
+      const f = { solid, pale: white > seen * 0.7, k, dx: (0.5 - (x0 + x1 + 1) / 2 / n) * k, dy: (0.5 - (y0 + y1 + 1) / 2 / n) * k };
       FIT.set(url, f);
       done(f);
     };

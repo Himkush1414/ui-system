@@ -12,12 +12,14 @@ import { soft } from "../lib/shape";
 import { Icon, type IconName } from "./parts/Icon";
 import { Glyph } from "./parts/StatusIcons";
 import { useClock, usePower } from "../lib/shellHooks";
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { probe } from "../lib/frameProbe";
 import { STORE } from "../lib/flavour";
+import { isBrowser, matched, shortName, type Found } from "../lib/profiles";
+import { WhoBadge } from "./parts/WhoBadge";
 import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Footprint, type Me, type UpdateProgress, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S } from "../lib/settings";
@@ -282,9 +284,19 @@ export default function Settings() {
   const M = maxed ? 0 : FRAME_MARGIN;
   const R = maxed ? 0 : FRAME_RADIUS;
   const d = live?.settings.dock;
+  // The first look takes a moment to paint: until then nothing is shown at all,
+  // so there is no empty sheet of glass; then glass and page come together.
+  const [there, setThere] = useState(false);
+  useEffect(() => {
+    if (!d || there) return;
+    let f = requestAnimationFrame(() => (f = requestAnimationFrame(() => setThere(true))));
+    // No frames while the window is covered: it must not stay away for that.
+    const t = window.setTimeout(() => setThere(true), 500);
+    return () => (cancelAnimationFrame(f), clearTimeout(t));
+  }, [!!d, there]);
   useLayoutEffect(() => {
     const el = frame.current;
-    if (!el || !d) return;
+    if (!el || !d || !there) return;
     const sync = () => {
       const r = el.getBoundingClientRect();
       const [tr, tg, tb] = (dark ? d.tintDark : d.tintLight).split(",").map((v) => Number(v.trim()));
@@ -302,7 +314,7 @@ export default function Settings() {
     const ro = new ResizeObserver(sync);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [d, dark, R, maxed, live?.settings.appearance]);
+  }, [d, dark, R, maxed, live?.settings.appearance, there]);
 
   useLayoutEffect(() => {
     const el = frame.current;
@@ -351,7 +363,9 @@ export default function Settings() {
 
   return (
     <div className="h-full" style={{ padding: M }} onPointerDown={(e) => e.target === e.currentTarget && resizeFrom(e)}>
-    <div ref={frame} className="relative flex h-full select-none overflow-hidden text-[13.5px]" style={{ ...soft(R), color: t.text, fontSize: 13 * (devText ?? live.settings.appearance.textScale) }}>
+    <div ref={frame} className="relative flex h-full select-none overflow-hidden text-[13.5px]" style={{ ...soft(R), color: t.text, fontSize: 13 * (devText ?? live.settings.appearance.textScale),
+      // Only its light changes: the glass is laid where the page is measured to be.
+      opacity: there ? undefined : 0.01, animation: there && !live.settings.animations.reduceMotion ? "uis-notch-fade 200ms ease-out" : undefined }}>
       {/* Sidebar: a glass panel floating inside the window, concentric with it.
           Narrow: a rail of icons; Search opens the full sidebar over the page. */}
       {narrow && railOpen && <div className="w-[69px] shrink-0" />}
@@ -1861,6 +1875,53 @@ function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMar
   );
 }
 
+const WHY: Record<Found["why"], string> = {
+  "": "",
+  closed: "Windows gave nothing about this window. It may have just closed, or runs as administrator.",
+  silent: "The browser tells Windows nothing about this window. Private windows are like that.",
+  "no-profile": "This browser does not say which profile a window belongs to.",
+  one: "This browser has one profile and gives Windows no name or picture for it, so there is nothing to tell apart.",
+};
+const BY = { window: "Matched by the window itself", sibling: "Matched by another window of the same profile", title: "Matched by the name in its title", "": "" };
+/** Read-only: which browser windows have a profile, and why one has not. It asks
+ *  Windows about the windows; no browser file but the icon is opened. */
+function WhoseWindows({ t, dark }: { t: Theme; dark: boolean }) {
+  const [list, setList] = useState<{ key: number; app: string; f: Found }[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const look = useCallback(async () => {
+    const [apps] = await ipc.tracker();
+    const own = apps.filter((a) => isBrowser(a.exe));
+    const told = await ipc.profileReport(own.flatMap((a) => a.windows.map((w) => w.hwnd)));
+    let i = 0;
+    setList(own.flatMap((a) => matched(a.windows, told.slice(i, (i += a.windows.length))).map((f, k) => ({ key: a.windows[k].hwnd, app: a.name, f }))));
+  }, []);
+  useEffect(() => void look().catch(() => setList([])), [look]);
+  const hits = list?.filter((x) => x.f.who && !x.f.why).length ?? 0;
+  return (
+    <>
+      <Row label="Browser profiles" t={t} hint={!list ? "Looking…" : list.length ? `${list.length} ${list.length === 1 ? "window" : "windows"} found, ${hits} matched to a profile.` : "No browser window is open."}>
+        <span className="flex gap-[6px]">
+          {!!list?.length && <Button t={t} onClick={() => setOpen(!open)}>{open ? "Hide the list" : "Show the list"}</Button>}
+          <Button t={t} onClick={() => void look().catch(() => {})}>Look again</Button>
+        </span>
+      </Row>
+      {open && !!list?.length && (
+        <div data-profile-report className="mx-[16px] flex flex-col gap-[7px] py-[10px]" style={{ borderColor: t.divider }}>
+          {list.map(({ key, app, f }) => (
+            <div key={key} className="flex items-center gap-[10px]">
+              {f.who && !f.why ? <WhoBadge plain who={f.who} size={24} dark={dark} /> : <span className="flex size-[24px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold" style={{ background: t.button, color: t.secondary }}>?</span>}
+              <span className="min-w-0 flex-1 text-[12.5px] leading-[1.35]">
+                <span className="block truncate font-medium">{f.who && !f.why ? `${shortName(f.who.name)}, ${app}` : app}</span>
+                <span className="block text-[11.5px]" style={{ color: t.secondary }}>{f.why ? WHY[f.why] : BY[f.by]}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined }) {
   const d = s.dock;
   const own = partsOf(d);
@@ -1919,6 +1980,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
             <Row label="An icon for each browser window" hint="Named after the tab in front, with the picture and name of its browser profile. Windows does not tell single tabs, and this app never looks inside a browser." t={t}>
               <Toggle label="An icon for each browser window" value={own.perWindow} onChange={(v) => set([kind, "perWindow"], v)} />
             </Row>
+            <WhoseWindows t={t} dark={dark} />
           </Card>
           {d.position !== "bottom" && <Tip t={t}>The widgets are there when the dock is at the bottom.</Tip>}
         </>

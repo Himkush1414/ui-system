@@ -1,9 +1,13 @@
+// ARCHIVE. The "Orb" eyes as they were (24 and 25 December 2026): taken out of the
+// picker and of the built app at the owner's wish. Whoever chose them has Normal.
+// The Drop notch's own orb is another thing (views/parts/GlassBead.tsx) and stays.
+//
 // "Orb": two small balls of liquid glass for eyes. What is in them follows
 // where they look, they blink like all the others, and glow with the music.
 import type { CSSProperties } from "react";
-import { GlassBead } from "../parts/GlassBead";
-import { Brows, Closed, Dizzy, SIDES, ease, type Part } from "./buddyParts";
-import { useHost } from "./ui";
+import { GlassBead } from "../views/parts/GlassBead";
+import { Brows, Closed, Dizzy, SIDES, ease, type Part } from "../views/notch/buddyParts";
+import { useHost } from "../views/notch/ui";
 
 export function OrbEyes({ lx, ly, lid, shut, mood, brows, act, listen, id, bright, dizzy }: Part) {
   const { reduce, dark } = useHost();

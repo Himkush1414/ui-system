@@ -161,7 +161,7 @@ function demoSet(patch: unknown) {
 }
 const kept = new Map<string, unknown>();
 const calls: [string, unknown][] = [];
-const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; /** The song's words; null: none, and no folder. */ lyrics?: string | null; idle?: boolean; grid?: boolean; backs?: string[]; profiles?: Record<number, unknown> } = { emit: demoEmit, set: demoSet, calls };
+const bench: { emit: typeof demoEmit; set: typeof demoSet; calls: typeof calls; peak?: () => number; /** The song's words; null: none, and no folder. */ lyrics?: string | null; idle?: boolean; grid?: boolean; backs?: string[]; profiles?: Record<number, unknown>; apps?: unknown[] } = { emit: demoEmit, set: demoSet, calls };
 Object.assign(window, { uisDemo: bench });
 
 const config = () => merge(firstConfig(), changes);
@@ -211,7 +211,7 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
       case "shell_cursor":
         return pointer;
       case "tracker_state":
-        return [running, { hwnd: 11, key: "notes", name: "Notes", title: "Ideas" }];
+        return [bench.apps ?? running, { hwnd: 11, key: "notes", name: "Notes", title: "Ideas" }];
       case "app_icon": {
         const key = String(args.source ?? "").replace(/^demo:|#\d+$/g, "");
         return ICONS[key] ?? ICONS.files;
@@ -258,6 +258,8 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
         return "allowed";
       case "privacy_state":
         return { microphone: [], camera: [], location: [] };
+      case "profile_report":
+        return (args.hwnds as number[]).map((h) => bench.profiles?.[h] ?? { miss: "silent" });
       case "window_profiles":
         return (args.hwnds as number[]).map((h) => bench.profiles?.[h] ?? null);
       case "desktops_state":
@@ -413,9 +415,6 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
   })();
   return r as T;
 }
-
-/** In demo mode an icon or pack file is already a page URL. */
-export const demoUrl = (path: string) => path;
 
 /** A picture for the notch: hills under an evening sky, or (…1) all white. */
 function demoPicture(id: string): string {

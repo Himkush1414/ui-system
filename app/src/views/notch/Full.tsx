@@ -7,6 +7,8 @@ import { ipc, type AudioState, type MediaState, type PowerState, type UiTimer } 
 import { TILES, clock, dateText, span } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
 import { useAudio, useClock, useHeld } from "../../lib/shellHooks";
+import { whole } from "../../lib/crisp";
+import { usePx } from "../parts/Crisp";
 import { Icon, type IconName } from "../parts/Icon";
 import { Buddy } from "./Buddy";
 import type { Mood } from "./Closed";
@@ -18,19 +20,30 @@ import { Chip, LineSlider, RoundButton, ring, soft, softer, useHost, useKept } f
 
 // ------------------------------------------------------------- a small face
 
-/** A coloured little face. Every pose is a transform, so it costs nothing. */
+/** A coloured little face, drawn on the screen's own pixels: at 100 % it is 16 x
+ *  12 of them, and an eye that fell between two was soft beside a sharp one.
+ *  Every pose is a transform, so it costs nothing. */
 export function MiniFace({ color, mood, size, shut = false }: { color: string; mood: FaceMood; size: number; shut?: boolean }) {
+  const px = usePx();
+  const h = Math.max(8, Math.round(size * px));
+  const w = Math.round(1.3 * h);
+  const one = h / 20;
   const move = (ms: number): CSSProperties => ({ transition: `transform ${ms}ms var(--ease-spring), opacity 140ms ease`, transformBox: "fill-box", transformOrigin: "center" });
   const happy = mood === "happy" && !shut;
-  const lid = shut ? 0.12 : mood === "asleep" ? 0.2 : mood === "alert" ? 1.16 : 1;
+  const lid = shut ? 0.2 : mood === "asleep" ? 0.25 : 1;
+  const [eyeW, eyeH, eyeY] = [Math.max(2, Math.round(3.1 * one)), Math.round((mood === "alert" ? 8.8 : 7.6) * one), Math.round((mood === "alert" ? 5.2 : 6) * one)];
+  const left = Math.round(w / 2 - 4.6 * one - eyeW / 2);
+  // A smile is a line of its own: thick enough to be one, and its ends on whole pixels.
+  const line = Math.max(1.5, 2 * one);
+  const [arc, rise, foot] = [Math.max(3, Math.round(5 * one)), Math.max(2, 2.9 * one), Math.round(12 * one)];
   return (
-    <svg aria-hidden data-face={mood} viewBox="0 0 26 20" width={size * 1.3} height={size} className="block shrink-0 overflow-visible">
-      <rect x={0} y={0} width={26} height={20} rx={7.4} style={{ fill: color, opacity: mood === "asleep" ? 0.5 : 1, transition: "opacity 300ms ease" }} />
-      <rect x={0.5} y={0.5} width={25} height={19} rx={6.9} fill="none" stroke="#fff" strokeOpacity={0.22} />
-      {[-1, 1].map((s) => (
-        <g key={s} style={{ ...move(260), transform: `translateY(${mood === "alert" ? -1 : mood === "asleep" ? 1.6 : 0}px)` }}>
-          <rect x={13 + s * 4.6 - 1.55} y={6} width={3.1} height={7.6} rx={1.55} fill="#fff" style={{ ...move(shut ? 70 : 200), transform: `scaleY(${lid})`, opacity: happy ? 0 : 1 }} />
-          <path d={`M${13 + s * 4.6 - 2.5} 11.4c.8-2.9 4.2-2.9 5 0`} fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" style={{ ...move(200), opacity: happy ? 1 : 0 }} />
+    <svg aria-hidden data-face={mood} viewBox={`0 0 ${w} ${h}`} width={w / px} height={h / px} className="block shrink-0 overflow-visible">
+      <rect width={w} height={h} rx={7.2 * one} style={{ fill: color, opacity: mood === "asleep" ? 0.5 : 1, transition: "opacity 300ms ease" }} />
+      <rect x={0.5} y={0.5} width={w - 1} height={h - 1} rx={7.2 * one - 0.5} fill="none" stroke="#fff" strokeOpacity={0.2} />
+      {[left, w - left - eyeW].map((x) => (
+        <g key={x} style={{ ...move(260), transform: `translateY(${mood === "asleep" ? Math.round(1.6 * one) : 0}px)` }}>
+          <rect x={x} y={eyeY} width={eyeW} height={eyeH} rx={eyeW / 2} fill="#fff" style={{ ...move(shut ? 70 : 200), transform: `scaleY(${lid})`, opacity: happy ? 0 : 1 }} />
+          <path d={`M${x + eyeW / 2 - arc / 2} ${foot}q${arc / 2} ${-2 * rise} ${arc} 0`} fill="none" stroke="#fff" strokeWidth={line} strokeLinecap="round" style={{ ...move(200), opacity: happy ? 1 : 0 }} />
         </g>
       ))}
     </svg>
@@ -78,6 +91,7 @@ function Live({ facts, ...p }: ClosedProps & { facts: ClosedFacts }) {
 }
 function Line({ n, k, time, date, buddy, bars, moving, faces, line }: Omit<ClosedProps, "media" | "power"> & { faces: { w: WatchInfo; mood: FaceMood }[]; line: Step | null }) {
   const blink = useBlink(moving);
+  const px = usePx();
   return (
     <span data-wide className="flex h-full items-center justify-between" style={{ minWidth: (n.sizes.full.w - 26) * k * (30 / n.sizes.full.h), gap: 26 * k }}>
       <span className="flex min-w-0 items-center" style={{ gap: 9 * k }}>
@@ -91,7 +105,7 @@ function Line({ n, k, time, date, buddy, bars, moving, faces, line }: Omit<Close
         {bars}
       </span>
       <span className="flex items-center" style={{ gap: 10 * k }}>
-        <span data-aside className="flex items-center" style={{ gap: 3.5 * k }}>
+        <span data-aside className="flex items-center" style={{ gap: whole(3.5 * k, px) }}>
           {faces.map(({ w, mood }, i) => <MiniFace key={w.id} color={w.color} mood={mood} size={12 * k} shut={blink === i} />)}
         </span>
         {time}

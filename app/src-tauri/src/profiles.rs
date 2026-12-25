@@ -1,15 +1,15 @@
 //! Browser profiles of windows (Chrome, Brave, Edge and other Chromium browsers).
 //!
 //! Only what the browser itself tells Windows about each window, for the taskbar:
-//! the window's shell properties (AppUserModel ID, relaunch command, relaunch
-//! display name "Name - Chrome", relaunch icon = the profile picture's .ico). No
+//! the window's shell properties (relaunch command, relaunch display name
+//! "Name - Chrome", relaunch icon: the logo with the profile's picture in it). No
 //! browser file is opened except that picture: no Local State, cookies, passwords,
 //! history or anything else in the profile.
 
 use serde::Serialize;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Storage::EnhancedStorage::{
-    PKEY_AppUserModel_ID, PKEY_AppUserModel_RelaunchCommand, PKEY_AppUserModel_RelaunchDisplayNameResource,
+    PKEY_AppUserModel_RelaunchCommand, PKEY_AppUserModel_RelaunchDisplayNameResource,
     PKEY_AppUserModel_RelaunchIconResource,
 };
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
@@ -25,6 +25,8 @@ pub struct Profile {
     pub name: String,
     /// PNG of the profile picture (our icon cache), if there is one.
     pub picture: Option<String>,
+    /// The browser gave it a name (with one profile only, it does not).
+    pub named: bool,
 }
 
 fn prop(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<String> {
@@ -59,33 +61,84 @@ fn profile_name(display: &str) -> Option<String> {
     None
 }
 
-fn window_profile(hwnd: isize) -> Option<Profile> {
-    let store: IPropertyStore = unsafe { SHGetPropertyStoreForWindow(HWND(hwnd as *mut _)).ok()? };
-    let cmd = prop(&store, &PKEY_AppUserModel_RelaunchCommand)?;
-    let dir = profile_dir(&cmd)?; // not a profile-aware browser window
-    let display = prop(&store, &PKEY_AppUserModel_RelaunchDisplayNameResource).unwrap_or_default();
-    let name = profile_name(&display).unwrap_or_else(|| if dir == "Default" { "Default profile".into() } else { dir.clone() });
-    // The picture: only an .ico the browser named for this window ("path,index").
+/// The program at the start of a command line.
+fn program(cmd: &str) -> Option<&str> {
+    let cmd = cmd.trim_start();
+    match cmd.strip_prefix('"') {
+        Some(r) => r.split('"').next(),
+        None => cmd.split_whitespace().next(),
+    }
+    .filter(|p| p.to_ascii_lowercase().ends_with(".exe"))
+}
+
+/// Why a browser's window has no profile here.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Miss {
+    /// Windows gave no properties (the window has just closed, or runs with
+    /// more rights than this app).
+    Closed,
+    /// The browser says nothing about it: a private window, or one that opened
+    /// this moment.
+    Silent,
+    /// It gives a command without a profile: a browser of another make.
+    NoProfile,
+}
+
+fn window_profile(hwnd: isize) -> Result<Profile, Miss> {
+    let store: IPropertyStore = unsafe { SHGetPropertyStoreForWindow(HWND(hwnd as *mut _)).map_err(|_| Miss::Closed)? };
+    let cmd = prop(&store, &PKEY_AppUserModel_RelaunchCommand).ok_or(Miss::Silent)?;
+    let dir = profile_dir(&cmd).ok_or(Miss::NoProfile)?;
+    // An installed web app: its name and icon are the page's, not the profile's.
+    let web_app = cmd.contains("--app-id=") || cmd.contains("--app=");
+    let display = prop(&store, &PKEY_AppUserModel_RelaunchDisplayNameResource).filter(|_| !web_app).unwrap_or_default();
+    let named = profile_name(&display);
+    let is_named = named.is_some();
+    let name = named.unwrap_or_else(|| if dir == "Default" { "Default profile".into() } else { dir.clone() });
+    // The picture: only out of the .ico the browser named for this window ("path,index").
     let picture = prop(&store, &PKEY_AppUserModel_RelaunchIconResource)
+        .filter(|_| !web_app)
         .map(|r| r.rsplit_once(',').map(|(p, _)| p.to_string()).unwrap_or(r))
         .filter(|p| p.to_ascii_lowercase().ends_with(".ico") && std::path::Path::new(p).is_file())
-        .and_then(|p| crate::icons::icon_png_fresh(&p, 64).ok())
+        .and_then(|p| crate::icons::avatar_png(&p, program(&cmd)?, 64).ok().flatten())
         .map(|p| p.to_string_lossy().into_owned());
-    let _ = prop(&store, &PKEY_AppUserModel_ID);
-    Some(Profile { id: dir, name, picture })
+    Ok(Profile { id: dir, name, picture, named: is_named })
+}
+
+async fn each<T: Send + 'static>(hwnds: Vec<isize>, f: fn(isize) -> T) -> Vec<T> {
+    tauri::async_runtime::spawn_blocking(move || {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+        }
+        hwnds.into_iter().map(f).collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// The browser profile of each window (None for windows of other apps).
 #[tauri::command]
 pub async fn window_profiles(hwnds: Vec<isize>) -> Vec<Option<Profile>> {
-    tauri::async_runtime::spawn_blocking(move || {
-        unsafe {
-            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
-        }
-        hwnds.into_iter().map(window_profile).collect()
-    })
-    .await
-    .unwrap_or_default()
+    each(hwnds, |h| window_profile(h).ok()).await
+}
+
+/// The same for Settings, which also says why there is none.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum Looked {
+    Found(Profile),
+    Missed { miss: Miss },
+}
+#[tauri::command]
+pub async fn profile_report(hwnds: Vec<isize>) -> Vec<Looked> {
+    let all = each(hwnds, |h| window_profile(h).map_or_else(|miss| Looked::Missed { miss }, Looked::Found)).await;
+    // Numbers only: no name, no title.
+    let (found, pictures) = all.iter().fold((0, 0), |(f, p), l| match l {
+        Looked::Found(x) => (f + 1, p + x.picture.is_some() as usize),
+        Looked::Missed { .. } => (f, p),
+    });
+    uis_restore::log::line("app", &format!("profiles: {} browser window(s), {found} with a profile, {pictures} with its picture", all.len()));
+    all
 }
 
 #[cfg(test)]
@@ -99,5 +152,8 @@ mod tests {
         assert_eq!(profile_name("Joe - Chrome").as_deref(), Some("Joe"));
         assert_eq!(profile_name("Work - Microsoft Edge").as_deref(), Some("Work"));
         assert_eq!(profile_name("Brave"), None);
+        assert_eq!(program(r#""C:\x y\chrome.exe" --profile-directory="Profile 3""#), Some(r"C:\x y\chrome.exe"));
+        assert_eq!(program(r"C:\x\brave.exe --a"), Some(r"C:\x\brave.exe"));
+        assert_eq!(program(""), None);
     }
 }

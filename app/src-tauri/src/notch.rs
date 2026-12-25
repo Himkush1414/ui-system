@@ -23,12 +23,12 @@ use windows::core::{w, Interface, HSTRING};
 use windows::Foundation::Numerics::Vector2;
 use windows::Foundation::TimeSpan;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CombineRgn, CreatePolygonRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR, WINDING};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreatePolygonRgn, CreateRectRgn, DeleteObject, OffsetRgn, SetWindowRgn, RGN_OR, WINDING};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionColorBrush, CompositionColorGradientStop, CompositionPath, CompositionPathGeometry, Compositor, ContainerVisual, SpriteVisual,
+    CompositionColorBrush, CompositionColorGradientStop, CompositionPath, CompositionPathGeometry, CompositionStrokeLineJoin, Compositor, ContainerVisual, SpriteVisual,
 };
 
 use crate::glass;
@@ -150,7 +150,15 @@ fn path(shape: Shape) -> windows::core::Result<CompositionPath> {
 
 // ------------------------------------------------------------------ glass
 
-const SHADOW: usize = 7;
+/// The shadow is this many strokes of the outline, one inside the other, each a
+/// CSS pixel wider on both sides: at 100 % no step is wider than a pixel, so it
+/// is a soft fall and no rings (seven of two pixels were; seen 25 Dec 2026).
+const SHADOW: usize = 14;
+/// What stroke `i` adds, so that together they fall off as the square of the
+/// distance: dark only right at the glass.
+fn shade(i: usize) -> f32 {
+    0.27 * (2 * (SHADOW - i) - 1) as f32 / (SHADOW * SHADOW) as f32
+}
 
 struct Notch {
     geometry: CompositionPathGeometry,
@@ -158,7 +166,9 @@ struct Notch {
     tint: CompositionColorBrush,
     /// Edge light: nothing at the screen edge, brightest along the bottom.
     edge: [CompositionColorGradientStop; 3],
-    shadow: Vec<CompositionColorBrush>,
+    /// Each from its upper end to its lower: at the screen's edge there is hardly any.
+    shadow: Vec<[CompositionColorGradientStop; 2]>,
+    shade: std::cell::Cell<(f32, bool)>,
     shadow_root: ContainerVisual,
     shadow_window: isize,
     _shadow_target: DesktopWindowTarget,
@@ -213,13 +223,17 @@ impl Notch {
             light.ColorStops()?.Append(&s)?;
             stops.push(s);
         }
+        // Inside the same mask as the glass: of a line two pixels wide on the
+        // outline the inner one is left. On the outline itself it lay half on one
+        // row of pixels and half on the next, a grey smear around the notch.
         let line = c.CreateSpriteShapeWithGeometry(&geometry)?;
         line.SetStrokeBrush(&light)?;
-        line.SetStrokeThickness(1.0)?;
+        line.SetStrokeThickness(2.0)?;
+        line.SetStrokeLineJoin(CompositionStrokeLineJoin::Round)?;
         let lines = c.CreateShapeVisual()?;
         lines.SetRelativeSizeAdjustment(one)?;
         lines.Shapes()?.Append(&line)?;
-        top.Children()?.InsertAtTop(&lines)?;
+        body.Children()?.InsertAtTop(&lines)?;
 
         // The shadow: the same outline, drawn wide and faint several times.
         let window = shadow_window()?;
@@ -232,15 +246,24 @@ impl Notch {
         let soft = c.CreateShapeVisual()?;
         soft.SetRelativeSizeAdjustment(one)?;
         for _ in 0..SHADOW {
-            let brush = c.CreateColorBrushWithColor(clear)?;
+            let brush = c.CreateLinearGradientBrush()?;
+            brush.SetStartPoint(Vector2 { x: 0.0, y: 0.0 })?;
+            brush.SetEndPoint(Vector2 { x: 0.0, y: 1.0 })?;
+            let ends = [0.0, 0.8].map(|at| -> windows::core::Result<CompositionColorGradientStop> {
+                let s = c.CreateColorGradientStopWithOffsetAndColor(at, clear)?;
+                brush.ColorStops()?.Append(&s)?;
+                Ok(s)
+            });
+            let [a, b] = ends;
             let shape = c.CreateSpriteShapeWithGeometry(&geometry)?;
             shape.SetStrokeBrush(&brush)?;
+            shape.SetStrokeLineJoin(CompositionStrokeLineJoin::Round)?;
             soft.Shapes()?.Append(&shape)?;
-            shadow.push(brush);
+            shadow.push([a?, b?]);
         }
         shadow_root.Children()?.InsertAtTop(&soft)?;
         let edge = stops.try_into().map_err(|_| windows::core::Error::empty())?;
-        let n = Notch { geometry, blur, tint, edge, shadow, shadow_root, shadow_window: window.0 as isize, _shadow_target: target, moving: None };
+        let n = Notch { geometry, blur, tint, edge, shadow, shade: std::cell::Cell::new((0.0, false)), shadow_root, shadow_window: window.0 as isize, _shadow_target: target, moving: None };
         n.spread(&soft, 1.0)?;
         Ok(n)
     }
@@ -249,8 +272,8 @@ impl Notch {
     fn spread(&self, soft: &windows::UI::Composition::ShapeVisual, scale: f32) -> windows::core::Result<()> {
         for (i, shape) in soft.Shapes()?.into_iter().enumerate() {
             let shape: windows::UI::Composition::CompositionSpriteShape = shape.cast()?;
-            shape.SetStrokeThickness(4.0 * (i + 1) as f32 * scale)?;
-            shape.SetOffset(Vector2 { x: 0.0, y: 0.8 * (i + 1) as f32 * scale })?;
+            shape.SetStrokeThickness(2.0 * (i + 1) as f32 * scale)?;
+            shape.SetOffset(Vector2 { x: 0.0, y: 0.4 * (i + 1) as f32 * scale })?;
         }
         Ok(())
     }
@@ -283,14 +306,26 @@ impl Notch {
         for (s, a) in self.edge.iter().zip([0.0, 0.55, 1.0]) {
             let _ = s.SetColor(white(a));
         }
-        for b in &self.shadow {
-            let _ = b.SetColor(glass::rgba([0.0, 0.0, 0.0, 0.05 * look.shadow.clamp(0.0, 1.0)]));
+        self.shaded(look.shadow.clamp(0.0, 1.0), self.shade.get().1);
+    }
+
+    /// The shadow's strength. Hanging from the screen's edge it begins faint: a
+    /// full one beside the top looked like a box around the notch.
+    fn shaded(&self, strength: f32, hangs: bool) {
+        self.shade.set((strength, hangs));
+        for (i, ends) in self.shadow.iter().enumerate() {
+            for (s, part) in ends.iter().zip([if hangs { 0.12 } else { 0.7 }, 1.0]) {
+                let _ = s.SetColor(glass::rgba([0.0, 0.0, 0.0, shade(i) * strength * part]));
+            }
         }
     }
 
     /// Go to `to` (physical px): at once, or on a spring that carries on from
     /// where the shape is now with the speed it has.
     fn go(&mut self, c: &Compositor, to: Shape, w: f64, z: f64, animate: bool) -> windows::core::Result<()> {
+        if self.shade.get().1 != (to.s > 0.01) {
+            self.shaded(self.shade.get().0, to.s > 0.01);
+        }
         let now = self.moving.map(|m| m.at(m.since.elapsed().as_secs_f64()));
         let name = HSTRING::from("Path");
         let Some((from, speed)) = now.filter(|_| animate) else {
@@ -409,14 +444,18 @@ pub fn notch_hit(window: tauri::WebviewWindow, shapes: Vec<Shape>) -> Result<(),
     unsafe {
         let all = CreateRectRgn(0, 0, 0, 0);
         for shape in shapes {
-            // Half a pixel more all round, so the region's hard edge does not
-            // cut the smooth one.
+            // More all round, so the region's hard edge never cuts the smooth
+            // one: Windows leaves the last row and column out, and the corners
+            // lie on whole pixels, so a pixel to each side comes with it.
             let points: Vec<POINT> = outline(grown(shape.scaled(scale), 0.75))
                 .into_iter()
                 .map(|(x, y)| POINT { x: x.round() as i32, y: y.round() as i32 })
                 .collect();
             let one = CreatePolygonRgn(&points, WINDING);
-            CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+            for (dx, dy) in [(-1, 0), (2, 0), (-1, -1), (0, 2)] {
+                OffsetRgn(one, dx, dy);
+                CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+            }
             let _ = DeleteObject(one.into());
         }
         // On success the system owns the region.

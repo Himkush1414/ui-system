@@ -96,7 +96,7 @@ await set({ activity: "off" }, 100);
 w.setTimeout = later;
 w.Math.random = () => 0.99;
 await pause(3600); // What was still going on ends.
-for (const kind of ["wide", "robot", "cat", "smiley", "glasses", "ghost", "pixel", "ninja", "dragon", "visor", "astro", "alien", "fox", "panda", "halo", "orb"]) {
+for (const kind of ["wide", "robot", "cat", "smiley", "glasses", "ghost", "pixel", "ninja", "dragon", "visor", "astro", "alien", "fox", "panda", "halo"]) {
   await set({ face: { kind } }, 60);
   check(`${kind} is not there`, !!doc.querySelector(`[data-eyes="${kind}"]`));
   check(`${kind}: hands at rest`, [...doc.querySelectorAll("[data-hand-at]")].every((h) => h.dataset.handAt === ""));
