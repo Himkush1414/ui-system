@@ -1,11 +1,15 @@
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/brand/readme-header-dark-still.svg">
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/readme-header-light-still.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme-header-dark.svg">
-    <img src="assets/brand/readme-header-light.svg" alt="Dream UI: your desktop, one module at a time" width="760">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/logo.png">
+    <img src="assets/brand/logo-alive.webp" alt="Dream UI: night-blue dunes behind glass, flowing slowly" width="200">
   </picture>
 </p>
+
+<h1 align="center">Dream UI</h1>
+
+<p align="center"><b>A calmer, more beautiful Windows desktop.</b><br>
+A notch, docks, a top bar and more, each with its own switch.<br>
+One click gives you your normal Windows back, exactly as it was.</p>
 
 <p align="center">
   <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4">
@@ -15,22 +19,43 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.webp">
-  <img src="assets/readme/hero-light.webp" alt="The top bar and glass dock over our own wallpaper, with a demo notes window" width="100%">
+  <img src="assets/readme/hero-light.webp" alt="A desktop with the top bar, the notch and a glass dock over our own wallpaper" width="100%">
 </picture>
 
-<p align="center"><b>Take all of it, a few pieces, or one.</b> One switch gives Windows back exactly as it was.</p>
+## The notch
 
-## Top bar and dock
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/topbar-dark.webp">
-  <img src="assets/readme/topbar-light.webp" alt="Top bar: app name, status icons and clock" width="100%">
-</picture>
+It rests at the top of the screen and opens into music, calendar, notes, timers, weather, files at hand and more.
+Nine shapes, seven ways to arrange what is in it, glass that is clear, frosted or foggy, a picture of your own
+behind it, and little eyes that listen to your music with you.
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/dock-dark.webp">
-  <img src="assets/readme/dock-light.webp" alt="Glass dock with magnification" width="90%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/notch-dark.webp">
+  <img src="assets/readme/notch-light.webp" alt="The notch, open, with a song playing" width="86%">
 </picture></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="assets/readme/lyrics.webp" alt="The words of a song beside its cover" width="100%"><br><b>Lyrics</b>, from your own files</td>
+<td width="50%" align="center"><img src="assets/readme/shapes.webp" alt="Three closed notches: attached with eyes at its left, wide with four small faces, and like a camera notch with a song" width="100%"><br><b>Shapes</b>: Attached, Full Notch, Mac Notch</td>
+</tr>
+</table>
+
+## The docks
+
+Nine styles. The **Mac x Window Dock** floats, with your clock, your music and a folder beside your apps.
+The **Pro Dock** adds quick tiles, the apps you closed last and settings of its own, right there on the dock.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/dock-dark.webp">
+  <img src="assets/readme/dock-light.webp" alt="The Mac x Window Dock: clock, song, battery, folder and apps on floating glass" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/pro-dark.webp">
+  <img src="assets/readme/pro-light.webp" alt="The Pro Dock: clock, song, quick tiles, batteries and apps" width="100%">
+</picture>
+
+## And the rest
 
 <table>
 <tr>
@@ -39,36 +64,16 @@
   <img src="assets/readme/control-light.webp" alt="Control Centre" width="100%">
 </picture><br><b>Control Centre</b></td>
 <td width="50%" align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/corners-dark.webp">
-  <img src="assets/readme/corners-light.webp" alt="Hot corners settings" width="100%">
-</picture><br><b>Hot corners</b></td>
-</tr>
-<tr>
-<td colspan="2" align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/notch-dark.webp">
-  <img src="assets/readme/notch-light.webp" alt="The notch, open: now playing, the time and a timer" width="86%">
-</picture><br><b>Notch</b></td>
-</tr>
-<tr>
-<td colspan="2" align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/strip-dark.webp">
-  <img src="assets/readme/strip-light.webp" alt="Desktop strip" width="70%">
-</picture><br><b>Desktop strip</b></td>
-</tr>
-<tr>
-<td align="center"><img src="assets/readme/settings-light.webp" alt="Settings, Light" width="100%"><br><b>Settings · Light</b></td>
-<td align="center"><img src="assets/readme/settings-dark.webp" alt="Settings, Dark" width="100%"><br><b>Settings · Dark</b></td>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/settings-dark.webp">
+  <img src="assets/readme/settings-light.webp" alt="Settings" width="100%">
+</picture><br><b>Settings</b>, in six places</td>
 </tr>
 </table>
 
-## Pick what you want
+Take all of it, a few pieces, or one. With the Dock off, the Windows taskbar is never touched.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/presets-dark.webp">
-  <img src="assets/readme/presets-light.webp" alt="Presets: Full Mac, Mac top bar only, Mac dock only, Windows plus extras, Minimal" width="100%">
-</picture>
-
-Every module has its own switch. With the Dock off, the Windows taskbar is never touched.
+<details>
+<summary><b>Every module</b></summary>
 
 <!-- modules:start (made by scripts/docs/features.mjs; details in docs/FEATURES.md) -->
 
@@ -98,39 +103,50 @@ Every module has its own switch. With the Dock off, the Windows taskbar is never
 
 <!-- modules:end -->
 
-## Install in one command (PowerShell, no admin)
+</details>
+
+## Install
+
+In PowerShell, without administrator rights:
 
 ```powershell
 irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex
 ```
 
-Uninstall (Windows comes back exactly as it was):
+Remove it, and Windows is as it was:
 
 ```powershell
 irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
 ```
 
-**Emergency restore:** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd>, even if Dream UI stops responding.
+**If anything ever looks wrong:** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd> turns it all off, even if Dream UI does not answer.
+
+## Private by design
+
+No account, no telemetry, nothing uploaded. The only calls to the network are the optional check for updates and
+the weather page, which is off until you pick a city. Clipboard history, screen time and notifications are off until
+you switch them on, and stay on this PC. The app never takes a picture of your screen and never listens to your
+microphone. More in [PRIVACY.md](PRIVACY.md).
 
 <details>
 <summary><b>Known limitations</b></summary>
 
-* **Beta, and no release yet.** Until the first one is published, the install command says so and changes nothing.
-* **Unsigned.** SmartScreen may warn on first run.
-* **Windows 11 only** (24H2 and later). Windows 10, ARM64 and tablet mode are untested.
-* **Windows does not allow:** Mac-style title bars on other apps, side stacks of window groups, trackpad gestures, or pinning Dream UI to the taskbar.
-* **Privacy** ([PRIVACY.md](PRIVACY.md)): no telemetry. The only network calls are the optional update check (GitHub releases only) and the notch's weather page, Off by default, which sends the position of the city you picked to MET Norway. Everything else stays on your PC:
-  * *Notifications* of other apps: Off until you allow it, in memory only, never stored or sent.
-  * *Clipboard history:* Off until you switch it on, in memory only. "Keep across restarts" is a separate choice and encrypts the file for your Windows account. What password managers mark as private is never recorded.
-  * *Screen time:* Off until you switch it on; names of apps and minutes for seven days, no window titles.
-* Not affiliated with Apple. No Apple fonts, icons or wallpapers: the art is our own.
-
-More: [ROADMAP](docs/ROADMAP.md) · [SAFETY](docs/SAFETY.md) · [Building](docs/BUILDING.md) · [Help](SUPPORT.md)
+* **Beta, and no release yet.** Until there is one, the install command says so and changes nothing.
+* **Not signed.** Windows may warn at the first start.
+* **Windows 11 only**, 24H2 and later. ARM64 and tablet mode are untested.
+* **The Windows key and the real Start button stay Windows' own.** There is no supported way for an app to take them.
+* **The Top Bar, and the Dock in the taskbar's place, ask once after a restart** before they come back, because they change where windows fit.
+* **Lyrics come from your own files.** Windows passes none on, and nothing is fetched.
+* **Many headphones do not tell Windows their charge.** Then you see that they are connected, without a number.
+* **Clear glass bends our own backgrounds only,** not the windows behind it: that would need a look at your screen.
+* **The app grid has no folders yet,** and its icons cannot be moved.
 
 </details>
 
-## Licence
+## More
 
-Proprietary; free to install and use. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt). Every module, option and setting: [docs/FEATURES.md](docs/FEATURES.md).
+[Every option](docs/FEATURES.md) · [Where to find what](docs/WHERE-TO-FIND.md) · [Safety](docs/SAFETY.md) · [Roadmap](docs/ROADMAP.md) · [Building it](docs/BUILDING.md) · [Help](SUPPORT.md)
 
-<sub>Pictures show demo content only: invented apps, our own wallpaper and logo.</sub>
+Proprietary; free to install and use. See [LICENSE](LICENSE) and the [third-party notices](THIRD_PARTY_NOTICES.txt).
+
+<sub>All pictures show invented demo content. Dream UI is an independent product; all of its art is its own.</sub>
