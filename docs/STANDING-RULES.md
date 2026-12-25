@@ -122,6 +122,6 @@ caches or WSL distros.
 * WSL is looked at only: no `wsl --shutdown`, no distro stopped, no `.wslconfig`
   changed. The proposal is in WSL-PLAN.md; the owner applies it.
 * **Live tests and the owner's settings:** a test that changes `config.json` first calls `scripts/test/keep.ps1`, which
-  puts a copy on disk (`.tmp/kept-settings`, never published). Never cut a live test short: no pipe into
+  puts a copy on disk (`reference/kept-settings`: never published, and not in `.tmp`, which is emptied). Never cut a live test short: no pipe into
   `Select-Object -First`, no `timeout` around it. That ends it before it has put the settings back, which happened on
   25 December 2026. After every live test: the safety check, all of it, before anything else.

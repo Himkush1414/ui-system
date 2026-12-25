@@ -20,6 +20,10 @@ Where work stands, so it can resume after a pause ("continue").
 * A LIVE TEST WAS CUT SHORT by us (a pipe into `Select-Object -First 1`) and did not put the owner's settings back. They were
   put together again from readings: the notch, the modules and the dock's style exactly as that morning, the rest as of
   23 December. Told to the owner. Live tests now keep a copy on disk first (`scripts/test/keep.ps1`).
+* FEEDBACK ROUND OF 25 DECEMBER: merged with #260, built and INSTALLED while Off. Defender's custom scan of `release-out`: no
+  threats. `fresh-install.ps1`: first install, update and uninstall leave nothing of ours. Not tested for real: a file dragged
+  INTO the notch (`file-drag.ps1` does not run while the owner has something on the shelf).
+* WAITING FOR THE OWNER: the README and its new pictures (`reference/readme-draft`, local), not pushed.
 * DONE: #258 (the flag); live check of the Mac x Window Dock and the Pro Dock PASS (29 s), a saved Aura choice shows the
   Mac x Window Dock, Windows normal after it; release built and reinstalled on 25 December while Off (0.1.0, not published).
   Right after the check an Explorer window took 2.7 % of the points for a few seconds and went by itself: `click-grid.ps1`
