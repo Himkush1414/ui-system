@@ -4,8 +4,8 @@ Every finished feature of the 22 December feedback, and the way to it. "Gear" is
 the gear at the end of the notch's icons (Notch > Settings). All of it is on
 `main`.
 
-**Newest installed copy (2026-12-24):** everything up to #236. What is left, and in which
-order: the top of `docs/PROGRESS.md`.
+**Newest installed copy (2026-12-25):** everything up to #260. Not in it yet: the Control Centre
+fix (#262); it comes with the next build. What is left, and in which order: the top of `docs/PROGRESS.md`.
 
 **Is it in the build I am running?** Every part is in a build made after its
 merge. To get the newest: right-click the Dream UI icon near the clock > Quit,
@@ -22,12 +22,13 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
 | E6 | Aura Dock: the glass and icons of the Mac x Window Dock in two halves, curved around a small orb, with its own settings, groups and an edit mode | Hidden for now, waits for the owner's reference (one flag, `AURA_OFFERED` in `app/src/lib/dock.ts`) | #247 |
 | E6 | Pro Dock: everything the Mac x Window Dock has, and more: day, quick tiles, recent apps, battery rings, a light that passes over it | Settings > Dock > Style > Pro Dock; its nine dots open its own settings | #248 |
-| 25-12 1 | Music page in two halves: words, sound, or players beside the song; "Full width" is the old one | Notch > gear > Music > Beside the song | (this change) |
-| 25-12 2 | Which browser windows have a profile picture, and why one has not | Settings > Dock (Mac x Window or Pro) > Browser profiles | (this change) |
+| 25-12 1 | Music page in two halves: words, sound, or players beside the song; "Full width" is the old one | Notch > gear > Music > Beside the song | #260 |
+| 25-12 2 | Which browser windows have a profile picture, and why one has not | Settings > Dock (Mac x Window or Pro) > Browser profiles | #260 |
+| 25-12 3 | Control Centre: icons in the middle of their tiles, lower tiles, the round buttons close together | The Control Centre sign at the right of the top bar | #262, not installed yet |
 | E4 | Lyrics: the song at the left, its words at the right, from your own .lrc or text files | Notch > Music > the CC button; the folder: gear > Music | #249 |
 | E5 | Battery rings: this PC and connected Bluetooth devices, in the notch, docks with tiles, top bar and Settings > Home | By themselves when there is something to show; General > Batteries of connected devices; Notch > gear > Messages | #250 |
 | E7 | Agents, for developers: which Claude Code projects changed lately | Notch > gear > Weather and screen time > Agents, for developers (off at first; not in the Store build) | #251 |
-| E9 | Two new notch types, Drop and Prism, and the "Orb" eyes: small balls of liquid glass in colours of your own | Notch > gear > Shape; Eyes > Orb; Eyes > Orb colours | #252 |
+| E9 | Two new notch types, Drop and Prism (the "Orb" eyes that came with them are out of the picker since #260) | Notch > gear > Shape | #252 |
 | 19 | The living logo: dunes that flow behind glass | Settings > General > About; at the start: Notch > gear > When it shows > The logo says hello too (off at first) | after #252 |
 | E2 | Eyes: Halo (two rings of glass that fill with light), softer light, only the eyes for a moment, reactions to clicks | Notch > gear > Eyes; Activity; Playful reactions | #244 |
 | E3 | See-through notch: Frosted and Matte fog, tints, fog | Notch > gear > Colour and glass > Background | #245 |

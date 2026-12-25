@@ -2,56 +2,72 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
-## START HERE: 2026-12-25
+## START HERE: stopped on 2026-12-25, evening, at the owner's word
 
-* The dead place above the taskbar is gone (read-only grid, `scripts/test/click-grid.ps1`: 95.6 % Chrome, 4.4 % taskbar).
-* MERGED with #254, checked in one go: the dock fixes of 24 December, the light test tools, and the NEW AURA DOCK
-  (glass, icons, spacing and magnification of the Mac x Window Dock, two halves around a small clear orb).
-  The first one is in `app/src/archive`, out of the picker; saved Aura choices go on with the new one.
-* Checks now run one part after the other, one page test at a time, each with 3 GB of memory free; run
-  `scripts/dev/check.sh` again to go on after "STOPPED". The first run today still had 3 browsers at once: 0.7 GB free at
-  the lowest. One at a time: 2.2 GB at the lowest.
-* AURA DOCK STOPPED at the owner's word: he does not like how it looks and sends a picture or video of what he wants. The
-  redesign had been merged with #254 before that word came. It is hidden by one flag (`AURA_OFFERED`, `app/src/lib/dock.ts`):
-  not in the picker, not in the README; who chose it has the Mac x Window Dock, the choice stays saved. PARKED, not merged:
-  PR #257, branch `change/aura-waits-for-reference-20261225055523` (an orb of clear glass; over a white window it was
-  still grey, and had a double ring). The orb (`lib/liquid/orb.ts`) is as it was given; its values are not to be changed.
-  No new notch types before a reference comes either.
-* A LIVE TEST WAS CUT SHORT by us (a pipe into `Select-Object -First 1`) and did not put the owner's settings back. They were
-  put together again from readings: the notch, the modules and the dock's style exactly as that morning, the rest as of
-  23 December. Told to the owner. Live tests now keep a copy on disk first (`scripts/test/keep.ps1`).
-* FEEDBACK ROUND OF 25 DECEMBER: merged with #260, built and INSTALLED while Off. Defender's custom scan of `release-out`: no
-  threats. `fresh-install.ps1`: first install, update and uninstall leave nothing of ours. Not tested for real: a file dragged
-  INTO the notch (`file-drag.ps1` does not run while the owner has something on the shelf).
-* README (order of 25 December, evening): new hero, three other notch shapes, Control Centre retaken after its layout was
-  mended, Settings shows Live Wallpaper. Local in `reference/readme-draft`, NOT pushed: waiting for the owner's word.
+**FIRST STEP: rebuild and reinstall while Dream UI is Off.** The Control Centre fix (#262) is on `main` but NOT in the
+installed app, which is the build of #260. `scripts/dev/release.sh --no-publish`, then `scripts/install.ps1` with `UIS_ZIP`
+set to `release-out/UISystem-0.1.0-x64.zip` and `UIS_NO_LAUNCH=1`; settings compared before and after; then tell the owner.
+After that nothing starts without the owner's go.
+
+### Tell the owner first
+
+* A test of ours overwrote part of the owner's Dream UI settings on 25 December; they were put together again from readings.
+  Exact: the notch, the modules, the dock's style. As of 23 December, so please CHECK: pinned apps, dock size and icons, hot
+  corners, animation speed, top bar (and the options under General).
+* C: is low: 6.6 GB free at the lowest on 25 December (the rule is to stop under 5 GB). The 2.6 GB of WSL crash files in
+  `%TEMP%\wsl-crashes` and WSL's swap file of 2 GB are not ours: nothing of them was touched.
+
+### Done on 25 December, all merged
+
+* #256 rules for light testing, `docs/WSL-PLAN.md`.
+* #254 the dock fixes of 24 December, the light check tools, the second Aura Dock (merged before the word to stop came).
+* #258 the Aura Dock hidden by one flag (`AURA_OFFERED`, `app/src/lib/dock.ts`); who chose it has the Mac x Window Dock.
+* #259 the click grid asks again when an Explorer window comes and goes; pictures are saved where they are asked for.
+* #260 the owner's feedback: crisp wide notch and faces, "Orb" eyes out of the picker (archived), profile pictures on every
+  browser window, the Music page in halves, drags that are seen, Settings fades in, three polish points, no second start-up
+  entry, `docs/SECURITY-NOTES.md`, `fresh-install.ps1`. Built and INSTALLED while Off; Defender: no threats in our build.
+* #261 live tests keep a copy of the settings on disk first (`scripts/test/keep.ps1`, in `reference/kept-settings`).
+* #262 Control Centre: the glass on its tiles, icons in the middle, lower tiles, an even bottom row. NOT INSTALLED YET.
+* #263 the README the owner approved, with its pictures; seen on GitHub, all of them render.
 
 ### Next, waiting for the owner's go (NOT started)
 
-* A. Settings, Dock page: instead of the style picker a list, one dock per row, all nine, each with a picture of how that
-  dock really looks (from the demo window) and its name.
-* B. Status wings: a blurred box is still behind the two curved wings. Take it away, so that only the curved shapes remain,
-  and make them better.
-* C. Status icons at the right (the four-dot group that opens network, sound, brightness and others): the icons are not in the
-  middle of their tabs. Centre every one, checked at all scalings.
-* D. Top bar page: the on/off switch does not work. And a top bar that slides in must never cover the notch: it goes around
-  or behind it, and the notch stays seen and clickable.
-* E. Any other polish found.
-* DONE: #258 (the flag); live check of the Mac x Window Dock and the Pro Dock PASS (29 s), a saved Aura choice shows the
-  Mac x Window Dock, Windows normal after it; release built and reinstalled on 25 December while Off (0.1.0, not published).
-  Right after the check an Explorer window took 2.7 % of the points for a few seconds and went by itself: `click-grid.ps1`
-  tells of such a one now and asks again.
-* AT WORK, the owner's feedback of 25 December (local: `reference/work-orders/22-feedback-new-build-25-dec.md`):
-  1 crisp wide notch, 2 profile pictures in the dock, 3 Music page in halves, the drag part and the three polish points
-  of 4, and the notes of 5 (`SECURITY-NOTES.md`): in this change. Then: live measurements (`frames-live.ps1`,
-  `settings-open.ps1`, `notch-edge.ps1`; they wait for a quiet PC), fresh install, upgrade and uninstall test, Defender
-  scan, release, reinstall while Off, new README pictures (not pushed).
-* C: went down to 6.7 GB on 25 December: WSL's swap file (2.0 GB) and two crash dumps of another project's Node
-  (2.6 GB, `%TEMP%\wsl-crashes`). Not ours, left alone, told to the owner.
-* The owner looks at the README (`reference/readme-draft/preview.html`, local). Only after that word: README.md and
-  `assets/` from there to their places, and the push.
-* Waiting for the owner: Sarah, online lyrics, agent status, notch services, update key, weather contact, currency
-  widget, names; `docs/WSL-PLAN.md`; whether `target\debug` may be cleared (over 8 GB; C: has 9.3 GB free).
+* A. Settings, Dock page: instead of the style picker one dock per row, all nine docks, each with a real picture of how it
+  looks (from the demo window) and its name.
+* B. Status wings: a blurred box is still behind the two curved wings. Take it away, only the curved shapes remain, and make
+  them better.
+* C. Status icons at the right (the four-dot group that opens network, sound, brightness and others): centre every icon in
+  its tab, checked at all scalings.
+* D. Top bar page: the on/off switch does not work. And the top bar must never cover the notch: it goes around or behind it,
+  and the notch stays seen and clickable.
+* E. Wide notch: 3 late frames (50 ms at most) in ten openings and closings; look into them. They did not come back at the
+  same movement, other programs ran beside it (`frames-live.ps1 -Notch full`, `docs/PERFORMANCE.md`).
+* F. A file dragged INTO the notch is still not tested live: `file-drag.ps1` does not run while something is on the owner's
+  shelf. Ask the owner to empty it. (Dragging out: all PASS.)
+* G. Brave has no profile badge: Windows gives neither name nor picture for it. Keep the diagnostic (Settings > Dock >
+  Browser profiles).
+* H. Other polish found. One to look at: the other panels of the top bar measure their glass in the window too
+  (`syncGlass` in `Popup.tsx`), the way that put the Control Centre's glass 7 px off (not seen wrong yet).
+
+### On hold, waiting for the owner's reference
+
+* Aura Dock: hidden, not to be worked on. PR #257 is parked, not merged, branch
+  `change/aura-waits-for-reference-20261225055523`. The orb (`lib/liquid/orb.ts`) is as it was given; its values stay.
+* New notch types.
+
+### Waiting for the owner's decisions
+
+Sarah's voice (`docs/SARAH-PLAN.md`), online lyrics, agent status, notch services (`docs/FULL-NOTCH-SERVICES.md`), update key,
+weather contact, currency widget, name changes, the memory cap for WSL (`docs/WSL-PLAN.md`: the owner applies it when all
+projects are idle), and whether `target\debug` may be cleared (over 8 GB on D:).
+
+### Good to know
+
+* Checks run one part after the other, one page test at a time, each with 3 GB of memory free before it starts (during a test
+  it went down to 0.8 GB); run `scripts/dev/check.sh` again to go on after "STOPPED". A full run after a change in `app/`:
+  about 35 minutes.
+* Never cut a live test short (STANDING-RULES, 7). The dead place above the taskbar is gone (`scripts/test/click-grid.ps1`).
+* README pictures: `reference/readme-draft` (local), `make-evening.py`; the token may not change the repository's About box.
 
 ## Before: stopped on 2026-12-24, 18:20, at the owner's word
 
