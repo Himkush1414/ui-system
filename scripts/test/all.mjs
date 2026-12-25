@@ -27,7 +27,7 @@ const one = (args) =>
   });
 let next = 0;
 await Promise.all(
-  Array.from({ length: Math.min(6, Math.max(2, availableParallelism() - 2)) }, async () => {
+  Array.from({ length: Math.min(3, Math.max(2, availableParallelism() - 2)) }, async () => {
     while (next < runs.length) {
       const i = next++;
       const [name, args] = runs[i];

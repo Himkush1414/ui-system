@@ -123,7 +123,10 @@ try {
 } finally {
   server?.kill();
   await sleep(500);
-  browser.kill();
+  // It and everything it started, by its id: a browser must never stay behind.
+  try {
+    execFileSync("taskkill", ["/PID", String(browser.pid), "/T", "/F"], { stdio: "ignore" });
+  } catch {} // It had gone by itself.
   await sleep(400);
   // Edge may hold a file a moment longer: the next run takes it away then.
   try {

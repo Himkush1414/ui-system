@@ -9,9 +9,9 @@
 //                   (pages/a11y.js)
 // eyes, drop, ...   pages/<name>.js: what someone does there, and its result
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { cpus, freemem, tmpdir } from "node:os";
+import { freemem, tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -94,10 +94,18 @@ const RUNS = {
   drop: { size: "1000x420", script: "drop", scenes: ["drop~&notch=closed&live=1&empty=1"], bad: (r) => r.bad },
 };
 
+// --resume <hash of all files> <list>: what passed with exactly these files is
+// written down there and not run again, so a run that had to stop goes on.
 const wanted = process.argv.slice(2);
+const [, hash, list] = wanted[0] === "--resume" ? wanted.splice(0, 3) : [];
+const before = list && existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : {};
+const passed = new Set(before.hash === hash ? before.passed : []);
+const [FLOOR, PATIENCE] = [3, 5 * 60_000];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A name, or the start of several ("layouts" is every layouts-...).
-const todo = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
-if (!todo.length) throw new Error(`no such test: ${wanted.join(", ")}`);
+const chosen = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
+const todo = chosen.filter(([n]) => !passed.has(n));
+if (!chosen.length) throw new Error(`no such test: ${wanted.join(", ")}`);
 // The long ones first, so that none of them is left alone at the end.
 const LONG = ["settings", "layouts", "pixels", "eyes", "rest", "mac", "full", "away", "idle", "react", "motion", "song", "notch"];
 const rank = ([n]) => (LONG.findIndex((l) => n.startsWith(l)) + 1 || 99);
@@ -105,7 +113,11 @@ todo.sort((a, b) => rank(a) - rank(b));
 const out = mkdtempSync(join(tmpdir(), "dream-pages-"));
 const dist = join(out, "dist");
 const server = createServer();
-let [bad, done, controls, late] = [0, 0, 0, 0];
+let [bad, done, controls, late, rest] = [0, 0, 0, 0, 0];
+let short = false;
+const atFirst = freemem() / 2 ** 30;
+let low = atFirst;
+const [t0, early] = [Date.now(), passed.size];
 const took = [];
 const fault = (name, what) => (bad++, console.log(`  FAIL ${name}: ${what}`));
 try {
@@ -143,42 +155,52 @@ try {
       for (const p of t.bad(a)) fail(`${name}, ${modes[Math.floor(k / t.scenes.length)]}`, p);
     });
     took.push([Math.round((Date.now() - from) / 1000), name]);
-    if (!wrong.length) return;
+    if (!wrong.length) {
+      passed.add(name);
+      if (list) writeFileSync(list, JSON.stringify({ hash, passed: [...passed] }));
+      return;
+    }
     if (alone) return wrong.forEach(([where, what]) => fault(where, what));
     [done, controls] = [done0, controls0];
     again.push([[name, t], wrong]);
   };
-  // Three browsers at a time, and up to four more while there is memory to spare
-  // (a browser needs about 350 MB; 2 GB stay free for whoever uses this PC). Asked
-  // again before each run: the others on this PC come first.
+  // Three browsers at most, and only while there is memory for them: this PC has
+  // others at work, and they come first (docs/STANDING-RULES.md, 7). The first one
+  // needs 3 GB free, each more another 0.7 GB. Under 3 GB all wait; when it stays
+  // so for five minutes the run stops, and says so.
   const queue = [...todo];
-  // How busy the processor was since the last look: with others at work on this
-  // PC more browsers only make every one of them late.
-  let last = cpus();
-  const busy = () => {
-    const now = cpus();
-    const sum = (f) => now.reduce((n, c, i) => n + f(c.times) - f(last[i].times), 0);
-    const [idle, all] = [sum((t) => t.idle), sum((t) => t.user + t.nice + t.sys + t.irq + t.idle)];
-    if (all > 0) last = now;
-    return all > 0 ? 1 - idle / all : 0;
+  const free = () => freemem() / 2 ** 30;
+  let since = 0;
+  const room = (n) => {
+    const now = free();
+    low = Math.min(low, now);
+    if (now >= FLOOR) since = 0;
+    else if (Date.now() - (since ||= Date.now()) > PATIENCE) short = true;
+    return now >= FLOOR + n * 0.7;
   };
-  const room = () => (freemem() - 2 * 2 ** 30) / (350 * 2 ** 20) >= 1 && busy() < 0.85;
-  await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async (n) => {
-    await new Promise((r) => setTimeout(r, n * 400));
-    while (queue.length) {
-      if (n > 2 && !room()) await new Promise((r) => setTimeout(r, 2000));
-      else await one(queue.shift());
+  const watch = setInterval(() => (low = Math.min(low, free())), 1000);
+  await Promise.all([0, 1, 2].map(async (n) => {
+    await sleep(n * 1500);
+    while (queue.length && !short) {
+      if (room(n)) await one(queue.shift());
+      else await sleep(2000);
     }
   }));
+  clearInterval(watch);
   for (const [item, wrong] of again) {
+    while (!short && !room(0)) await sleep(2000);
+    if (short) break;
     console.log(`  LATE ${item[0]}, run again alone after: ${wrong.map(([, what]) => what).slice(0, 3).join("; ")}`);
     await one(item, true);
   }
   late = again.length;
+  if (short) rest = chosen.filter(([n]) => !passed.has(n)).length;
 } finally {
   server.close();
   rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 console.log(`  longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(", ")}`);
-console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${todo.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls${late ? `, ${late} run twice` : ""})`);
-process.exit(bad ? 1 : 0);
+console.log(`  free memory: ${atFirst.toFixed(1)} GB before, ${low.toFixed(1)} at the lowest, ${(freemem() / 2 ** 30).toFixed(1)} after; ${Math.round((Date.now() - t0) / 1000)} s${early ? `; ${early} passed before with these files` : ""}`);
+if (short) console.log(`pages: STOPPED, free memory stayed under ${FLOOR} GB; ${rest} not passed yet`);
+else console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${chosen.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls${late ? `, ${late} run twice` : ""})`);
+process.exit(short ? 3 : bad ? 1 : 0);
