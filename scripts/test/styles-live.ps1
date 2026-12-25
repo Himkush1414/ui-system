@@ -2,7 +2,7 @@
   styles-live.ps1: every notch type and every dock style in the running app,
   over our own stage, and the notch's brightness slider (debug builds only).
 
-    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid,wings,side] [-Styles full]
+    powershell -ExecutionPolicy Bypass -File scripts\test\styles-live.ps1 [-Out <folder for shots>] [-Bright] [-Bin target\debug] [-Part notch,dock,grid,wings,side] [-Styles full] [-Docks window,pro]
 
   The Dock keeps the taskbar and the app runs with --dev-dry-apply. Checks for
   each notch type: closed and open it is its own window, what is beside it is
@@ -13,7 +13,7 @@
   this PC. The app grid: open it has the screen, a click beside it closes it, and
   the window that was in use is in use again. config.json and the Off marker are written back byte for byte.
 #>
-param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"), [string]$Back = '', [switch]$Lens, [string[]]$Styles = @("attached", "floating", "side", "deck", "bead", "mac", "full"))
+param([string]$Bin = "target\debug", [string]$Out = '', [switch]$Bright, [int]$WaitSeconds = 200, [int]$BrightY = 137, [string[]]$Part = @("notch", "dock"), [string]$Back = '', [switch]$Lens, [string[]]$Styles = @("attached", "floating", "side", "deck", "bead", "mac", "full"), [string[]]$Docks = @())
 $ErrorActionPreference = "Stop"
 $app = (Resolve-Path (Join-Path $Bin "ui-system.exe")).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -212,7 +212,7 @@ try {
     if ([M]::Who($cx, $foot - 50) -like 'Xaml* of explorer') { "  NOTE Windows' own previews lie over the dock: its clicks cannot be checked now" }
   }
   if ($Part -contains 'dock') { foreach ($mode in 'dark', 'light') {
-    foreach ($s in $(if ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window', 'aura', 'pro' } else { 'glass', 'shelf', 'window', 'aura', 'pro' })) {
+    foreach ($s in $(if ($Docks.Count) { $Docks } elseif ($mode -eq 'dark') { 'glass', 'shelf', 'attached', 'bar', 'tiles', 'line', 'bare', 'window', 'pro' } else { 'glass', 'shelf', 'window', 'pro' })) {
       Patch ('{"overrides":{"appearance":{"mode":"' + $mode + '"},"dock":{"style":"' + $s + '","mark":"' + $(if ($s -eq 'shelf') { 'line' } else { 'dot' }) + '"}}}')
       $hit = 0; for ($y = $foot - 12; $y -gt $foot - 110; $y -= 6) { if ([M]::PidAt($cx, $y) -eq $p.Id) { $hit++ } }
       if ($mode -eq 'dark') { Check "dock ${s}: it is there and can be clicked" ($hit -ge 5) "$hit places; there: $([M]::Who($cx, $foot - 50)); at $cx, $($foot - 50)" }

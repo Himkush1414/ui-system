@@ -7,7 +7,7 @@ import { ipc, on, type Config, type PackInfo, type Pin } from "./ipc";
 import { activeMap, applyModules, present } from "./modules";
 import { hex, readable, rgb } from "./colour";
 import type { AuraGroup } from "./auraGroups";
-import type { DockMark, DockWidget, DockStyle, IconLook } from "./dock";
+import { auraOffered, type DockMark, type DockWidget, type DockStyle, type IconLook } from "./dock";
 import type { OrbLook } from "./liquid/orb";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchArrange, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
@@ -348,6 +348,8 @@ export function resolve(config: Config, packs: PackInfo[]): { settings: Settings
   // A type this version does not know (an edited file, a newer one's profile).
   const { id } = styleOf(s.notch.style);
   if (id !== s.notch.style) s = { ...s, notch: { ...s.notch, style: id } };
+  // A dock that is not offered now: the floating one, and the choice stays saved.
+  if (s.dock.style === "aura" && !auraOffered) s = { ...s, dock: { ...s.dock, style: "window" } };
   // Eyes that are gone (the owl) or not known here.
   if (eyesOf(s.notch.face.kind) !== s.notch.face.kind) s = { ...s, notch: { ...s.notch, face: { ...s.notch.face, kind: "normal" } } };
   // The sky behind the eyes is a background of the whole notch now. What was

@@ -11,7 +11,13 @@ Where work stands, so it can resume after a pause ("continue").
 * Checks now run one part after the other, one page test at a time, each with 3 GB of memory free; run
   `scripts/dev/check.sh` again to go on after "STOPPED". The first run today still had 3 browsers at once: 0.7 GB free at
   the lowest. One at a time: 2.2 GB at the lowest.
-* NEXT: (1) live check, bursts of 2 minutes: Pro Dock, new Aura Dock and its cost at rest, click grid after each;
+* AURA DOCK STOPPED at the owner's word: he does not like how it looks and sends a picture or video of what he wants. The
+  redesign had been merged with #254 before that word came. It is hidden by one flag (`AURA_OFFERED`, `app/src/lib/dock.ts`):
+  not in the picker, not in the README; who chose it has the Mac x Window Dock, the choice stays saved. PARKED, not merged:
+  PR #257, branch `change/aura-waits-for-reference-20261225055523` (an orb of clear glass; over a white window it was
+  still grey, and had a double ring). The orb (`lib/liquid/orb.ts`) is as it was given; its values are not to be changed.
+  No new notch types before a reference comes either.
+* NEXT: (1) live check, bursts of 2 minutes: Mac x Window Dock and Pro Dock, click grid after each;
   (2) release build and reinstall while Off, then tell the owner to open it (the installed app is of 24 Dec, 06:35);
   (3) README pictures; the README is shown to the owner BEFORE any push (`reference/readme-draft/`, local).
 * Waiting for the owner: Sarah, online lyrics, agent status, notch services, update key, weather contact, currency

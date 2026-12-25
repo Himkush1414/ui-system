@@ -76,7 +76,8 @@ try {
       Time "$Dock hides" 'dock' { Patch '{"overrides":{"dock":{"away":{"on":true}}}}' }
       Time "$Dock shows" 'dock' { Patch '{"overrides":{"dock":{"away":{"on":false}}}}' }
     }
-    Start-Sleep -Seconds 2
+    # The Aura dock's orb drifts for 9 s after something moved: at rest is after that.
+    Start-Sleep -Seconds $(if ($Dock -eq 'aura') { 12 } else { 2 })
     $all_ = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId); $ids = @($p.Id)
     do { $had = $ids.Count; $ids += @($all_ | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId }) } while ($ids.Count -gt $had)
     $job = Start-Job { param($ids) $s = Get-Counter '\GPU Engine(*)\Utilization Percentage' -SampleInterval 2 -MaxSamples 4 -ErrorAction SilentlyContinue

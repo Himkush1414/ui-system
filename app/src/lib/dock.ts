@@ -8,7 +8,12 @@ import type { Settings } from "./settings";
 /** What the icons stand in. Only the glass differs; the icons, their order and
  *  the magnification are the same in all of them. */
 export type DockStyle = "aura" | "pro" | "window" | "glass" | "shelf" | "attached" | "bar" | "tiles" | "line" | "bare";
-export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
+/** The one switch of the Aura dock: off, it is offered nowhere, and who chose it
+ *  has the floating dock (settings.ts, resolve) until it is on again. The owner
+ *  sends a picture of how it shall look first. `&aura=1`: its page tests. */
+const AURA_OFFERED = false;
+export const auraOffered = AURA_OFFERED || (typeof location !== "undefined" && /[?&]demo=1(&|$)/.test(location.search) && /[?&]aura=1(&|$)/.test(location.search));
+const ALL_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "glass", label: "Glass", hint: "Icons inside a floating slab of glass." },
   { id: "shelf", label: "Shelf", hint: "Icons stand on a low glass shelf that mirrors them." },
   { id: "attached", label: "Attached", hint: "Glass that grows out of the screen edge." },
@@ -20,6 +25,7 @@ export const DOCK_STYLES: { id: DockStyle; label: string; hint: string }[] = [
   { id: "pro", label: NAMES.proDock, hint: "Clock, player, quick tiles, recent apps, and its own settings." },
   { id: "aura", label: NAMES.auraDock, hint: "Two halves of the same glass, curved around a small orb." },
 ];
+export const DOCK_STYLES = ALL_STYLES.filter((x) => x.id !== "aura" || auraOffered);
 export type DockMark = "dot" | "line";
 
 /** The floating dock's own parts, in this order at its left. */

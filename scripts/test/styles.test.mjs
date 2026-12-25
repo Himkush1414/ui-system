@@ -19,6 +19,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 globalThis.window ??= { addEventListener() {} };
 const { STYLES } = await import("../../app/src/lib/moduleStyles.ts");
 const { MODULES } = await import("../../app/src/lib/modules.ts");
+const { DOCK_STYLES } = await import("../../app/src/lib/dock.ts");
 const { DEFAULTS, merge, resolve } = await import("../../app/src/lib/settings.ts");
 
 // Every key of `patch` exists in `base`, at every depth.
@@ -57,14 +58,15 @@ for (const [id, st] of Object.entries(STYLES)) {
     const got = at(resolve({ theme: "mac-classic", overrides }, []).settings, path);
     assert.deepEqual(got, at(whole, path), `${path.join(".")} = ${JSON.stringify(wrong)}`);
   }
-  assert.equal(resolve({ theme: "mac-classic", overrides: { dock: { away: true, style: "aura" } } }, []).settings.dock.style, "aura");
+  assert.equal(resolve({ theme: "mac-classic", overrides: { dock: { away: true, style: "pro" } } }, []).settings.dock.style, "pro");
 }
-// Choices made for the first Aura dock go on with the one there is now: its
-// style, orb, groups and what runs; its metal and its clear icons do not.
+// The Aura dock is not offered now (lib/dock.ts): who chose it has the floating
+// dock, and what was chosen for it is kept for when it comes back.
 {
   const groups = [{ id: "1", name: "Work", after: "", items: [] }];
   const { aura, style } = resolve({ theme: "mac-classic", overrides: { dock: { style: "aura", aura: { coloured: false, glass: 0.9, light: 1, runningOnly: true, groups, orb: { size: 1.1, preset: "ink" } } } } }, []).settings.dock;
-  assert.equal(style, "aura");
+  assert.equal(style, "window");
+  assert.ok(!DOCK_STYLES.some((x) => x.id === "aura") && DOCK_STYLES.length === 9);
   assert.deepEqual([aura.icons, aura.runningOnly, aura.groups, aura.orb.size, aura.orb.preset, aura.orb.on], ["colour", true, groups, 1.1, "ink", true]);
   assert.ok(!("coloured" in aura || "glass" in aura || "light" in aura));
 }

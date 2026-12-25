@@ -315,7 +315,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
     const o = c.width / 2 - r;
     const near = S.hovering && S.pointer !== null ? Math.max(-1, Math.min(1, (S.pointer - S.aura.at(long / 2)) / (m.s * 4))) : 0;
     const lean: [number, number] = across ? [near, 0] : [0, near];
-    const ok = draw(to, c.width, c.height, [{ name: "orb", shader: ORB_SHADER, part: [o, o, r * 2, r * 2], uniforms: orbUniforms(orbLook, S.mood, S.phase, S.level, !dark, lean, 1) }]);
+    const ok = draw(to, c.width, c.height, [{ name: "orb", shader: ORB_SHADER, part: [o, o, r * 2, r * 2], uniforms: orbUniforms(orbLook, S.mood, S.phase, S.level, !dark, lean) }]);
     c.dataset.drawn = ok ? "gl" : "plain";
     if (!ok) to.clearRect(0, 0, c.width, c.height), plain(to, r * 2, orbLook, o);
   }
