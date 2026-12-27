@@ -14,28 +14,29 @@ Where work stands, so it can resume after a pause ("continue").
   and its SHA-256 with the zip. `fresh-install.ps1 -Setup` PASS: first install, update
   over old settings, update while the app runs, remove; the owner's own files the same before and after. Defender, custom
   scan of `release-out` and `target\release` (definitions of 27 Dec): nothing found.
-  Nothing is published. The README's install part is a PR of its own that waits for the owner.
+  Nothing is published. The README's install part is #269: OPEN, only the owner says when it is merged.
 * Found on the way and corrected: an exported UI profile carried the apps in the dock's folder.
 * Page tests: up to three at a time while there is memory (the owner's limit today is 3 browsers). In the run of #266
   the PC went down to 0.5 GB free, other projects beside it: a second and a third need 1.5 GB more each now, and under
   2 GB the youngest is ended and runs again later.
-* REINSTALLED at noon, after the owner had switched Dream UI Off: `main` with #267 (so #262, #265, #266 are in). All 14
-  settings files the same before and after. After it: installer 13.0 MB (not compressed on purpose), zip 5.9 MB.
-* Part 4, A to D and one of G: this PR. A: nine docks, one per row, photographs (`scripts/readme/dock-pictures.sh`).
+* REINSTALLED twice after the owner had switched Dream UI Off: at noon with #267, at 13:49 with #268, so all of today is in
+  the installed app. All 14 settings files the same before and after, both times; Defender: nothing found in either build.
+  Installer 13.1 MB (not compressed on purpose), zip 6.1 MB (5.8 MB before today). OWED: memory at rest after.
+* Part 4, A to D and one of G: #268. A: nine docks, one per row, photographs (`scripts/readme/dock-pictures.sh`).
   B: the box was what a window cut to the pills leaves of their shadow. C: the same fault as #262, now checked at
   100 to 200 % (`centre-*`). D: two different "Off"; two more dead switches on that page; the bar is always below the
   notch and the wings (`shell.rs`), and signs that have no room beside it go to the left. G: panels measured their
   glass while they slid in.
 * OWED, live, when the PC rests and Dream UI is Off: `dock-drag.ps1`, the wings on the screen, E (late frames), F (a file
-  into the notch; the owner empties the shelf first). A debug build of this PR for it: `target\live`.
+  into the notch; the owner empties the shelf first). A debug build of #268 for it: `target\live`.
 * Before (build of #262): zip 5.6 MB, program 11.1 MB; at rest, On, 11 processes, 102 MB of memory of their own.
 
-## START HERE: stopped on 2026-12-25, evening, at the owner's word
+## START HERE: 2026-12-27, afternoon
 
-**FIRST STEP: rebuild and reinstall while Dream UI is Off.** The Control Centre fix (#262) is on `main` but NOT in the
-installed app, which is the build of #260. `scripts/dev/release.sh --no-publish`, then `scripts/install.ps1` with `UIS_ZIP`
-set to `release-out/UISystem-0.1.0-x64.zip` and `UIS_NO_LAUNCH=1`; settings compared before and after; then tell the owner.
-After that nothing starts without the owner's go.
+The installed app is the build of #268. What is left of the order of 27 December, all of it on the real screen, with Dream UI
+Off and nobody at the PC: `dock-drag.ps1 -Bin target\live` (`-Style pro`, then `glass`), `styles-live.ps1 -Part wings`,
+`frames-live.ps1 -Notch full`, `file-drag.ps1` (the owner empties the shelf first), one real drop from Explorer onto the
+dock, and memory at rest. #269 (README) waits for the owner. The lists below are of 25 December: A to D are done.
 
 ### Tell the owner first
 
@@ -55,10 +56,10 @@ After that nothing starts without the owner's go.
   browser window, the Music page in halves, drags that are seen, Settings fades in, three polish points, no second start-up
   entry, `docs/SECURITY-NOTES.md`, `fresh-install.ps1`. Built and INSTALLED while Off; Defender: no threats in our build.
 * #261 live tests keep a copy of the settings on disk first (`scripts/test/keep.ps1`, in `reference/kept-settings`).
-* #262 Control Centre: the glass on its tiles, icons in the middle, lower tiles, an even bottom row. NOT INSTALLED YET.
+* #262 Control Centre: the glass on its tiles, icons in the middle, lower tiles, an even bottom row. Installed on 27 December.
 * #263 the README the owner approved, with its pictures; seen on GitHub, all of them render.
 
-### Next, waiting for the owner's go (NOT started)
+### The list of 25 December (A to D done in #268; E to H: see above)
 
 * A. Settings, Dock page: instead of the style picker one dock per row, all nine docks, each with a real picture of how it
   looks (from the demo window) and its name.
