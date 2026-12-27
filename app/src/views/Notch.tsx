@@ -257,8 +257,8 @@ function Body({ s, mon }: { s: Settings; mon: ViewMonitor }) {
   const sceneNow = useRef(scene);
   sceneNow.current = scene;
   const regionTimer = useRef(0);
-  // Where it is now, for what stands beside it (views/Wings.tsx).
-  const wingsOn = s.active.statusWings;
+  // Where it is now, for what stands beside it (views/Wings.tsx, TopBar.tsx).
+  const wingsOn = s.active.statusWings || s.active.topBar;
   const here = useRef<NotchNow>(null!);
   here.current = { monitor: mon.index, state, cx: left + shape.cx, w: shape.w + 2 * shape.s, y: shape.y, h: shape.h };
   const tellNow = () => void (wingsOn && ipc.broadcast("notch-now", here.current));

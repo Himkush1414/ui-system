@@ -30,6 +30,17 @@ check("gone", !box());
 bench.emit("popup-open", null);
 await wait(400);
 check("and again", seen() === 1);
+// Something changes while it slides in: its glass is under it all the same.
+if (new URLSearchParams(doc.defaultView.location.search).get("popup") !== "control-center") {
+  esc();
+  await wait(320);
+  bench.emit("popup-open", null);
+  for (let i = 0; i < 60 && !(seen() > 0 && seen() < 0.8); i++) await frame();
+  bench.set({ overrides: { topbar: { dropdown: { blur: 25 } } } });
+  await wait(500);
+  const [is, glass] = [box().firstElementChild.getBoundingClientRect(), calls("glass_items").at(-1)?.items[0]];
+  check(`the glass is ${glass?.y.toFixed(1)} from the top, the panel ${is.top.toFixed(1)}`, glass && Math.abs(glass.y - is.top) < 0.5 && Math.abs(glass.x - is.left) < 0.5);
+}
 bench.set({ overrides: { animations: { reduceMotion: true } } });
 await wait(80);
 esc();

@@ -4,6 +4,10 @@ What was wrong, why, and what keeps it from coming back. Newest first.
 
 | Found | What happened | Why | Fixed by | Kept fixed by |
 |---|---|---|---|---|
+| 27 Dec 2026, real use | The top bar could not be switched on in its own page | Two things said "Off", the module and the layout, and the page changed only one. The desktop grab and the right edge had the same fault | One switch that sets both right | `bar-use` page test |
+| 27 Dec 2026, real use | The top bar could lie over the notch | Both are topmost windows, and the one placed last won | The bar goes below the notch and the wings whenever it is placed; nothing of it is laid out under the notch | Unit test with real windows, `bar-notch-*` |
+| 25 Dec 2026, real use | A blurred box behind the status wings | Their window is cut to the two pills, and what fitted into that box of their soft shadow filled its corners | No shadow there | `wings` page test |
+| 27 Dec 2026, found while looking | A panel that changed while it slid in could have its glass some pixels off | Its glass was measured in the window, not from the panel | Measured from the panel's own corner | `popups` page test |
 | 27 Dec 2026, seen in a log | During the page tests the PC had 0.5 GB of memory left | The runner looked at the memory only before it started a browser; another project grew meanwhile | It looks twice a second, and ends the youngest of several under 2 GB (`pages.mjs`) | The lowest value is in every check's log |
 | 27 Dec 2026, real use | Apps on the dock, and browser windows most of all, could not be moved | A drag knew pinned apps only: everything else, and each window of a browser, was left out of it | Every thing on the dock has a place of its own (`lib/reorder.ts`), in every style | `reorder-*` page tests, 4000 random moves |
 | 27 Dec 2026, found while looking | An exported UI profile held the apps in the dock's folder | Only the pinned apps were left out | The folder and the order stay out too (`uiprofile.rs`) | Unit test |

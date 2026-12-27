@@ -40,6 +40,7 @@ const placed = (what) => {
   }
 };
 placed("closed");
+check("a shadow, where the window is cut to the pills", last("glass_items").look.shadow === 0);
 const was = box("left").right;
 notch("message", 380, 40);
 check("they did not make room for a message", await until(() => box("left").right < was - 60));

@@ -72,15 +72,31 @@ function Body({ s, mon, dark }: { s: Settings; mon: ViewMonitor; dark: boolean }
     if (x1 > x0) void ipc.dockArea(x0, 0, x1 - x0, 34);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  useEffect(() => void ipc.hit(shown ? places.filter((p): p is Pill => !!p).map((p) => [p.x - left, p.y, p.w, p.h]) : []), [shown, key, left]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The window is cut to the two pills: nothing around them takes a click, and
+  // nothing is painted there. While they come, go or glide it holds the way too.
+  const cut = useRef<[number, number, number, number][]>([]);
+  useEffect(() => {
+    const now = shown ? places.filter((p): p is Pill => !!p).map((p): [number, number, number, number] => [p.x - left, p.y, p.w, p.h]) : [];
+    const from = cut.current;
+    cut.current = now;
+    if (reduce || !(from.length || now.length)) return void ipc.hit(now);
+    const all = [...from, ...now].map(([x, y, w, h]): [number, number, number, number] => [x, Math.max(0, y - 8), w, h + 8]);
+    // Each side's old and new place, and what is between them.
+    const side = (l: boolean) => all.filter(([x, , w]) => x + w / 2 < mon.width / 2 - left === l).reduce<[number, number, number, number][]>(([a], [x, y, w, h]) => [a ? [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[0] + a[2], x + w) - Math.min(a[0], x), Math.max(a[1] + a[3], y + h) - Math.min(a[1], y)] : [x, y, w, h]], []);
+    void ipc.hit([...side(true), ...side(false)]);
+    const t = window.setTimeout(() => void ipc.hit(now), (shown ? MOTION.show : MOTION.hide).ms + 40);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, key, left, reduce]);
 
   // ------------------------------------------------------------------- glass
   const els = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const was = useRef<(Pill | null)[]>([null, null]);
   useLayoutEffect(() => {
     const look = a11yGlass(s, dark ? [30, 30, 36, 0.46] : [250, 250, 253, 0.58], dark ? [255, 255, 255, 0.17] : [255, 255, 255, 0.75]);
-    // One that is not there is a point: the list keeps its order.
-    void ipc.glassItems(places.map((p) => (p ? { x: p.x - left, y: p.y, w: p.w, h: p.h, r: p.h / 2 } : { x: -90, y: -90, w: 20, h: 20, r: 10 })), { tint: look.tint, stroke: look.stroke, blur: 22, edge: 0.35, reflection: 0.1, shadow: 0.35 }, null, "wing");
+    // One that is not there is a point: the list keeps its order. No shadow: the
+    // window ends where they do, and what was left of one was a box around them.
+    void ipc.glassItems(places.map((p) => (p ? { x: p.x - left, y: p.y, w: p.w, h: p.h, r: p.h / 2 } : { x: -90, y: -90, w: 20, h: 20, r: 10 })), { tint: look.tint, stroke: look.stroke, blur: 24, edge: 0.45, reflection: 0.12, shadow: 0 }, null, "wing");
     places.forEach((p, i) => {
       const old = was.current[i];
       if (reduce || !old || !p) return;

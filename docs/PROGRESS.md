@@ -9,16 +9,25 @@ Where work stands, so it can resume after a pause ("continue").
 * Dropping a file or an app onto the dock to pin it: #266 (`pin-*`, `drops.rs`). OWED: `dock-drag.ps1`, live, with
   Notepad, and one real drop from Explorer.
 * Found by the full check: a change of dock style let the icons slide for a moment; all is in place at once now.
-* Part 2, an installer of our own and what scanners look at: this PR. `scripts/dev/installer.sh` makes
+* Part 2, an installer of our own and what scanners look at: #267. `scripts/dev/installer.sh` makes
   `DreamUI-<version>-setup.exe` (NSIS, per person, not compressed, with an entry in Installed apps); `release.sh` makes it
-  and its SHA-256 with the zip. A silent install into a test folder: PASS. OWED while Dream UI is Off:
-  `fresh-install.ps1 -Setup` (update while it runs, remove), and the Defender scan of the finished file.
+  and its SHA-256 with the zip. `fresh-install.ps1 -Setup` PASS: first install, update
+  over old settings, update while the app runs, remove; the owner's own files the same before and after. Defender, custom
+  scan of `release-out` and `target\release` (definitions of 27 Dec): nothing found.
   Nothing is published. The README's install part is a PR of its own that waits for the owner.
 * Found on the way and corrected: an exported UI profile carried the apps in the dock's folder.
 * Page tests: up to three at a time while there is memory (the owner's limit today is 3 browsers). In the run of #266
   the PC went down to 0.5 GB free, other projects beside it: a second and a third need 1.5 GB more each now, and under
   2 GB the youngest is ended and runs again later.
-* The build with #262 waited: Dream UI was On in the morning, and is not switched off by us.
+* REINSTALLED at noon, after the owner had switched Dream UI Off: `main` with #267 (so #262, #265, #266 are in). All 14
+  settings files the same before and after. After it: installer 13.0 MB (not compressed on purpose), zip 5.9 MB.
+* Part 4, A to D and one of G: this PR. A: nine docks, one per row, photographs (`scripts/readme/dock-pictures.sh`).
+  B: the box was what a window cut to the pills leaves of their shadow. C: the same fault as #262, now checked at
+  100 to 200 % (`centre-*`). D: two different "Off"; two more dead switches on that page; the bar is always below the
+  notch and the wings (`shell.rs`), and signs that have no room beside it go to the left. G: panels measured their
+  glass while they slid in.
+* OWED, live, when the PC rests and Dream UI is Off: `dock-drag.ps1`, the wings on the screen, E (late frames), F (a file
+  into the notch; the owner empties the shelf first). A debug build of this PR for it: `target\live`.
 * Before (build of #262): zip 5.6 MB, program 11.1 MB; at rest, On, 11 processes, 102 MB of memory of their own.
 
 ## START HERE: stopped on 2026-12-25, evening, at the owner's word

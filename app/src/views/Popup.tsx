@@ -354,12 +354,14 @@ export default function Popup() {
     if (!p || ((p.kind === "controls" || p.kind === "control-center") && !confirmRef.current)) return;
     const inner = box.current?.firstElementChild as HTMLElement | null;
     if (!inner) return;
-    const r = inner.getBoundingClientRect();
+    // From the box, which stands in the window's corner: it may still be sliding
+    // in (`enter`), and the glass would stay where that slide was.
+    const [r, o] = [inner.getBoundingClientRect(), box.current!.getBoundingClientRect()];
     const dark = document.documentElement.dataset.theme !== "light";
     const tint: [number, number, number, number] = dark ? [32, 32, 36, dd.opacity] : [246, 246, 248, Math.min(0.95, dd.opacity + 0.15)];
     const g = a11yGlassPage(tint, dark ? [255, 255, 255, 0.1 + 0.14 * dd.edge] : [255, 255, 255, 0.55]);
     ipc.glassItems(
-      [{ x: r.left, y: r.top, w: r.width, h: r.height, r: dd.radius * dd.size }],
+      [{ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, r: dd.radius * dd.size }],
       { tint: g.tint, stroke: g.stroke, blur: dd.blur, edge: dd.edge, reflection: dd.reflection, shadow: dd.shadow },
       null,
     );

@@ -231,6 +231,20 @@ pub fn shell_place(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64, visibl
     put(&window, to)
 }
 
+/// `h` goes right below `over`, unless it is below it already.
+fn below(h: HWND, over: HWND) {
+    unsafe {
+        let mut at = over;
+        while let Ok(up) = GetWindow(at, GW_HWNDPREV) {
+            if up == h {
+                let _ = SetWindowPos(h, Some(over), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                return;
+            }
+            at = up;
+        }
+    }
+}
+
 fn put(window: &WebviewWindow, to: Option<[f64; 4]>) -> Result<(), String> {
     let m = view_monitor(window.label()).ok_or("monitor gone")?;
     let hw = hwnd(window).ok_or("no hwnd")?;
@@ -253,6 +267,14 @@ fn put(window: &WebviewWindow, to: Option<[f64; 4]>) -> Result<(), String> {
             SWP_NOACTIVATE | SWP_NOOWNERZORDER,
         )
         .map_err(|e| e.to_string())?;
+        // The bar never lies over the notch or the wings: it goes on the screen
+        // below them, and they are laid on top of it whenever they are placed.
+        if window.label().starts_with("topbar-") {
+            let i = m.index;
+            for over in ["notch", "wings"].iter().filter_map(|k| window.app_handle().get_webview_window(&format!("{k}-{i}"))).filter_map(|w| hwnd(&w)) {
+                below(hw, over);
+            }
+        }
         let _ = ShowWindow(hw, SW_SHOWNOACTIVATE);
     }
     if window.label().starts_with("notch-") {
@@ -323,5 +345,38 @@ mod tests {
         assert_eq!(place_of("dock-97"), Some([0.0, 833.0, 1920.0, 247.0]), "the dock comes back to its place");
         say("dock-97", None);
         assert_eq!(place_of("dock-97"), None, "hidden during the full-screen app: hidden after it");
+    }
+
+    #[test]
+    fn the_bar_is_below_the_notch_and_the_wings() {
+        // Never shown: windows that are hidden are stacked too.
+        let make = || unsafe { CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, windows::core::w!("STATIC"), windows::core::w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None).unwrap() };
+        let over = |a: HWND, b: HWND| unsafe {
+            let mut at = b;
+            while let Ok(up) = GetWindow(at, GW_HWNDPREV) {
+                if up == a {
+                    return true;
+                }
+                at = up;
+            }
+            false
+        };
+        let top = |h: HWND| unsafe { SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).unwrap() };
+        let [bar, notch, wings] = [make(), make(), make()];
+        for first in [[notch, wings], [wings, notch]] {
+            top(first[0]);
+            top(first[1]);
+            top(bar);
+            assert!(over(bar, notch) && over(bar, wings), "as it was before");
+            for _ in 0..2 {
+                below(bar, notch);
+                below(bar, wings);
+                assert!(over(notch, bar) && over(wings, bar));
+            }
+            assert_ne!(unsafe { GetWindowLongPtrW(bar, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0, 0, "still over ordinary windows");
+        }
+        for h in [bar, notch, wings] {
+            unsafe { DestroyWindow(h).unwrap() };
+        }
     }
 }

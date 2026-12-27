@@ -14,6 +14,7 @@ import { DesktopStrip, stripGeometry, useDesktops } from "./parts/DesktopStrip";
 import { BarWindow } from "./parts/BarWindow";
 import { barItems, windowBar } from "../lib/barItems";
 import { BatteryPill, Bell, Bluetooth, Chevron, Ethernet, FourCircles, Glyph, PrivacyDots, Switches, Volume, Wifi } from "./parts/StatusIcons";
+import type { NotchNow } from "../lib/wings";
 
 /** Items that have a real backend in this build; others are not drawn. */
 const AVAILABLE: StatusItem[] = ["privacy", "tray", "notifications", "controls", "bluetooth", "volume", "wifi", "battery", "controlCenter", "clock", "search", "language"];
@@ -151,6 +152,29 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
 
   const desktops = useDesktops();
   const deskCount = desktops?.desktops.length ?? 1;
+
+  // Nothing of the bar is under the notch: how far that reaches from the middle.
+  // What the notch says of itself counts (a song makes it wider); open or with a
+  // message it lies over the bar for a moment, and nothing moves for that.
+  const [notchW, setNotchW] = useState(0);
+  useEffect(() => {
+    if (!s.active.notch) return;
+    const un = on<NotchNow>("notch-now", (n) => n.monitor === monIndex && ["closed", "badge"].includes(n.state) && setNotchW(n.w));
+    void ipc.broadcast("notch-ask", monIndex);
+    return () => void un.then((f) => f());
+  }, [s.active.notch, monIndex]);
+  const clear = s.active.notch ? Math.max((s.notch.sizes[s.notch.style]?.w ?? 150) / 2 + 60, notchW / 2 + 14) : 0;
+  // All at the left: the signs go on behind the notch if they do not fit before it.
+  const leftRow = useRef<HTMLDivElement>(null);
+  const signRow = useRef<HTMLDivElement>(null);
+  const [jump, setJump] = useState(0);
+  useLayoutEffect(() => {
+    const [a, b] = [leftRow.current, signRow.current];
+    if (!a || !b) return;
+    const from = a.offsetLeft + a.offsetWidth + 8;
+    const next = clear && from + b.offsetWidth > width / 2 - clear ? Math.max(0, Math.ceil(width / 2 + clear - from)) : 0;
+    if (Math.abs(next - jump) > 1) setJump(next);
+  });
 
   // The Desktop strip module on or off: watch the top centre or stop.
   useEffect(() => void F.current.watchEdges(), [s.active.desktopStrip, s.active.notch]);
@@ -687,13 +711,14 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
           onDone={() => (setEdit(false), void ipc.broadcast("topbar-edit", false), maybeHide())}
           onAdd={(el) => popup.toggle("topbar-items", el)}
           onTabMenu={(el, a) => popup.toggle("app", el, { name: a.name, hwnd: a.windows[0]?.hwnd ?? 0, hwnds: a.windows.map((w) => w.hwnd), exe: a.exe ?? null })}
+          clear={clear}
           onMiddle={(from, to) => ((leftEnd.current = from), (rightStart.current = to))}
         />
       ) : mode === "left" ? (
         <>
-          <div className="flex items-center">{left}</div>
+          <div ref={leftRow} className="flex items-center">{left}</div>
           <div className="w-2" />
-          <div className="flex items-center">{uis}{usageItem}{right}</div>
+          <div ref={signRow} className="flex items-center" style={{ marginLeft: jump }}>{uis}{usageItem}{right}</div>
           <div className="flex-1" />
         </>
       ) : (

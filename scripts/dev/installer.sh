@@ -4,7 +4,7 @@
 #   scripts/dev/installer.sh <staged folder> <out.exe> [<test folder, as Windows says it>]
 #
 # With a test folder the installer knows no real place of Windows at all
-# (scripts/test/setup.ps1).
+# (scripts/test/fresh-install.ps1 -Setup).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 stage="$1"; out="$2"; test="${3:-}"

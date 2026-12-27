@@ -66,6 +66,12 @@ const RUNS = {
   waiting: { view: "settings", size: "1000x760", script: "waiting", scenes: ["waiting~"], bad: (r) => r.bad },
   storage: { view: "settings", size: "1000x760", script: "storage", scenes: ["storage~"], bad: (r) => r.bad },
   me: { view: "settings", size: "1000x760", script: "me", scenes: ["me~"], bad: (r) => r.bad },
+  // Beside a notch: nothing under it. And the switch of its page in Settings.
+  ...Object.fromEntries([["1280x720"], ["1920x1080"]].map(([size]) => [`bar-notch-${size.split("x")[0]}`, { view: "topbar", size, script: "barnotch", scenes: ["bar~&beside=notch"], bad: (r) => r.bad }])),
+  "bar-use": { view: "settings", size: "1000x760", script: "baruse", scenes: ["use~"], bad: (r) => r.bad },
+  ...Object.fromEntries([["900x800", "dark"], ["640x700", "light"]].map(([size, modes]) => [`dock-rows-${size.split("x")[0]}`, { view: "settings", size, modes, script: "dockrows", scenes: ["rows~"], bad: (r) => r.bad }])),
+  // Every icon in the middle of its tab, at every scaling.
+  ...Object.fromEntries([1, 1.25, 1.5, 2].flatMap((scale) => [["panel", { view: "popup", size: "1200x800", scenes: ["panel~&popup=controls"] }], ["bar", { view: "topbar", size: "1600x900", scenes: ["bar~", "bar~&barcfg=look:window"] }]].map(([name, t]) => [`centre-${name}-${scale * 100}`, { ...t, scale, script: "centre", bad: (r) => r.bad }]))),
   "hide-bar": { view: "topbar", size: "1600x900", script: "hide", scenes: ["bar~", "notch~&beside=notch"], bad: (r) => r.bad },
   "hide-dock": { view: "dock", size: "1600x900", preset: "full-mac", script: "hide", scenes: ["dock~"], bad: (r) => r.bad },
   "dock-window": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockwindow", scenes: ["dock~&dockcfg=style:window"], bad: (r) => r.bad },

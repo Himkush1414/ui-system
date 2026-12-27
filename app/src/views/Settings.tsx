@@ -36,7 +36,7 @@ import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
 import { NAMES } from "../lib/names";
 import { PAGE_SETTINGS, pageReset } from "../lib/pageReset";
 import { pinsReset } from "../lib/reorder";
-import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle, floats, partsOf, PRO_WIDGETS, type DockWidget } from "../lib/dock";
+import { DOCK_STYLES, DOCK_WIDGETS, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockStyle, floats, partsOf, PRO_WIDGETS, type DockWidget } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { ARRANGE, NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
@@ -473,7 +473,7 @@ export default function Settings() {
             {page === "general" && <GeneralPage live={live} t={t} dark={dark} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
             {page === "dock" && <DockPage s={live.settings} t={t} dark={dark} modules={live.config.modules} />}
-            {page === "topbar" && <TopBarPage s={live.settings} t={t} dark={dark} />}
+            {page === "topbar" && <TopBarPage live={live} t={t} dark={dark} />}
             {page === "notch" && <NotchPage live={live} t={t} dark={dark} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
             {page === "appearance" && <AppearancePage s={live.settings} t={t} />}
@@ -1830,47 +1830,26 @@ function PackCard({ pack, active, t }: { pack: PackInfo; active: boolean; t: The
   );
 }
 
-/** A small picture of a dock style. */
-function DockPreview({ style, mark, t, dark }: { style: DockStyle; mark: DockMark; t: Theme; dark: boolean }) {
-  const apps = ["#3b8cff", "#34c26b", "#ff9f2e", "#f0527a"];
-  // The glass: where it begins, how high it is, and how far past the icons.
-  const [bottom, height, extra] = ({ glass: [7, 34, 7], shelf: [7, 13, 11], attached: [-12, 46, 7], bar: [-1, 34, 60], tiles: [0, 0, 0], line: [8, 2, 8], bare: [0, 0, 0], window: [7, 34, 22], pro: [7, 34, 22], aura: [0, 0, 0] } as const)[style];
-  const base = style === "attached" || style === "bar" ? 0 : style === "shelf" ? 9 : style === "line" ? 10 : 7;
-  const glass = style === "line" ? "var(--uis-accent)" : dark ? "rgba(90,90,98,.55)" : "rgba(255,255,255,.55)";
-  const light = dark || onWallpaper(style);
-  const tile = style === "tiles";
-  const own = floats(style);
+/** Photographs of the real dock (scripts/readme/dock-pictures.sh). */
+const dockPicture = (id: DockStyle, dark: boolean) => new URL(`../assets/docks/${id}-${dark ? "dark" : "light"}.webp`, import.meta.url).href;
+/** One dock per row: how it looks, its name, and which one it is now. */
+function DockRows({ value, onPick, t, dark }: { value: DockStyle; onPick: (v: DockStyle) => void; t: Theme; dark: boolean }) {
   return (
-    <span aria-hidden className="relative block h-[70px] w-full overflow-hidden soft-10" style={{ background: dark ? "linear-gradient(135deg,#27405f,#4a2f5e)" : "linear-gradient(135deg,#9cc4ea,#e3b6cf)", boxShadow: `inset 0 0 0 var(--line) ${t.divider}` }}>
-      {height > 0 && <span className="absolute left-1/2 -translate-x-1/2" style={{ bottom, height, width: 84 + extra * 2, borderRadius: style === "bar" ? 0 : style === "shelf" ? 5 : 10, background: glass, boxShadow: `inset 0 0 0 var(--line) rgba(255,255,255,${dark ? 0.25 : 0.7}), var(--lift-2)` }} />}
-      {style === "aura" && (
-        <svg className="absolute inset-0 size-full" viewBox="0 0 142 70" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <radialGradient id="aura-orb" cx="36%" cy="28%" r="80%"><stop offset="0" stopColor="#fff" /><stop offset=".4" stopColor="#fff" stopOpacity=".45" /><stop offset="1" stopColor="#fff" stopOpacity=".7" /></radialGradient>
-          </defs>
-          {["M56 29.5H20Q10 29.5 10 39.5V52.5Q10 62.5 20 62.5H56Q60.5 62.5 59 58.2Q56 46 59 33.8Q60.5 29.5 56 29.5Z", "M86 29.5H122Q132 29.5 132 39.5V52.5Q132 62.5 122 62.5H86Q81.5 62.5 83 58.2Q86 46 83 33.8Q81.5 29.5 86 29.5Z"].map((p) => <path key={p} d={p} fill={glass} stroke={`rgba(255,255,255,${dark ? 0.28 : 0.75})`} strokeWidth=".8" />)}
-          <circle cx="71" cy="46" r="9" fill="url(#aura-orb)" />
-          {[[21, 0], [36, 1], [51, 2], [91, 3], [106, 0], [121, 1]].map(([x, c]) => <rect key={x} x={x - 6} y={37.5} width="12" height="12" rx="3.4" fill={apps[c]} />)}
-          {[21, 91].map((x) => <circle key={x} cx={x} cy={55.6} r="1.2" fill={dark ? "#fff" : "#222"} />)}
-        </svg>
-      )}
-      {own && (
-        <span className="absolute left-1/2 flex w-[122px] -translate-x-1/2 items-center gap-[3px]" style={{ bottom: 11 }}>
-          <span className="grid w-[8px] grid-cols-3 gap-[1px]">{Array.from({ length: 9 }, (_, i) => <span key={i} className="size-[1.8px] rounded-full" style={{ background: dark ? "#fff" : "#222" }} />)}</span>
-          <span className="flex h-[26px] w-[20px] items-center justify-center soft-6 bg-[rgba(16,18,24,.8)] text-[9px] font-bold text-white">{style === "pro" ? <span className="grid grid-cols-2 gap-[2px]">{apps.map((c) => <span key={c} className="size-[6px] soft-2" style={{ background: c }} />)}</span> : "9"}</span>
-          <span className="flex h-[26px] w-[44px] items-center gap-[3px] soft-6 bg-[rgba(16,18,24,.62)] px-[3px]"><span className="size-[18px] soft-4 bg-[linear-gradient(140deg,#ffb36b,#e9547c)]" /><span className="flex flex-col gap-[3px]"><span className="block h-[3px] w-[16px] rounded-full bg-white" /><span className="block h-[2px] w-[11px] rounded-full bg-white/60" /></span></span>
-        </span>
-      )}
-      <span className="absolute left-1/2 flex -translate-x-1/2 gap-[4px]" style={own ? { bottom: 16, marginLeft: 42, scale: "0.78" } : { bottom: base + 9 }}>
-        {apps.slice(style === "aura" ? 4 : own ? 2 : 0).map((c, i) => (
-          <span key={c} className="relative block size-[18px]">
-            {tile && <span className="absolute -inset-[1.5px] soft-6" style={{ background: dark ? "rgba(40,41,48,.7)" : "rgba(255,255,255,.75)", boxShadow: `inset 0 0 0 var(--hair) rgba(255,255,255,${dark ? 0.3 : 0.8})` }} />}
-            <span className="absolute soft-6" style={{ inset: tile ? 2 : 0, background: c, boxShadow: "var(--lift-1)", WebkitBoxReflect: style === "shelf" ? "below 0 linear-gradient(transparent 58%, rgba(0,0,0,.4))" : undefined }} />
-            {i < 2 && <span className="absolute left-1/2 top-[20.5px] h-[2px] -translate-x-1/2 rounded-full" style={{ width: mark === "line" ? (i ? 4 : 8) : 2, background: light ? "#fff" : "rgba(0,0,0,.75)" }} />}
-          </span>
-        ))}
-      </span>
-    </span>
+    <div role="radiogroup" aria-label="Dock style" className="flex flex-col gap-[8px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
+      {DOCK_STYLES.map((x) => {
+        const on = value === x.id;
+        return (
+          <button key={x.id} type="button" role="radio" aria-checked={on} data-row={x.label} data-dock={x.id} onClick={() => onPick(x.id)} className="flex w-full items-center gap-[14px] soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.992] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: on ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
+            <img src={dockPicture(x.id, dark)} alt="" width={380} height={49} draggable={false} className="block aspect-[760/97] h-auto w-[58%] min-w-0 max-w-[460px] shrink-0 soft-8 object-cover" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{x.label}</span>
+              <span className="mt-[1px] block text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
+            </span>
+            <span aria-hidden className="mr-[4px] flex size-[18px] shrink-0 items-center justify-center rounded-full" style={on ? { background: "var(--uis-accent-fill)", color: "#fff" } : { boxShadow: `inset 0 0 0 1.5px ${t.divider}` }}>{on && <Icon name="check" size={12} />}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1982,15 +1961,7 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         </Row>
       </Card>
       <SectionTitle t={t}>Style</SectionTitle>
-      <div role="radiogroup" aria-label="Dock style" className="grid grid-cols-[repeat(auto-fill,minmax(142px,1fr))] gap-[10px]" onKeyDown={(e) => arrowNav(e, "button", "both")}>
-        {DOCK_STYLES.map((x) => (
-          <button key={x.id} type="button" role="radio" aria-checked={d.style === x.id} data-row={x.label} onClick={() => set(["style"], x.id)} className="flex flex-col soft-13 p-[8px] text-left outline-none transition-transform active:scale-[.985] focus-visible:ring-2 focus-visible:ring-[var(--uis-accent)]" style={{ background: t.card, boxShadow: d.style === x.id ? "inset 0 0 0 2px var(--uis-accent)" : `inset 0 0 0 var(--line) ${t.divider}` }}>
-            <DockPreview style={x.id} mark={d.mark} t={t} dark={dark} />
-            <span className="mt-[8px] block px-[3px] font-medium">{x.label}</span>
-            <span className="mb-[2px] mt-[1px] block px-[3px] text-[11.5px] leading-[1.35]" style={{ color: t.secondary }}>{x.hint}</span>
-          </button>
-        ))}
-      </div>
+      <DockRows value={d.style} onPick={(v) => set(["style"], v)} t={t} dark={dark} />
       {floats(d.style) && (
         <>
           <SectionTitle t={t}>Widgets</SectionTitle>
@@ -2151,8 +2122,19 @@ function TopBarPreview({ s, dark }: { s: S; dark: boolean }) {
   );
 }
 
-function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
+function TopBarPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean }) {
+  const s = live.settings;
   const b = s.topbar;
+  // Off is one thing, whichever of the two says it: the module, or the "Off" that
+  // the layout had before. On sets both right, and brings back a bar that waits.
+  const waits = !!live.config.held?.bar;
+  const use = (v: boolean) => {
+    if (v && ["hidden", "island"].includes(live.chosen.topbar.mode)) void set(["mode"], "macbook");
+    if (v && waits && isOn(live.config.modules, "topBar")) return void ipc.bringBack();
+    void ipc.setConfig({ modules: { topBar: { enabled: v } } });
+  };
+  /** A switch of this page whose module may be off: On is on, whatever was off. */
+  const both = (id: ModuleId, o: object, v: boolean) => void ipc.setConfig({ modules: { [id]: { enabled: v } }, ...(v ? { overrides: o } : {}) });
   const set = (k: string[], v: unknown) => setOverride(["topbar", ...k], v);
   const mode = b.mode === "island" ? "hidden" : b.mode;
   return (
@@ -2162,6 +2144,9 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
       </Header>
       <TopBarPreview s={s} dark={dark} />
       <Card t={t}>
+        <Row label="Use the top bar" hint={waits ? "It waits since the start of Windows. On brings it back." : "Off: no bar, and no desktops strip, which lives in it."} t={t}>
+          <Toggle label="Use the top bar" value={mode !== "hidden"} onChange={use} />
+        </Row>
         <Row label="Top bar on the screen" hint={b.away.on ? "Hidden. Rest the cursor at the top edge and it comes (the top centre belongs to the notch); it goes when the cursor has left. After Off or Ctrl+Alt+Shift+R it is always back." : "Hide: it slides away, and comes when the cursor rests at the top edge."} t={t} disabled={mode === "hidden"}>
           <Segmented t={t} value={b.away.on ? "hide" : "show"} options={[["show", "Show"], ["hide", "Hide"]]} onChange={(v) => set(["away", "on"], v === "hide")} />
         </Row>
@@ -2178,14 +2163,11 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
             </Row>
           </>
         )}
-        <Row label="Layout" t={t}>
-          <Segmented
-            t={t}
-            value={b.look === "window" && mode === "left" ? "macbook" : mode}
-            options={b.look === "window" ? [["macbook", "Full width"], ["hidden", "Off"]] : [["macbook", "Full width"], ["left", "Left"], ["hidden", "Off"]]}
-            onChange={(v) => set(["mode"], v)}
-          />
-        </Row>
+        {b.look !== "window" && (
+          <Row label="Layout" t={t} disabled={mode === "hidden"}>
+            <Segmented t={t} value={mode === "left" ? "left" : "macbook"} options={[["macbook", "Full width"], ["left", "Left"]]} onChange={(v) => set(["mode"], v)} />
+          </Row>
+        )}
         <Row label="Show the active app's name" t={t} disabled={mode === "hidden" || b.look === "window"}>
           <Toggle value={b.showAppName} onChange={(v) => set(["showAppName"], v)} />
         </Row>
@@ -2201,7 +2183,7 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
           t={t}
           disabled={s.dock.position === "right"}
         >
-          <Toggle value={s.reveal.rightEdge} onChange={(v) => setOverride(["reveal", "rightEdge"], v)} />
+          <Toggle label="Notification Center from the right edge" value={s.reveal.rightEdge} onChange={(v) => both("rightPanel", { reveal: { rightEdge: true } }, v)} />
         </Row>
       </Card>
       <Tip t={t}>Right-click an empty part of the bar for its quick settings. Its icons, and all that drops down from it, are under Drop-downs, above.</Tip>
@@ -2234,8 +2216,8 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
       <Card t={t}>
         {!STORE && (
           <>
-        <Row label="Grab the desktop to switch desktops" hint="On the empty desktop, hold the left or right button still, then drag left or right. Quick clicks and the right-click menu work as always. For this it sees mouse clicks before the desktop does (a mouse hook), only over the empty desktop; never the keyboard, and nothing is recorded. Some virus scanners do not like such hooks. Its module is off until you switch it on." t={t}>
-          <Toggle value={s.gestures.grabDesktop} onChange={(v) => setOverride(["gestures", "grabDesktop"], v)} />
+        <Row label="Grab the desktop to switch desktops" hint="On the empty desktop, hold the left or right button still, then drag left or right. Quick clicks and the right-click menu work as always. For this it sees mouse clicks before the desktop does (a mouse hook), only over the empty desktop; never the keyboard, and nothing is recorded. Some virus scanners do not like such hooks, so it is off until you switch it on." t={t}>
+          <Toggle label="Grab the desktop to switch desktops" value={s.gestures.grabDesktop} onChange={(v) => both("grabDesktops", { gestures: { grabDesktop: true } }, v)} />
         </Row>
         <Row label="Hold before the hand appears" hint={`${(s.gestures.holdMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.gestures.grabDesktop}>
           <Slider t={t} min={200} max={1000} step={50} value={s.gestures.holdMs} onChange={(v) => setOverride(["gestures", "holdMs"], v)} ends={["Short", "1 s"]} />

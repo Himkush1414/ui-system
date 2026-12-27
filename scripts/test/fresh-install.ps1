@@ -68,11 +68,11 @@ try {
   if ($Setup) {
     $lin = '/mnt/' + $root.Substring(0, 1).ToLower() + $root.Substring(2).Replace('\', '/')
     $rel = $T.Substring($root.Length + 1).Replace('\', '/')
-    $said = @(& wsl.exe --cd $lin -- scripts/dev/installer.sh "$rel/pkg" "$rel/setup.exe" $T 2>&1)
-    if (-not (Test-Path "$T\setup.exe")) { throw "the installer was not packed: $($said -join ' ')" }
+    $said = @(& wsl.exe --cd $lin -- scripts/dev/installer.sh "$rel/pkg" "$rel/DreamUI-test-setup.exe" $T 2>&1)
+    if (-not (Test-Path "$T\DreamUI-test-setup.exe")) { throw "the installer was not packed: $($said -join ' ')" }
   }
   function Setup($n) {
-    if ($n -eq 'install') { $i = Start-Process "$T\setup.exe" -ArgumentList '/S' -PassThru -Wait; Check 'the installer says it is done' ($i.ExitCode -eq 0) "exit $($i.ExitCode)"; return }
+    if ($n -eq 'install') { $i = Start-Process "$T\DreamUI-test-setup.exe" -ArgumentList '/S' -PassThru -Wait; Check 'the installer says it is done' ($i.ExitCode -eq 0) "exit $($i.ExitCode)"; return }
     # The uninstaller goes on from a copy of itself in the temporary folder.
     Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
     $end = [DateTime]::Now.AddSeconds(30)

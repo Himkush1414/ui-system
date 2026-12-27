@@ -22,11 +22,13 @@ type Props = {
   items: StatusItem[]; one: (id: StatusItem) => ReactNode;
   edit: boolean; onDone: () => void; onAdd: (el: HTMLElement) => void;
   onTabMenu: (el: HTMLElement, a: RunningApp) => void;
+  /** From the middle to where the notch ends, with a gap; 0: no notch. */
+  clear: number;
   /** Where the quiet middle begins and ends. */
   onMiddle: (from: number, to: number) => void;
 };
 
-export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, one, edit, onDone, onAdd, onTabMenu, onMiddle }: Props) {
+export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, one, edit, onDone, onAdd, onTabMenu, clear, onMiddle }: Props) {
   const b = s.topbar;
   const reduce = s.animations.reduceMotion;
   const byKey = useMemo(() => new Map(apps.filter((a) => a.windows.length).map((a) => [a.key, a])), [apps]);
@@ -52,18 +54,38 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
   const [room, setRoom] = useState(width * 0.3);
   /** Room beside every sign: less of it where a notch with a song would cover one. */
   const [pad, setPad] = useState(9.5);
-  const notch = s.active.notch ? (s.notch.sizes[s.notch.style]?.w ?? 150) / 2 + 60 : 0;
+  /** So many of the signs at the right stand at the left: no room beside the notch. */
+  const [over, setOver] = useState(0);
+  /** Each sign's width with the least room beside it. */
+  const lean = useRef(new Map<string, number>());
   useLayoutEffect(() => {
     const [l, t, r] = [leftGroup.current, tabsAt.current, rightGroup.current];
     if (!l || !t || !r) return;
-    const end = Math.min(r.offsetLeft - 60, notch ? width / 2 - notch : width);
+    const end = Math.min(r.offsetLeft - 60, clear ? width / 2 - clear : width);
     const next = Math.max(0, Math.floor(end - t.offsetLeft - l.offsetWidth - (edit ? 156 : 0)));
     if (Math.abs(next - room) > 2) setRoom(next);
     const signs = now.right.length + r.querySelectorAll("button").length - r.querySelectorAll("[data-piece] button").length;
     const wide = r.offsetWidth + (9.5 - pad) * 2 * signs;
-    const most = s.active.notch ? width / 2 - 214 : width * 0.6;
+    const most = clear ? width / 2 - Math.max(214, clear) : width * 0.6;
     const want = Math.max(5, Math.min(9.5, 9.5 - Math.ceil(Math.max(0, wide - most) / signs) / 2));
     if (Math.abs(want - pad) > 0.4) setPad(want);
+    let [all, shown] = [0, 0];
+    for (const id of now.right) {
+      const el = els.current.get(id);
+      if (!el) {
+        lean.current.delete(id);
+        continue;
+      }
+      const slim = (2 * (pad - 5)) * el.querySelectorAll("button").length;
+      lean.current.set(id, el.offsetWidth - slim);
+      all += el.offsetWidth - slim;
+      if (r.contains(el)) shown += el.offsetWidth;
+    }
+    // What always stays at the right (our own sign) counts too.
+    all += r.offsetWidth - shown;
+    let away = 0;
+    for (; clear && all > most && away < now.right.length - 1; away++) all -= lean.current.get(now.right[away]) ?? 0;
+    if (away !== over) setOver(away);
     onMiddle(l.offsetLeft + l.offsetWidth, r.offsetLeft);
   });
   const fit = tabRoom(now.tabs.length, room);
@@ -186,7 +208,7 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
           <button type="button" aria-label={`${now.tabs.length - tabs.length} more open apps`} title="All windows" onClick={() => void ipc.action("task-view")} className={`flex h-[22px] items-center soft-8 px-[7px] text-[.88em] font-semibold tabular-nums hover:bg-white/[.14] ${ring}`}>+{now.tabs.length - tabs.length}</button>
         )}
       </div>
-      <div ref={leftGroup} className="flex h-full items-center">{now.left.map(sign)}</div>
+      <div ref={leftGroup} className="flex h-full items-center">{now.left.map(sign)}{!edit && now.right.slice(0, over).map(sign)}</div>
       {/* Not at the right: a notch would lie over them. */}
       {edit && (
         <span className="ml-[14px] flex shrink-0 items-center gap-[6px]">
@@ -197,7 +219,7 @@ export function BarWindow({ s, width, h, dark, start, extra, apps, fg, items, on
       <div className="flex-1" />
       <div ref={rightGroup} className="flex h-full items-center">
         {extra}
-        {now.right.map(sign)}
+        {now.right.slice(edit ? 0 : over).map(sign)}
       </div>
     </div>
   );
