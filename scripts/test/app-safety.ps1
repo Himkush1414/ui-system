@@ -2,15 +2,23 @@
   Live safety test for the app + watchdog pair (Windows PowerShell 5.1+).
   Changes the real taskbar for a few seconds and always puts it back.
 
-    powershell -ExecutionPolicy Bypass -File scripts\test\app-safety.ps1 [-Bin target\debug]
+    powershell -ExecutionPolicy Bypass -File scripts\test\app-safety.ps1 -RealTaskbar [-Bin target\debug]
+
+  NOT the check whether Windows is normal: that is scripts\safety-check.ps1. This
+  one runs the app with the owner's own settings and presses keys, so it needs
+  -RealTaskbar, Dream UI Off and nobody at the PC. The Off marker is put back.
 
   1. start app            -> taskbar hidden, backup written, space reserved
   2. kill the app (crash) -> watchdog restores, exits
   3. start, kill watchdog -> app restores at once, new watchdog, hidden again
   4. Ctrl+Alt+Shift+R     -> app exits 0, restored, paused marker set
 #>
-param([string]$Bin = "target\debug")
+param([string]$Bin = "target\debug", [switch]$RealTaskbar)
 $ErrorActionPreference = "Stop"
+if (-not $RealTaskbar) { "app-safety: SKIP (it hides the real taskbar: say -RealTaskbar; to see whether Windows is normal use scripts\safety-check.ps1)"; exit 2 }
+if (@(Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue).Count) { "app-safety: SKIP (Dream UI runs)"; exit 2 }
+& (Join-Path $PSScriptRoot "keep.ps1")
+$marker = "$env:APPDATA\UISystem\suspended"; $off = if (Test-Path $marker) { [IO.File]::ReadAllBytes($marker) }
 $app = Join-Path $Bin "ui-system.exe"; $wd = Join-Path $Bin "ui-system-watchdog.exe"
 $fails = 0
 function Status { & $wd --status | ConvertFrom-Json }
@@ -30,7 +38,6 @@ public static class UisT {
 function Hotkey { foreach ($k in 0x11,0x12,0x10,0x52) { [UisT]::Key($k, $false) }; Start-Sleep -Milliseconds 60; foreach ($k in 0x52,0x10,0x12,0x11) { [UisT]::Key($k, $true) } }
 function WaitFor($sec, [scriptblock]$cond) { $t = [DateTime]::Now.AddSeconds($sec); while ([DateTime]::Now -lt $t) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 200 }; return $false }
 
-Get-Process ui-system, ui-system-watchdog -ErrorAction SilentlyContinue | Stop-Process -Force
 Remove-Item "$env:APPDATA\UISystem\suspended" -ErrorAction SilentlyContinue
 $base = Status; $baseWork = [UisT]::WorkBottom()
 "baseline: autohide=$($base.taskbar_autohide) visible=$($base.taskbar_visible) workBottom=$baseWork"
@@ -71,6 +78,7 @@ try {
   Start-Sleep -Milliseconds 500
   & $wd --restore | Out-Null
   Remove-Item "$env:APPDATA\UISystem\suspended" -ErrorAction SilentlyContinue
+  if ($null -ne $off) { [IO.File]::WriteAllBytes($marker, $off) }
   $end = Status
   "end: autohide=$($end.taskbar_autohide) visible=$($end.taskbar_visible) workBottom=$([UisT]::WorkBottom())"
 }

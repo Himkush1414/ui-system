@@ -58,15 +58,19 @@ const where = () => dock(`
   const k = devicePixelRatio, r = (e) => { const b = e.getBoundingClientRect(); return [b.left * k, b.top * k, b.right * k, b.bottom * k]; };
   const box = document.querySelector(".fixed.inset-0").firstElementChild.firstElementChild;
   const seen = (e) => getComputedStyle(e).visibility !== "hidden";
+  const blank = [...document.querySelectorAll("[data-item]")].filter(seen).filter((e) => e.getBoundingClientRect().width > 12 && !e.querySelector("svg") && ![...e.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0)).length;
   const w = document.querySelector("[role=group][aria-label*=widgets]");
-  return { k, at: [screenX * k, screenY * k], win: [innerWidth * k, innerHeight * k], dock: r(box), items: [...document.querySelectorAll("[data-item]")].filter(seen).map(r), widgets: w ? [...w.children].map(r) : [], buttons: [...document.querySelectorAll("button[aria-label]")].map((b) => b.getAttribute("aria-label")), screen: [screen.width * k, screen.height * k] }`);
+  return { blank, k, at: [screenX * k, screenY * k], win: [innerWidth * k, innerHeight * k], dock: r(box), items: [...document.querySelectorAll("[data-item]")].filter(seen).map(r), widgets: w ? [...w.children].map(r) : [], buttons: [...document.querySelectorAll("button[aria-label]")].map((b) => b.getAttribute("aria-label")), screen: [screen.width * k, screen.height * k] }`);
 async function look(name, style, pos) {
   await pause(1100);
   const w = await where();
   const flat = pos === "bottom";
   const [l, t, r, b] = w.dock;
   done++;
-  const off = [...w.items, ...w.widgets].filter((x) => x[0] < l - 1.5 || x[1] < t - 1.5 || x[2] > r + 1.5 || x[3] > b + 1.5);
+  // Under the pointer icons grow out of a dock, away from the edge: that is meant.
+  const more = name.includes("pointer") ? 60 * w.k : 1.5;
+  const off = [...w.items, ...w.widgets].filter((x) => x[0] < l - (pos === "right" ? more : 1.5) || x[1] < t - (flat ? more : 1.5) || x[2] > r + (pos === "left" ? more : 1.5) || x[3] > b + 1.5);
+  if (w.blank) no(`${name}: ${w.blank} apps without a picture`);
   if (off.length) no(`${name}: ${off.length} things are outside of the dock`);
   if ((style === "pro" || style === "window") && !w.widgets.length) no(`${name}: no widgets`);
   if (style === "pro" || style === "window") for (const need of [/widgets|this dock/i, /always show|pin/i]) if (!w.buttons.some((x) => need.test(x))) no(`${name}: no button ${need}`);
@@ -74,23 +78,42 @@ async function look(name, style, pos) {
   // The picture: the whole depth of the dock's window.
   const file = join(out, `${name}.txt`);
   rmSync(file, { force: true });
-  const rect = [w.at[0], w.at[1], w.win[0], w.win[1]].map(Math.round);
-  // Its middle line lies in the middle of the glass.
-  if (flat) rect[1] = Math.round(w.at[1] + t), rect[3] = Math.round(b - t);
-  else rect[0] = Math.round(w.at[0] + l), rect[2] = Math.round(r - l);
-  console.log(`SHOT ${name} ${flat ? "flat" : "side"} ${rect.join(" ")}`);
+  // Along the whole edge, and across it from the edge of the screen to 40 px over the dock.
+  const far = Math.round(40 * w.k);
+  const [x0, y0] = [flat ? 0 : pos === "left" ? 0 : Math.max(0, l - far), flat ? Math.max(0, t - far) : 0].map(Math.round);
+  const [x1, y1] = [flat ? w.win[0] : pos === "left" ? r + far : w.win[0], flat ? w.win[1] : w.win[1]].map(Math.round);
+  // Looked at: a line near the dock's inner side, and one between the first two icons.
+  const [i, j] = [...w.items].sort((p, q) => (flat ? p[0] - q[0] : p[1] - q[1]));
+  const cut = j ? (flat ? i[2] + j[0] : i[3] + j[1]) / 2 : flat ? (i[2] + r) / 2 : (i[3] + b) / 2;
+  const [px, py] = flat ? [cut, t + (b - t) * 0.5] : [l + (r - l) * 0.5, cut];
+  console.log(`SHOT ${name} ${Math.round(w.at[0] + x0)} ${Math.round(w.at[1] + y0)} ${x1 - x0} ${y1 - y0} ${Math.round(px - x0)} ${Math.round(py - y0)}`);
   await until(`the picture ${name}`, async () => existsSync(file) && readFileSync(file, "utf8").trim(), 8000);
   const text = readFileSync(file, "utf8").trim();
   if (text === "stop") throw new Error("somebody is back at the PC: stopped");
   const s = text.split(" ").map(Number);
   // "bare", "line" and "tiles" have no glass that spans it; there the icons are what shows.
-  const glass = !["bare", "line", "tiles", "bar"].includes(style);
-  const [a, z] = flat ? [s[0], s[2]] : [s[1], s[3]];
+  // The shelf's is low, under the icons, which are all that is seen at half height.
+  const glass = !["bare", "line", "tiles", "bar", "shelf"].includes(style);
+  const [a, z] = flat ? [s[0] + x0, s[2] + x0] : [s[1] + y0, s[3] + y0];
   const [pa, pz] = flat ? [l, r] : [t, b];
   if (glass && (Math.abs(a - pa) > 14 * w.k || Math.abs(z - pz) > 14 * w.k)) no(`${name}: on the screen it is ${a} to ${z}, the page has ${Math.round(pa)} to ${Math.round(pz)}`);
+  // Across: the same, where the glass is as thick as the dock.
+  if (["glass", "window", "pro", "attached"].includes(style)) {
+    const [c, e] = flat ? [s[1] + y0, s[3] + y0] : [s[0] + x0, s[2] + x0];
+    const [pc, pe] = flat ? [t, b] : [l, r];
+    if (Math.abs(c - pc) > 8 * w.k || Math.abs(e - pe) > 12 * w.k) no(`${name}: across, on the screen it is ${c} to ${e}, the page has ${Math.round(pc)} to ${Math.round(pe)}`);
+  }
   return w;
 }
+/** The pointer: on the stage, or on the dock's icons. */
+async function point(on) {
+  const w = await where();
+  const [x, y] = on ? [(w.dock[0] + w.dock[2]) / 2 + 0.2 * (w.dock[2] - w.dock[0]), (w.dock[1] + w.dock[3]) / 2] : [w.screen[0] / 2 - w.at[0], w.screen[1] * 0.4 - w.at[1]];
+  console.log(`POINT ${Math.round(w.at[0] + x)} ${Math.round(w.at[1] + y)}`);
+  await pause(500);
+}
 try {
+  await point(false);
   for (const style of list.split(",")) {
     await patch({ style, position: "bottom", iconSizeVh: 5, gap: 0.2, padding: 0.25 });
     const long = (w) => w.dock[2] - w.dock[0], thick = (w) => w.dock[3] - w.dock[1];
@@ -102,6 +125,13 @@ try {
     if (style !== "bar" && long(large) <= long(small)) no(`${style}: a larger size, and it is no longer`);
     if (large.items[0][2] - large.items[0][0] <= small.items[0][2] - small.items[0][0]) no(`${style}: a larger size, and the icons are no larger`);
     if (!["line", "bare", "tiles"].includes(style) && thick(large) <= thick(small)) no(`${style}: a larger size, and it is no thicker`);
+    // The pointer on the dock, its icons grown, while the slider moves.
+    await point(true);
+    await pull("Icon size", "least");
+    await look(`${style}-pointer-size-least`, style, "bottom");
+    await pull("Icon size", "most");
+    await look(`${style}-pointer-size-most`, style, "bottom");
+    await point(false);
     await pull("Icon size", 5);
     await pull("Space between icons", "least");
     const tight = await look(`${style}-space-least`, style, "bottom");

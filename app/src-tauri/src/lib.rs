@@ -669,7 +669,9 @@ pub fn run() {
             // Shortcuts of ours under an earlier name get the current one.
             if uis_restore::paths::package_family().is_none() {
                 std::thread::spawn(shortcuts::rename_legacy);
-            } else {
+            }
+            // (And the live tests theirs in a folder of the test: debug builds only.)
+            if cfg!(debug_assertions) || uis_restore::paths::package_family().is_some() {
                 // The Store's copy keeps its files in its package's folder:
                 // pictures may be shown from there, and from no other package.
                 let scope = tauri::Manager::asset_protocol_scope(app.handle());

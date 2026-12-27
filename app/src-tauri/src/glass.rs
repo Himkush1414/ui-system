@@ -342,6 +342,13 @@ fn hang(page: Page, client: [f64; 2]) -> Vector3 {
     let off = |i: usize| if page.from[i] { (client[i] - page.size[i]).round() as f32 } else { 0.0 };
     Vector3 { x: off(0), y: off(1), z: 0.0 }
 }
+/// The page of a dock tells how large its window is, with every order about its
+/// glass, also while it is magnified: with the size of before, the glass was
+/// beside the icons for as long as the pointer stayed on the dock.
+fn page_is(hwnd: isize, size: [f64; 2], pos: &str) {
+    PAGES.lock().unwrap().insert(hwnd, Page { size, from: [pos == "right", pos == "bottom"] });
+    resized(hwnd);
+}
 /// The window has another size now (shell.rs).
 pub fn resized(hwnd: isize) {
     let Some(page) = PAGES.lock().unwrap().get(&hwnd).copied() else { return };
@@ -395,8 +402,7 @@ pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f
     });
     drop(tracks);
     if let Some((w, hh, edge)) = page {
-        PAGES.lock().unwrap().insert(h, Page { size: [w * s, hh * s], from: [edge == "right", edge == "bottom"] });
-        resized(h);
+        page_is(h, [w * s, hh * s], &edge);
     }
     Ok(())
 }
@@ -924,6 +930,7 @@ pub async fn glass_track(window: tauri::WebviewWindow, track: Option<Track>, tur
         all.retain(|tr| tr.hwnd != hwnd);
         return Ok(());
     };
+    page_is(hwnd, [t.w * scale, t.h * scale], &t.pos);
     let now = std::time::Instant::now();
     if let Some(tr) = all.iter_mut().find(|tr| tr.hwnd == hwnd) {
         if tr.t.target != t.target {

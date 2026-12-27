@@ -247,6 +247,13 @@ fn save(p: &Pixels, out: &std::path::Path) -> Result<(), String> {
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
+    // One at a time: the dock and Settings may want the same icon at the same
+    // moment, and one took the other's half-written file away.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if out.exists() {
+        return Ok(());
+    }
     let tmp = out.with_extension("tmp");
     {
         let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
@@ -271,6 +278,25 @@ pub async fn app_icon(source: String, size: Option<i32>) -> Result<String, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn many_may_save_the_same_picture_at_once() {
+        let dir = std::env::temp_dir().join(format!("uis-same-icon-{}", std::process::id()));
+        let px = || Pixels { px: vec![200; 64 * 64 * 4], w: 64, h: 64 };
+        for round in 0..20 {
+            let out = dir.join(format!("{round}.png"));
+            std::thread::scope(|s| {
+                let all: Vec<_> = (0..8).map(|_| s.spawn(|| save(&px(), &out))).collect();
+                for t in all {
+                    assert_eq!(t.join().unwrap(), Ok(()));
+                }
+            });
+            assert!(out.exists());
+        }
+        let left = std::fs::read_dir(&dir).unwrap().filter(|f| f.as_ref().unwrap().path().extension().is_some_and(|e| e == "tmp")).count();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(left, 0, "half-written files stayed");
+    }
 
     #[test]
     fn a_small_icon_in_an_empty_tile_is_noticed() {

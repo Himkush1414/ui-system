@@ -7,7 +7,11 @@ const cache = new Map<string, Promise<string | null>>();
 export function iconUrl(source: string): Promise<string | null> {
   let p = cache.get(source);
   if (!p) {
-    p = ipc.icon(source).then(fileUrl).catch(() => null);
+    p = ipc.icon(source).then(fileUrl).catch(() => {
+      // Not for good: whoever asks next, asks Windows again.
+      cache.delete(source);
+      return null;
+    });
     cache.set(source, p);
   }
   return p;
@@ -17,9 +21,19 @@ export function useIcon(source: string | null | undefined): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    if (source) iconUrl(source).then((u) => alive && setUrl(u));
+    let timer = 0;
+    // Windows had none at that moment (busy, or the app is being updated): a few
+    // more times, further and further apart.
+    const ask = (wait: number) =>
+      void iconUrl(source!).then((u) => {
+        if (!alive) return;
+        setUrl(u);
+        if (!u && wait < 60_000) timer = window.setTimeout(() => ask(wait * 4), wait);
+      });
+    if (source) ask(800);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, [source]);
   return url;

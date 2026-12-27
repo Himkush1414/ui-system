@@ -6,7 +6,8 @@
   Debug builds only, with --dev-dry-apply (the taskbar is never touched) and settings
   of its own in a test folder: the owner's are not read and not written. A plain
   stage of the test covers the screen, so no picture shows anything of the owner's;
-  one Notepad of the test runs. No real mouse and no real keyboard: the sliders in
+  one Notepad of the test runs. No press of the mouse and no key; the pointer is only put on the stage and on
+  the test's dock, and back where it was at the end: the sliders in
   Settings are pulled through the debugging port of the test's own WebView (this
   PC only, closed with it). For every dock: each slider from its least to its most,
   then the left and the right edge. Each time what is REALLY on the screen (a picture)
@@ -34,13 +35,27 @@ public static class Z {
   [StructLayout(LayoutKind.Sequential)] struct I { public uint size, time; }
   [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref I l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int x, y; }
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out P p);
+  public static int[] Cursor() { P p; GetCursorPos(out p); return new[] { p.x, p.y }; }
+  static uint ours;
+  static uint LastInput() { var l = new I(); l.size = 8; GetLastInputInfo(ref l); return l.time; }
+  /// Puts the pointer there. (Windows may count that as input: it is ours.)
+  public static void Put(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(60); ours = LastInput(); }
+  /// Something was pressed or moved since, and not by us.
+  public static bool Somebody() { return LastInput() != ours; }
+  public static void Start() { ours = LastInput(); }
   public static uint Idle() { var l = new I(); l.size = 8; GetLastInputInfo(ref l); return (uint)Environment.TickCount - l.time; }
-  /// What differs clearly from the stage along the middle of the dock and across it: left, top, right, bottom.
+  /// What differs clearly from the stage, along line `cy` (flat) or `cx`, and across it at the other: left, top, right, bottom.
   public static int[] Seen(Bitmap b, int cx, int cy, bool flat) {
     Func<int, int, bool> on = (x, y) => { var c = b.GetPixel(x, y); return Math.Abs(c.R - 0) + Math.Abs(c.G - 150) + Math.Abs(c.B - 60) > 60; };
     int l = -1, r = -1, t = -1, d = -1;
-    if (flat) { for (int x = 0; x < b.Width; x++) if (on(x, cy)) { if (l < 0) l = x; r = x + 1; } }
-    else { for (int y = 0; y < b.Height; y++) if (on(cx, y)) { if (t < 0) t = y; d = y + 1; } }
+    for (int x = 0; x < b.Width; x++) if (on(x, cy)) { if (l < 0) l = x; r = x + 1; }
+    for (int y = 0; y < b.Height; y++) if (on(cx, y)) { if (t < 0) t = y; d = y + 1; }
+    // Across it: only what hangs together with the dock (Settings may be next to it).
+    if (flat) { t = cy; while (t > 0 && (on(cx, t - 1) || (t > 2 && on(cx, t - 3)))) t--; }
+    else { r = cx; while (r < b.Width - 1 && (on(r + 1, cy) || (r < b.Width - 3 && on(r + 3, cy)))) r++; l = cx; while (l > 0 && (on(l - 1, cy) || (l > 2 && on(l - 3, cy)))) l--; }
     return new[] { l, t, r, d };
   }
 }
@@ -49,10 +64,10 @@ public static class Z {
 $end = [DateTime]::Now.AddSeconds($Wait)
 while ([Z]::Idle() -lt 20000 -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 500 }
 if ([Z]::Idle() -lt 20000) { 'dock-size: SKIP (the PC is in use)'; exit 2 }
-$T = Join-Path $root ".tmp\size-$PID"; $was = @{ a = $env:APPDATA; l = $env:LOCALAPPDATA }
+$cursor = [Z]::Cursor(); $T = Join-Path $root ".tmp\size-$PID"; $was = @{ a = $env:APPDATA; l = $env:LOCALAPPDATA }
 if (-not $Out) { $Out = Join-Path $root '.tmp\dock-size' }
 New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path
-$p = $null; $note = $null; $stage = $null; $code = 1; $t0 = [DateTime]::Now
+[Z]::Start(); $p = $null; $note = $null; $stage = $null; $code = 1; $t0 = [DateTime]::Now
 try {
   foreach ($d in 'Roaming\UISystem', 'Local') { New-Item -ItemType Directory -Force (Join-Path $T $d) | Out-Null }
   $file = Join-Path $T 'Size test.txt'; 'test' | Set-Content $file
@@ -74,18 +89,19 @@ try {
   $code = 0
   & node (Join-Path $here 'dock-size.mjs') $Port $Out ($Styles -join ',') 2>&1 | ForEach-Object {
     [System.Windows.Forms.Application]::DoEvents()
-    if ("$_" -match '^SHOT (\S+) (flat|side) (-?\d+) (-?\d+) (-?\d+) (-?\d+)$') {
-      $name = $Matches[1]; $flat = $Matches[2] -eq 'flat'; $x, $y, $w, $h = [int]$Matches[3], [int]$Matches[4], [int]$Matches[5], [int]$Matches[6]
-      if ([Z]::Idle() -lt 3000) { 'stop' | Set-Content (Join-Path $Out "$name.txt"); return }
+    if ("$_" -match '^POINT (\d+) (\d+)$') { [Z]::Put($b.X + [int]$Matches[1], $b.Y + [int]$Matches[2]) }
+    elseif ("$_" -match '^SHOT (\S+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (\d+) (\d+)$') {
+      $name = $Matches[1]; $x, $y, $w, $h = [int]$Matches[2], [int]$Matches[3], [int]$Matches[4], [int]$Matches[5]; $px, $py = [int]$Matches[6], [int]$Matches[7]
+      if ([Z]::Somebody()) { 'stop' | Set-Content (Join-Path $Out "$name.txt"); return }
       $m = New-Object System.Drawing.Bitmap $w, $h; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.X + $x, $b.Y + $y, 0, 0, $m.Size); $g.Dispose()
-      # Beside the marks and the icons: near the inner side of the glass.
-      $s = [Z]::Seen($m, [int]($w / 2), [int]($h / 2), $flat)
+      $s = [Z]::Seen($m, $px, $py, ($w -gt $h))
       $m.Save((Join-Path $Out "$name.png")); $m.Dispose()
       ($s -join ' ') | Set-Content (Join-Path $Out "$name.txt")
     } else { "  $_" }
   }
   $code = $LASTEXITCODE
 } finally {
+  [void][Z]::SetCursorPos($cursor[0], $cursor[1])
   $env:APPDATA = $was.a; $env:LOCALAPPDATA = $was.l; Remove-Item env:WEBVIEW2_USER_DATA_FOLDER, env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
   if ($p) {
     $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId); $ids = @($p.Id)
