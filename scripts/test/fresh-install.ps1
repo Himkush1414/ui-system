@@ -3,7 +3,11 @@
   of an older version, and an uninstall that leaves nothing behind. All of it in a
   folder of its own, never in the owner's settings.
 
-    powershell -ExecutionPolicy Bypass -File scripts\test\fresh-install.ps1 [-Bin target\release]
+    powershell -ExecutionPolicy Bypass -File scripts\test\fresh-install.ps1 [-Bin target\release] [-Setup]
+
+  -Setup: the same with the installer people download (packaging\windows\installer.nsi),
+  packed for a test folder and a test key: it knows no real place at all. Then also an
+  update while the app runs, which has to close by itself.
 
   Works on copies of install.ps1 and uninstall.ps1 in which the registry keys and
   the places of the shortcuts are test ones; it stops if one real place is left in
@@ -12,7 +16,7 @@
   for some seconds and changes nothing in Windows. The owner's own settings,
   shortcuts, start-up entries and program folder are compared before and after.
 #>
-param([string]$Bin = 'target\release', [int]$Wait = 600)
+param([string]$Bin = 'target\release', [int]$Wait = 600, [switch]$Setup)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)); Set-Location $root
 $fails = 0
@@ -61,7 +65,20 @@ try {
   $env:UIS_ZIP = $zip; $env:UIS_NO_LAUNCH = '1'; $env:UIS_STARTUP = $null
   $dir = Join-Path $T 'Local\Programs\UISystem'; $exe = Join-Path $dir 'ui-system.exe'; $conf = Join-Path $T 'Roaming\UISystem\config.json'
   $log = { Get-ChildItem (Join-Path $T 'Local\UISystem\logs') -File -ErrorAction SilentlyContinue | Get-Content }
-  function Script($n) { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $T "$n.ps1") 2>&1 | ForEach-Object { "    $_" } }
+  if ($Setup) {
+    $lin = '/mnt/' + $root.Substring(0, 1).ToLower() + $root.Substring(2).Replace('\', '/')
+    $rel = $T.Substring($root.Length + 1).Replace('\', '/')
+    $said = @(& wsl.exe --cd $lin -- scripts/dev/installer.sh "$rel/pkg" "$rel/setup.exe" $T 2>&1)
+    if (-not (Test-Path "$T\setup.exe")) { throw "the installer was not packed: $($said -join ' ')" }
+  }
+  function Setup($n) {
+    if ($n -eq 'install') { $i = Start-Process "$T\setup.exe" -ArgumentList '/S' -PassThru -Wait; Check 'the installer says it is done' ($i.ExitCode -eq 0) "exit $($i.ExitCode)"; return }
+    # The uninstaller goes on from a copy of itself in the temporary folder.
+    Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
+    $end = [DateTime]::Now.AddSeconds(30)
+    while (([DateTime]::Now -lt $end) -and @(Get-Process Un* -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:TEMP*" }).Count) { Start-Sleep -Milliseconds 300 }
+  }
+  function Script($n) { if ($Setup) { return Setup $n }; & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $T "$n.ps1") 2>&1 | ForEach-Object { "    $_" } }
   function Start-Stop($sec) {
     $script:p = Start-Process $exe -PassThru; Start-Sleep -Seconds $sec
     $o = @{ alive = -not $script:p.HasExited; bar = [I]::Taskbar() }
@@ -102,8 +119,25 @@ try {
   $c = Get-Content $conf -Raw | ConvertFrom-Json
   Check 'the choices are still in the file' ($c.overrides.dock.style -eq 'aura' -and $c.overrides.notch.style -eq 'full')
 
+  if ($Setup) {
+    'update while the app runs'
+    $p = Start-Process $exe -PassThru; Start-Sleep -Seconds 7
+    Script install
+    Check 'it left by itself, and Windows is as it was' ($p.WaitForExit(3000) -and [I]::Taskbar()) ''
+    Check 'by the way out, not by force' (@(& $log | Where-Object { $_ -match 'Windows asks the app to close' }).Count -gt 0)
+    Check 'the settings are still there' ((Get-Content $conf -Raw | ConvertFrom-Json).overrides.dock.style -eq 'aura')
+    Start-Sleep -Milliseconds 1500; Check 'its watchdog is gone too' (-not @(Get-Process ui-system-watchdog -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir*" }).Count)
+    $p = $null
+    'a file of somebody else in the folder'
+    'mine' | Set-Content (Join-Path $dir 'mine.txt')
+  }
+
   'uninstall'
   Script uninstall
+  if ($Setup) {
+    Check 'the file of somebody else is still there, and nothing else' ((@(Get-ChildItem $dir -Recurse -File -Force | ForEach-Object Name) -join ' ') -eq 'mine.txt')
+    Remove-Item -LiteralPath (Join-Path $dir 'mine.txt'); Remove-Item -LiteralPath $dir -ErrorAction SilentlyContinue
+  }
   $left = @(Get-ChildItem (Join-Path $T 'Roaming'), (Join-Path $T 'Local'), (Join-Path $T 'Desktop'), (Join-Path $T 'Programs') -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike '*\Local\Microsoft\Windows\Caches\*' })   # Windows' own icon cache, made for the redirected folder
   $mb = [Math]::Round((($left | Measure-Object Length -Sum).Sum) / 1MB, 1)
   Check 'no file is left' ($left.Count -eq 0) ("$($left.Count) files, $mb MB: " + (($left | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring($T.Length + 1) }) -join '; '))

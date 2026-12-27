@@ -112,6 +112,8 @@ const known = list && existsSync(list) ? (JSON.parse(readFileSync(list, "utf8"))
 const keyOf = (name) => createHash("sha1").update([hash, readFileSync(file(RUNS[name].script), "utf8"), JSON.stringify(RUNS[name]), String(RUNS[name].bad)].join("\n")).digest("hex");
 const passed = new Set(list ? Object.keys(RUNS).filter((n) => known[n] === keyOf(n)) : []);
 const [FLOOR, PATIENCE, BROWSERS] = [3, 5 * 60_000, 3];
+/** Under this the last one that was started is ended, and runs again later. */
+const TIGHT = 2;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A name, or the start of several ("layouts" is every layouts-...).
 const chosen = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
@@ -125,7 +127,7 @@ const out = mkdtempSync(join(tmpdir(), "dream-pages-"));
 const dist = join(out, "dist");
 const server = createServer();
 let [bad, done, controls, late, rest] = [0, 0, 0, 0, 0];
-let short = false;
+let [short, ends] = [false, 0];
 const atFirst = freemem() / 2 ** 30;
 let low = atFirst;
 const [t0, early] = [Date.now(), passed.size];
@@ -147,13 +149,20 @@ try {
   // PC a page can be late. Failing again is a failure; the first one is told
   // either way.
   const again = [];
+  /** The tests that run now, oldest first; and those ended to make room. */
+  const [children, given] = [[], new Set()];
   const one = async ([name, t], alone = false) => {
     const from = Date.now();
     const wrong = [];
     const fail = (where, what) => wrong.push([where, what]);
     let [ran, seenHere] = [0, 0];
     const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--preset", t.preset ?? "mac-top-bar", "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
-    const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
+    const going = run(process.execPath, args, { timeout: 80_000 });
+    going.child.name = name;
+    children.push(going.child);
+    const r = await going.catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
+    children.splice(children.indexOf(going.child), 1);
+    if (given.delete(name)) return void queue.push([name, t]);
     const lines = r.stdout.split(/\r?\n/);
     for (const l of lines.filter((l) => /^ {2}ERROR|nothing drawn/.test(l))) fail(name, l.trim());
     const answers = lines.filter((l) => /^ {3}\S+ \{/.test(l)).map((l) => JSON.parse(l.slice(l.indexOf("{"))));
@@ -177,8 +186,9 @@ try {
   };
   // Up to three tests, each with its one browser, and never with less than 3 GB of
   // memory free: this PC has others at work, and they come first
-  // (docs/STANDING-RULES.md, 7). A second and a third start only with 1 GB more
-  // for each that runs. Under 3 GB nothing starts; when it stays so for five
+  // (docs/STANDING-RULES.md, 7). A second and a third start only with 1.5 GB
+  // more for each that runs. When somebody else needs memory meanwhile, the youngest
+  // of several is ended, with its browser, and runs again later. Under 3 GB nothing starts; when it stays so for five
   // minutes it stops, and says so. What fails beside others runs again alone.
   const queue = [...todo];
   const free = () => freemem() / 2 ** 30;
@@ -190,15 +200,25 @@ try {
     else if (Date.now() - (since ||= Date.now()) > PATIENCE) short = true;
     return now >= FLOOR;
   };
-  const watch = setInterval(() => (low = Math.min(low, free())), 1000);
+  let gave = 0;
+  const watch = setInterval(() => {
+    low = Math.min(low, free());
+    // Never the last one: it is what gets done at all. Ten seconds for it to help.
+    if (free() >= TIGHT || children.length < 2 || Date.now() - gave < 10_000) return;
+    const last = children.findLast((c) => !given.has(c.name));
+    if (!last) return;
+    [gave, ends] = [Date.now(), ends + 1];
+    given.add(last.name);
+    execFile("taskkill", ["/PID", String(last.pid), "/T", "/F"], () => {});
+  }, 500);
   const running = new Set();
   while ((queue.length || running.size) && !short) {
     const enough = room();
-    if (queue.length && enough && running.size < BROWSERS && free() >= FLOOR + running.size) {
+    if (queue.length && enough && running.size < BROWSERS && free() >= FLOOR + 1.5 * running.size) {
       const job = one(queue.shift()).finally(() => running.delete(job));
       running.add(job);
       // Its browser takes its memory before the next is thought about.
-      await sleep(1500);
+      await sleep(4000);
     } else await Promise.race([...running, sleep(2000)]);
   }
   await Promise.all(running);
@@ -216,7 +236,7 @@ try {
   rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 }
 console.log(`  longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(", ")}`);
-console.log(`  free memory: ${atFirst.toFixed(1)} GB before, ${low.toFixed(1)} at the lowest, ${(freemem() / 2 ** 30).toFixed(1)} after; ${Math.round((Date.now() - t0) / 1000)} s${early ? `; ${early} passed before, unchanged since` : ""}`);
+console.log(`  free memory: ${atFirst.toFixed(1)} GB before, ${low.toFixed(1)} at the lowest, ${(freemem() / 2 ** 30).toFixed(1)} after${ends ? `, ${ends} test(s) ended to make room` : ""}; ${Math.round((Date.now() - t0) / 1000)} s${early ? `; ${early} passed before, unchanged since` : ""}`);
 if (short) console.log(`pages: STOPPED, free memory stayed under ${FLOOR} GB; ${rest} not passed yet`);
 else console.log(bad ? `pages: ${bad} FAIL` : `pages: PASS (${chosen.map(([n]) => n).join(", ")}; ${done} runs, ${controls} controls${late ? `, ${late} run twice` : ""})`);
 process.exit(short ? 3 : bad ? 1 : 0);

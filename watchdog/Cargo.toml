@@ -13,6 +13,10 @@ path = "src/main.rs"
 uis-restore = { path = "../crates/uis-restore" }
 serde_json.workspace = true
 
+[build-dependencies]
+serde_json.workspace = true
+tauri-winres = "0.3"
+
 # Its features: one list for all, in the workspace's Cargo.toml.
 [dependencies.windows]
 workspace = true

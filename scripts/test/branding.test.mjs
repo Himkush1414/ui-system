@@ -22,6 +22,15 @@ const install = read("scripts/install.ps1"), uninstall = read("scripts/uninstall
 for (const s of ["UISystem", "UISystemRecover", "UI.lnk", "UI System.lnk"]) {
   assert.ok(install.includes(s) && uninstall.includes(s), `install and uninstall still know "${s}"`);
 }
+// The installer (NSIS) and the script take away the same files of ours.
+const setup = read("packaging/windows/installer.nsi");
+const own = uninstall.match(/\$ownFiles = (.+)/)[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
+assert.ok(own.length > 8 && own.concat("backup.json", "clipboard.bin", "screentime.json", "lyrics-folder.bin", "heartbeat", "watchdog.json").every((f) => setup.includes(`\\${f}"`)), "installer.nsi removes what uninstall.ps1 removes");
+for (const s of ["UISystem", "UISystemRecover", "UISystemRecovery", '"UI"', '"UI System"', "Programs\\UISystem"]) assert.ok(setup.includes(s), `the installer still knows ${s}`);
+assert.ok(/^RequestExecutionLevel user\r?$/m.test(setup) && /^SetCompress off\r?$/m.test(setup), "no administrator rights, nothing packed");
+assert.ok(!/powershell|cmd\.exe|inetc|NSISdl|nsExec/i.test(setup), "the installer starts no shell and downloads nothing");
+// What virus scanners distrust most, and nobody needs: not in the program either.
+for (const f of ["app/src/views/Settings.tsx", "packaging/windows/release-notes.md"]) assert.ok(!/\|\s*iex|\birm\b/.test(read(f)), `${f}: no script piped from the internet`);
 for (const t of ["light", "dark"]) {
   const svg = `assets/brand/readme-header-${t}.svg`;
   assert.ok(statSync(new URL(`../../${svg}`, import.meta.url)).size < 1.5e6, "header under 1.5 MB");

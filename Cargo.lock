@@ -3542,6 +3542,7 @@ name = "ui-system-watchdog"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "tauri-winres",
  "uis-restore",
  "windows 0.101.0",
 ]

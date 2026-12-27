@@ -125,8 +125,6 @@ const ACCENTS = [
   ["Orange", "#FF9F0A"], ["Yellow", "#FFD60A"], ["Green", "#30D158"], ["Graphite", "#8E8E93"],
 ] as const;
 
-export const UNINSTALL_COMMAND = STORE ? "" : "irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex";
-
 function useSafety(): SafetyState | null {
   const [s, setS] = useState<SafetyState | null>(null);
   useEffect(() => {
@@ -2236,7 +2234,7 @@ function TopBarPage({ s, t, dark }: { s: S; t: Theme; dark: boolean }) {
       <Card t={t}>
         {!STORE && (
           <>
-        <Row label="Grab the desktop to switch desktops" hint="On the empty desktop, hold the left or right button still, then drag left or right. Quick clicks and the right-click menu work as always." t={t}>
+        <Row label="Grab the desktop to switch desktops" hint="On the empty desktop, hold the left or right button still, then drag left or right. Quick clicks and the right-click menu work as always. For this it sees mouse clicks before the desktop does (a mouse hook), only over the empty desktop; never the keyboard, and nothing is recorded. Some virus scanners do not like such hooks. Its module is off until you switch it on." t={t}>
           <Toggle value={s.gestures.grabDesktop} onChange={(v) => setOverride(["gestures", "grabDesktop"], v)} />
         </Row>
         <Row label="Hold before the hand appears" hint={`${(s.gestures.holdMs / 1000).toFixed(2)} s.`} t={t} disabled={!s.gestures.grabDesktop}>
@@ -2898,7 +2896,6 @@ function WallpaperPage({ live, t, dark }: { live: Live; t: Theme; dark: boolean 
 
 function AboutPage({ t, still }: { t: Theme; still: boolean }) {
   const [version, setVersion] = useState("");
-  const [copied, setCopied] = useState(false);
   useEffect(() => void getVersion().then(setVersion), []);
   return (
     <>
@@ -2911,29 +2908,11 @@ function AboutPage({ t, still }: { t: Theme; still: boolean }) {
       </div>
       <Card t={t}>
         <Row label="Your files are safe" hint={`Turning ${APP_NAME} off or uninstalling it never moves or deletes your own files or apps.`} t={t} />
-        {STORE && (
-          <Row label="Uninstall" hint={`In Windows, under Apps > Installed apps. Turn ${APP_NAME} off first and Windows is back as it was before it is removed.`} t={t}>
-            <LinkButton t={t} onClick={() => void ipc.openSettingsPage("ms-settings:appsfeatures")}>
-              Open Installed apps
-            </LinkButton>
-          </Row>
-        )}
-        {!STORE && <Row label="Uninstall" hint={`Removes ${APP_NAME} completely and puts Windows back as it was. Run it in PowerShell:`} t={t} />}
-        {!STORE && <div className="flex items-center gap-[10px] px-[16px] pb-[14px]" style={{ borderColor: "transparent" }}>
-          <code className="min-w-0 flex-1 select-text break-all soft-8 px-[10px] py-[7px] text-[11.5px]" style={{ background: t.field }}>
-            {UNINSTALL_COMMAND}
-          </code>
-          <Button
-            t={t}
-            onClick={async () => {
-              await navigator.clipboard.writeText(UNINSTALL_COMMAND);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-          >
-            {copied ? "Copied" : "Copy"}
-          </Button>
-        </div>}
+        <Row label="Uninstall" hint={STORE ? `In Windows, under Apps > Installed apps. Turn ${APP_NAME} off first and Windows is back as it was before it is removed.` : `In Windows, under Apps > Installed apps. It puts Windows back as it was and asks whether your settings go too.`} t={t}>
+          <LinkButton t={t} onClick={() => void ipc.openSettingsPage("ms-settings:appsfeatures")}>
+            Open Installed apps
+          </LinkButton>
+        </Row>
       </Card>
     </>
   );

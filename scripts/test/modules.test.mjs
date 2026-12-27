@@ -109,4 +109,6 @@ assert.equal(hidesTaskbar(presetModules("windows-extras")), false);
   const sets = presetsForStore(PRESETS);
   assert.ok(sets.length === PRESETS.length && sets.every((p) => !p.replaceTaskbar && !p.on.includes("grabDesktops") && !/in place of/.test(p.summary)));
 }
+// The mouse hook is asked for, never switched on along with something else.
+assert.ok(OFF_BY_DEFAULT.includes("grabDesktops") && PRESETS.every((p) => !p.on.includes("grabDesktops")), "the desktop grab is opt-in");
 console.log(`modules: ${n} combinations and ${PRESETS.length} presets PASS`);

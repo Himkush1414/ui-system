@@ -6,11 +6,18 @@ Where work stands, so it can resume after a pause ("continue").
 
 * Part 1, drag to reorder: DONE in code and in page tests (`reorder-*`: all nine styles, both sides, 150 %, a finger,
   24 quick drags, Esc, a lost pointer). OWED: the live check with Notepad, when Dream UI is Off. Merged as #265.
-* Dropping a file or an app onto the dock to pin it: this PR (`pin-*`, `drops.rs`). OWED: `dock-drag.ps1`, live, with
+* Dropping a file or an app onto the dock to pin it: #266 (`pin-*`, `drops.rs`). OWED: `dock-drag.ps1`, live, with
   Notepad, and one real drop from Explorer.
 * Found by the full check: a change of dock style let the icons slide for a moment; all is in place at once now.
+* Part 2, an installer of our own and what scanners look at: this PR. `scripts/dev/installer.sh` makes
+  `DreamUI-<version>-setup.exe` (NSIS, per person, not compressed, with an entry in Installed apps); `release.sh` makes it
+  and its SHA-256 with the zip. A silent install into a test folder: PASS. OWED while Dream UI is Off:
+  `fresh-install.ps1 -Setup` (update while it runs, remove), and the Defender scan of the finished file.
+  Nothing is published. The README's install part is a PR of its own that waits for the owner.
 * Found on the way and corrected: an exported UI profile carried the apps in the dock's folder.
-* Page tests: up to three at a time while there is memory (the owner's limit today is 3 browsers).
+* Page tests: up to three at a time while there is memory (the owner's limit today is 3 browsers). In the run of #266
+  the PC went down to 0.5 GB free, other projects beside it: a second and a third need 1.5 GB more each now, and under
+  2 GB the youngest is ended and runs again later.
 * The build with #262 waited: Dream UI was On in the morning, and is not switched off by us.
 * Before (build of #262): zip 5.6 MB, program 11.1 MB; at rest, On, 11 processes, 102 MB of memory of their own.
 

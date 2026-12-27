@@ -15,7 +15,7 @@ export type ModuleId =
   | "rightPanel" | "grabDesktops" | "screensaver" | "browserProfiles" | "launcher" | "appGrid" | "statusWings" | "sidePanel" | "quickNotes" | "systemMonitor" | "customIcons" | "customCursor" | "notch" | "wallpaper";
 
 /** New modules start Off (a module saved before it existed stays off too). */
-export const OFF_BY_DEFAULT: ModuleId[] = ["launcher", "appGrid", "statusWings", "sidePanel", "quickNotes", "systemMonitor", "notch", "wallpaper"];
+export const OFF_BY_DEFAULT: ModuleId[] = ["grabDesktops", "launcher", "appGrid", "statusWings", "sidePanel", "quickNotes", "systemMonitor", "notch", "wallpaper"];
 
 export type Category = "Dock" | "Time and Clock" | "Top Bar" | "Panels" | "Hot Corners and Gestures" | "Windows and Desktops" | "Look and Glass" | "Extras";
 
@@ -51,7 +51,7 @@ const EVERY: ModuleInfo[] = [
   { id: "sidePanel", name: "Side panel", category: "Panels", summary: "A small dot in the middle of the left or right screen edge that opens a panel: sound, light, quick actions and your own app shortcuts.", taskbar: "never", built: true, page: "side", options: ["Left or right edge, and how wide", "Always there, or only when the pointer rests at the edge", "Up to eight quick actions", "App shortcuts of your own", "Takes no room on the screen; everything around it lets clicks through"] },
   { id: "rightPanel", name: "Right-edge panel", category: "Panels", summary: "Rest at the right edge: notifications, calendar, world clocks, Now Playing.", taskbar: "never", built: true, page: "topbar", options: ["Wait before it opens"] },
   { id: "hotCorners", name: "Hot Corners", category: "Hot Corners and Gestures", summary: "Rest the pointer in a screen corner to start an action.", taskbar: "never", built: true, page: "corners", options: ["An action per corner: screen saver, Start, lock, sleep (asks first), show desktop, window overview, Task View, notifications, controls or the desktop strip", "Wait before a corner acts"] },
-  { id: "grabDesktops", name: "Grab to switch desktops", category: "Hot Corners and Gestures", summary: "Hold the empty desktop, then drag left or right to switch desktops.", taskbar: "never", built: true, page: "topbar", options: ["Hold time before the hand appears"] },
+  { id: "grabDesktops", name: "Grab to switch desktops", category: "Hot Corners and Gestures", summary: "Hold the empty desktop, then drag left or right to switch desktops.", taskbar: "never", built: true, page: "topbar", options: ["Hold time before the hand appears", "Off until you switch it on: it has to see mouse clicks before the desktop does (a mouse hook), which some virus scanners do not like", "While it is on, it looks at mouse buttons over the empty desktop and at nothing else; it never sees the keyboard and records nothing", "Off: the hook is gone"] },
   { id: "windowOverview", name: "Window overview", category: "Windows and Desktops", summary: "Live pictures of this desktop's windows, from a hot corner.", taskbar: "never", built: true, needs: ["hotCorners"], page: "corners", options: ["Started from a hot corner of your choice"] },
   { id: "desktopStrip", name: "Desktop strip", category: "Windows and Desktops", summary: "Rest at the top centre: your desktops with their wallpapers drop down.", taskbar: "never", built: true, needs: ["topBar"], page: "topbar", options: ["Wait at the top centre before it drops down"] },
   { id: "launcher", name: "Search launcher", category: "Extras", summary: "A Spotlight-style search: apps, this app's settings, Windows settings and sums, from a hotkey.", taskbar: "never", built: true, page: "launcher", options: ["Hotkey: Alt+Space (then Windows' window menu is on Alt+Space only while this module is on), Ctrl+Space, Ctrl+Alt+Space or Ctrl+Shift+Space", "Finds apps from Start, this app's own settings, Windows Settings pages, and works out sums", "Up and Down to choose, Enter to open, Esc to close; a sum's Enter copies the answer"] },
@@ -169,7 +169,7 @@ const SETS: Preset[] = [
     id: "full-mac",
     name: "Full Mac",
     summary: "Dock in place of the taskbar, top bar, Control Centre, hot corners and every panel.",
-    on: ["dock", "browserProfiles", "topBar", "clock", "controlCentre", "rightPanel", "hotCorners", "grabDesktops", "windowOverview", "desktopStrip", "screensaver"],
+    on: ["dock", "browserProfiles", "topBar", "clock", "controlCentre", "rightPanel", "hotCorners", "windowOverview", "desktopStrip", "screensaver"],
     replaceTaskbar: true,
   },
   {
@@ -190,7 +190,7 @@ const SETS: Preset[] = [
     id: "windows-extras",
     name: "Windows plus extras",
     summary: "Your Windows taskbar untouched, plus hot corners, window overview, screen saver and the right-edge panel.",
-    on: ["hotCorners", "windowOverview", "screensaver", "rightPanel", "grabDesktops"],
+    on: ["hotCorners", "windowOverview", "screensaver", "rightPanel"],
     replaceTaskbar: false,
   },
   {

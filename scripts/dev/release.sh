@@ -4,9 +4,10 @@
 #   scripts/dev/release.sh [--no-publish]
 #
 # Builds ui-system.exe (frontend embedded, no console) and the watchdog on
-# Windows, stages them with the built-in packs, the uninstaller, LICENSE and
-# README into release-out/UISystem-<version>-x64.zip plus a .sha256 file, then
-# creates the release v<version> and uploads both. The token is handled as in
+# Windows and stages them with the built-in packs, LICENSE and README. Out of that
+# come the installer people download (release-out/DreamUI-<version>-setup.exe,
+# scripts/dev/installer.sh) and the zip the app's own updater takes, each with a
+# .sha256 file. Then it creates the release v<version> and uploads them. The token is handled as in
 # ship.sh (read from .env, never on a command line or in output).
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"; cd "$root"
@@ -46,18 +47,20 @@ cp -r themes "$stage/themes"
 cp scripts/uninstall.ps1 LICENSE THIRD_PARTY_NOTICES.txt README.md "$stage/"
 winstage="$(wslpath -w "$root/$stage")"; winzip="$(wslpath -w "$root/$out")\\$name.zip"
 scripts/dev/win.sh "Compress-Archive -Path '$winstage\\*' -DestinationPath '$winzip' -Force"
-( cd "$out" && sha256sum "$name.zip" | awk '{print $1"  "$2}' > "$name.zip.sha256" )
+setup="DreamUI-${version}-setup.exe"
+scripts/dev/installer.sh "$stage" "$out/$setup"
+for f in "$name.zip" "$setup"; do ( cd "$out" && sha256sum "$f" | awk '{print $1"  "$2}' > "$f.sha256" ); done
 # The app's own updater (updater.rs) takes only what the owner's key has signed.
 # UIS_UPDATE_KEY is the path of the private key, outside this folder
 # (scripts/release/make-key.sh). Without it the release has no in-app update.
-assets=("$name.zip" "$name.zip.sha256")
+assets=("$setup" "$setup.sha256" "$name.zip" "$name.zip.sha256")
 if [[ -n "${UIS_UPDATE_KEY:-}" ]]; then
   python3 scripts/release/sign.py "$out/$name.zip" "$version" "$UIS_UPDATE_KEY" "$out"
   assets+=(update.json update.sig)
 else
   echo "release: UIS_UPDATE_KEY is not set: no in-app update for this one"
 fi
-echo "release: built $out/$name.zip ($(du -h "$out/$name.zip" | cut -f1))"
+echo "release: built $out/$setup ($(du -h "$out/$setup" | cut -f1)) and $out/$name.zip ($(du -h "$out/$name.zip" | cut -f1))"
 [[ "${1:-}" == "--no-publish" ]] && exit 0
 
 # Secret scan of the package's text files before anything is published.
@@ -75,7 +78,7 @@ tag="v${version}"
 rel="$(api GET "/releases/tags/$tag")"
 id="$(echo "$rel" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))')"
 if [[ -z "$id" ]]; then
-  body="$(python3 -c 'import json,sys; print(json.dumps({"tag_name":sys.argv[1],"target_commitish":"main","name":"UI System "+sys.argv[2],"body":"Install: `irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex`\n\nUninstall: `irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex`"}))' "$tag" "$version")"
+  body="$(python3 -c 'import json, sys; v = sys.argv[2]; print(json.dumps({"tag_name": sys.argv[1], "target_commitish": "main", "name": f"Dream UI {v}", "body": open("packaging/windows/release-notes.md").read().replace("VERSION", v)}))' "$tag" "$version")"
   id="$(api POST /releases "$body" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')"
 fi
 # Replace assets of the same name.

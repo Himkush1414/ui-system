@@ -38,10 +38,10 @@ exactly as it was.
 
 One click on Home (or in the first-run setup) sets every module; **Undo** puts the previous set back.
 
-* **Full Mac:** Dock in place of the taskbar, top bar, Control Centre, hot corners and every panel. Modules on: Dock, Browser profile menu, Clock and Time, Screen saver, Top Bar, Control Centre, Right-edge panel, Hot Corners, Grab to switch desktops, Window overview, Desktop strip.
+* **Full Mac:** Dock in place of the taskbar, top bar, Control Centre, hot corners and every panel. Modules on: Dock, Browser profile menu, Clock and Time, Screen saver, Top Bar, Control Centre, Right-edge panel, Hot Corners, Window overview, Desktop strip.
 * **Mac top bar only:** The top bar with its clock, Control Centre and desktop strip. Your Windows taskbar stays. Modules on: Clock and Time, Top Bar, Control Centre, Desktop strip.
 * **Mac dock only:** The dock in place of the taskbar, with the browser profile menu. No top bar. Modules on: Dock, Browser profile menu.
-* **Windows plus extras:** Your Windows taskbar untouched, plus hot corners, window overview, screen saver and the right-edge panel. Modules on: Screen saver, Right-edge panel, Hot Corners, Grab to switch desktops, Window overview.
+* **Windows plus extras:** Your Windows taskbar untouched, plus hot corners, window overview, screen saver and the right-edge panel. Modules on: Screen saver, Right-edge panel, Hot Corners, Window overview.
 * **Minimal:** Just a quiet top bar with the clock. Nothing else changes. Modules on: Clock and Time, Top Bar.
 * **Custom:** any other combination, chosen one by one.
 
@@ -230,6 +230,9 @@ Hold the empty desktop, then drag left or right to switch desktops.
 * **Quick style on its card (Hold for):** Short, Normal, Long.
 * **Options:**
   * Hold time before the hand appears
+  * Off until you switch it on: it has to see mouse clicks before the desktop does (a mouse hook), which some virus scanners do not like
+  * While it is on, it looks at mouse buttons over the empty desktop and at nothing else; it never sees the keyboard and records nothing
+  * Off: the hook is gone
 
 ## Windows and Desktops
 

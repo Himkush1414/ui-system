@@ -104,7 +104,7 @@ fn plan_for(cfg: &Value, store: bool) -> Plan {
 pub fn defaults() -> Value {
     let mut m = serde_json::Map::new();
     for id in ALL {
-        let enabled = BUILT.contains(&id) && !matches!(id, "launcher" | "appGrid" | "notch" | "statusWings" | "sidePanel" | "wallpaper");
+        let enabled = BUILT.contains(&id) && !matches!(id, "grabDesktops" | "launcher" | "appGrid" | "notch" | "statusWings" | "sidePanel" | "wallpaper");
         m.insert(id.to_string(), json!({ "enabled": enabled }));
     }
     m.insert("dock".into(), json!({ "enabled": true, "replaceTaskbar": false }));

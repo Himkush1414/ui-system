@@ -4,6 +4,7 @@ What was wrong, why, and what keeps it from coming back. Newest first.
 
 | Found | What happened | Why | Fixed by | Kept fixed by |
 |---|---|---|---|---|
+| 27 Dec 2026, seen in a log | During the page tests the PC had 0.5 GB of memory left | The runner looked at the memory only before it started a browser; another project grew meanwhile | It looks twice a second, and ends the youngest of several under 2 GB (`pages.mjs`) | The lowest value is in every check's log |
 | 27 Dec 2026, real use | Apps on the dock, and browser windows most of all, could not be moved | A drag knew pinned apps only: everything else, and each window of a browser, was left out of it | Every thing on the dock has a place of its own (`lib/reorder.ts`), in every style | `reorder-*` page tests, 4000 random moves |
 | 27 Dec 2026, found while looking | An exported UI profile held the apps in the dock's folder | Only the pinned apps were left out | The folder and the order stay out too (`uiprofile.rs`) | Unit test |
 | 27 Dec 2026, found by a test | Files dropped by programs other than Explorer would not have been pinned | The shell reads its own kind of list only | A plain list of files is read too (`drops.rs`) | Unit test with both kinds |

@@ -20,7 +20,10 @@ and open **Dream UI** from the desktop or the Start menu as always.
 | Part | What | Click path | Merged |
 |---|---|---|---|
 | 27-12 1 | Move anything along the dock, in every dock style: apps, single browser windows, the Recycle Bin, widgets. Off the dock removes a pinned app (Undo shows); Esc stops a drag | The dock itself; on/off, sensitivity, speed and "Reset order": Settings > Dock > Moving things | #265, not installed yet |
-| 27-12 1 | Drop an app or a file from Explorer, the desktop or Start onto the dock: it is pinned where you let go (Undo shows) | The dock itself; on/off: Settings > Dock > Moving things > Drop to pin | this PR, not installed yet |
+| 27-12 1 | Drop an app or a file from Explorer, the desktop or Start onto the dock: it is pinned where you let go (Undo shows) | The dock itself; on/off: Settings > Dock > Moving things > Drop to pin | #266, not installed yet |
+| 27-12 2 | "Grab to switch desktops" says in plain words what it needs (a mouse hook) and is off until you switch it on; if it was on for you, it stays on | Settings > Modules; its switch: Settings > Top Bar > Advanced > Desktops | this PR, not installed yet |
+| 27-12 2 | How to sign the app, what it costs, and how to report a false virus alarm | `docs/SIGNING-PLAN.md` | this PR |
+| 27-12 2 | What virus scanners may look at twice, and what starts other programs | `docs/SECURITY-NOTES.md` | this PR |
 | C4 | Side panel: a small dot at the left or right edge opens quick settings and your apps | Settings > Modules > Side Panel (off at first); its own settings: the gear in the panel | #243 |
 | E6 | Aura Dock: the glass and icons of the Mac x Window Dock in two halves, curved around a small orb, with its own settings, groups and an edit mode | Hidden for now, waits for the owner's reference (one flag, `AURA_OFFERED` in `app/src/lib/dock.ts`) | #247 |
 | E6 | Pro Dock: everything the Mac x Window Dock has, and more: day, quick tiles, recent apps, battery rings, a light that passes over it | Settings > Dock > Style > Pro Dock; its nine dots open its own settings | #248 |
