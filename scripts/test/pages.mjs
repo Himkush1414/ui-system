@@ -1,6 +1,6 @@
 // The real pages, tested in Edge without a window (nothing appears on the
 // screen, the app does not run, the demo's invented data only). Built once,
-// then one after the other. Run by scripts/dev/check.sh.
+// then up to three at a time. Run by scripts/dev/check.sh.
 //
 //   node scripts/test/pages.mjs [name ...]      (Windows' node, for Edge)
 //
@@ -92,6 +92,9 @@ const RUNS = {
   // Dots under what runs, and under nothing else.
   ...Object.fromEntries([[100, 1, "1920x1080"], [125, 1.25, "1536x864"], [150, 1.5, "1280x720"], [200, 2, "1440x810"]].map(([n, scale, size]) => [`dock-pro-${n}`, { view: "dock", size, scale, preset: "full-mac", script: "prodock", scenes: ["dock~&dockcfg=style:pro"], bad: (r) => r.bad }])),
   ...Object.fromEntries(["pro", "window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
+  // Everything on a dock can be moved, in every style, at each edge and scaling.
+  ...Object.fromEntries([...["pro", "window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [s, `style:${s}`]), ["left", "style:glass;position:left"], ["right", "style:tiles;position:right"], ["150", "style:pro", 1.5]].map(([name, cfg, scale = 1]) => [`reorder-${name}`, { view: "dock", size: scale > 1 ? "1280x720" : "1600x900", scale, modes: name === "150" ? "light" : "dark", preset: "full-mac", script: "reorder", scenes: [`${name}~&dockcfg=${cfg}`], bad: (r) => r.bad }])),
+  "settings-order": { view: "settings", size: "1000x760", script: "resetorder", scenes: ["order~"], bad: (r) => r.bad },
   // The dock of liquid glass, at each edge.
   ...Object.fromEntries(["bottom", "left", "right"].map((p) => [`aura-${p}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "aura", scenes: [`aura~&aura=1&dockcfg=style:aura;position:${p}`], bad: (r) => r.bad }])),
   "dock-styles": { view: "dock", size: "1600x900", preset: "full-mac", script: "dockstyles", scenes: ["dock~"], bad: (r) => r.bad },
@@ -106,7 +109,7 @@ const [, hash, list] = wanted[0] === "--resume" ? wanted.splice(0, 3) : [];
 const known = list && existsSync(list) ? (JSON.parse(readFileSync(list, "utf8")).keys ?? {}) : {};
 const keyOf = (name) => createHash("sha1").update([hash, readFileSync(file(RUNS[name].script), "utf8"), JSON.stringify(RUNS[name]), String(RUNS[name].bad)].join("\n")).digest("hex");
 const passed = new Set(list ? Object.keys(RUNS).filter((n) => known[n] === keyOf(n)) : []);
-const [FLOOR, PATIENCE] = [3, 5 * 60_000];
+const [FLOOR, PATIENCE, BROWSERS] = [3, 5 * 60_000, 3];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A name, or the start of several ("layouts" is every layouts-...).
 const chosen = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
@@ -146,7 +149,7 @@ try {
     const from = Date.now();
     const wrong = [];
     const fail = (where, what) => wrong.push([where, what]);
-    const [done0, controls0] = [done, controls];
+    let [ran, seenHere] = [0, 0];
     const args = [shots, "--view", t.view ?? "showcase", "--out", out, "--dist", dist, "--port", String(port), "--served", "--size", t.size, "--preset", t.preset ?? "mac-top-bar", "--scale", String(t.scale ?? 1), "--modes", t.modes ?? "dark", "--wait", "700", "--then-file", file(t.script), ...t.scenes];
     const r = await run(process.execPath, args, { timeout: 80_000 }).catch((e) => ({ stdout: `${e.stdout ?? ""}\n  ERROR ${e.killed ? "took more than 80 s" : (e.stderr ?? e)}` }));
     const lines = r.stdout.split(/\r?\n/);
@@ -155,24 +158,26 @@ try {
     const modes = (t.modes ?? "dark").split(",");
     if (answers.length !== modes.length * t.scenes.length) fail(name, "the page did not answer");
     answers.forEach((a, k) => {
-      done++;
-      controls += a.seen ?? 0;
+      ran++;
+      seenHere += a.seen ?? 0;
       if (a.ms) console.log(`  ${name}: ${a.ms.join(" / ")} ms a picture (median / 95 %)`);
       for (const p of t.bad(a)) fail(`${name}, ${modes[Math.floor(k / t.scenes.length)]}`, p);
     });
     took.push([Math.round((Date.now() - from) / 1000), name]);
+    if (!wrong.length || alone) [done, controls] = [done + ran, controls + seenHere];
     if (!wrong.length) {
       passed.add(name);
       if (list) writeFileSync(list, JSON.stringify({ keys: Object.assign(known, { [name]: keyOf(name) }) }));
       return;
     }
     if (alone) return wrong.forEach(([where, what]) => fault(where, what));
-    [done, controls] = [done0, controls0];
     again.push([[name, t], wrong]);
   };
-  // One test and its one browser at a time, and only with 3 GB of memory free: this
-  // PC has others at work, and they come first (docs/STANDING-RULES.md, 7). Under
-  // that it waits; when it stays so for five minutes it stops, and says so.
+  // Up to three tests, each with its one browser, and never with less than 3 GB of
+  // memory free: this PC has others at work, and they come first
+  // (docs/STANDING-RULES.md, 7). A second and a third start only with 1 GB more
+  // for each that runs. Under 3 GB nothing starts; when it stays so for five
+  // minutes it stops, and says so. What fails beside others runs again alone.
   const queue = [...todo];
   const free = () => freemem() / 2 ** 30;
   let since = 0;
@@ -184,10 +189,17 @@ try {
     return now >= FLOOR;
   };
   const watch = setInterval(() => (low = Math.min(low, free())), 1000);
-  while (queue.length && !short) {
-    if (room()) await one(queue.shift());
-    else await sleep(2000);
+  const running = new Set();
+  while ((queue.length || running.size) && !short) {
+    const enough = room();
+    if (queue.length && enough && running.size < BROWSERS && free() >= FLOOR + running.size) {
+      const job = one(queue.shift()).finally(() => running.delete(job));
+      running.add(job);
+      // Its browser takes its memory before the next is thought about.
+      await sleep(1500);
+    } else await Promise.race([...running, sleep(2000)]);
   }
+  await Promise.all(running);
   clearInterval(watch);
   for (const [item, wrong] of again) {
     while (!short && !room()) await sleep(2000);

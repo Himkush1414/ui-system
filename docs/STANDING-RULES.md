@@ -109,8 +109,8 @@ The owner's PC lagged badly on 24 December 2026, mostly because of our own tests
 (owner, 25 Dec 2026). Other projects run beside us: never touch their processes,
 caches or WSL distros.
 
-* Page and picture tests: one test and its one browser at a time (never more than 3 browsers), at
-  Below Normal priority. After every run, what we started is closed by its id, and
+* Page and picture tests: each with its one browser, never more than 3 browsers at a time (a second and a
+  third only with 1 GB more free for each that runs), at Below Normal priority. After every run, what we started is closed by its id, and
   then it is checked that no browser of ours is left.
 * No test leaves anything running. Free memory is written down before and after each
   burst. Under 3 GB free: pause and wait. If it stays low: stop.

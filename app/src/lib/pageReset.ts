@@ -1,15 +1,16 @@
 // "Reset this page" in Settings: which settings belong to a page, and the patch
 // that takes back what was changed there. Pure, for pagereset.test.mjs.
 //
-// What someone made or allowed is not a look: the apps in the dock's folder,
-// the city, and what records or asks the network stay as they are.
+// What someone made or allowed is not a look: the dock's order (it has a button
+// of its own), the apps in its folder, the city, and what records or asks the
+// network stay as they are.
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export const PAGE_SETTINGS: Record<string, { of: string[]; stays?: string[] }> = {
   notch: { of: ["notch"], stays: ["notch.clipboard", "notch.weather", "notch.screentime", "notch.agents"] },
-  dock: { of: ["dock"], stays: ["dock.window.folder", "dock.window.folderName", "dock.pro.folder", "dock.pro.folderName", "dock.aura.groups"] },
+  dock: { of: ["dock"], stays: ["dock.window.folder", "dock.window.folderName", "dock.pro.folder", "dock.pro.folderName", "dock.aura.groups", "dock.order", "dock.window.widgetOrder", "dock.pro.widgetOrder"] },
   topbar: { of: ["topbar", "reveal", "gestures"], stays: ["topbar.dropdown", "topbar.controls", "topbar.items", "topbar.window"] },
   topright: { of: ["topbar.dropdown", "topbar.controls", "topbar.items", "topbar.window"] },
   corners: { of: ["hotCorners"] },

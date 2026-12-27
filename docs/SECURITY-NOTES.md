@@ -65,7 +65,7 @@ notes, the lyrics and the browser profiles never leave the PC.
 | Windows.UI.Composition, DirectComposition, Direct3D 11, `SetWindowRgn` | Our glass, light and shadow, and the moving wallpaper; a window takes clicks only where something is drawn | `glass`, `notch`, `shape`, `host`, `scene` |
 | `DwmRegisterThumbnail` | Live previews of windows, drawn by Windows; we never get the picture | `overview`, `desktops` |
 | `SendInput` | Windows' own shortcuts (switch desktop, Quick Settings, media), and giving back a click the desktop grab held for a moment | `actions`, `grab` |
-| `RegisterHotKey` | The shortcuts the person chose for the launcher and the app grid | `launcher`, `grid` |
+| `RegisterHotKey` | The shortcuts the person chose for the launcher and the app grid; Esc, only while something is dragged along the dock | `launcher`, `grid`, `carry` |
 | `GetAsyncKeyState`, for the mouse buttons only | No corner or notch opens while something is dragged | `corners`, `edges`, `drag` |
 | `GetLastInputInfo` | How long nobody touched the PC: screen saver, screen time. A time, not what was typed. | `saver`, `screentime` |
 | Clipboard listener, `OpenClipboard` | Clipboard history, only if switched on. What a password manager marks as private is not kept. | `clip` |

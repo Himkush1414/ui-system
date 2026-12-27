@@ -130,10 +130,23 @@ Model (fits within 1 px): `scale(d) = 1 + (M − 1) · exp(−d² / (2σ²))`, c
 
 ### 1.9 Drag to reorder
 
-Not shown in the recording. Our design: lift after 4 px of movement, dragged
-icon follows the pointer at scale 1.1 with a larger shadow, the other icons slide
-apart with a 220 ms spring. Dropping outside the dock removes a pinned app, with a
-puff-of-smoke fade (opacity and scale 1 → 0.6 over 200 ms).
+Not shown in the recording. Our design (`lib/reorder.ts`, `views/Dock.tsx`), the
+same in every style and at every edge:
+
+* Everything moves: pinned apps, apps that only run, single windows of a browser,
+  our own sign, the Recycle Bin (its line goes with it), and the widgets among
+  themselves.
+* A press is a drag after 6 px (Low 11, High 3; a finger 1.7 times that) once it
+  was held for 80 ms, or at once after three times the distance. Else it is a click.
+* What is carried follows the pointer at scale 1.12 with a larger shadow. The others
+  slide apart in about 220 ms, and a soft tile shows where it will land. Nothing
+  goes behind a Recycle Bin that stands last.
+* Off the dock: a pinned app or a widget goes, with a puff (opacity and scale 1 → 0.6
+  over 200 ms) and "Undo" for 7 s. Anything else slides back.
+* Esc, a lost pointer or a button let go elsewhere: it slides back (`carry.rs`).
+* The order is `dock.order`: app keys, the window's handle while it is open and the
+  id of its browser profile; never a title. It stays on this PC. An app that is not
+  pinned is not pinned by moving it, and has its place again when it is opened.
 
 ## 2. Window animations
 

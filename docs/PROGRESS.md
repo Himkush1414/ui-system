@@ -2,6 +2,16 @@
 
 Where work stands, so it can resume after a pause ("continue").
 
+## At work on 2026-12-27 (order: `reference/work-orders/24-today-27-dec.md`, local)
+
+* Part 1, drag to reorder: DONE in code and in page tests (`reorder-*`: all nine styles, both sides, 150 %, a finger,
+  24 quick drags, Esc, a lost pointer). OWED: the live check with Notepad, when Dream UI is Off. Dropping a file or an
+  app onto the dock to pin it: next PR.
+* Found on the way and corrected: an exported UI profile carried the apps in the dock's folder.
+* Page tests: up to three at a time while there is memory (the owner's limit today is 3 browsers).
+* The build with #262 waited: Dream UI was On in the morning, and is not switched off by us.
+* Before (build of #262): zip 5.6 MB, program 11.1 MB; at rest, On, 11 processes, 102 MB of memory of their own.
+
 ## START HERE: stopped on 2026-12-25, evening, at the owner's word
 
 **FIRST STEP: rebuild and reinstall while Dream UI is Off.** The Control Centre fix (#262) is on `main` but NOT in the

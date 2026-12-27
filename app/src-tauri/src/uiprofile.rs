@@ -1,6 +1,7 @@
 //! UI profiles (not browser profiles, see profiles.rs): export the look (modules, UI pack, your changes) to a file and
 //! import one. A profile never holds anything personal or tied to this PC:
-//! no wallpaper path, no pinned apps, no per-app sizes (they name your apps);
+//! no wallpaper path, no pinned apps, nothing that names your apps (their order,
+//! per-app sizes, folders);
 //! importing keeps this PC's own. Files are picked with Windows' own Open
 //! and Save dialogs; logs never name the file.
 
@@ -15,15 +16,56 @@ const MAX_BYTES: usize = 1 << 20;
 /// Settings that stay on this PC (never exported, kept on import): paths, apps
 /// and places, and every choice to record or to ask the network. Someone
 /// else's profile can never switch those on.
-const LOCAL: &[(&str, &str)] = &[("appearance", "wallpaper"), ("dock", "appScale"), ("notch", "clipboard"), ("notch", "weather"), ("notch", "screentime"), ("notch", "agents"), ("notch", "picture"), ("wallpaper", "source"), ("side", "apps")];
+const LOCAL: &[&[&str]] = &[
+    &["appearance", "wallpaper"],
+    &["dock", "appScale"],
+    // Which apps there are, and what is in the docks' folders and groups.
+    &["dock", "order"],
+    &["dock", "window", "folder"],
+    &["dock", "window", "folderName"],
+    &["dock", "pro", "folder"],
+    &["dock", "pro", "folderName"],
+    &["dock", "aura", "groups"],
+    &["topbar", "window", "order"],
+    &["notch", "clipboard"],
+    &["notch", "weather"],
+    &["notch", "screentime"],
+    &["notch", "agents"],
+    &["notch", "picture"],
+    &["wallpaper", "source"],
+    &["side", "apps"],
+];
+
+/// Takes the setting at `path` out of `overrides`; a group left empty stays.
+fn take(overrides: &mut Value, path: &[&str]) {
+    let Some((last, groups)) = path.split_last() else { return };
+    let mut at = overrides;
+    for g in groups {
+        let Some(next) = at.get_mut(*g) else { return };
+        at = next;
+    }
+    if let Some(o) = at.as_object_mut() {
+        o.remove(*last);
+    }
+}
+
+/// Puts `v` at `path`; what is not a group on the way becomes one.
+fn put(overrides: &mut Value, path: &[&str], v: Value) {
+    let mut at = overrides;
+    for key in path {
+        if !at.is_object() {
+            *at = json!({});
+        }
+        at = &mut at[*key];
+    }
+    *at = v;
+}
 
 /// The profile for a config.
 pub fn to_profile(cfg: &Value) -> Value {
     let mut overrides = cfg["overrides"].clone();
-    for (section, key) in LOCAL {
-        if let Some(o) = overrides.get_mut(*section).and_then(|s| s.as_object_mut()) {
-            o.remove(*key);
-        }
+    for path in LOCAL {
+        take(&mut overrides, path);
     }
     json!({
         "kind": KIND,
@@ -62,20 +104,10 @@ pub fn from_profile(current: &Value, text: &str) -> Result<Value, String> {
         }
     }
     // This PC's own settings stay.
-    for (section, key) in LOCAL {
-        let mine = &current["overrides"][*section][*key];
-        if let Some(o) = next["overrides"].get_mut(*section).and_then(|s| s.as_object_mut()) {
-            o.remove(*key);
-        }
-        if !mine.is_null() {
-            let all = &mut next["overrides"];
-            if !all.is_object() {
-                *all = json!({});
-            }
-            if !all[*section].is_object() {
-                all[*section] = json!({});
-            }
-            next["overrides"][*section][*key] = mine.clone();
+    for path in LOCAL {
+        take(&mut next["overrides"], path);
+        if let Some(mine) = current.pointer(&format!("/overrides/{}", path.join("/"))).filter(|v| !v.is_null()) {
+            put(&mut next["overrides"], path, mine.clone());
         }
     }
     Ok(next)
@@ -269,7 +301,8 @@ mod tests {
             "general": { "startWithWindows": true, "firstRunDone": true },
             "overrides": {
                 "appearance": { "mode": "dark", "wallpaper": "C:\\Users\\someone\\Pictures\\a.jpg" },
-                "dock": { "position": "left", "appScale": { "editor.exe": 1.2 } },
+                "dock": { "position": "left", "appScale": { "editor.exe": 1.2 }, "order": [{ "k": "C:\\Apps\\editor.exe" }], "window": { "clock": "analog", "folder": [{ "key": "C:\\Apps\\editor.exe" }] }, "pro": { "folderName": "Someone's things" } },
+                "topbar": { "window": { "order": ["C:\\Apps\\editor.exe"], "tabs": true } },
                 "notch": { "style": "floating", "weather": { "on": true, "place": "Smalltown" }, "clipboard": { "on": false } }
             }
         })
@@ -282,7 +315,9 @@ mod tests {
         assert_eq!(p["kind"], json!(KIND));
         assert!(!text.contains("someone") && !text.contains("editor.exe") && !text.contains("a.jpg") && !text.contains("Smalltown") && !text.contains("clipboard"), "{text}");
         assert!(p.get("pinned").is_none() && p.get("general").is_none());
-        assert_eq!(p["overrides"]["dock"]["position"], json!("left"));
+        assert!(!text.contains("Someone"), "{text}");
+        let o = &p["overrides"];
+        assert_eq!((&o["dock"]["position"], &o["dock"]["window"], &o["topbar"]["window"]), (&json!("left"), &json!({ "clock": "analog" }), &json!({ "tabs": true })));
     }
 
     #[test]
@@ -298,8 +333,13 @@ mod tests {
         assert_eq!(next["modules"]["topBar"]["enabled"], json!(false));
         assert_eq!(next["overrides"]["appearance"]["wallpaper"], mine["overrides"]["appearance"]["wallpaper"]);
         assert_eq!(next["overrides"]["dock"]["appScale"], mine["overrides"]["dock"]["appScale"]);
+        assert_eq!(next["overrides"]["dock"]["order"], mine["overrides"]["dock"]["order"]);
+        assert_eq!(next["overrides"]["dock"]["window"], mine["overrides"]["dock"]["window"]);
         assert_eq!(next["pinned"], mine["pinned"]);
         assert_eq!(next["general"], mine["general"]);
+        // Someone else's apps, put into the file by hand, do not come in.
+        let hand = r#"{"kind":"ui-profile","overrides":{"dock":{"order":[{"k":"x"}],"window":{"folder":[{"key":"x"}]}}}}"#;
+        assert_eq!(from_profile(&json!({ "overrides": {} }), hand).unwrap()["overrides"]["dock"], json!({ "window": {} }));
     }
 
     #[test]

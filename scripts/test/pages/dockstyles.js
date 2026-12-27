@@ -38,7 +38,7 @@ for (const style of ["glass", "shelf", "attached", "bar", "tiles", "line", "bare
   win.dispatchEvent(new PointerEvent("pointermove", { clientX: mid[0], clientY: 5, bubbles: true }));
   await pause(420);
   const [x2, , w2] = last("glass_place").rect;
-  check(`${style}: the glass is elsewhere afterwards`, Math.abs(x2 - x) < 1 && Math.abs(w2 - w) < 1 && Math.abs(pics()[0].left - icons[0].left) < 1);
+  check(`${style}: the glass is elsewhere afterwards (${[x, x2, w, w2, icons[0].left, pics()[0].left, icons.length, pics().length].map((v) => Math.round(v * 10) / 10)})`, Math.abs(x2 - x) < 1 && Math.abs(w2 - w) < 1 && Math.abs(pics()[0].left - icons[0].left) < 1);
 }
 await set({ style: "glass" }, 200);
 for (const appear of ["rise", "drop", "pop", "fade"]) {

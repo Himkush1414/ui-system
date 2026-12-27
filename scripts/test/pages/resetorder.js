@@ -1,0 +1,26 @@
+// Settings > Dock > Moving things: "Reset order" and its Undo. Invented apps.
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const win = doc.defaultView, bench = win.uisDemo, bad = [];
+const check = (name, ok) => ok || bad.push(name);
+const button = (text) => [...doc.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
+await pause(500);
+[...doc.querySelectorAll("nav button, aside button, [role=tab], button")].find((b) => b.textContent.trim() === "Dock")?.click();
+await pause(600);
+check("the button is not on the Dock page", !!button("Reset order"));
+check("nothing was moved: it can be pressed", button("Reset order")?.disabled === true);
+const pin = (key) => ({ key, name: key, target: `demo:${key}`, icon: `demo:${key}` });
+const mine = ["music", "zebra", "files", "mail"].map(pin);
+const order = [{ k: "music" }, { k: "§trash" }, { k: "zebra" }];
+bench.set({ pinned: mine, overrides: { dock: { order, pro: { widgetOrder: ["clock", "launcher"] } } } });
+await pause(300);
+button("Reset order").click();
+await pause(400);
+const last = () => bench.calls.findLast(([c]) => c === "set_config")[1].patch;
+check(`not as the taskbar: ${last().pinned.map((p) => p.key)}`, last().pinned.map((p) => p.key).join() === "files,mail,music,zebra");
+check("an order is left", last().overrides.dock.order.length === 0 && last().overrides.dock.pro.widgetOrder.length === 0);
+check("no Undo", !!button("Undo"));
+button("Undo")?.click();
+await pause(400);
+check("Undo is not exact", last().pinned.map((p) => p.key).join() === "music,zebra,files,mail" && JSON.stringify(last().overrides.dock.order) === JSON.stringify(order) && last().overrides.dock.pro.widgetOrder.join() === "clock,launcher");
+check("Undo stays", !button("Undo"));
+return { bad };

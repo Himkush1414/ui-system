@@ -291,6 +291,8 @@ export const ipc = {
   noticeHide: (ids: number[]) => invoke("notice_hide", { ids }),
   privacy: () => invoke<PrivacyState>("privacy_state"),
   dockArea: (x: number, y: number, w: number, h: number) => invoke("dock_area", { x, y, w, h }),
+  /** Something is carried along the dock, or not any more (carry.rs): Esc then means `carry-stop`. */
+  dockCarry: (on: boolean, mouse = true) => invoke("dock_carry", { on, mouse }).catch(() => {}),
   dockCovered: () => invoke<boolean>("dock_covered"),
   recycle: () => invoke<RecycleState>("recycle_state"),
   popupOpen: (kind: string, anchor: [number, number, number, number], data: unknown = null) => invoke("popup_open", { kind, anchor, data }),

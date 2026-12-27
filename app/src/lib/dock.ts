@@ -4,6 +4,7 @@
 import type { IconName } from "./iconShapes";
 import { NAMES } from "./names.ts";
 import type { Settings } from "./settings";
+import { widgetsAs } from "./reorder.ts";
 
 /** What the icons stand in. Only the glass differs; the icons, their order and
  *  the magnification are the same in all of them. */
@@ -66,7 +67,8 @@ export const widgetWidth = (id: DockWidget, d: Pick<Settings["dock"], "style" | 
  *  only where there is one. */
 export function widgetsOf(d: Settings["dock"], battery: boolean): DockWidget[] {
   if (!floats(d.style) || d.position !== "bottom") return [];
-  return (d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((x) => x.id).filter((id) => (partsOf(d).widgets as DockWidget[]).includes(id) && (id !== "battery" || battery));
+  const all = (d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((x) => x.id);
+  return widgetsAs(all, partsOf(d).widgetOrder).filter((id) => (partsOf(d).widgets as DockWidget[]).includes(id) && (id !== "battery" || battery));
 }
 /** How much of the slab they take, in parts of its height. */
 export const leadOf = (d: Settings["dock"], battery: boolean): number => {

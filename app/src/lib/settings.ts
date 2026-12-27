@@ -9,6 +9,7 @@ import { hex, readable, rgb } from "./colour";
 import type { AuraGroup } from "./auraGroups";
 import { auraOffered, type DockMark, type DockWidget, type DockStyle, type IconLook } from "./dock";
 import type { OrbLook } from "./liquid/orb";
+import type { DragFeel, Place } from "./reorder";
 import { besideOf, type Beside } from "./beside.ts";
 import { eyesOf, styleOf, type NotchStyle, type ClockLook, type EyesKind, type NotchArrange, type NotchIdle, type NotchSize, type NotchTile, type SceneId } from "./notch";
 import type { SkyId } from "./skies";
@@ -71,11 +72,16 @@ export const DEFAULTS = {
     gap: 0.3,
     padding: 0.27,
     edgeMarginVh: 0.85,
-    /** The floating dock alone (lib/names.ts, macDock): its widgets, its folder,
-     *  and one icon for each window of a browser. */
-    window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
+    /** Dragging things to another place (lib/reorder.ts): whether it can be done,
+     *  how soon a press is a drag, and how fast the others step aside. */
+    reorder: { on: true, feel: "normal" as DragFeel, speed: 1 },
+    /** The order someone made, of all docks but the Aura Dock; empty: as it comes. */
+    order: [] as Place[],
+    /** The floating dock alone (lib/names.ts, macDock): its widgets, their order
+     *  (empty: as they come), its folder, and one icon for each window of a browser. */
+    window: { widgets: ["launcher", "clock", "music", "battery", "folder"] as DockWidget[], widgetOrder: [] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true },
     /** The Pro dock's own parts, as `window` has them, and what it does at rest. */
-    pro: { widgets: ["launcher", "clock", "music", "quick", "recent", "battery", "folder"] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true, /** Light goes across the glass now and then while nobody touches it. */ glint: true },
+    pro: { widgets: ["launcher", "clock", "music", "quick", "recent", "battery", "folder"] as DockWidget[], widgetOrder: [] as DockWidget[], clock: "flip" as "flip" | "analog", folder: [] as Pin[], folderName: "Apps", perWindow: true, /** Light goes across the glass now and then while nobody touches it. */ glint: true },
     /** Two halves of glass around an orb (lib/aura.ts, lib/auraHalves.ts); the
      *  glass is that of all docks (`opacity`, `blur`, `edge`, ...). `orb.look`:
      *  only what was changed from ORB (lib/liquid/orb.ts). Its first design had

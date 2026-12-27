@@ -16,6 +16,7 @@ pub mod quick;
 pub mod glass;
 pub mod notch;
 pub mod notices;
+pub mod carry;
 pub mod clip;
 pub mod drag;
 pub mod drops;
@@ -568,6 +569,7 @@ pub fn run() {
             shortcuts::shortcuts_set,
             tracker::tracker_state,
             dockcover::dock_area,
+            carry::dock_carry,
             notch::notch_shape,
             notch::notch_look,
             notch::notch_hit,

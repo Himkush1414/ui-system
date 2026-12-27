@@ -20,7 +20,7 @@ import { probe } from "../lib/frameProbe";
 import { STORE } from "../lib/flavour";
 import { isBrowser, matched, shortName, type Found } from "../lib/profiles";
 import { WhoBadge } from "./parts/WhoBadge";
-import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Footprint, type Me, type UpdateProgress, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
+import { DEMO, fileUrl, ipc, on, on as onEvent, type Config, type Pin, type Footprint, type Me, type UpdateProgress, type PackInfo, type SafetyState, type ShortcutState, type UpdateState, type WallpaperState, type WallVideo } from "../lib/ipc";
 import { CATALOG } from "./parts/Controls";
 import { a11yGlassPage, applyCssVars, setOverride, useLive, type HotCorner, type Live, type Settings as S } from "../lib/settings";
 import { PAGE_COLORS, PageTile } from "./parts/settingsIcons";
@@ -35,6 +35,7 @@ import { CATEGORIES, CORNER_NEEDS, MODULES, cornerMissing, heldText, PRESETS, hi
 import { BAR_ITEMS, barItems, windowBar } from "../lib/barItems";
 import { NAMES } from "../lib/names";
 import { PAGE_SETTINGS, pageReset } from "../lib/pageReset";
+import { pinsReset } from "../lib/reorder";
 import { DOCK_STYLES, DOCK_WIDGETS, onWallpaper, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockMark, type DockStyle, floats, partsOf, PRO_WIDGETS, type DockWidget } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
 import { ARRANGE, NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
@@ -1922,6 +1923,33 @@ function WhoseWindows({ t, dark }: { t: Theme; dark: boolean }) {
   );
 }
 
+/** Back to the order things come in. Nothing is pinned or taken off by it. */
+function ResetOrder({ d, t }: { d: S["dock"]; t: Theme }) {
+  const [was, setWas] = useState<{ pinned: Pin[] | null; order: S["dock"]["order"]; a: S["dock"]["window"]["widgetOrder"]; b: S["dock"]["pro"]["widgetOrder"] } | null>(null);
+  const moved = d.order.length > 0 || d.window.widgetOrder.length > 0 || d.pro.widgetOrder.length > 0;
+  const write = (pinned: Pin[] | null, order: typeof d.order, a: typeof d.window.widgetOrder, b: typeof d.pro.widgetOrder) =>
+    ipc.setConfig({ ...(pinned ? { pinned } : {}), overrides: { dock: { order, window: { widgetOrder: a }, pro: { widgetOrder: b } } } });
+  // Sorted as before; what was pinned or taken off since stays so.
+  const undo = async () => {
+    const { pinned } = await ipc.config();
+    if (was) await write(pinned && pinsReset(pinned, was.pinned ?? []), was.order, was.a, was.b);
+    setWas(null);
+  };
+  const reset = async () => {
+    const [{ pinned }, taskbar] = [await ipc.config(), await ipc.pinnedDefaults()];
+    setWas({ pinned, order: d.order, a: d.window.widgetOrder, b: d.pro.widgetOrder });
+    await write(pinned && pinsReset(pinned, taskbar), [], [], []);
+  };
+  return (
+    <Row label="Order of the dock" hint={moved ? "As you made it. Reset: pinned apps as in the Windows taskbar, what only runs behind them, widgets as they came. Nothing is removed." : "As it comes: pinned apps, then what else is open."} t={t}>
+      <span className="flex gap-[6px]">
+        {was && !moved && <Button t={t} onClick={() => void undo()}>Undo</Button>}
+        <Button t={t} disabled={!moved} onClick={() => void reset()}>Reset order</Button>
+      </span>
+    </Row>
+  );
+}
+
 function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined }) {
   const d = s.dock;
   const own = partsOf(d);
@@ -1985,6 +2013,19 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           {d.position !== "bottom" && <Tip t={t}>The widgets are there when the dock is at the bottom.</Tip>}
         </>
       )}
+      <SectionTitle t={t}>Moving things</SectionTitle>
+      <Card t={t}>
+        <Row label="Drag to reorder" hint="Drag apps, browser windows, the Recycle Bin or a widget to another place, a pinned app off the dock to remove it (Undo shows for a moment), or an app onto the folder. Esc stops a drag. An app is never closed by it." t={t}>
+          <Toggle value={d.reorder.on} onChange={(v) => set(["reorder", "on"], v)} />
+        </Row>
+        <Row label="Drag sensitivity" hint="How far to pull before a click becomes a drag." t={t} disabled={!d.reorder.on}>
+          <Segmented t={t} value={d.reorder.feel} options={[["low", "Low"], ["normal", "Normal"], ["high", "High"]]} onChange={(v) => set(["reorder", "feel"], v)} />
+        </Row>
+        <Row label="Speed of making room" hint="How fast the others step aside and an icon goes back." t={t} disabled={!d.reorder.on || s.animations.reduceMotion}>
+          <Slider t={t} min={0.5} max={2} step={0.05} value={d.reorder.speed} onChange={(v) => set(["reorder", "speed"], v)} ends={["Calm", "Quick"]} />
+        </Row>
+        <ResetOrder d={d} t={t} />
+      </Card>
       <Tip t={t}>Right-click an empty part of the dock for its quick settings, or an icon for its own.</Tip>
       <Advanced t={t}>
       <SectionTitle t={t}>Icons</SectionTitle>

@@ -15,7 +15,7 @@ const PAGE_FNS: Record<string, string> = {
   Presets: "general",
   GeneralPage: "general",
   PacksPage: "packs",
-  DockPage: "dock", WhoseWindows: "dock",
+  DockPage: "dock", WhoseWindows: "dock", ResetOrder: "dock",
   TopBarPage: "topbar",
   NotchPage: "notch",
   TopRightPage: "topright",
