@@ -107,17 +107,17 @@ Take all of it, a few pieces, or one. With the Dock off, the Windows taskbar is 
 
 ## Install
 
-In PowerShell, without administrator rights:
+1. Download **DreamUI-…-setup.exe** from the [latest release](https://github.com/Himkush1414/ui-system/releases/latest).
+2. Open it. It installs for you only, without administrator rights, and changes nothing in Windows until you choose it.
+
+**Windows will warn you.** Dream UI is not signed yet, so Windows says "Windows protected your PC" for a file it does not
+know. To see that it is really our file, compare its SHA-256 with the `.sha256` file beside the download:
 
 ```powershell
-irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex
+Get-FileHash .\DreamUI-0.1.0-setup.exe
 ```
 
-Remove it, and Windows is as it was:
-
-```powershell
-irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
-```
+**Remove it** in Windows under Settings > Apps > Installed apps > Dream UI. Windows is as it was.
 
 **If anything ever looks wrong:** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd> turns it all off, even if Dream UI does not answer.
 
@@ -131,8 +131,8 @@ microphone. More in [PRIVACY.md](PRIVACY.md).
 <details>
 <summary><b>Known limitations</b></summary>
 
-* **Beta, and no release yet.** Until there is one, the install command says so and changes nothing.
-* **Not signed.** Windows may warn at the first start.
+* **Beta, and no release yet.** Until there is one, the link above shows an empty page.
+* **Not signed.** Windows warns at the first start; [why, and what we plan](docs/SIGNING-PLAN.md).
 * **Windows 11 only**, 24H2 and later. ARM64 and tablet mode are untested.
 * **The Windows key and the real Start button stay Windows' own.** There is no supported way for an app to take them.
 * **The Top Bar, and the Dock in the taskbar's place, ask once after a restart** before they come back, because they change where windows fit.

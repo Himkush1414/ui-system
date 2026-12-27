@@ -1,6 +1,7 @@
 # Dream UI uninstaller (per user, no admin).
 #
-#   irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/uninstall.ps1 | iex
+#   For developers, from a copy of the repository. People use the installer of the
+#   release page (packaging/windows/installer.nsi).
 #
 # 1. Puts Windows back exactly as it was (taskbar and everything else UI System
 #    changed), from the backup taken before the first change.
