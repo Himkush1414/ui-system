@@ -33,11 +33,26 @@ Where work stands, so it can resume after a pause ("continue").
 
 ## START HERE: 2026-12-27, afternoon
 
+**Stopped on the owner's word, 27 December, about 17:05.** Installed: still the build of #268. NOT installed: #271 (the
+dock's layout, merged) and #272 (OPEN, not merged). Do not install #271 without #272: with the pointer on the dock a new size
+puts the glass 60 px beside the icons. Next, in this order:
+
+1. #272: finish it (`RESUME_PR=272 scripts/dev/ship.sh …` on its branch `change/dock-live-size-20261227113337`, main merged
+   in). It fixes that, icons that stayed blank, and the upright flip clock. Passed on it: types, small tests, clippy, the icon
+   test 15 times, `dock-size.ps1` and `dock-drag.ps1`. NOT run to the end: the full check (stopped in the page tests).
+2. Build, reinstall while Off, compare the settings, Defender scan, and tell the owner when to open it.
+3. `dock-drag.ps1` for the other styles and with Esc, then the rest of the live list below.
+
 **First, the dock's layout** (urgent order of the owner, 27 December; `reference/work-orders/25-…`). #271 gives every dock one
 layout (`geometry` in `app/src/lib/dock.ts`): size, spacing, padding, magnification and edge go in, all else is computed.
 Causes and proofs are in BUGS.md. Its safety net: `docklayout.test.mjs` (every step), `dock-sweep-*`, `dock-open-*`,
 `dock-resize-*`, `dock-scroll-*`, `dock-live-*`, and on the real screen `dock-size.ps1` (Off, PC at rest; pictures stay in
 `.tmp`). The Aura Dock is hidden and on hold: it shares the layout's measures but is not in the sweep.
+
+On the real screen, 27 December: `dock-size.ps1` 90 pictures, 9 docks, 0 wrong; `dock-drag.ps1 -Style pro` PASS on the new
+layout (Esc not tried: another window had the keyboard). Beware: `app-safety.ps1` is not the safety check. It runs the app
+with the owner's settings and hides the taskbar; it was started by mistake that day (settings unharmed, Off marker put
+back) and needs `-RealTaskbar` once #272 is in; until then do not run it. The check is `scripts/safety-check.ps1`.
 
 What is left of the first order of 27 December, all of it on the real screen, with Dream UI
 Off and nobody at the PC: `dock-drag.ps1 -Bin target\live` (`-Style pro`, then `glass`), `styles-live.ps1 -Part wings`,
