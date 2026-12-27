@@ -1,6 +1,7 @@
 # Dream UI installer (per user, no admin).
 #
-#   irm https://raw.githubusercontent.com/Himkush1414/ui-system/main/scripts/install.ps1 | iex
+#   For developers, from a copy of the repository. People use the installer of the
+#   release page (packaging/windows/installer.nsi).
 #
 # Downloads the latest release from GitHub, checks its SHA-256, and installs to
 # %LOCALAPPDATA%\Programs\UISystem. It adds only these, and records each one in
