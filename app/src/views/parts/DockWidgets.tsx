@@ -1,4 +1,5 @@
-// The widgets at the left of the floating dock (lib/dock.ts, "window"): our
+// The widgets at the start of the floating docks (lib/dock.ts): at the left of
+// one at the bottom, at the top of one at a side, where they are under one another. Our
 // start button and "+", a clock, the song, the battery and a folder. Each is a
 // tile of dark glass, as high as the icons' slab allows.
 import { Ring } from "./Rings";
@@ -7,7 +8,7 @@ import { soft } from "../../lib/shape";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { ipc, on, type MediaState, type Pin, type PowerState } from "../../lib/ipc";
 import { iconUrl, useIcon } from "../../lib/icons";
-import { partsOf, widgetRow, type DockWidget } from "../../lib/dock";
+import { partsOf, type DockWidget, type WidgetRow } from "../../lib/dock";
 import { NAMES } from "../../lib/names";
 import { clock } from "../../lib/notch";
 import type { Settings } from "../../lib/settings";
@@ -21,8 +22,11 @@ const press = "transition-[background,transform,opacity] duration-150 active:sca
 
 type Props = {
   d: Settings["dock"]; hours: Settings["notch"]["clock"]["hours"]; widgets: DockWidget[]; power: PowerState | null;
-  /** The slab's height, and the display's scaling. */
-  height: number; dark: boolean; reduce: boolean;
+  /** How long and wide each is: the very numbers the glass and the icons go by. */
+  row: WidgetRow;
+  /** Along a side of the screen. */
+  upright: boolean;
+  dark: boolean; reduce: boolean;
   /** A panel above the dock, over the thing that was pressed. */
   onPanel: (kind: "dock-widgets" | "dock-folder" | "dock-own", el: HTMLElement) => void;
   /** Always there, or away from under windows. */
@@ -34,34 +38,34 @@ type Props = {
   cells: Shown[];
 };
 
-export function DockWidgets({ d, hours, widgets, power, height, dark, reduce, onPanel, onStay, folderRef, recent = [], cells }: Props) {
+export function DockWidgets({ d, hours, widgets, power, row, upright, dark, reduce, onPanel, onStay, folderRef, recent = [], cells }: Props) {
   const dpr = window.devicePixelRatio || 1;
   const pro = d.style === "pro";
   const own = partsOf(d);
-  // The very numbers the glass and the icons go by (lib/dock.ts).
-  const row = widgetRow(d, widgets.includes("battery"), height, dpr);
+  const long = (id: DockWidget) => row.long[widgets.indexOf(id)];
+  // Upright they are as wide as the dock allows, and `long` is their height.
+  const wide = (id: DockWidget) => (upright ? row.high : long(id));
   const h = row.high;
-  const wide = (id: DockWidget) => row.long[widgets.indexOf(id)];
   /** One pixel of the display, whatever its scaling. */
   const line = 1 / dpr;
   const tile = (id: DockWidget): CSSProperties => ({
-    width: wide(id), height: h, ...soft(h * 0.24),
+    width: wide(id), height: upright ? long(id) : h, ...soft(h * 0.24),
     background: dark ? "linear-gradient(180deg, rgba(24,27,34,.5), rgba(10,12,17,.56))" : "linear-gradient(180deg, rgba(34,38,48,.6), rgba(20,23,31,.66))",
     boxShadow: `inset 0 0 0 ${line}px rgba(255,255,255,.13), inset 0 ${line}px ${line}px rgba(255,255,255,.1), var(--lift-1)`,
   });
   const one = (id: DockWidget): ReactNode => {
     switch (id) {
-      case "launcher": return pro ? <ProStart key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onOwn={(el) => onPanel("dock-own", el)} /> : <Start key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onPlus={(el) => onPanel("dock-widgets", el)} />;
-      case "clock": return own.clock === "analog" ? <span key={id} className="block" style={{ ...tile(id), padding: h * 0.07 }}><Dial /></span> : pro ? <Day key={id} h={h} style={tile(id)} hours={hours} /> : <Flip key={id} h={h} w={wide(id)} line={line} hours={hours} reduce={reduce} />;
+      case "launcher": return upright ? <span key={id} className="flex items-center" style={{ height: long(id) }}>{pro ? <ProStart h={Math.min(h, long(id))} w={h} dark={dark} stay={d.stay} onStay={onStay} onOwn={(el) => onPanel("dock-own", el)} /> : <Start h={Math.min(h, long(id))} w={h} dark={dark} stay={d.stay} onStay={onStay} onPlus={(el) => onPanel("dock-widgets", el)} />}</span> : pro ? <ProStart key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onOwn={(el) => onPanel("dock-own", el)} /> : <Start key={id} h={h} w={wide(id)} dark={dark} stay={d.stay} onStay={onStay} onPlus={(el) => onPanel("dock-widgets", el)} />;
+      case "clock": return own.clock === "analog" ? <span key={id} className="block" style={{ ...tile(id), padding: h * 0.07 }}><Dial /></span> : pro ? <Day key={id} h={h} style={tile(id)} hours={hours} narrow={upright} /> : <Flip key={id} h={upright ? long(id) : h} w={wide(id)} line={line} hours={hours} reduce={reduce} narrow={upright} />;
       case "quick": return <Quick key={id} h={h} style={tile(id)} />;
       case "recent": return <Recent key={id} h={h} style={tile(id)} items={recent} />;
-      case "music": return <span key={id} className="block" style={tile(id)}><Player h={h} reduce={reduce} /></span>;
+      case "music": return <span key={id} className="block" style={tile(id)}><Player h={h} long={long(id)} upright={upright} reduce={reduce} /></span>;
       case "battery": return <span key={id} className="block" style={tile(id)}>{cells.length === 1 && cells[0].id === "pc" ? <Charge h={h} power={power} /> : <Cells h={h} cells={cells} reduce={reduce} />}</span>;
       case "folder": return <Folder key={id} h={h} style={tile(id)} items={own.folder} name={own.folderName} elRef={folderRef} onOpen={(el) => onPanel("dock-folder", el)} />;
     }
   };
   return (
-    <div role="group" aria-label={`${pro ? NAMES.proDock : NAMES.macDock}, widgets`} className="flex h-full items-center text-white" style={{ gap: row.gap, paddingLeft: row.inset }}>
+    <div role="group" aria-label={`${pro ? NAMES.proDock : NAMES.macDock}, widgets`} className={`flex items-center text-white ${upright ? "w-full flex-col" : "h-full"}`} style={{ gap: row.gap, [upright ? "paddingTop" : "paddingLeft"]: row.inset }}>
       {widgets.map(one)}
     </div>
   );
@@ -126,12 +130,12 @@ function ProStart({ h, w, dark, stay, onStay, onOwn }: { h: number; w: number; d
 }
 
 /** The time, and the day under it. */
-function Day({ h, style, hours }: { h: number; style: CSSProperties; hours: Props["hours"] }) {
+function Day({ h, style, hours, narrow }: { h: number; style: CSSProperties; hours: Props["hours"]; /** In a tile as wide as it is high. */ narrow: boolean }) {
   const now = useClock(false);
   return (
     <span role="img" aria-label={`${clock(now, { hours })}, ${now.toDateString()}`} className="flex flex-col items-center justify-center" style={{ ...style, gap: h * 0.05 }}>
-      <span className="font-semibold tabular-nums tracking-[-.02em]" style={{ fontSize: h * 0.42, lineHeight: 1 }}>{clock(now, { hours }).replace(/[^\d:.]/g, "")}</span>
-      <span className="font-medium text-[#b9c4de]" style={{ fontSize: h * 0.185, lineHeight: 1 }}>{now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
+      <span className="font-semibold tabular-nums tracking-[-.02em]" style={{ fontSize: h * (narrow ? 0.33 : 0.42), lineHeight: 1 }}>{clock(now, { hours }).replace(/[^\d:.]/g, "")}</span>
+      <span className="font-medium text-[#b9c4de]" style={{ fontSize: h * (narrow ? 0.18 : 0.185), lineHeight: 1 }}>{now.toLocaleDateString("en-GB", narrow ? { weekday: "short", day: "numeric" } : { weekday: "short", day: "numeric", month: "short" })}</span>
     </span>
   );
 }
@@ -175,12 +179,12 @@ function Recent({ h, style, items }: { h: number; style: CSSProperties; items: P
 }
 
 /** Two flaps, the hour and the minutes; the changed one falls over. */
-function Flip({ h, w, line, hours, reduce }: { h: number; w: number; line: number; hours: Props["hours"]; reduce: boolean }) {
+function Flip({ h, w, line, hours, reduce, narrow }: { h: number; w: number; line: number; hours: Props["hours"]; reduce: boolean; narrow: boolean }) {
   const now = useClock(false);
   const [a, b] = clock(now, { hours }).replace(/[^\d:.]/g, "").split(/[:.]/);
   const flap = (text: string) => (
     <span className="relative flex flex-1 items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#262b36_0_49%,#1b1f28_51%)]" style={{ ...soft(h * 0.24), boxShadow: `inset 0 0 0 ${line}px rgba(255,255,255,.14), var(--lift-1)` }}>
-      <span key={text} className="font-bold tabular-nums tracking-[-.04em]" style={{ fontSize: h * 0.6, lineHeight: 1, animation: reduce ? undefined : "uis-dock-flap 420ms var(--ease-spring) both" }}>{text}</span>
+      <span key={text} className="font-bold tabular-nums tracking-[-.04em]" style={{ fontSize: h * (narrow ? 0.34 : 0.6), lineHeight: 1, animation: reduce ? undefined : "uis-dock-flap 420ms var(--ease-spring) both" }}>{text}</span>
       <span aria-hidden className="absolute inset-x-0 bg-[rgba(8,9,13,.62)]" style={{ height: 2 * line, top: Math.round((h / 2) / line) * line - line }} />
     </span>
   );
@@ -209,7 +213,9 @@ function Dial() {
 
 const mmss = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-function Player({ h, reduce }: { h: number; reduce: boolean }) {
+/** All of it, or what there is room for: without the words, or only the cover,
+ *  which plays and pauses then. Upright the buttons are under the cover. */
+function Player({ h, long, upright, reduce }: { h: number; long: number; upright: boolean; reduce: boolean }) {
   const [m, setM] = useState<MediaState | null>(null);
   useEffect(() => {
     void ipc.media().then(setM);
@@ -236,27 +242,47 @@ function Player({ h, reduce }: { h: number; reduce: boolean }) {
     };
     next();
     return () => clearTimeout(t);
-  }, [m, known]);
+  }, [m, known, long, upright]);
   const on_ = !!m?.title;
   const key = (icon: "shuffle" | "pause" | "play" | "previous" | "next", label: string, run: () => void, off: boolean, lit = false) => (
     <button type="button" aria-label={label} title={label} disabled={off} aria-pressed={lit || undefined} onClick={run} className={`flex items-center justify-center rounded-full ${press} ${ring} ${lit ? "bg-white/30" : "bg-white/[.11] hover:bg-white/25"} disabled:opacity-35`} style={{ width: h * 0.41, height: h * 0.41 }}>
       <Icon name={icon} size={Math.round(h * 0.25)} />
     </button>
   );
-  const s = h * 0.78;
+  const words = !upright && long >= 3.1 * h;
+  const buttons = upright ? long >= 1.4 * h : long >= 2.05 * h;
+  const s = h * (buttons ? 0.78 : 0.82);
+  const toggle = () => void ipc.mediaDo("play-pause");
+  const cover = m?.art ? <img src={m.art} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-white/10"><Icon name="music" size={Math.round(s * 0.5)} fill /></span>;
+  if (!buttons || upright) {
+    // On its picture itself: what is on it, and one press for play and pause.
+    const name = m?.playing ? "Pause" : "Play";
+    const small = (icon: "previous" | "next", label: string, run: () => void, off: boolean) => (
+      <button type="button" aria-label={label} title={label} disabled={off} onClick={run} className={`flex items-center justify-center rounded-full ${press} ${ring} bg-white/[.11] hover:bg-white/25 disabled:opacity-35`} style={{ width: h * 0.4, height: h * 0.36 }}><Icon name={icon} size={Math.round(h * 0.23)} /></button>
+    );
+    return (
+      <span className="relative flex size-full flex-col items-center justify-center overflow-hidden" style={{ gap: h * 0.07, borderRadius: "inherit", ["cornerShape" as string]: "inherit" }}>
+        <button type="button" aria-label={name} title={on_ ? `${name}: ${m!.title}${m!.artist ? `, ${m!.artist}` : ""}` : "Nothing plays"} disabled={!on_} onClick={toggle} className={`group/cover relative block shrink-0 overflow-hidden ${press} ${ring}`} style={{ width: s, height: s, ...soft(s * 0.23) }}>
+          {cover}
+          {on_ && <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover/cover:bg-black/45"><Icon name={m!.playing ? "pause" : "play"} size={Math.round(h * 0.34)} /></span>}
+        </button>
+        {buttons && <span className="flex" style={{ gap: h * 0.06 }}>{small("previous", "Previous", () => void ipc.mediaDo("previous"), !m?.canPrevious)}{small("next", "Next", () => void ipc.mediaDo("next"), !m?.canNext)}</span>}
+      </span>
+    );
+  }
   return (
-    <span className="relative flex size-full items-center overflow-hidden" style={{ gap: h * 0.16, padding: `0 ${h * 0.11}px`, borderRadius: "inherit", ["cornerShape" as string]: "inherit" }}>
+    <span className="relative flex size-full items-center justify-between overflow-hidden" style={{ gap: h * 0.16, padding: `0 ${h * 0.11}px`, borderRadius: "inherit", ["cornerShape" as string]: "inherit" }}>
       {/* The cover's colours, far out of focus, behind its own song. */}
       {m?.art && <img key={m.art} src={m.art} alt="" aria-hidden draggable={false} className="pointer-events-none absolute left-0 top-1/2 h-[220%] w-[70%] -translate-y-1/2 object-cover opacity-45" style={{ filter: "blur(16px) saturate(1.25)", maskImage: "linear-gradient(90deg, #000 20%, transparent)", animation: reduce ? undefined : "uis-dock-fade 500ms ease both" }} />}
       <span className="relative block shrink-0 overflow-hidden" style={{ width: s, height: s, ...soft(s * 0.23) }}>
-        {m?.art ? <img src={m.art} alt="" draggable={false} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-white/10"><Icon name="music" size={Math.round(s * 0.5)} fill /></span>}
+        {cover}
         {m?.playing && (
           <span aria-hidden className="absolute flex items-end" style={{ right: s * 0.09, bottom: s * 0.09, height: s * 0.24, gap: s * 0.035 }}>
             {[0.6, 1, 0.75].map((k, i) => <span key={i} className="block origin-bottom rounded-full bg-white shadow-[0_0_2px_rgba(0,0,0,.6)]" style={{ width: Math.max(1.5, s * 0.05), height: `${k * 100}%`, animation: reduce ? undefined : `uis-notch-bar ${640 + i * 130}ms ease-in-out ${i * 90}ms infinite alternate` }} />)}
           </span>
         )}
       </span>
-      <span className="relative flex min-w-0 flex-1 flex-col justify-center" style={{ fontSize: h * 0.2, lineHeight: 1.16 }}>
+      {words && <span className="relative flex min-w-0 flex-1 flex-col justify-center" style={{ fontSize: h * 0.2, lineHeight: 1.16 }}>
         <span className="truncate font-bold" style={{ fontSize: h * 0.25 }}>{on_ ? m!.title : "Nothing plays"}</span>
         <span className="truncate font-medium text-[#a9b8d8]">{on_ ? m!.artist || " " : "Start a song"}</span>
         <span className="flex justify-between font-semibold tabular-nums" style={{ height: h * 0.21, fontSize: h * 0.17 }}>
@@ -264,10 +290,10 @@ function Player({ h, reduce }: { h: number; reduce: boolean }) {
           <span className="opacity-85">{known ? mmss(m!.duration) : ""}</span>
         </span>
         <span aria-hidden className="block overflow-hidden rounded-full bg-white/20" style={{ height: Math.max(2, h * 0.05), marginTop: h * 0.015, opacity: known ? 1 : 0 }}><span ref={line} className="block h-full origin-left rounded-full bg-white" /></span>
-      </span>
+      </span>}
       <span className="relative grid shrink-0 grid-cols-2" style={{ gap: h * 0.055 }}>
         {key("shuffle", m?.shuffle ? "Shuffle is on" : "Shuffle", () => void ipc.mediaDo("shuffle"), !m?.canShuffle, !!m?.shuffle)}
-        {key(m?.playing ? "pause" : "play", m?.playing ? "Pause" : "Play", () => void ipc.mediaDo("play-pause"), !on_)}
+        {key(m?.playing ? "pause" : "play", m?.playing ? "Pause" : "Play", toggle, !on_)}
         {key("previous", "Previous", () => void ipc.mediaDo("previous"), !m?.canPrevious)}
         {key("next", "Next", () => void ipc.mediaDo("next"), !m?.canNext)}
       </span>

@@ -177,7 +177,7 @@ doc.documentElement.dispatchEvent(new PointerEvent("pointerleave"));
 await set({ window: { perWindow: false } }, 400);
 check(`one icon for all of them: ${icons() - none}`, icons() - none === 1);
 
-// At a side of the screen: the icons alone.
+// At a side of the screen: the same widgets, under one another.
 await set({ position: "left" }, 400);
-check("widgets at the side", !group());
+check("no widgets at the side", group()?.children.length > 2 && [...group().children].every((e, i, a) => !i || e.getBoundingClientRect().top >= a[i - 1].getBoundingClientRect().bottom));
 return { bad };

@@ -71,5 +71,5 @@ check("its folder does not show the app", group().querySelectorAll("[data-folder
 await set({ style: "window" }, 500);
 check("the floating dock changed", group().children.length === 5 && !group().querySelectorAll("[data-folder] img").length && !!button("Search and start apps") && !!button("Choose widgets") && !group().querySelector('[aria-label="Quick tiles"]'));
 await set({ style: "pro", position: "left" }, 500);
-check("widgets at the side", !group());
+check("no widgets at the side", group()?.children.length > 4 && [...group().children].every((e, i, a) => !i || e.getBoundingClientRect().top >= a[i - 1].getBoundingClientRect().bottom));
 return { bad };

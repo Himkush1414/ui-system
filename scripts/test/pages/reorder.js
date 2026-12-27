@@ -120,9 +120,10 @@ const touched = calls(TOUCHES);
 }
 // A single window of a browser, with its profile.
 if (family) {
-  const before = order(), s = step();
+  const before = order();
   const by = before.indexOf("demo:web#903") - 3;
-  await drag(icon("demo:web#903"), -by * s - 4);
+  // To where the fourth of them stands (small steps are not whole pixels).
+  await drag(icon("demo:web#903"), at(icon(before[3]).getBoundingClientRect()) - at(icon("demo:web#903").getBoundingClientRect()) - 4);
   same("a browser window", order(), put(before, "demo:web#903", -by));
   check("a title was saved", !/Maps|News|Weather/.test(JSON.stringify(saved())));
   // All closed; later the same three people again, in other windows.
@@ -273,10 +274,10 @@ check(`drags did something to apps: ${bench.calls.filter(([c]) => TOUCHES.test(c
 if (family) {
   const group = () => doc.querySelector("[role=group][aria-label*=widgets]");
   const list = () => [...group().children];
-  const lefts = () => list().map((e) => e.getBoundingClientRect().left);
+  const lefts = () => list().map((e) => e.getBoundingClientRect()[flat ? "left" : "top"]);
   const n = list().length;
   const clicks = calls(/^(media_do|launcher_open|grid_open|popup_open|audio_set|quick_do|sys_action)/);
-  const clock = list()[1], wide = list()[2].getBoundingClientRect().width;
+  const clock = list()[1], wide = list()[2].getBoundingClientRect()[flat ? "width" : "height"];
   await drag(clock, wide * 0.9 + 10);
   check(`a widget: ${JSON.stringify(saved())}`, saved().overrides.dock[style].widgetOrder?.indexOf("clock") > 1);
   check("widgets overlap or are out of order", lefts().every((x, i, a) => !i || x > a[i - 1] + 5) && list().length === n && !doc.querySelector("[data-held]"));

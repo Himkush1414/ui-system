@@ -12,11 +12,11 @@ import type { Shown } from "../lib/batteries";
 import { soft } from "../lib/shape";
 import { MOTION, css } from "../lib/motion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
+import { DEMO, ipc, on, onOwn, type Foreground, type Pin, type PowerState, type RecycleState, type RunningApp, type ViewMonitor } from "../lib/ipc";
 import { a11yGlass, applyCssVars, setOverride, useLive, type Settings } from "../lib/settings";
 import { iconUrl, useIcon, useIconFit, type IconFit } from "../lib/icons";
 import { IconArt } from "./parts/IconArt";
-import { DOCK_WIDGETS, ON_TILE, PRO_WIDGETS, TIP_MAX_W, family, floats, geometry, onWallpaper, partsOf, plainIcons, widgetRow, widgetsOf, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
+import { DOCK_WIDGETS, ON_TILE, PRO_WIDGETS, TIP_MAX_W, drawnOf, family, floats, geometry, onWallpaper, partsOf, plainIcons, toward, widgetsOf, type Drawn, type DockMark, type DockStyle, type DockWidget, type IconLook } from "../lib/dock";
 import { rgb } from "../lib/colour";
 import AuraDock from "./AuraDock";
 import { TrashIcon } from "./parts/TrashIcon";
@@ -53,6 +53,8 @@ const BOUNCE_MAX = 12;
 const UNDO_MS = 7000;
 const SLIDE_TAU_MS = 55; // exponential slide: ≈ 220 ms to settle
 const PUFF_MS = 200;
+/** Another size, spacing or padding: icons, glass and widgets go there together. */
+const RESIZE_TAU_MS = 45;
 /** In the hand: over the others, with a shadow under it. */
 function lifted(el: HTMLElement, on: boolean) {
   if (on === (el.dataset.held === "1")) return;
@@ -269,14 +271,26 @@ type Drag = {
 
 function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings; mon: ViewMonitor; items: Item[]; widgets: DockWidget[]; power: PowerState | null; apps: RunningApp[]; pins: Pin[]; fg: Foreground | null; trashItems: number; change: (c: Change) => void }) {
   const { settings, mon, items, widgets, power, apps, pins, fg, trashItems, change } = props;
-  const iconCount = items.filter((i) => i.kind !== "separator").length;
-  const sepCount = items.length - iconCount;
   const dpr = window.devicePixelRatio || 1;
-  const g = useMemo(() => geometry(settings, mon, iconCount, sepCount, dpr, widgets.includes("battery")), [settings, mon, iconCount, sepCount, dpr, widgets.includes("battery")]);
+  // The one layout (lib/dock.ts): everything below is drawn from it.
+  const sizing = items.map((it) => (it.kind === "separator" ? "-" : (settings.dock.appScale[(it.kind === "app" && it.of?.key) || it.key] ?? 1))).join();
+  const g = useMemo(() => geometry(settings, mon, sizing.split(",").filter(Boolean).map((x) => (x === "-" ? { line: true } : { scale: Number(x) })), dpr, widgets.includes("battery")), [settings, mon, sizing, dpr, widgets.includes("battery")]);
+  const goal = useMemo(() => drawnOf(g), [g]);
   const pos = settings.dock.position;
   const horizontal = pos === "bottom";
-  const W = horizontal ? mon.width : g.zoneH;
-  const H = horizontal ? g.zoneH : mon.height;
+  // Its window is as deep as the layout says. While a size is being changed it
+  // grows in a few large steps, and is made to fit once that is over.
+  const [zone, setZone] = useState({ pos, deep: g.zoneH });
+  const deepest = horizontal ? mon.height : mon.width;
+  if (zone.pos !== pos) setZone({ pos, deep: g.zoneH });
+  else if (g.zoneH > zone.deep) setZone({ pos, deep: Math.min(deepest, Math.ceil(g.zoneH * 1.25)) });
+  useEffect(() => {
+    if (zone.deep === g.zoneH) return;
+    const t = window.setTimeout(() => setZone({ pos, deep: g.zoneH }), 500);
+    return () => clearTimeout(t);
+  }, [zone, g.zoneH, pos]);
+  const W = horizontal ? mon.width : zone.deep;
+  const H = horizontal ? zone.deep : mon.height;
   const mainLen = horizontal ? mon.width : mon.height;
 
   /** Icons arrive one after another once their pictures are there and the dock
@@ -316,7 +330,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
   const rootEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLDivElement>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
-  const row = useMemo(() => widgetRow(settings.dock, widgets.includes("battery"), g.dockH, dpr), [settings.dock, widgets.join(), g.dockH, dpr]);
+  const { row } = g;
 
   const itemsNow = useRef(items);
   itemsNow.current = items;
@@ -344,7 +358,13 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     up: new Map<string, number>(), // how far it is above its place (after a drag)
     left: new Map<string, number>(), // each widget's drawn left, from the start of the glass
     glass: null as [number, number] | null, // last drawn glass start, length
-    last: 0, // time of the previous frame (for the slide)
+    last: 0, // time of the previous frame, 0 when it was not moving
+    drawn: null as Drawn | null, // the layout as it is drawn now: on its way to `goal`
+    tracked: null as Drawn | null, // the one the native glass was told while magnified
+    cover: null as [number, number, number, number] | null, // the dock before and after, while it changes
+    coverFor: null as Drawn | null,
+    scroll: 0, // more things than room: how far along they are
+    scrollTo: 0,
     sliding: false,
     /** Something dragged in from another program: where it is, along the dock. */
     guest: null as { main: number; slot: number } | null,
@@ -363,23 +383,50 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     slideTimer: 0,
   });
 
-  // Rest widths along the main axis.
-  const widths = useMemo(() => items.map((it) => (it.kind === "separator" ? g.sepW : g.s)), [items, g]);
   // No gap on either side of the separator (its width carries its margins).
-  const gapAfter = useCallback((a: Item | undefined, b: Item | undefined) => (!a || !b || a.kind === "separator" || b.kind === "separator" ? 0 : g.pitchGap), [g]);
-  const restLen = useMemo(() => widths.reduce((a, b) => a + b, 0) + items.reduce((t, it, i) => t + gapAfter(it, items[i + 1]), 0) + 2 * g.pad + g.lead, [widths, items, g, gapAfter]);
+  const joined = (a: Item | undefined, b: Item | undefined) => !a || !b || a.kind === "separator" || b.kind === "separator";
+  const restLen = g.long;
   const restStart = (mainLen - restLen) / 2;
-  const maxSize = g.s * g.M;
+  /** Icons are drawn as large as they ever get, and made smaller. */
+  const drawnAt = (i: number) => g.sizes[i] * g.M;
+  /** More than there is room for, even at the smallest size: they scroll. */
+  const scrolls = g.view < g.content - 0.5;
+  /** The dock as it is drawn at this moment, all of it from the same numbers. */
+  const layoutNow = () => {
+    const G = st.current.drawn ?? goal;
+    const widths = items.map((it, i) => (it.kind === "separator" ? G.sepW : (g.sizes[i] * G.s) / g.s));
+    const gaps = items.map((it, i) => (joined(it, items[i + 1]) ? 0 : G.pitchGap));
+    const content = widths.reduce((a, b) => a + b, 0) + gaps.reduce((a, b) => a + b, 0);
+    const view = Math.min(content, G.viewMost);
+    const long = 2 * G.pad + G.lead + view;
+    return { G, widths, gaps, content, view, long, start: (mainLen - long) / 2 };
+  };
+  const layoutRef = useRef(layoutNow);
+  layoutRef.current = layoutNow;
   /** A line of about one pixel: whole ones of the screen. */
   const thin = Math.max(1, Math.round(dpr)) / dpr;
 
   // Place the window: a strip along the dock edge. The dock never reserves
   // screen space and never moves or resizes other windows; only the top bar does.
-  useEffect(() => {
-    if (pos === "bottom") ipc.place(0, mon.height - g.zoneH, mon.width, g.zoneH);
-    else if (pos === "left") ipc.place(0, 0, g.zoneH, mon.height);
-    else ipc.place(mon.width - g.zoneH, 0, g.zoneH, mon.height);
-  }, [pos, g.zoneH, mon]);
+  useLayoutEffect(() => {
+    if (pos === "bottom") ipc.place(0, mon.height - H, mon.width, H);
+    else if (pos === "left") ipc.place(0, 0, W, mon.height);
+    else ipc.place(mon.width - W, 0, W, mon.height);
+  }, [pos, W, H, mon]);
+
+  // The window gets its new size a moment after the page asked: until then the
+  // page, too, hangs at the edge of the screen.
+  useLayoutEffect(() => {
+    if (DEMO) return;
+    const hang = () => {
+      const off = pos === "bottom" ? innerHeight - H : pos === "right" ? innerWidth - W : 0;
+      const el = rootEl.current;
+      if (el) el.style[horizontal ? "top" : "left"] = Math.abs(off) > 0.6 ? `${off}px` : "0px";
+    };
+    hang();
+    addEventListener("resize", hang);
+    return () => removeEventListener("resize", hang);
+  }, [pos, horizontal, W, H]);
 
   // Where a mark goes: its box is always `mark.size` across, on whole pixels of
   // the display (while moving, only across the dock).
@@ -446,6 +493,11 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     const ext = Math.max((g.M - 1) * (g.s + g.pitchGap) * g.reach * 0.5, 0) + 90; // + room for a long tooltip at an end
     return band(restStart - ext, restLen + 2 * ext, g.margin, g.margin + g.hoverH);
   }, [band, restStart, restLen, g, bar, mainLen]);
+  const union = (a: Rect, b: Rect | null): Rect => {
+    if (!b) return a;
+    const [x, y] = [Math.min(a[0], b[0]), Math.min(a[1], b[1])];
+    return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y];
+  };
 
   // ---------------------------------------------------------------- smart hide
   // The dock stays out while no window touches its area. When one does it
@@ -493,6 +545,22 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaKey, dropPins]);
   useEffect(() => () => (void ipc.dropArea(null), void ipc.edgeWatch("dock-drag", null)), []);
+  /** Away, and the dock became another size: still all of it past the edge. */
+  const tuck = () => {
+    const S = st.current;
+    const el = wrapEl.current;
+    if (!S.hidden || !S.hideDone || !el) return;
+    const off = g.margin + g.dockH + (g.M - 1) * g.most + 12;
+    const [dx, dy] = pos === "bottom" ? [0, off] : pos === "left" ? [-off, 0] : [off, 0];
+    if (!settings.animations.reduceMotion) {
+      el.style.transition = "none";
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    }
+    ipc.glassSlide(dx, dy, 0, MOTION.hide.curve);
+  };
+  const tuckRef = useRef(tuck);
+  tuckRef.current = tuck;
+  useLayoutEffect(() => void tuckRef.current(), [g, pos]);
   const applyHidden = useCallback(() => {
     const S = st.current;
     const hide = S.covered && !S.revealed && !S.hovering && !S.menu && !S.drag?.active && !S.guest && !S.undo;
@@ -503,7 +571,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     // Slide the icons (CSS) and the native glass together: same distance,
     // duration and curve. The window region shrinks to the edge strip only once
     // the slide has finished, or it would cut the animation off.
-    const off = g.margin + g.dockH + (g.M - 1) * g.s + 12; // fully past the edge
+    const off = g.margin + g.dockH + (g.M - 1) * g.most + 12; // fully past the edge
     const [dx, dy] = !hide ? [0, 0] : pos === "bottom" ? [0, off] : pos === "left" ? [-off, 0] : [off, 0];
     const reduce = settings.animations.reduceMotion;
     const way = hide ? MOTION.hide : MOTION.show;
@@ -526,6 +594,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         if (!S.hidden) return;
         if (reduce) ipc.glassSlide(dx, dy, 0, way.curve);
         S.hideDone = true;
+        tuckRef.current();
         lastHit.current = RESEND;
         ipc.edgeWatch("dock", edgeStrip(), settings.reveal.dockDelayMs, false, pos, settings.reveal.zonePx);
         kickRef.current();
@@ -581,15 +650,15 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
   // at rest and while the pointer is inside the dock, never.
   const lastGlass = useRef("");
   const placeGlass = useCallback(
-    (start: number, len: number) => {
+    (start: number, len: number, G: Drawn) => {
       // Along the whole edge its ends are past the corners of the screen.
-      const r = bar ? band(-12, mainLen + 24, g.slab[0], g.slab[1]) : band(start, len, g.slab[0], g.slab[1]);
-      const key = r.map((v) => Math.round(v * 4)).join(",") + "/" + g.radius;
+      const r = bar ? band(-12, mainLen + 24, G.slab[0], G.slab[1]) : band(start, len, G.slab[0], G.slab[1]);
+      const key = `${r.map((v) => Math.round(v * 4)).join()}/${G.radius}/${W},${H}`;
       if (key === lastGlass.current) return;
       lastGlass.current = key;
-      ipc.glassPlace(r, g.radius);
+      ipc.glassPlace(r, G.radius, undefined, undefined, [W, H, pos]);
     },
-    [band, g, bar, mainLen],
+    [band, bar, mainLen, W, H, pos],
   );
   // While magnifying, the native side moves the glass ends itself (glass.rs
   // `glass_track`): the page tells it the layout when the pointer enters or
@@ -600,17 +669,23 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     lastGlass.current = ""; // the rest position is sent again afterwards
     if (target === null) return void ipc.glassTrack(null);
     const reduce = settings.animations.reduceMotion;
+    const now = layoutRef.current();
+    const { G } = now;
+    st.current.tracked = G;
     ipc.glassTrack({
-      restStart, restLen, pitch: g.s + g.pitchGap, m: reduce ? 1 : g.M, reach: g.reach, mainLen,
-      margin: g.slab[0], dockH: g.slab[1] - g.slab[0], radius: g.radius, pos, w: W, h: H, target,
+      restStart: now.start, restLen: now.long, pitch: G.s + G.pitchGap, m: reduce ? 1 : G.M, reach: g.reach, mainLen,
+      margin: G.slab[0], dockH: G.slab[1] - G.slab[0], radius: G.radius, pos, w: W, h: H, target,
       omega: SPRING_W * settings.animations.speed,
       pointer: st.current.pointer,
     });
   };
-  // The layout changed mid-hover (an app opened, settings moved): resend it.
+  // The layout changed while it is magnified (an app opened, settings moved): the
+  // frame loop tells it again. (Only then: asked to follow a dock at rest, the
+  // native side does nothing, and the glass stayed behind while a panel of the
+  // dock was open.)
   useEffect(() => {
-    const S = st.current;
-    if (S.hovering || S.amount > 0) trackRef.current(S.rampTarget);
+    st.current.tracked = null;
+    kickRef.current();
   }, [restStart, restLen, g, pos, W, H, mainLen, settings.animations.reduceMotion, settings.animations.speed]);
   const dark = document.documentElement.dataset.theme !== "light";
   const tint = dark ? settings.dock.tintDark : settings.dock.tintLight;
@@ -637,8 +712,40 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       const settledRamp = springDone(x, v, S.rampTarget);
       S.amount = settledRamp ? S.rampTarget : Math.min(1, Math.max(0, x));
       if (settings.animations.reduceMotion) S.amount = 0;
-      if (S.drag?.active || S.guest || S.puff || S.sliding) return dragFrame(now);
+      const dt = S.last ? Math.min(64, Math.max(0, now - S.last)) : 16;
       S.last = now;
+      // The measures it is drawn with: all of them the same part of the way.
+      if (!S.drawn || settings.animations.reduceMotion) S.drawn = goal;
+      else if (S.drawn !== goal) S.drawn = toward(S.drawn, goal, 1 - Math.exp((-dt * settings.animations.speed) / RESIZE_TAU_MS));
+      const { G, widths, gaps, content, view, long: restLen, start: restStart } = layoutRef.current();
+      const changing = G !== goal;
+      // Before and after, in one: the region is not cut anew in every frame.
+      if (!changing) S.cover = S.coverFor = null;
+      else if (S.coverFor !== goal) {
+        S.coverFor = goal;
+        S.cover = union(union(restRect, band(restStart - 10, restLen + 20, Math.max(0, G.margin - 9), G.margin + G.dockH + 4)), S.cover);
+      }
+      // Scrolled, where even the smallest icons have no room.
+      const most = Math.max(0, content - view);
+      S.scrollTo = Math.min(Math.max(0, S.scrollTo), most);
+      S.scroll += (S.scrollTo - S.scroll) * (settings.animations.reduceMotion ? 1 : 1 - Math.exp(-dt / 60));
+      if (Math.abs(S.scrollTo - S.scroll) < 0.3) S.scroll = S.scrollTo;
+      const first = restStart + G.pad + G.lead;
+      /** What is seen of something from `l` to `r`: at the ends it gets smaller
+       *  until it is gone, and is never outside of the dock. */
+      const seen = (l: number, r: number): [number, number] | null => {
+        if (most < 0.5) return [l, r];
+        const [a, b] = [Math.max(l, first), Math.min(r, first + view)];
+        return b - a < 0.3 * (r - l) ? null : [a, b];
+      };
+      const placeLead = (start: number) => {
+        const el = leadEl.current;
+        if (!el) return;
+        const [x, y] = pos === "bottom" ? [start, H - G.margin - G.dockH] : pos === "left" ? [G.margin, start] : [W - G.margin - G.dockH, start];
+        const [along, over] = [G.lead / g.lead, G.dockH / g.dockH];
+        el.style.transform = `translate3d(${x}px, ${y}px, 0)${changing ? ` scale(${horizontal ? along : over}, ${horizontal ? over : along})` : ""}`;
+      };
+      if (S.drag?.active || S.guest || S.puff || S.sliding) return dragFrame();
 
       // Magnification is a smooth map from rest positions to drawn positions
       // that keeps the point under the pointer fixed: each stretch of the dock
@@ -647,8 +754,8 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       // edges, gaps and glass ends all go through the same map: the glass
       // always encloses every icon and extends smoothly at both ends, and the
       // pointer can never get past an end (the end moves away from it).
-      const pitch = g.s + g.pitchGap;
-      const A = (g.M - 1) * S.amount;
+      const pitch = G.s + G.pitchGap;
+      const A = (G.M - 1) * S.amount;
       const R = g.reach;
       const p = S.pointer ?? restStart;
       const map = (u: number) => {
@@ -664,7 +771,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       end += shift;
       const total = end - start;
       // At rest, edges sit on whole device pixels (crisp); in motion, no snapping.
-      const still = S.amount === 0 && S.bounces.size === 0;
+      const still = S.amount === 0 && S.bounces.size === 0 && !changing && S.scroll === S.scrollTo;
       const px = still ? (v: number) => Math.round(v * dpr) / dpr : (v: number) => v;
       /** The middle of something `long`, so that its edges are on whole pixels. */
       const mid = (v: number, long: number) => px(v - long / 2) + long / 2;
@@ -672,32 +779,41 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       // Glass: the dock's thickness never changes; magnified icons rise above it.
       const gl = glassEl.current;
       if (gl) {
-        const [x, y] = toXY(px(start), g.margin + g.dockH);
-        const [gx, gy] = pos === "bottom" ? [x, y] : pos === "left" ? [g.margin, px(start)] : [W - g.margin - g.dockH, px(start)];
+        const [gx, gy] = pos === "bottom" ? [px(start), H - G.margin - G.dockH] : pos === "left" ? [G.margin, px(start)] : [W - G.margin - G.dockH, px(start)];
         gl.style.transform = `translate3d(${gx}px, ${gy}px, 0)`;
         gl.style[horizontal ? "width" : "height"] = `${px(end) - px(start)}px`;
-        gl.style[horizontal ? "height" : "width"] = `${g.dockH}px`;
+        gl.style[horizontal ? "height" : "width"] = `${G.dockH}px`;
       }
       S.glass = [start, total];
-      if (leadEl.current) leadEl.current.style.transform = `translate3d(${px(start)}px, ${H - g.margin - g.dockH}px, 0)`;
-      // At rest the page places the glass; while magnifying, the native tracker does.
-      if (!S.hovering && S.amount === 0) placeGlass(px(start), px(end) - px(start));
+      placeLead(px(start));
+      // Nothing magnified: the page places the glass, also with the pointer on the
+      // widgets or a panel open. While it grows, the native tracker does.
+      if (S.amount === 0 && S.rampTarget === 0) placeGlass(px(start), px(end) - px(start), G);
+      else if (S.tracked !== G) trackRef.current(S.rampTarget);
 
       // Items.
       let anyBounce = false;
       let hovered = -1;
       let hoveredAt: [number, number] = [0, 0]; // drawn centre and length
-      let u = restStart + g.pad + g.lead;
+      let u = first - S.scroll;
       items.forEach((it, i) => {
         const w = widths[i];
-        const gapNext = gapAfter(it, items[i + 1]);
-        const gapPrev = i > 0 ? gapAfter(items[i - 1], it) : 2 * g.pad; // the first icon owns the end padding
-        const l = map(u) + shift;
-        const r = map(u + w) + shift;
-        const centre = (l + r) / 2;
-        const len = it.kind === "separator" ? w : r - l;
+        const gapNext = gaps[i];
+        const gapPrev = i > 0 ? gaps[i - 1] : 2 * G.pad; // the first icon owns the end padding
+        const part = seen(map(u) + shift, map(u + w) + shift);
+        // Scrolled out of sight, but known: it comes from there.
+        if (!part && it.kind !== "separator") {
+          S.cur.set(it.key, u + w / 2);
+          S.len.set(it.key, w);
+        }
         const el = itemEls.current[i];
-        if (el) {
+        const dot = dotEls.current[i];
+        if (el) el.style.visibility = part ? "" : "hidden";
+        if (dot) dot.style.visibility = part ? "" : "hidden";
+        if (el && part) {
+          const [l, r] = part;
+          const centre = (l + r) / 2;
+          const len = it.kind === "separator" ? w : r - l;
           let lift = 0;
           const b = S.bounces.get(it.key);
           if (b) {
@@ -705,30 +821,29 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
             const cycle = Math.floor(t / BOUNCE_MS);
             if ((b.stopAt !== null && t >= b.stopAt) || cycle >= BOUNCE_MAX || settings.animations.reduceMotion) S.bounces.delete(it.key);
             else {
-              lift = 0.4 * g.s * Math.sin((Math.PI * (t % BOUNCE_MS)) / BOUNCE_MS);
+              lift = 0.4 * G.s * Math.sin((Math.PI * (t % BOUNCE_MS)) / BOUNCE_MS);
               anyBounce = true;
             }
           }
           if (it.kind === "separator") {
-            const [x, y] = toXY(mid(centre, thin), g.margin + g.line.at);
+            const [x, y] = toXY(mid(centre, thin), G.margin + G.line);
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
           } else {
             S.cur.set(it.key, centre);
             S.len.set(it.key, len);
             el.style.opacity = "";
-            const [x, y] = toXY(mid(centre, len), g.margin + g.padBottom + lift);
+            const [x, y] = toXY(mid(centre, len), G.margin + G.padBottom + lift);
             const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
-            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / maxSize})`;
-            const dot = dotEls.current[i];
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / drawnAt(i)})`;
             if (dot) {
               // Same distance from the edge at every magnification: icons grow away from it.
-              const [dx, dy] = toXY(centre, g.margin + g.mark.at);
+              const [dx, dy] = toXY(centre, G.margin + G.mark);
               dot.style.transform = markAt(dx, dy, still);
             }
             // Hovered: the pointer is within this icon's share of the dock (rest
             // coordinates; the map keeps order and the pointer's point fixed).
-            const shareNext = i === items.length - 1 ? 2 * g.pad : gapNext; // the last icon owns the end padding
-            if (S.pointer !== null && S.hovering && S.pointer >= u - gapPrev / 2 && S.pointer <= u + w + shareNext / 2) {
+            const shareNext = i === items.length - 1 ? 2 * G.pad : gapNext; // the last icon owns the end padding
+            if (S.pointer !== null && S.hovering && S.pointer >= Math.max(u, first) - gapPrev / 2 && S.pointer <= u + w + shareNext / 2) {
               hovered = i;
               hoveredAt = [centre, len];
             }
@@ -744,7 +859,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
           const it = items[hovered];
           const label = it.kind === "separator" ? "" : it.kind === "app" && it.who ? `${it.name}  \u00b7  ${shortName(it.who.name)}` : it.name;
           if (tip.textContent !== label) tip.textContent = label;
-          const [x, y] = toXY(hoveredAt[0], g.margin + g.padBottom + hoveredAt[1] + 0.15 * g.s);
+          const [x, y] = toXY(hoveredAt[0], G.margin + G.padBottom + hoveredAt[1] + 0.15 * G.s);
           const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
           tip.style.transform = `translate3d(${Math.round(x * dpr) / dpr}px, ${Math.round(y * dpr) / dpr}px, 0) ${origin}`;
           tip.style.opacity = "1";
@@ -752,17 +867,16 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       }
       S.hovered = hovered;
       // The window region only changes between rest and active: never per frame.
-      sendHit([S.hovering || S.amount > 0 || anyBounce ? activeRect : restRect]);
+      sendHit([union(S.hovering || S.amount > 0 || anyBounce ? activeRect : restRect, S.cover)]);
 
       const ramping = !settledRamp;
-      if (ramping || anyBounce || (S.hovering && S.pointer !== null && S.amount < 1 && S.rampTarget > 0)) S.raf = requestAnimationFrame(tick);
+      if (ramping || anyBounce || changing || S.scroll !== S.scrollTo || (S.hovering && S.pointer !== null && S.amount < 1 && S.rampTarget > 0)) S.raf = requestAnimationFrame(tick);
+      else S.last = 0;
 
       // ------------------------------------------------ drag, drop, settle
       // No magnification here: everything slides to its place and to its size,
       // what is carried follows the pointer, and what went off the dock puffs away.
-      function dragFrame(now: number) {
-        const dt = Math.min(64, Math.max(0, now - (S.last || now)));
-        S.last = now;
+      function dragFrame() {
         const pace = settings.animations.speed * settings.dock.reorder.speed;
         const alpha = settings.animations.reduceMotion ? 1 : 1 - Math.exp(-dt / (SLIDE_TAU_MS / pace));
         const D = S.drag?.active ? S.drag : null;
@@ -785,19 +899,29 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         // The line goes with the Recycle Bin, also into the hand.
         const seq = items.map((_, i) => i).filter((i) => i !== held && items[i].key !== S.puff?.key && !(dragged?.kind === "trash" && items[i].kind === "separator"));
         const itemOf = (i: number): Item => (i >= 0 ? items[i] : held >= 0 ? items[held] : { kind: "uis", key: "\u00a7guest", name: "" });
-        const sizeOf = (i: number) => (i >= 0 ? widths[i] : held >= 0 ? widths[held] : g.s);
+        const sizeOf = (i: number) => (i >= 0 ? widths[i] : held >= 0 ? widths[held] : G.s);
         const layout = (q: number[]) => {
-          let total = 2 * g.pad + g.lead;
-          q.forEach((i, k) => (total += sizeOf(i) + (k + 1 < q.length ? gapAfter(itemOf(i), itemOf(q[k + 1])) : 0)));
+          const step = q.map((i, k) => sizeOf(i) + (k + 1 < q.length && !joined(itemOf(i), itemOf(q[k + 1])) ? G.pitchGap : 0));
+          const all = step.reduce((a, b) => a + b, 0);
+          // No longer than the screen allows, also with one more in it.
+          const view = Math.min(all, G.viewMost);
+          const total = 2 * G.pad + G.lead + view;
           const start = (mainLen - total) / 2;
           const centres = new Map<number, number>();
-          let c = start + g.pad + g.lead;
+          const from = start + G.pad + G.lead;
+          let c = from - Math.min(S.scroll, Math.max(0, all - view));
           q.forEach((i, k) => {
             centres.set(i, c + sizeOf(i) / 2);
-            c += sizeOf(i) + (k + 1 < q.length ? gapAfter(itemOf(i), itemOf(q[k + 1])) : 0);
+            c += step[k];
           });
-          return { start, total, centres };
+          return { start, total, centres, from, to: from + view, over: all > view + 0.5 };
         };
+        // Carried to an end of a dock that scrolls: it goes on.
+        const hand = D?.what === "item" && !D.outside ? D.main : S.guest?.main;
+        if (most > 0.5 && hand !== undefined) {
+          const way = hand < first + G.s ? -1 : hand > first + view - G.s ? 1 : 0;
+          S.scroll = S.scrollTo = Math.min(most, Math.max(0, S.scroll + way * dt * 0.5));
+        }
         if (D && dragged) {
           // Its slot: how many of the others are before it, as they stand
           // without it. Off the dock it belongs where it came from.
@@ -812,35 +936,35 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
             seq.splice(at, 0, -1);
           }
         }
-        const G = D ? null : S.guest;
-        if (G) {
+        const guest = D ? null : S.guest;
+        if (guest) {
           const others = seq.filter((i) => items[i].kind !== "separator");
           const { centres } = layout(seq);
-          G.slot = slotAt(others.map((i) => ({ kind: items[i].kind, centre: centres.get(i)! })), G.main, "app");
-          let at = G.slot < others.length ? seq.indexOf(others[G.slot]) : seq.length;
+          guest.slot = slotAt(others.map((i) => ({ kind: items[i].kind, centre: centres.get(i)! })), guest.main, "app");
+          let at = guest.slot < others.length ? seq.indexOf(others[guest.slot]) : seq.length;
           if (at > 0 && items[seq[at]]?.kind === "trash" && items[seq[at - 1]].kind === "separator") at--;
           seq.splice(at, 0, -1);
         }
-        const { start, total, centres } = layout(seq);
+        const { start, total, centres, from, to, over } = layout(seq);
 
         const [gs, gt] = S.glass ?? [start, total];
         const glassStart = Math.abs(start - gs) < 0.25 ? start : gs + (start - gs) * alpha;
         const glassLen = Math.abs(total - gt) < 0.25 ? total : gt + (total - gt) * alpha;
         if (glassStart !== start || glassLen !== total) moving = true;
         S.glass = [glassStart, glassLen];
-        if (leadEl.current) leadEl.current.style.transform = `translate3d(${glassStart}px, ${H - g.margin - g.dockH}px, 0)`;
-        placeGlass(glassStart, glassLen);
+        placeLead(glassStart);
+        placeGlass(glassStart, glassLen, G);
         const gl = glassEl.current;
         if (gl) {
-          if (pos === "bottom") gl.style.transform = `translate3d(${glassStart}px, ${H - g.margin - g.dockH}px, 0)`;
-          else if (pos === "left") gl.style.transform = `translate3d(${g.margin}px, ${glassStart}px, 0)`;
-          else gl.style.transform = `translate3d(${W - g.margin - g.dockH}px, ${glassStart}px, 0)`;
+          if (pos === "bottom") gl.style.transform = `translate3d(${glassStart}px, ${H - G.margin - G.dockH}px, 0)`;
+          else if (pos === "left") gl.style.transform = `translate3d(${G.margin}px, ${glassStart}px, 0)`;
+          else gl.style.transform = `translate3d(${W - G.margin - G.dockH}px, ${glassStart}px, 0)`;
           gl.style[horizontal ? "width" : "height"] = `${glassLen}px`;
-          gl.style[horizontal ? "height" : "width"] = `${g.dockH}px`;
+          gl.style[horizontal ? "height" : "width"] = `${G.dockH}px`;
         }
 
         const origin = pos === "bottom" ? "translate(-50%, -100%)" : pos === "left" ? "translate(0, -50%)" : "translate(-100%, -50%)";
-        const base = g.margin + g.padBottom;
+        const base = G.margin + G.padBottom;
         let tipAt: [number, number] | null = null;
         items.forEach((it, i) => {
           const el = itemEls.current[i];
@@ -849,22 +973,23 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
           if (D && i === held) {
             const cx = D.main - D.grabMain;
             // Follow the pointer, but keep the icon and its label inside the window.
-            const cross = Math.min(Math.max(base - 0.2 * g.s, D.cross - D.grabCross), g.zoneH - g.tipH - 1.45 * g.s - 2);
-            const len = ease(S.len, it.key, 1.12 * g.s);
+            const cross = Math.min(Math.max(base - 0.2 * G.s, D.cross - D.grabCross), g.zoneH - g.tipH - 0.33 * G.s - 1.12 * widths[i] - 2);
+            const len = ease(S.len, it.key, 1.12 * widths[i]);
+            el.style.visibility = "";
             S.cur.set(it.key, cx);
             S.up.set(it.key, cross - base);
             const [x, y] = toXY(cx, cross);
-            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / maxSize})`;
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / drawnAt(i)})`;
             el.style.opacity = removing ? ".8" : "";
             if (dot) dot.style.opacity = "0";
-            if (removing || D.into) tipAt = toXY(cx, cross + 1.1 * g.s + 0.3 * g.s);
+            if (removing || D.into) tipAt = toXY(cx, cross + 1.1 * widths[i] + 0.3 * G.s);
             return;
           }
           if (S.puff?.key === it.key) {
             const k = Math.min(1, (now - S.puff.start) / (PUFF_MS / pace));
             const cx = S.cur.get(it.key) ?? 0;
             const [x, y] = toXY(cx, base + (S.up.get(it.key) ?? 0));
-            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${((1.1 - 0.5 * k) * g.s) / maxSize})`;
+            el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${((1.1 - 0.5 * k) * widths[i]) / drawnAt(i)})`;
             el.style.opacity = String(1 - k);
             if (dot) dot.style.opacity = "0";
             if (k < 1) moving = true;
@@ -872,24 +997,30 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
           }
           const t = centres.get(i);
           // The line, while the Recycle Bin is in the hand.
-          el.style.visibility = t === undefined ? "hidden" : "";
-          if (t === undefined) return;
-          const cx = ease(S.cur, it.key, t);
+          let cx = t === undefined ? 0 : ease(S.cur, it.key, t);
+          let len = t === undefined || it.kind === "separator" ? widths[i] : ease(S.len, it.key, widths[i]);
+          // Past an end of a dock that scrolls.
+          const [l, r] = [Math.max(cx - len / 2, from), Math.min(cx + len / 2, to)];
+          const gone = t === undefined || (over && r - l < 0.3 * len);
+          el.style.visibility = gone ? "hidden" : "";
+          if (dot) dot.style.visibility = gone ? "hidden" : "";
+          if (gone) return;
+          if (over) [cx, len] = [(l + r) / 2, r - l];
           if (it.kind === "separator") {
-            const [x, y] = toXY(cx, g.margin + g.line.at);
+            const [x, y] = toXY(cx, G.margin + G.line);
             el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
             return;
           }
           el.style.opacity = "";
           const up = ease(S.up, it.key, 0);
           const [x, y] = toXY(cx, base + up);
-          el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${ease(S.len, it.key, g.s) / maxSize})`;
+          el.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin} scale(${len / drawnAt(i)})`;
           // Over the others until it is back in its place.
           if (!up) lifted(el, false);
           if (dot) {
             // As it was drawn: only what runs has one (empty would show them all).
             dot.style.opacity = up ? "0" : (dot.dataset.on ?? "0");
-            const [dx, dy] = toXY(cx, g.margin + g.mark.at);
+            const [dx, dy] = toXY(cx, G.margin + G.mark);
             dot.style.transform = markAt(dx, dy, false);
           }
         });
@@ -898,6 +1029,8 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         const tiles = leadEl.current?.firstElementChild?.children;
         if (tiles?.length === widgets.length) {
           const long = (i: number) => row.long[i];
+          /** Along the dock, and up from it. */
+          const shifted = (along: number, up: number) => (pos === "bottom" ? `translate(${along}px, ${-up}px)` : `translate(${pos === "left" ? up : -up}px, ${along}px)`);
           const order = widgets.map((_, i) => i).filter((i) => i !== heldWidget);
           const lefts = (q: number[]) => {
             let x = row.inset;
@@ -918,7 +1051,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
               const up = Math.min(Math.max(-0.12 * g.dockH, D.cross - D.startCross), g.zoneH - g.margin - g.dockH - g.tipH - 8);
               S.left.set(id, left);
               S.up.set(`w:${id}`, up);
-              el.style.transform = `translate(${left - own.get(i)!}px, ${-up}px) scale(1.04)`;
+              el.style.transform = `${shifted(left - own.get(i)!, up)} scale(1.04)`;
               el.style.transition = "none";
               el.style.opacity = removing ? ".8" : "";
               if (removing) tipAt = toXY(D.main - D.grabMain, g.margin + g.dockH + up + 6);
@@ -926,7 +1059,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
             }
             const [left, up] = [ease(S.left, id, to.get(i) ?? own.get(i)!), ease(S.up, `w:${id}`, 0)];
             const off = left - own.get(i)!;
-            el.style.transform = off || up ? `translate(${off}px, ${-up}px)` : "";
+            el.style.transform = off || up ? shifted(off, up) : "";
             el.style.transition = off || up ? "none" : "";
             el.style.opacity = "";
             if (!up) lifted(el, false);
@@ -936,17 +1069,17 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         // Where it will land.
         const spot = gapEl.current;
         if (spot) {
-          const show = !!G || (!!D && !removing && !D.into);
+          const show = !!guest || (!!D && !removing && !D.into);
           if (show) {
-            const wide = heldWidget >= 0 ? row.long[heldWidget] : g.s;
-            const high = heldWidget >= 0 ? row.high : g.s;
+            const wide = heldWidget >= 0 ? row.long[heldWidget] : sizeOf(-1);
+            const high = heldWidget >= 0 ? row.high : sizeOf(-1);
             const order = widgets.filter((_, i) => i !== heldWidget);
             const at = D && heldWidget >= 0 ? glassStart + row.inset + order.slice(0, D.slot).reduce((x, id) => x + row.long[widgets.indexOf(id)] + row.gap, 0) + wide / 2 : centres.get(-1)!;
             // It appears where it belongs, and slides from then on.
             if (spot.style.opacity !== "1") S.cur.set("\u00a7spot", at);
-            const [x, y] = toXY(ease(S.cur, "\u00a7spot", at), heldWidget >= 0 ? g.margin + row.inset : base);
-            spot.style.width = `${wide}px`;
-            spot.style.height = `${high}px`;
+            const [x, y] = toXY(ease(S.cur, "\u00a7spot", at), heldWidget >= 0 ? G.margin + row.inset : base);
+            spot.style.width = `${horizontal ? wide : high}px`;
+            spot.style.height = `${horizontal ? high : wide}px`;
             spot.style.borderRadius = heldWidget >= 0 ? `${high * 0.24}px` : "26%";
             spot.style.transform = `translate3d(${x}px, ${y}px, 0) ${origin}`;
           }
@@ -964,7 +1097,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         }
 
         sendHit(D ? [[0, 0, W, H]] : [activeRect]);
-        S.sliding = moving;
+        S.sliding = moving || changing;
         if (S.puff && now - S.puff.start >= PUFF_MS / pace) {
           // Done. If it is still there (the app runs, or it was not saved) it is
           // seen again, in its place.
@@ -975,12 +1108,12 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
           then?.();
         }
         if (D || S.sliding || S.puff) S.raf = requestAnimationFrame(tick);
-        else if (S.guest) return; // It rests; the next move comes with "drop-at".
+        else if (S.guest) return void (S.last = 0); // It rests; the next move comes with "drop-at".
         else if (!S.hovering) S.raf = requestAnimationFrame(tick); // one normal frame: back to the rest region
         else if (S.hovering) {
           // Settled with the pointer still on the dock: magnification ramps back in.
           S.amount = S.rampFrom = S.rampVel = 0;
-          if (g.lead && S.pointer !== null && S.pointer < restStart + g.pad + g.lead) {
+          if (g.lead && S.pointer !== null && S.pointer < first) {
             // On the widgets, where nothing grows.
             S.rampTarget = 0;
             S.raf = requestAnimationFrame(tick);
@@ -993,7 +1126,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         }
       }
     },
-    [items, widths, g, restStart, restLen, mainLen, pos, H, W, horizontal, toXY, markAt, dpr, thin, gapAfter, maxSize, tick, sendHit, activeRect, restRect, placeGlass, settings.animations.reduceMotion, settings.animations.speed, settings.dock, row, widgets.join()],
+    [items, g, goal, mainLen, pos, H, W, horizontal, toXY, markAt, dpr, thin, tick, sendHit, activeRect, restRect, band, placeGlass, settings.animations.reduceMotion, settings.animations.speed, settings.dock, row, widgets.join()],
   );
 
   frameRef.current = frame;
@@ -1008,8 +1141,10 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
   }, [frame, tick]);
 
   // Re-lay out whenever items or geometry change.
+  // (At once: the page never shows new sizes in the old places.)
   useLayoutEffect(() => {
-    kick();
+    cancelAnimationFrame(st.current.raf);
+    frameRef.current(performance.now());
   }, [kick]);
 
   const ramp = (target: number) => {
@@ -1036,7 +1171,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       // The glass plus the magnified icons rising above it. Along the dock, the
       // rest extent: the magnification map keeps the pointer's spot fixed, so
       // this is exactly where the drawn glass is under the pointer.
-      const top = Math.max(g.margin + g.dockH, g.margin + g.padBottom + g.s * (1 + (g.M - 1) * S.amount) + 4);
+      const top = Math.max(g.margin + g.dockH, g.margin + g.padBottom + g.most * (1 + (g.M - 1) * S.amount) + 4);
       return cross >= 0 && cross <= top && (bar || (main >= restStart && main <= restStart + restLen));
     };
     const move = (e: PointerEvent) => {
@@ -1124,7 +1259,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       }
       D.outside = cross > g.margin + g.dockH + 0.6 * g.s;
       const f = D.outside || D.what === "widget" || itemsNow.current.find((x) => x.key === D.key)?.kind !== "app" ? undefined : folderEl.current?.getBoundingClientRect();
-      D.into = !!f && main >= f.left && main <= f.right;
+      D.into = !!f && main >= (horizontal ? f.left : f.top) && main <= (horizontal ? f.right : f.bottom);
       folderEl.current?.toggleAttribute("data-over", D.into);
       kick();
     };
@@ -1138,7 +1273,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         D.grabCross = Math.min(Math.max(0, D.startCross - (g.margin + g.padBottom)), 0.9 * g.s);
       } else {
         const b = el.getBoundingClientRect();
-        D.grabMain = D.startMain - (b.left + b.width / 2);
+        D.grabMain = D.startMain - (horizontal ? b.left + b.width / 2 : b.top + b.height / 2);
         // Clear glass: what it passes over does not show through its text.
         el.style.setProperty("backdrop-filter", "blur(12px)");
       }
@@ -1320,7 +1455,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     const el = undoEl.current;
     if (undo && el) {
       const [w, h] = [el.offsetWidth, el.offsetHeight];
-      const cross = Math.min(g.margin + Math.max(g.dockH, g.padBottom + g.M * g.s) + 10, g.zoneH - h - 2);
+      const cross = Math.min(g.margin + Math.max(g.dockH, g.padBottom + g.M * g.most) + 10, g.zoneH - h - 2);
       const along = horizontal ? w : h;
       const main = Math.min(Math.max(undo.main, along / 2 + 8), mainLen - along / 2 - 8);
       const [x, y] = pos === "bottom" ? [main - w / 2, H - cross - h] : [pos === "left" ? Math.min(cross, W - w - 2) : Math.max(2, W - cross - w), main - h / 2];
@@ -1427,8 +1562,8 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
   // Another order, or more or fewer of them: they slide to their places.
   const sig = [...items.map((i) => i.key), "", ...widgets].join("\n");
   const lastSig = useRef(sig);
-  // Another dock (style, edge, size) is not a move: all is in its place at once.
-  const kind = `${settings.dock.style} ${pos} ${g.s}`;
+  // Another dock (style, edge) is not a move: all is in its place at once.
+  const kind = `${settings.dock.style} ${pos}`;
   const lastKind = useRef(kind);
   useLayoutEffect(() => {
     const S = st.current;
@@ -1439,6 +1574,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     if (other && !S.drag?.active) {
       for (const m of [S.cur, S.len, S.up, S.left]) m.clear();
       S.sliding = false;
+      S.drawn = S.cover = S.coverFor = null;
       return kick();
     }
     const there = new Set(items.map((i) => i.key));
@@ -1455,7 +1591,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
   }, [sig, kind, kick]);
   useEffect(() => {
     st.current.left.clear();
-  }, [g.dockH]);
+  }, [row]);
 
   const press = (what: Drag["what"], key: string, e: React.PointerEvent<HTMLElement>) => {
     const S = st.current;
@@ -1528,6 +1664,12 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       ref={rootEl}
       className="fixed inset-0 overflow-hidden"
       style={{ width: W, height: H }}
+      data-scrolls={scrolls || undefined}
+      onWheel={(e) => {
+        if (!scrolls) return;
+        st.current.scrollTo += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 24 : 1) * 0.8;
+        kick();
+      }}
       onPointerDownCapture={() => void (st.current.suppressClick = false)}
       onClickCapture={(e) => {
         // The end of a drag is not a click on what is under it.
@@ -1548,12 +1690,9 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       <div
         ref={glassEl}
         className="absolute left-0 top-0"
-        style={{
-          [horizontal ? "height" : "width"]: g.dockH,
-          [horizontal ? "width" : "height"]: restLen,
-          // Layout reference only: the visible glass is native (placeGlass).
-          visibility: "hidden",
-        }}
+        // Layout reference only: the visible glass is native (placeGlass), and
+        // how large it is the frame loop says, as for everything on it.
+        style={{ visibility: "hidden" }}
       >
         {settings.dock.style === "pro" && settings.dock.pro.glint && !settings.animations.reduceMotion && horizontal && <Glint radius={g.radius} busy={() => st.current.hovering || st.current.hidden || !!power?.saver} />}
       </div>
@@ -1561,7 +1700,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         <div
           ref={leadEl}
           className="absolute left-0 top-0"
-          style={{ height: g.dockH, willChange: "transform", touchAction: "none" }}
+          style={{ [horizontal ? "height" : "width"]: g.dockH, transformOrigin: "0 0", willChange: "transform", touchAction: "none" }}
           onPointerDown={pressWidget}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -1570,7 +1709,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
             panel(settings.dock.style === "pro" ? "dock-own" : "dock-widgets", plus);
           }}
         >
-          <DockWidgets cells={props.cells} recent={props.recent} d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} height={g.dockH} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
+          <DockWidgets cells={props.cells} recent={props.recent} d={settings.dock} hours={settings.notch.clock.hours} widgets={widgets} power={power} row={row} upright={!horizontal} dark={dark} reduce={settings.animations.reduceMotion} onPanel={panel} onStay={() => void setOverride(["dock"], { stay: !stay, away: { on: false } })} folderRef={folderEl} />
         </div>
       )}
       <div
@@ -1603,8 +1742,8 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
           <DockIcon
             key={it.key}
             item={it}
-            size={maxSize}
-            rest={g.s}
+            size={drawnAt(i)}
+            rest={g.sizes[i]}
             elRef={(el) => void (itemEls.current[i] = el)}
             dotRef={(el) => void (dotEls.current[i] = el)}
             trashFull={trashItems > 0}
@@ -1622,7 +1761,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
             origin={pos === "bottom" ? "50% 100%" : pos === "left" ? "0% 50%" : "100% 50%"}
             onClick={(e) => click(it, e.currentTarget)}
             even={settings.dock.evenIcons}
-            scale={settings.dock.appScale[(it.kind === "app" && it.of?.key) || it.key] ?? 1}
+            scale={1}
             icons={settings.dock.icons}
             wave={wave}
             delay={performance.now() - waveAt.current < 1200 ? Math.min(i * 45, 540) : 0}

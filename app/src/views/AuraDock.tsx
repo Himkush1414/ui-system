@@ -61,7 +61,7 @@ export default function AuraDock({ settings, mon, apps, pins, fg, power, trashIt
   }, [placed, orbAt]);
   const long = across ? mon.width : mon.height;
   // The floating dock's own measures; the orb takes the room of two icons.
-  const g = useMemo(() => geometry(settings, mon, tiles.length + (orbAt === "none" ? 0 : 2), 0, dpr), [settings, mon, tiles.length, orbAt, dpr]);
+  const g = useMemo(() => geometry(settings, mon, Array.from({ length: tiles.length + (orbAt === "none" ? 0 : 2) }, () => ({})), dpr), [settings, mon, tiles.length, orbAt, dpr]);
   const m = useMemo(() => measureHalves(g, look.orb.size, orbAt !== "none", dpr), [g, look.orb.size, orbAt, dpr]);
   /** Icons stand a little above the slab's middle: there are marks below them. */
   const raise = g.padBottom + g.s / 2 - g.dockH / 2;

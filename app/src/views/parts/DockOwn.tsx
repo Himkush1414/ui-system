@@ -151,7 +151,9 @@ export function ProOwn({ s, dark, onClose }: { s: Settings; dark: boolean; onClo
       <div role="tabpanel" aria-label={page} className="h-[312px] overflow-y-auto overscroll-contain pr-[4px] [scrollbar-gutter:stable] [scrollbar-width:thin]">
         {page === "Look" && (
           <>
-            {at("Size", d.iconSizeVh, ["iconSizeVh"], 3.5, 10, 0.1)}
+            {at("Size", d.iconSizeVh, ["iconSizeVh"], 3.5, 10, 0.1, "Until the dock is as long as the screen")}
+            {at("Space between icons", d.gap, ["gap"], 0.05, 0.7, 0.01)}
+            {at("Padding", d.padding, ["padding"], 0.1, 0.5, 0.01)}
             {at("Glass", d.opacity, ["opacity"], 0, 1, 0.01, "From clear to tinted")}
             {at("Frost", Math.min(24, d.blur), ["blur"], 0, 24, 1)}
             {at("Edge light", d.edge, ["edge"], 0, 1, 0.01)}
@@ -163,7 +165,6 @@ export function ProOwn({ s, dark, onClose }: { s: Settings; dark: boolean; onClo
         )}
         {page === "Widgets" && (
           <>
-            {d.position !== "bottom" && <p className="px-[4px] py-[8px] opacity-75">The widgets are there when the dock is at the bottom.</p>}
             {PRO_WIDGETS.filter((x) => x.id !== "launcher").map((x) => (
               <Row key={x.id} label={x.label} hint={x.hint}><Switch label={x.label} on={w.includes(x.id)} onChange={(v) => set(["pro", "widgets"], PRO_WIDGETS.map((y) => y.id).filter((y) => (y === x.id ? v : w.includes(y))))} /></Row>
             ))}
@@ -177,7 +178,6 @@ export function ProOwn({ s, dark, onClose }: { s: Settings; dark: boolean; onClo
             {onOff("Magnification", d.magnification.enabled, ["magnification", "enabled"])}
             {at("How much they grow", d.magnification.scale, ["magnification", "scale"], 1.05, 2, 0.01)}
             {at("How many grow", d.magnification.range, ["magnification", "range"], 0.8, 3, 0.05)}
-            {at("Room between icons", d.gap, ["gap"], 0.05, 0.7, 0.01)}
             {onOff("Mark open apps", d.showRunningDots, ["showRunningDots"], "Only under apps that are running")}
             {onOff("An icon for each browser window", d.pro.perWindow, ["pro", "perWindow"], "With its profile's picture and name")}
             {onOff("Recycle Bin", d.showTrash, ["showTrash"])}

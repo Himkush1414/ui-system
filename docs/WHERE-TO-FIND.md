@@ -19,6 +19,9 @@ and open **Dream UI** from the desktop or the Start menu as always.
 
 | Part | What | Click path | Merged |
 |---|---|---|---|
+| 27-12 dock | Icon size, Space between icons and Padding together, under a small picture of your own dock on your screen that follows the sliders. It says so when the dock is as long as the screen allows | Settings > Dock > Size; for the Pro Dock also its nine dots > Look | #271 |
+| 27-12 dock | Widgets, "i", "+" and the nine dots at the left and right edge too | Settings > Dock > Position on screen | #271 |
+| 27-12 dock | More things than fit: the icons get smaller, and after that the dock scrolls | The dock itself: turn the wheel over it | #271 |
 | 27-12 1 | Move anything along the dock, in every dock style: apps, single browser windows, the Recycle Bin, widgets. Off the dock removes a pinned app (Undo shows); Esc stops a drag | The dock itself; on/off, sensitivity, speed and "Reset order": Settings > Dock > Moving things | #265 |
 | 27-12 1 | Drop an app or a file from Explorer, the desktop or Start onto the dock: it is pinned where you let go (Undo shows) | The dock itself; on/off: Settings > Dock > Moving things > Drop to pin | #266 |
 | 27-12 2 | "Grab to switch desktops" says in plain words what it needs (a mouse hook) and is off until you switch it on; if it was on for you, it stays on | Settings > Modules; its switch: Settings > Top Bar > Advanced > Desktops | #267 |

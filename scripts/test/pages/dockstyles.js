@@ -6,9 +6,9 @@ const win = doc.defaultView;
 const bench = win.uisDemo;
 const bad = [];
 const check = (name, ok) => ok || bad.push(name);
-// Its window is only as high as the dock needs.
-const size = doc.querySelector(".fixed.inset-0").getBoundingClientRect();
-const [W, H] = [size.width, size.height];
+// Its window is only as high as the dock needs: another height for another style.
+const { width: W } = doc.querySelector(".fixed.inset-0").getBoundingClientRect();
+let H = 0;
 const last = (cmd) => bench.calls.filter(([c]) => c === cmd).at(-1)?.[1];
 const set = async (o, ms = 60) => (bench.set({ overrides: { dock: o } }), await pause(ms));
 // The apps' own icons; pictures in the widgets (a song's cover) are dockwindow.js's.
@@ -17,11 +17,12 @@ const arriving = () => doc.getAnimations().filter((a) => /^uis-dock-/.test(a.ani
 await pause(900);
 for (const style of ["glass", "shelf", "attached", "bar", "tiles", "line", "bare", "window"]) {
   await set({ style }, 260);
+  H = doc.querySelector(".fixed.inset-0").getBoundingClientRect().height;
   const [x, y, w, h] = last("glass_place").rect;
   const icons = pics();
   const [left, right] = [Math.min(...icons.map((r) => r.left)), Math.max(...icons.map((r) => r.right))];
   const foot = Math.max(...icons.map((r) => r.bottom));
-  check(`${style}: no icons`, icons.length > 4 && left > 0 && right < W && foot <= H);
+  check(`${style}: no icons (${icons.length}, ${Math.round(left)} to ${Math.round(right)} of ${W}, foot ${Math.round(foot)} of ${H})`, icons.length > 4 && left > 0 && right < W && foot <= H);
   if (style === "bare" || style === "tiles") check(`${style}: has glass`, h === 0);
   else check(`${style}: icons beside the glass (${[x, w, left, right].map(Math.round)})`, x <= left + 1 && x + w >= right - 1);
   if (style === "bar") check(`bar: not the whole width ${[x, y, w, h, W, H]}`, x <= 0 && x + w >= W && y + h >= H - 1);

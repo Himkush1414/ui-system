@@ -267,6 +267,9 @@ fn put(window: &WebviewWindow, to: Option<[f64; 4]>) -> Result<(), String> {
             SWP_NOACTIVATE | SWP_NOOWNERZORDER,
         )
         .map_err(|e| e.to_string())?;
+        if window.label().starts_with("dock-") {
+            crate::glass::resized(hw.0 as isize);
+        }
         // The bar never lies over the notch or the wings: it goes on the screen
         // below them, and they are laid on top of it whenever they are placed.
         if window.label().starts_with("topbar-") {

@@ -16,7 +16,7 @@
 //! Composition works in physical pixels; the page talks in CSS pixels.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 use windows::core::{Interface, HSTRING};
@@ -311,11 +311,68 @@ pub(crate) fn hwnd_of(window: &tauri::WebviewWindow) -> Result<isize, String> {
     crate::shell::hwnd(window).map(|h| h.0 as isize).ok_or_else(|| "no window".into())
 }
 
+/// The newest order of the page for each panel, by its number. These commands
+/// run on several threads, and one could overtake the next: the glass then
+/// stayed at the size before the last, with the icons outside of it.
+static TURNS: Mutex<BTreeMap<(isize, String), f64>> = Mutex::new(BTreeMap::new());
+/// Whether a later one was carried out already (then this one is not).
+fn too_late(turns: &mut BTreeMap<(isize, String), f64>, hwnd: isize, panel: &str, turn: Option<f64>) -> bool {
+    let Some(turn) = turn else { return false };
+    let last = turns.entry((hwnd, panel.to_string())).or_insert(turn);
+    // One that much older is not late: the page is a new one, and the clock of the
+    // PC, where its numbers begin, was set back.
+    let late = turn < *last && *last - turn < 1000.0;
+    if !late {
+        *last = turn;
+    }
+    late
+}
+
+/// How large the page of a dock thinks its window is, in real pixels, and
+/// whether it hangs at the bottom or at the right.
+#[derive(Clone, Copy)]
+struct Page {
+    size: [f64; 2],
+    from: [bool; 2],
+}
+static PAGES: Mutex<BTreeMap<isize, Page>> = Mutex::new(BTreeMap::new());
+/// The window and the page change their size a moment apart. Until both are the
+/// same the glass keeps its distance from the edge of the screen it hangs at.
+fn hang(page: Page, client: [f64; 2]) -> Vector3 {
+    let off = |i: usize| if page.from[i] { (client[i] - page.size[i]).round() as f32 } else { 0.0 };
+    Vector3 { x: off(0), y: off(1), z: 0.0 }
+}
+/// The window has another size now (shell.rs).
+pub fn resized(hwnd: isize) {
+    let Some(page) = PAGES.lock().unwrap().get(&hwnd).copied() else { return };
+    let mut c = windows::Win32::Foundation::RECT::default();
+    if unsafe { windows::Win32::UI::WindowsAndMessaging::GetClientRect(HWND(hwnd as *mut _), &mut c) }.is_err() {
+        return;
+    }
+    let to = hang(page, [c.right as f64, c.bottom as f64]);
+    run(move |st| {
+        if let Some(g) = st.wins.get(&hwnd).and_then(|w| w.panels.get("main")) {
+            let _ = g.outer.SetOffset(to);
+        }
+    });
+}
+
 /// Where the glass is: a rectangle and corner radius in CSS px of this window.
+/// `page`: the dock's, its size and the edge it hangs at ("bottom", "right").
 #[tauri::command]
-pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f64, panel: Option<String>, clip: Option<[f64; 4]>) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f64, panel: Option<String>, clip: Option<[f64; 4]>, turn: Option<f64>, page: Option<(f64, f64, String)>) -> Result<(), String> {
     let panel = panel.unwrap_or_else(|| "main".into());
     let h = hwnd_of(&window)?;
+    // Held until the order is in the queue: nothing gets between.
+    let mut tracks = TRACKS.lock().unwrap();
+    if too_late(&mut TURNS.lock().unwrap(), h, &panel, turn) {
+        return Ok(());
+    }
+    // The page places it itself: the magnification is over.
+    if panel == "main" {
+        tracks.retain(|t| t.hwnd != h);
+    }
     let s = scale_of(&window);
     let [x, y, w, hh] = snap(rect[0] * s, rect[1] * s, rect[2] * s, rect[3] * s);
     let r = (radius * s) as f32;
@@ -336,6 +393,11 @@ pub async fn glass_place(window: tauri::WebviewWindow, rect: [f64; 4], radius: f
             };
         }
     });
+    drop(tracks);
+    if let Some((w, hh, edge)) = page {
+        PAGES.lock().unwrap().insert(h, Page { size: [w * s, hh * s], from: [edge == "right", edge == "bottom"] });
+        resized(h);
+    }
     Ok(())
 }
 
@@ -702,6 +764,8 @@ pub async fn glass_outlines(window: tauri::WebviewWindow, outlines: Vec<Vec<[f64
 
 pub fn forget(window: &tauri::WebviewWindow) {
     if let Ok(h) = hwnd_of(window) {
+        PAGES.lock().unwrap().remove(&h);
+        TURNS.lock().unwrap().retain(|(w, _), _| *w != h);
         run(move |st| {
             st.wins.remove(&h);
         });
@@ -804,7 +868,6 @@ fn tracker_loop() {
         unsafe {
             let _ = windows::Win32::Graphics::Dwm::DwmFlush();
         }
-        let mut jobs = Vec::new();
         {
             let mut all = TRACKS.lock().unwrap();
             for tr in all.iter_mut() {
@@ -829,7 +892,8 @@ fn tracker_loop() {
                 let f = |v: f64| if settled { (v * sc).round() as f32 } else { (v * sc) as f32 };
                 let (hw, r) = (tr.hwnd, (t.radius * sc) as f32);
                 let rect = (f(x), f(y), f(x + w) - f(x), f(y + h) - f(y));
-                jobs.push(move |st: &mut State| {
+                // While the list is held: what the page asks for next comes after it.
+                run(move |st: &mut State| {
                     if let Ok(g) = st.create(hw) {
                         let _ = g.place(rect.0, rect.1, rect.2, rect.3, r);
                     }
@@ -840,9 +904,6 @@ fn tracker_loop() {
                 TRACKER_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
             }
         }
-        for j in jobs {
-            run(j);
-        }
         if !TRACKER_RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
@@ -852,10 +913,13 @@ fn tracker_loop() {
 /// Start (target 1) or settle (target 0) the glass's magnification tracking;
 /// `None` stops it at once (the page places the glass itself, e.g. dragging).
 #[tauri::command]
-pub async fn glass_track(window: tauri::WebviewWindow, track: Option<Track>) -> Result<(), String> {
+pub async fn glass_track(window: tauri::WebviewWindow, track: Option<Track>, turn: Option<f64>) -> Result<(), String> {
     let hwnd = hwnd_of(&window)?;
     let scale = scale_of(&window);
     let mut all = TRACKS.lock().unwrap();
+    if too_late(&mut TURNS.lock().unwrap(), hwnd, "main", turn) {
+        return Ok(());
+    }
     let Some(t) = track else {
         all.retain(|tr| tr.hwnd != hwnd);
         return Ok(());
@@ -917,6 +981,32 @@ mod spring_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_older_order_never_undoes_a_newer_one() {
+        let mut t = BTreeMap::new();
+        assert!(!too_late(&mut t, 1, "main", Some(5.0)));
+        assert!(!too_late(&mut t, 1, "main", Some(7.0)));
+        assert!(too_late(&mut t, 1, "main", Some(6.0)), "overtaken on the way");
+        assert!(!too_late(&mut t, 1, "main", Some(8.0)));
+        assert!(!too_late(&mut t, 1, "bar", Some(2.0)), "each panel has its own");
+        assert!(!too_late(&mut t, 2, "main", Some(2.0)), "and each window");
+        assert!(!too_late(&mut t, 1, "main", None), "a page that does not count");
+        assert!(!too_late(&mut t, 1, "main", Some(-9000.0)), "the clock was set back");
+        assert!(!too_late(&mut t, 1, "main", Some(-8999.0)));
+    }
+
+    #[test]
+    fn glass_hangs_at_its_edge_while_the_window_grows() {
+        let bottom = Page { size: [1920.0, 200.0], from: [false, true] };
+        assert_eq!(hang(bottom, [1920.0, 150.0]).y, -50.0, "the page knew first");
+        assert_eq!(hang(bottom, [1920.0, 260.0]).y, 60.0, "the window was first");
+        assert_eq!((hang(bottom, [1920.0, 200.0]).x, hang(bottom, [1920.0, 200.0]).y), (0.0, 0.0));
+        let left = Page { size: [200.0, 1080.0], from: [false, false] };
+        assert_eq!(hang(left, [260.0, 1080.0]).x, 0.0);
+        let right = Page { size: [200.0, 1080.0], from: [true, false] };
+        assert_eq!(hang(right, [260.0, 1080.0]).x, 60.0);
+    }
 
     #[test]
     fn high_contrast_paints_solid_system_colours() {

@@ -10,8 +10,11 @@ import type { NotchShape } from "./notch";
  *  invented data by lib/demo.ts and never reach Rust (see that file). */
 export const DEMO = typeof location !== "undefined" && new URLSearchParams(location.search).get("demo") === "1";
 function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  return DEMO ? import("./demo").then((d) => d.demoInvoke<T>(cmd, args)) : tauriInvoke<T>(cmd, args);
+  if (!DEMO) return tauriInvoke<T>(cmd, args);
+  // At once when it is there: a test sees each order in the frame it was given.
+  return demo ? demo.demoInvoke<T>(cmd, args) : import("./demo").then((d) => (demo = d).demoInvoke<T>(cmd, args));
 }
+let demo: typeof import("./demo") | undefined;
 
 export type Win = { hwnd: number; title: string; minimized: boolean; onCurrentDesktop: boolean };
 export type RunningApp = { key: string; aumid: string | null; exe: string | null; name: string; windows: Win[] };
@@ -38,6 +41,9 @@ export type NetState = {
 };
 export type SafetyState = { watchdog: boolean; applied: boolean; suspended: boolean; taskbarVisible: boolean; backup: boolean | null; offReason?: string | null };
 /** The dock's layout, for the native glass to follow magnification (glass.rs). */
+/** Each order about the glass has a number: an older one that arrives late is
+ *  not carried out (glass.rs). It goes on where the last page stopped. */
+let turn = Date.now();
 export type GlassTrack = {
   restStart: number; restLen: number; pitch: number; m: number; reach: number; mainLen: number;
   margin: number; dockH: number; radius: number; pos: "bottom" | "left" | "right"; w: number; h: number;
@@ -182,8 +188,9 @@ export const ipc = {
   notesRead: () => invoke<string>("notes_read"),
   notesWrite: (text: string) => invoke("notes_write", { text }),
   usage: () => invoke<{ cpu: number; memory: number; memory_used_gb: number; memory_total_gb: number }>("sys_usage"),
-  glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number]) =>
-    invoke("glass_place", { rect, radius, panel, clip }),
+  /** `page`: a dock's window as its page knows it, and the edge it hangs at. */
+  glassPlace: (rect: [number, number, number, number], radius: number, panel?: string, clip?: [number, number, number, number], page?: [number, number, string]) =>
+    invoke("glass_place", { rect, radius, panel, clip, turn: ++turn, page }),
   glassStyle: (tint: [number, number, number, number], stroke: [number, number, number, number], blur: number, panel?: string, edge?: number, reflection?: number, shadow?: number) =>
     invoke("glass_style", { tint, stroke, blur, panel, edge, reflection, shadow }),
   glassItems: (items: { x: number; y: number; w: number; h: number; r: number }[], look: GlassLook, haze: [number, number, number, number, number, number, number] | null, prefix?: string) =>
@@ -194,7 +201,7 @@ export const ipc = {
   brightnessSet: (percent: number) => invoke("brightness_set", { percent }),
   /** Blur inside these outlines (CSS px of the window) and nowhere else. */
   glassOutlines: (outlines: [number, number][][], opacity: number, tint: [number, number, number, number]) => invoke("glass_outlines", { outlines, opacity, tint }),
-  glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track }),
+  glassTrack: (track: GlassTrack | null) => invoke("glass_track", { track, turn: ++turn }),
   /** `curve`: the same as the page's own transition (lib/motion.ts). */
   glassSlide: (dx: number, dy: number, ms: number, curve: Curve, panel?: string, from?: [number, number]) => invoke("glass_slide", { dx, dy, ms, curve, panel, from }),
   /** All the glass of this window appears (`to` 1) or goes (0), with its page. */

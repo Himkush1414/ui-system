@@ -38,6 +38,7 @@ import { PAGE_SETTINGS, pageReset } from "../lib/pageReset";
 import { pinsReset } from "../lib/reorder";
 import { DOCK_STYLES, DOCK_WIDGETS, ICON_APPEAR, ICON_DEPTHS, ICON_LOOKS, ICON_SHAPES, type DockStyle, floats, partsOf, PRO_WIDGETS, type DockWidget } from "../lib/dock";
 import { IconArt, SAMPLES } from "./parts/IconArt";
+import { DockLive } from "./parts/DockLive";
 import { ARRANGE, NOTCH_STYLES, styleOf, presetsOf, pathOf, shapeFor, windowSize, type NotchLayout, type NotchSize } from "../lib/notch";
 import { rgb, wantsWhite, type Rgb } from "../lib/colour";
 import { Backdrop } from "./notch/Backdrop";
@@ -472,7 +473,7 @@ export default function Settings() {
             {page === "features" && <FeaturesPage live={live} t={t} go={go} />}
             {page === "general" && <GeneralPage live={live} t={t} dark={dark} />}
             {page === "packs" && <PacksPage live={live} t={t} />}
-            {page === "dock" && <DockPage s={live.settings} t={t} dark={dark} modules={live.config.modules} />}
+            {page === "dock" && <DockPage s={live.settings} t={t} dark={dark} modules={live.config.modules} pins={live.config.pinned ?? NO_PINS} />}
             {page === "topbar" && <TopBarPage live={live} t={t} dark={dark} />}
             {page === "notch" && <NotchPage live={live} t={t} dark={dark} />}
             {page === "topright" && <TopRightPage s={live.settings} t={t} dark={dark} />}
@@ -1927,7 +1928,8 @@ function ResetOrder({ d, t }: { d: S["dock"]; t: Theme }) {
   );
 }
 
-function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined }) {
+const NO_PINS: Pin[] = [];
+function DockPage({ s, t, dark, modules, pins }: { s: S; t: Theme; dark: boolean; modules: Modules | undefined; pins: Pin[] }) {
   const d = s.dock;
   const own = partsOf(d);
   const kind = d.style === "pro" ? "pro" : "window";
@@ -1953,11 +1955,21 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         <Row label="Position on screen" t={t}>
           <Segmented t={t} value={d.position} options={[["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]]} onChange={(v) => set(["position"], v)} />
         </Row>
+        <Row label="Magnification" hint="Icons grow under the cursor." t={t}>
+          <Toggle value={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
+        </Row>
+      </Card>
+      <SectionTitle t={t}>Size</SectionTitle>
+      <Card t={t}>
+        <DockLive s={s} pins={pins} dark={dark} />
         <Row label="Icon size" t={t}>
           <Slider t={t} min={3.5} max={10} step={0.1} value={d.iconSizeVh} onChange={(v) => set(["iconSizeVh"], v)} ends={["Small", "Large"]} />
         </Row>
-        <Row label="Magnification" hint="Icons grow under the cursor." t={t}>
-          <Toggle value={d.magnification.enabled} onChange={(v) => set(["magnification", "enabled"], v)} />
+        <Row label="Space between icons" t={t}>
+          <Slider t={t} min={0.05} max={0.7} step={0.01} value={d.gap} onChange={(v) => set(["gap"], v)} ends={["Tight", "Airy"]} />
+        </Row>
+        <Row label="Padding" t={t}>
+          <Slider t={t} min={0.1} max={0.5} step={0.01} value={d.padding} onChange={(v) => set(["padding"], v)} ends={["Slim", "Roomy"]} />
         </Row>
       </Card>
       <SectionTitle t={t}>Style</SectionTitle>
@@ -1967,11 +1979,11 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
           <SectionTitle t={t}>Widgets</SectionTitle>
           <Card t={t}>
             {(d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((x) => (
-              <Row key={x.id} label={x.label} hint={x.hint} t={t} disabled={d.position !== "bottom"}>
+              <Row key={x.id} label={x.label} hint={x.hint} t={t}>
                 <Toggle label={x.label} value={(own.widgets as DockWidget[]).includes(x.id)} onChange={(v) => set([kind, "widgets"], (d.style === "pro" ? PRO_WIDGETS : DOCK_WIDGETS).map((y) => y.id).filter((y) => (y === x.id ? v : (own.widgets as DockWidget[]).includes(y))))} />
               </Row>
             ))}
-            <Row label="The dock's clock" t={t} disabled={d.position !== "bottom" || !(own.widgets as DockWidget[]).includes("clock")}>
+            <Row label="The dock's clock" t={t} disabled={!(own.widgets as DockWidget[]).includes("clock")}>
               <Segmented t={t} value={own.clock} options={[["flip", "Digital"], ["analog", "Hands"]]} onChange={(v) => set([kind, "clock"], v)} />
             </Row>
             <Row label="An icon for each browser window" hint="Named after the tab in front, with the picture and name of its browser profile. Windows does not tell single tabs, and this app never looks inside a browser." t={t}>
@@ -1979,7 +1991,6 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
             </Row>
             <WhoseWindows t={t} dark={dark} />
           </Card>
-          {d.position !== "bottom" && <Tip t={t}>The widgets are there when the dock is at the bottom.</Tip>}
         </>
       )}
       <SectionTitle t={t}>Moving things</SectionTitle>
@@ -2046,12 +2057,6 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         </Row>
         <Row label="Corner curve" t={t}>
           <Slider t={t} min={0} max={0.5} step={0.01} value={d.radius} onChange={(v) => set(["radius"], v)} ends={["Square", "Round"]} />
-        </Row>
-        <Row label="Space between icons" t={t}>
-          <Slider t={t} min={0.05} max={0.7} step={0.01} value={d.gap} onChange={(v) => set(["gap"], v)} ends={["Tight", "Airy"]} />
-        </Row>
-        <Row label="Padding" t={t}>
-          <Slider t={t} min={0.1} max={0.5} step={0.01} value={d.padding} onChange={(v) => set(["padding"], v)} ends={["Slim", "Roomy"]} />
         </Row>
         <Row label="Distance from screen edge" t={t} disabled={d.style === "attached" || d.style === "bar"}>
           <Slider t={t} min={0} max={3} step={0.05} value={d.edgeMarginVh} onChange={(v) => set(["edgeMarginVh"], v)} ends={["Flush", "Floating"]} />

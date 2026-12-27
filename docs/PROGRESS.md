@@ -33,7 +33,13 @@ Where work stands, so it can resume after a pause ("continue").
 
 ## START HERE: 2026-12-27, afternoon
 
-The installed app is the build of #268. What is left of the order of 27 December, all of it on the real screen, with Dream UI
+**First, the dock's layout** (urgent order of the owner, 27 December; `reference/work-orders/25-…`). #271 gives every dock one
+layout (`geometry` in `app/src/lib/dock.ts`): size, spacing, padding, magnification and edge go in, all else is computed.
+Causes and proofs are in BUGS.md. Its safety net: `docklayout.test.mjs` (every step), `dock-sweep-*`, `dock-open-*`,
+`dock-resize-*`, `dock-scroll-*`, `dock-live-*`, and on the real screen `dock-size.ps1` (Off, PC at rest; pictures stay in
+`.tmp`). The Aura Dock is hidden and on hold: it shares the layout's measures but is not in the sweep.
+
+What is left of the first order of 27 December, all of it on the real screen, with Dream UI
 Off and nobody at the PC: `dock-drag.ps1 -Bin target\live` (`-Style pro`, then `glass`), `styles-live.ps1 -Part wings`,
 `frames-live.ps1 -Notch full`, `file-drag.ps1` (the owner empties the shelf first), one real drop from Explorer onto the
 dock, and memory at rest. #269 (README) waits for the owner. The lists below are of 25 December: A to D are done.
