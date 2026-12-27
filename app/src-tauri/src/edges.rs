@@ -148,7 +148,7 @@ fn run() {
         }
         if let Some(app) = crate::hub::app() {
             for (label, ev, id) in events {
-                if ev == "edge-hit" && id == "notch-drag" {
+                if ev == "edge-hit" && (id == "notch-drag" || id == "dock-drag") {
                     crate::drops::begin(app, &label);
                 }
                 // Only that window (`emit` on a window reaches every window).

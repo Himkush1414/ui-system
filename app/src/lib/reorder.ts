@@ -136,6 +136,19 @@ export function remember(items: Placed[], old: Place[]): Place[] {
   return out;
 }
 
+/** `items` with these new pins put in at `slot`. One that is there already goes
+ *  there too; a browser shown window by window stays as it is. */
+export function putIn<T extends Placed>(items: T[], pins: { key: string }[], slot: number, make: (key: string) => T): T[] {
+  const line = items.find((it) => it.kind === "separator");
+  const all = items.filter((it) => it !== line);
+  const here = pins.filter((p) => !all.some((it) => keyOf(it) === p.key && it.key !== p.key) && all.filter((it) => keyOf(it) === p.key).length < 2);
+  const own = new Set(here.map((p) => p.key));
+  const at = all.slice(0, slot).filter((it) => !own.has(it.key)).length;
+  const rest = all.filter((it) => !own.has(it.key));
+  rest.splice(rest.at(-1)?.kind === "trash" ? Math.min(at, rest.length - 1) : at, 0, ...here.map((p) => all.find((it) => it.key === p.key) ?? make(p.key)));
+  return line ? withLine(rest, line) : rest;
+}
+
 /** The pinned apps in the order the dock shows them. Those that it does not
  *  show (they are in the folder) follow the one they followed. */
 export function pinsAs<P extends { key: string }>(pins: P[], items: Placed[]): P[] {

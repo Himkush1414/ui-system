@@ -1,4 +1,5 @@
-//! Dropping something on the notch.
+//! Dropping something on the notch, or an app or a file on the dock (it is
+//! pinned there; only what it is and where it is gets read).
 //!
 //! The notch's page lives in windows of the web view, partly of another
 //! process, and a drop on those did not reach us. So while something is dragged
@@ -15,7 +16,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -36,6 +37,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 const MOST_BYTES: usize = 200 * 1024 * 1024;
 const MOST_FILES: usize = 50;
 const MOST_TEXT: usize = 100_000;
+/// Pinned by one drop at most.
+const MOST_PINS: u32 = 12;
 
 // -------------------------------------------------------------------- what
 
@@ -49,6 +52,17 @@ pub struct Got {
 enum Told {
     Over(bool),
     Got(Got),
+    /// The dock: where it is held, in screen pixels.
+    At(i32, i32),
+    /// The dock: the names and shell names of what was let go.
+    Things(Vec<(String, String)>),
+}
+
+/// Who takes the drop: the notch reads what is in it, the dock only what it is.
+#[derive(Debug, PartialEq, Clone, Copy)]
+enum For {
+    Notch,
+    Dock,
 }
 
 fn named(name: PCWSTR) -> u16 {
@@ -77,6 +91,38 @@ fn has(d: &IDataObject, format: u16) -> bool {
 /// Is there anything in it we can take? Only the kinds are looked at.
 fn takes(d: &IDataObject) -> bool {
     [CF_HDROP.0, descriptors(), png(), CF_DIB.0, CF_UNICODETEXT.0].into_iter().any(|f| has(d, f))
+}
+
+/// Files, folders and apps: things with a place in the shell.
+fn is_things(d: &IDataObject) -> bool {
+    has(d, CF_HDROP.0) || has(d, named(w!("Shell IDList Array")))
+}
+
+/// The apps and files in it, by their names in the shell. Nothing is opened.
+fn things(d: &IDataObject) -> Vec<(String, String)> {
+    use windows::Win32::UI::Shell::{IShellItemArray, SHCreateShellItemArrayFromDataObject, SIGDN, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY};
+    let each = || -> windows::core::Result<Vec<(String, String)>> {
+        unsafe {
+            let all: IShellItemArray = SHCreateShellItemArrayFromDataObject(d)?;
+            let mut out = Vec::new();
+            for i in 0..all.GetCount()?.min(MOST_PINS) {
+                let it = all.GetItemAt(i)?;
+                let name = |what: SIGDN| {
+                    let p = it.GetDisplayName(what)?;
+                    let s = p.to_string().unwrap_or_default();
+                    windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
+                    windows::core::Result::Ok(s)
+                };
+                out.push((name(SIGDN_NORMALDISPLAY)?, name(SIGDN_DESKTOPABSOLUTEPARSING)?));
+            }
+            Ok(out)
+        }
+    };
+    match each() {
+        Ok(all) if !all.is_empty() => all,
+        // Not from Explorer: many programs hand over a plain list of files only.
+        _ => bytes(d, CF_HDROP.0, -1, 8 * 1024 * 1024).map(|b| paths(&b)).unwrap_or_default().into_iter().take(MOST_PINS as usize).map(|p| (String::new(), p)).collect(),
+    }
 }
 
 /// One kind of the data, as plain bytes. None: not there, or larger than `most`.
@@ -240,15 +286,24 @@ unsafe impl Sync for Seen {}
 
 #[implement(IDropTarget)]
 struct Target {
+    whose: For,
     folder: PathBuf,
     tell: Box<dyn Fn(Told) + Send + Sync>,
     good: AtomicBool,
+    /// Where it was held last.
+    last: AtomicI64,
     /// Shows the picture of what is dragged while it is over us: Windows draws
     /// it only over windows that ask for it.
     seen: Option<Seen>,
 }
 
 impl Target {
+    /// Tells the dock where it is held, when that has changed.
+    fn at(&self, at: &POINTL) {
+        if self.whose == For::Dock && self.good.load(Relaxed) && self.last.swap((at.x as i64) << 32 | (at.y as u32 as i64), Relaxed) != ((at.x as i64) << 32 | (at.y as u32 as i64)) {
+            (self.tell)(Told::At(at.x, at.y));
+        }
+    }
     fn answer(&self, e: *mut DROPEFFECT) {
         if !e.is_null() {
             unsafe { *e = if self.good.load(Relaxed) { effect(*e) } else { DROPEFFECT_NONE } };
@@ -259,13 +314,15 @@ impl Target {
 #[allow(non_snake_case)]
 impl IDropTarget_Impl for Target_Impl {
     fn DragEnter(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, at: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
-        self.good.store(d.as_ref().is_some_and(takes), Relaxed);
+        self.good.store(d.as_ref().is_some_and(if self.whose == For::Dock { is_things } else { takes }), Relaxed);
         self.answer(e);
         if let (Some(Seen(s, h)), Some(d)) = (&self.seen, d.as_ref()) {
             let _ = unsafe { s.DragEnter(*h, d, &POINT { x: at.x, y: at.y }, told(e)) };
         }
         if self.good.load(Relaxed) {
             (self.tell)(Told::Over(true));
+            self.last.store(i64::MIN, Relaxed);
+            self.at(at);
         }
         Ok(())
     }
@@ -274,6 +331,7 @@ impl IDropTarget_Impl for Target_Impl {
         if let Some(Seen(s, _)) = &self.seen {
             let _ = unsafe { s.DragOver(&POINT { x: at.x, y: at.y }, told(e)) };
         }
+        self.at(at);
         Ok(())
     }
     fn DragLeave(&self) -> windows::core::Result<()> {
@@ -294,6 +352,16 @@ impl IDropTarget_Impl for Target_Impl {
             return Ok(());
         }
         let _busy = crate::pulse::busy();
+        if self.whose == For::Dock {
+            self.at(at);
+            let all = d.as_ref().map(things).unwrap_or_default();
+            if all.is_empty() && !e.is_null() {
+                unsafe { *e = DROPEFFECT_NONE };
+            }
+            // Always told, also when there is nothing in it: it says that the drag is over.
+            (self.tell)(Told::Things(all));
+            return Ok(());
+        }
         let got = d.as_ref().and_then(|d| read(d, &self.folder));
         // What came is said first: the zone goes when it is already in its place.
         let nothing = got.is_none();
@@ -310,7 +378,7 @@ impl IDropTarget_Impl for Target_Impl {
 
 // ------------------------------------------------------------------ window
 
-/// Where each notch opens to, in screen pixels.
+/// Where each notch opens to, and where each dock is, in screen pixels.
 static PLACES: Mutex<Option<HashMap<String, [i32; 4]>>> = Mutex::new(None);
 
 struct Area {
@@ -329,8 +397,8 @@ thread_local! {
 #[tauri::command]
 pub fn drop_area(app: tauri::AppHandle, window: tauri::WebviewWindow, rect: Option<[f64; 4]>) -> Result<(), String> {
     let label = window.label().to_string();
-    if !label.starts_with("notch-") {
-        return Err("not the notch".into());
+    if whose(&label).is_none() {
+        return Err("takes no drops".into());
     }
     let mut g = PLACES.lock().unwrap();
     let map = g.get_or_insert_with(HashMap::new);
@@ -346,7 +414,12 @@ pub fn drop_area(app: tauri::AppHandle, window: tauri::WebviewWindow, rect: Opti
     Ok(())
 }
 
-/// Something is dragged close to this notch (edges.rs, on its own thread).
+fn whose(label: &str) -> Option<For> {
+    [("notch-", For::Notch), ("dock-", For::Dock)].into_iter().find(|(p, _)| label.starts_with(p)).map(|(_, w)| w)
+}
+
+/// Something is dragged close to this notch or over this dock (edges.rs, on its
+/// own thread).
 pub fn begin(app: &tauri::AppHandle, label: &str) {
     let (a, label) = (app.clone(), label.to_string());
     let _ = app.run_on_main_thread(move || {
@@ -356,7 +429,7 @@ pub fn begin(app: &tauri::AppHandle, label: &str) {
     });
 }
 
-fn make(owner: Option<HWND>, folder: PathBuf, tell: Box<dyn Fn(Told) + Send + Sync>) -> windows::core::Result<Area> {
+fn make(whose: For, owner: Option<HWND>, folder: PathBuf, tell: Box<dyn Fn(Told) + Send + Sync>) -> windows::core::Result<Area> {
     unsafe extern "system" fn proc(h: HWND, m: u32, w: windows::Win32::Foundation::WPARAM, l: windows::Win32::Foundation::LPARAM) -> windows::Win32::Foundation::LRESULT {
         match m {
             WM_MOUSEACTIVATE => windows::Win32::Foundation::LRESULT(MA_NOACTIVATE as isize),
@@ -370,7 +443,7 @@ fn make(owner: Option<HWND>, folder: PathBuf, tell: Box<dyn Fn(Told) + Send + Sy
         let window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, w!("DreamUiDrop"), w!(""), WS_POPUP, 0, 0, 1, 1, owner, None, None, None)?;
         // 1 of 255: not to be seen, but there for the mouse.
         SetLayeredWindowAttributes(window, COLORREF(0), 1, LWA_ALPHA)?;
-        let target: IDropTarget = Target { folder, good: AtomicBool::new(false), tell, seen: CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok().map(|s| Seen(s, window)) }.into();
+        let target: IDropTarget = Target { whose, folder, good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), tell, seen: CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok().map(|s| Seen(s, window)) }.into();
         if let Err(e) = RegisterDragDrop(window, &target) {
             let _ = DestroyWindow(window);
             return Err(e);
@@ -385,13 +458,30 @@ fn show(app: &tauri::AppHandle, label: &str) -> Result<(), String> {
     if !crate::edges::buttons_held() {
         return Ok(());
     }
-    let owner = app.get_webview_window(label).and_then(|w| crate::shell::hwnd(&w)).ok_or("the notch is gone")?;
+    let owner = app.get_webview_window(label).and_then(|w| crate::shell::hwnd(&w)).ok_or("its window is gone")?;
+    let who = whose(label).ok_or("takes no drops")?;
     AREAS.with_borrow_mut(|all| {
         if !all.contains_key(label) {
             let (app, to) = (app.clone(), label.to_string());
             let tell = move |t| {
+                let name = to.clone();
                 let to = tauri::EventTarget::webview_window(&to);
                 let _ = match t {
+                    // Relative to its monitor, as the page counts.
+                    Told::At(x, y) => match crate::shell::view_monitor(&name) {
+                        Some(m) => app.emit_to(to, "drop-at", [(x - m.x) as f64 / m.scale, (y - m.y) as f64 / m.scale]),
+                        None => Ok(()),
+                    },
+                    Told::Things(all) => {
+                        // The shell may take its time over a shortcut.
+                        let (app, name) = (app.clone(), name.clone());
+                        std::thread::spawn(move || {
+                            let pins: Vec<crate::apps::Pin> = all.into_iter().filter_map(|(n, p)| crate::apps::pin_dropped(n, p)).collect();
+                            uis_restore::log::line("app", &format!("drops: {} thing(s) for the dock", pins.len()));
+                            let _ = app.emit_to(tauri::EventTarget::webview_window(&name), "drop-pins", pins);
+                        });
+                        Ok(())
+                    }
                     Told::Over(on) => app.emit_to(to, "drop-over", on),
                     Told::Got(g) => {
                         uis_restore::log::line("app", &format!("drops: took {} file(s){}", g.files.len(), if g.text.is_some() { " and a text" } else { "" }));
@@ -399,7 +489,7 @@ fn show(app: &tauri::AppHandle, label: &str) -> Result<(), String> {
                     }
                 };
             };
-            all.insert(label.to_string(), make(Some(owner), crate::kept::pasted(), Box::new(tell)).map_err(|e| e.message())?);
+            all.insert(label.to_string(), make(who, Some(owner), crate::kept::pasted(), Box::new(tell)).map_err(|e| e.message())?);
         }
         lay(all[label].window, [l, t, r, b]).map_err(|e| e.message())
     })
@@ -452,7 +542,7 @@ unsafe extern "system" fn look(h: HWND, _: u32, _: usize, _: u32) {
     }
 }
 
-/// The notch goes away (main thread).
+/// The notch or the dock goes away (main thread).
 pub fn forget(label: &str) {
     if let Some(m) = PLACES.lock().unwrap().as_mut() {
         m.remove(label);
@@ -495,9 +585,12 @@ mod tests {
     }
     /// A whole drag: in, over, let go. What the notch hears, and what the app is told.
     fn drag(o: &IDataObject, folder: &Path, allowed: DROPEFFECT) -> (Vec<Told>, DROPEFFECT) {
+        drag_to(For::Notch, o, folder, allowed)
+    }
+    fn drag_to(whose: For, o: &IDataObject, folder: &Path, allowed: DROPEFFECT) -> (Vec<Told>, DROPEFFECT) {
         let heard = Arc::new(Mutex::new(Vec::new()));
         let h = heard.clone();
-        let t: IDropTarget = Target { folder: folder.into(), good: AtomicBool::new(false), seen: None, tell: Box::new(move |t| h.lock().unwrap().push(t)) }.into();
+        let t: IDropTarget = Target { whose, folder: folder.into(), good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), seen: None, tell: Box::new(move |t| h.lock().unwrap().push(t)) }.into();
         let at = POINTL { x: 1, y: 1 };
         let mut e = allowed;
         unsafe {
@@ -535,6 +628,38 @@ mod tests {
         let (heard, e) = drag(&o, &folder("files"), DROPEFFECT(7));
         assert_eq!(heard, [Told::Over(true), Told::Got(Got { files: list, text: None }), Told::Over(false)]);
         assert_eq!(e, DROPEFFECT_COPY);
+    }
+
+    #[test]
+    fn the_dock_hears_where_and_what_but_never_what_is_inside() {
+        let f = folder("dock");
+        std::fs::create_dir_all(&f).unwrap();
+        let file = f.join("A plan.txt");
+        std::fs::write(&file, "x").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let o = object(&[(CF_HDROP.0, -1, dropfiles(std::slice::from_ref(&path)))]);
+        let (heard, e) = drag_to(For::Dock, &o, &f, DROPEFFECT(7));
+        assert_eq!(e, DROPEFFECT_COPY);
+        assert_eq!((&heard[0], &heard[1], heard.len()), (&Told::Over(true), &Told::At(1, 1), 3));
+        let Some(Told::Things(all)) = heard.iter().find(|t| matches!(t, Told::Things(_))) else { panic!("{heard:?}") };
+        assert_eq!(all.len(), 1);
+        // A plain list of files has no names; the pin takes the file's own.
+        assert!(all[0].0.is_empty() && all[0].1.eq_ignore_ascii_case(&path), "{all:?}");
+        assert_eq!(crate::apps::pin_dropped(String::new(), path.clone()).unwrap().name, "A plan.txt");
+        // As Explorer hands it over.
+        let real: IDataObject = unsafe {
+            use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName};
+            let it: IShellItem = SHCreateItemFromParsingName(&windows::core::HSTRING::from(&path), None).unwrap();
+            it.BindToHandler(None, &BHID_DataObject).unwrap()
+        };
+        let all = things(&real);
+        assert!(all.len() == 1 && all[0].0.starts_with("A plan") && all[0].1.eq_ignore_ascii_case(&path), "{all:?}");
+        // Never moved, and a text or a picture is nothing for the dock.
+        assert_eq!(drag_to(For::Dock, &o, &f, DROPEFFECT_MOVE).1, DROPEFFECT_NONE);
+        assert_eq!(drag_to(For::Dock, &object(&[(CF_UNICODETEXT.0, -1, wide("text"))]), &f, DROPEFFECT_COPY), (vec![], DROPEFFECT_NONE));
+        assert!(file.exists());
+        std::fs::remove_dir_all(&f).unwrap();
+        assert_eq!([whose("notch-0"), whose("dock-1"), whose("popup-0")], [Some(For::Notch), Some(For::Dock), None]);
     }
 
     #[test]
@@ -609,7 +734,7 @@ mod tests {
         unsafe {
             let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             OleInitialize(None).unwrap();
-            let a = make(None, folder("real"), Box::new(|t| println!("told {t:?}"))).unwrap();
+            let a = make(For::Notch, None, folder("real"), Box::new(|t| println!("told {t:?}"))).unwrap();
             println!("ready");
             let (start, mut there) = (Instant::now(), false);
             while start.elapsed().as_secs() < 15 {

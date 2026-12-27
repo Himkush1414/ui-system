@@ -74,7 +74,7 @@ export const DEFAULTS = {
     edgeMarginVh: 0.85,
     /** Dragging things to another place (lib/reorder.ts): whether it can be done,
      *  how soon a press is a drag, and how fast the others step aside. */
-    reorder: { on: true, feel: "normal" as DragFeel, speed: 1 },
+    reorder: { on: true, feel: "normal" as DragFeel, speed: 1, /** An app or a file dropped on the dock is pinned. */ pin: true },
     /** The order someone made, of all docks but the Aura Dock; empty: as it comes. */
     order: [] as Place[],
     /** The floating dock alone (lib/names.ts, macDock): its widgets, their order

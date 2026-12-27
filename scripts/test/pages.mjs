@@ -94,6 +94,8 @@ const RUNS = {
   ...Object.fromEntries(["pro", "window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [`dots-${s}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "dots", scenes: [`dots~&dockcfg=style:${s}`], bad: (r) => r.bad }])),
   // Everything on a dock can be moved, in every style, at each edge and scaling.
   ...Object.fromEntries([...["pro", "window", "glass", "shelf", "attached", "bar", "tiles", "line", "bare"].map((s) => [s, `style:${s}`]), ["left", "style:glass;position:left"], ["right", "style:tiles;position:right"], ["150", "style:pro", 1.5]].map(([name, cfg, scale = 1]) => [`reorder-${name}`, { view: "dock", size: scale > 1 ? "1280x720" : "1600x900", scale, modes: name === "150" ? "light" : "dark", preset: "full-mac", script: "reorder", scenes: [`${name}~&dockcfg=${cfg}`], bad: (r) => r.bad }])),
+  // An app or a file dragged from another program onto the dock.
+  ...Object.fromEntries([["glass", "style:glass"], ["pro", "style:pro"], ["left", "style:tiles;position:left"]].map(([name, cfg]) => [`pin-${name}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "pin", scenes: [`pin~&dockcfg=${encodeURIComponent(cfg)}`], bad: (r) => r.bad }])),
   "settings-order": { view: "settings", size: "1000x760", script: "resetorder", scenes: ["order~"], bad: (r) => r.bad },
   // The dock of liquid glass, at each edge.
   ...Object.fromEntries(["bottom", "left", "right"].map((p) => [`aura-${p}`, { view: "dock", size: "1600x900", preset: "full-mac", script: "aura", scenes: [`aura~&aura=1&dockcfg=style:aura;position:${p}`], bad: (r) => r.bad }])),

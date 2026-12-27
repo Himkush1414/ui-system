@@ -157,6 +157,45 @@ fn pin_of(name: String, target: String, id: &str, exe: Option<String>) -> Pin {
     Pin { key, name, icon: target.clone(), target }
 }
 
+/// Something dropped on the dock: an app of the Apps list, a shortcut, a program,
+/// or a file or folder. None: nothing that can be opened from here (the Recycle
+/// Bin, a file inside a zip).
+pub fn pin_dropped(name: String, path: String) -> Option<Pin> {
+    // How the shell names the Apps list itself.
+    const APPS: &str = "::{4234d49b-0245-4df3-b780-3893943456e1}\\";
+    if path.get(..APPS.len()).is_some_and(|p| p.eq_ignore_ascii_case(APPS)) {
+        return pin_for(name, format!("shell:AppsFolder\\{}", &path[APPS.len()..]));
+    }
+    let file = std::path::Path::new(&path);
+    if !file.is_absolute() || !file.exists() {
+        return None;
+    }
+    let ends = |x: &str| file.extension().is_some_and(|e| e.eq_ignore_ascii_case(x));
+    if ends("lnk") {
+        return pin_from_shortcut(file);
+    }
+    let name = match () {
+        _ if ends("exe") => program_name(&path).or_else(|| file.file_stem().map(|s| s.to_string_lossy().into_owned())).unwrap_or(name),
+        _ if name.is_empty() => file.file_name()?.to_string_lossy().into_owned(),
+        _ => name,
+    };
+    Some(Pin { key: path.to_lowercase(), name, icon: path.clone(), target: path })
+}
+
+/// The name a program gives itself.
+fn program_name(path: &str) -> Option<String> {
+    use windows::Win32::Storage::EnhancedStorage::PKEY_FileDescription;
+    use windows::Win32::UI::Shell::{IShellItem2, SHCreateItemFromParsingName};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(path), None).ok()?;
+        let p = item.GetString(&PKEY_FileDescription).ok()?;
+        let s = p.to_string().ok();
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
+        s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s.chars().count() <= 60)
+    }
+}
+
 fn pin_from_shortcut(lnk: &std::path::Path) -> Option<Pin> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -184,6 +223,27 @@ fn pin_from_shortcut(lnk: &std::path::Path) -> Option<Pin> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_is_dropped_on_the_dock_becomes_a_pin() {
+        let dir = std::env::temp_dir().join(format!("dream-ui-pins-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Plan.txt");
+        std::fs::write(&file, "x").unwrap();
+        let of = |p: &std::path::Path| pin_dropped("Shown name".into(), p.to_string_lossy().into_owned());
+        let pin = of(&file).unwrap();
+        assert_eq!((pin.key, pin.name, pin.target == file.to_string_lossy()), (file.to_string_lossy().to_lowercase(), "Shown name".into(), true));
+        assert!(of(&dir).is_some(), "a folder");
+        let exe = std::path::PathBuf::from(std::env::var("WINDIR").unwrap()).join("explorer.exe");
+        let pin = of(&exe).unwrap();
+        assert_eq!(pin.key, exe.to_string_lossy().to_lowercase());
+        assert!(!pin.name.is_empty() && pin.name != "Shown name");
+        // Not there, not a place, nothing.
+        for p in ["C:\\no such\\thing.txt", "::{645FF040-5081-101B-9F08-00AA002F954E}", "", "notes.txt", "https://example.org/"] {
+            assert!(pin_dropped("x".into(), p.into()).is_none(), "{p}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A new pin has the key the app has once it runs, or it would show twice.
     #[test]
     fn a_pin_is_known_by_what_it_starts() {

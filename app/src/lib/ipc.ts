@@ -256,6 +256,7 @@ export const ipc = {
   recentFiles: () => invoke<{ name: string; path: string; at: number }[]>("recent_files"),
   /** What is on the clipboard now: only ever for a "Paste" someone pressed. */
   /** Where the notch opens to: while something is dragged near it, all of that takes the drop (drops.rs). */
+  /** Where the notch (or the dock) takes what is dragged out of other programs. */
   dropArea: (rect: [number, number, number, number] | null) => invoke("drop_area", { rect }).catch(() => {}),
   shelfPaste: () => invoke<{ text?: string; files?: string[] }>("shelf_paste"),
   shelfChoose: () => invoke<string[]>("shelf_choose"),

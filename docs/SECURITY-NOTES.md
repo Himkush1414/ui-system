@@ -69,7 +69,7 @@ notes, the lyrics and the browser profiles never leave the PC.
 | `GetAsyncKeyState`, for the mouse buttons only | No corner or notch opens while something is dragged | `corners`, `edges`, `drag` |
 | `GetLastInputInfo` | How long nobody touched the PC: screen saver, screen time. A time, not what was typed. | `saver`, `screentime` |
 | Clipboard listener, `OpenClipboard` | Clipboard history, only if switched on. What a password manager marks as private is not kept. | `clip` |
-| `DoDragDrop`, `RegisterDragDrop`, `IDragSourceHelper`, `IDropTargetHelper` | Dragging in and out of the notch, with Windows' own picture under the cursor | `drag`, `drops` |
+| `DoDragDrop`, `RegisterDragDrop`, `IDragSourceHelper`, `IDropTargetHelper` | Dragging in and out of the notch, with Windows' own picture under the cursor; an app or a file dropped on the dock is pinned (its name and place are read, never what is in it) | `drag`, `drops` |
 | Core Audio (`IAudioEndpointVolume`, `IAudioMeterInformation`) | Volume, and how loud the output is now (one number). No sound is recorded, and the microphone is only muted or unmuted. | `audio`, `mic` |
 | Media sessions (`GlobalSystemMediaTransportControls`) | Song, cover and buttons of whatever plays | `media` |
 | `UserNotificationListener` | Notifications in the notch, only after Windows asked the person for permission | `notices` |

@@ -23,7 +23,7 @@ import { TrashIcon } from "./parts/TrashIcon";
 import { DockWidgets } from "./parts/DockWidgets";
 import { WhoBadge } from "./parts/WhoBadge";
 import { usePower } from "../lib/shellHooks";
-import { HELD_MS, arrange, isDrag, moved, pinsAs, places, remember, slotAt, type Place } from "../lib/reorder";
+import { HELD_MS, arrange, isDrag, moved, pinsAs, places, putIn, remember, slotAt, type Place } from "../lib/reorder";
 import { groupByProfile, isBrowser, matched, shortName, telling, windowName } from "../lib/profiles";
 import type { BrowserProfile } from "../lib/ipc";
 import { APP_NAME, logoAt } from "../lib/brand";
@@ -346,6 +346,10 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     glass: null as [number, number] | null, // last drawn glass start, length
     last: 0, // time of the previous frame (for the slide)
     sliding: false,
+    /** Something dragged in from another program: where it is, along the dock. */
+    guest: null as { main: number; slot: number } | null,
+    /** Where the last one was let go, or left. */
+    guestWas: { main: 0, slot: 0 },
     puff: null as { key: string; start: number; /** When it is gone. */ then?: () => void } | null,
     suppressClick: false,
     undo: null as [number, number, number, number] | null, // where "Undo" is
@@ -474,9 +478,24 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     ipc.dockArea(x + origin[0], y + origin[1], w, h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaKey]);
+  // Something dragged over the dock (an app, a file) can be let go there. Only
+  // while the dock is seen: where it hides, windows have their own drops.
+  const { pin: dropPins } = settings.dock.reorder;
+  const takeDrops = () => {
+    const on = dropPins && !st.current.hidden;
+    const [x, y, w, h] = restArea;
+    const area: Rect = [x + origin[0], y + origin[1], w, h];
+    void ipc.dropArea(on ? area : null);
+    ipc.edgeWatch("dock-drag", on ? area : null, 30, false, undefined, undefined, true);
+  };
+  useEffect(() => {
+    takeDrops();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaKey, dropPins]);
+  useEffect(() => () => (void ipc.dropArea(null), void ipc.edgeWatch("dock-drag", null)), []);
   const applyHidden = useCallback(() => {
     const S = st.current;
-    const hide = S.covered && !S.revealed && !S.hovering && !S.menu && !S.drag?.active && !S.undo;
+    const hide = S.covered && !S.revealed && !S.hovering && !S.menu && !S.drag?.active && !S.guest && !S.undo;
     if (hide === S.hidden) return;
     S.hidden = hide;
     S.hideDone = false;
@@ -512,11 +531,12 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         kickRef.current();
       }, ms + 20);
     if (!hide) ipc.edgeWatch("dock", null);
+    takeDrops();
     syncHoldRef.current();
     lastHit.current = RESEND;
     kickRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, settings.reveal.zonePx, areaKey]);
+  }, [g, pos, settings.animations.reduceMotion, settings.animations.speed, settings.reveal.dockDelayMs, settings.reveal.zonePx, areaKey, dropPins]);
   const kickRef = useRef<() => void>(() => {});
   const { on: awayOn, leave: awayLeave } = settings.dock.away;
   const { stay } = settings.dock;
@@ -540,7 +560,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
     });
     // It left the edge strip: if it did not come onto the dock, go again.
     const unLeft = onOwn<string>("edge-left", (id) => {
-      if (id === "dock") setTimeout(() => maybeLeaveRef.current(), 30);
+      if (id === "dock" || id === "dock-drag") setTimeout(() => maybeLeaveRef.current(), 30);
     });
     return () => {
       for (const u of [un, unHit, unLeft]) void u.then((f) => f());
@@ -617,7 +637,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       const settledRamp = springDone(x, v, S.rampTarget);
       S.amount = settledRamp ? S.rampTarget : Math.min(1, Math.max(0, x));
       if (settings.animations.reduceMotion) S.amount = 0;
-      if (S.drag?.active || S.puff || S.sliding) return dragFrame(now);
+      if (S.drag?.active || S.guest || S.puff || S.sliding) return dragFrame(now);
       S.last = now;
 
       // Magnification is a smooth map from rest positions to drawn positions
@@ -764,8 +784,8 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
 
         // The line goes with the Recycle Bin, also into the hand.
         const seq = items.map((_, i) => i).filter((i) => i !== held && items[i].key !== S.puff?.key && !(dragged?.kind === "trash" && items[i].kind === "separator"));
-        const itemOf = (i: number): Item => items[i < 0 ? held : i];
-        const sizeOf = (i: number) => widths[i < 0 ? held : i];
+        const itemOf = (i: number): Item => (i >= 0 ? items[i] : held >= 0 ? items[held] : { kind: "uis", key: "\u00a7guest", name: "" });
+        const sizeOf = (i: number) => (i >= 0 ? widths[i] : held >= 0 ? widths[held] : g.s);
         const layout = (q: number[]) => {
           let total = 2 * g.pad + g.lead;
           q.forEach((i, k) => (total += sizeOf(i) + (k + 1 < q.length ? gapAfter(itemOf(i), itemOf(q[k + 1])) : 0)));
@@ -791,6 +811,15 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
             if (at > 0 && items[seq[at]]?.kind === "trash" && items[seq[at - 1]].kind === "separator") at--;
             seq.splice(at, 0, -1);
           }
+        }
+        const G = D ? null : S.guest;
+        if (G) {
+          const others = seq.filter((i) => items[i].kind !== "separator");
+          const { centres } = layout(seq);
+          G.slot = slotAt(others.map((i) => ({ kind: items[i].kind, centre: centres.get(i)! })), G.main, "app");
+          let at = G.slot < others.length ? seq.indexOf(others[G.slot]) : seq.length;
+          if (at > 0 && items[seq[at]]?.kind === "trash" && items[seq[at - 1]].kind === "separator") at--;
+          seq.splice(at, 0, -1);
         }
         const { start, total, centres } = layout(seq);
 
@@ -907,12 +936,12 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
         // Where it will land.
         const spot = gapEl.current;
         if (spot) {
-          const show = !!D && !removing && !D.into;
+          const show = !!G || (!!D && !removing && !D.into);
           if (show) {
             const wide = heldWidget >= 0 ? row.long[heldWidget] : g.s;
             const high = heldWidget >= 0 ? row.high : g.s;
             const order = widgets.filter((_, i) => i !== heldWidget);
-            const at = heldWidget >= 0 ? glassStart + row.inset + order.slice(0, D.slot).reduce((x, id) => x + row.long[widgets.indexOf(id)] + row.gap, 0) + wide / 2 : centres.get(-1)!;
+            const at = D && heldWidget >= 0 ? glassStart + row.inset + order.slice(0, D.slot).reduce((x, id) => x + row.long[widgets.indexOf(id)] + row.gap, 0) + wide / 2 : centres.get(-1)!;
             // It appears where it belongs, and slides from then on.
             if (spot.style.opacity !== "1") S.cur.set("\u00a7spot", at);
             const [x, y] = toXY(ease(S.cur, "\u00a7spot", at), heldWidget >= 0 ? g.margin + row.inset : base);
@@ -946,6 +975,7 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
           then?.();
         }
         if (D || S.sliding || S.puff) S.raf = requestAnimationFrame(tick);
+        else if (S.guest) return; // It rests; the next move comes with "drop-at".
         else if (!S.hovering) S.raf = requestAnimationFrame(tick); // one normal frame: back to the rest region
         else if (S.hovering) {
           // Settled with the pointer still on the dock: magnification ramps back in.
@@ -1236,6 +1266,50 @@ function DockSurface(props: { cells: Shown[]; recent: Pin[]; settings: Settings;
       if (st.current.drag?.active) void ipc.dockCarry(false);
     };
   }, []);
+  // From another program (drops.rs): the others make room, and it is pinned.
+  const guestGone = () => {
+    const S = st.current;
+    if (!S.guest) return;
+    S.guestWas = S.guest;
+    S.guest = null;
+    S.sliding = true;
+    kickRef.current();
+    maybeLeaveRef.current();
+  };
+  const guestRef = useRef<(pins: Pin[]) => void>(() => {});
+  guestRef.current = (got) => {
+    const fresh = got.filter((p, i) => got.findIndex((x) => x.key === p.key) === i);
+    const { slot, main } = st.current.guest ?? st.current.guestWas;
+    guestGone();
+    if (!fresh.length) return;
+    const order = places(settings.dock.order);
+    const added = fresh.filter((p) => !pins.some((x) => x.key === p.key));
+    const next = putIn(items, fresh, slot, (key): Item => ({ kind: "app", key, name: "", icon: "", target: "", pinned: true, app: null }));
+    change({ pins: pinsAs([...pins, ...added], next), order: remember(next, order) });
+    if (added.length) setUndo({ say: added.length === 1 ? `${added[0].name} pinned` : `${added.length} pinned`, back: { pins, order }, main });
+  };
+  useEffect(() => {
+    const S = st.current;
+    const uns = [
+      onOwn<[number, number]>("drop-at", ([x, y]) => {
+        const main = horizontal ? x : y;
+        if (!S.guest) {
+          S.guest = { main, slot: 0 };
+          S.amount = S.rampFrom = S.rampTarget = S.rampVel = 0;
+          trackRef.current(null);
+        } else S.guest.main = main;
+        kickRef.current();
+      }),
+      onOwn<boolean>("drop-over", (on) => void (on || guestGone())),
+      // The button is up or the cursor elsewhere, and nobody said so.
+      onOwn<string>("edge-left", (id) => {
+        const { guest } = S;
+        if (id === "dock-drag" && guest) setTimeout(() => S.guest === guest && guestGone(), 1500);
+      }),
+      onOwn<Pin[]>("drop-pins", (p) => guestRef.current(p)),
+    ];
+    return () => uns.forEach((u) => void u.then((f) => f()));
+  }, [horizontal]);
   const { on: canDrag } = settings.dock.reorder;
   useEffect(() => {
     if (!canDrag) letGoRef.current();

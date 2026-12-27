@@ -2024,6 +2024,9 @@ function DockPage({ s, t, dark, modules }: { s: S; t: Theme; dark: boolean; modu
         <Row label="Speed of making room" hint="How fast the others step aside and an icon goes back." t={t} disabled={!d.reorder.on || s.animations.reduceMotion}>
           <Slider t={t} min={0.5} max={2} step={0.05} value={d.reorder.speed} onChange={(v) => set(["reorder", "speed"], v)} ends={["Calm", "Quick"]} />
         </Row>
+        <Row label="Drop to pin" hint="An app, a shortcut, a file or a folder dropped on the dock is pinned where you let go. It is not moved, and Undo shows for a moment." t={t}>
+          <Toggle value={d.reorder.pin} onChange={(v) => set(["reorder", "pin"], v)} />
+        </Row>
         <ResetOrder d={d} t={t} />
       </Card>
       <Tip t={t}>Right-click an empty part of the dock for its quick settings, or an icon for its own.</Tip>

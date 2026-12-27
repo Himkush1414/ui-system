@@ -2,7 +2,7 @@
 // lands, and that the order lasts. Invented apps only.
 //   node scripts/test/reorder.test.mjs
 import assert from "node:assert/strict";
-import { HELD_MS, arrange, isDrag, moved, pinsAs, pinsReset, places, remember, slotAt, widgetsAs } from "../../app/src/lib/reorder.ts";
+import { HELD_MS, arrange, isDrag, moved, pinsAs, pinsReset, places, putIn, remember, slotAt, widgetsAs } from "../../app/src/lib/reorder.ts";
 
 // ------------------------------------------------------------ click or drag
 for (const feel of ["low", "normal", "high"]) {
@@ -123,4 +123,14 @@ assert.deepEqual(pinsReset([{ key: "z" }, { key: "b" }, { key: "y" }, { key: "a"
 assert.deepEqual(widgetsAs(["l", "c", "m"], []), ["l", "c", "m"]);
 assert.deepEqual(widgetsAs(["l", "c", "m", "f"], ["m", "l", "f"]), ["m", "l", "c", "f"]);
 assert.deepEqual(widgetsAs(["l", "c"], "junk"), ["l", "c"]);
+// Dropped from another program: at its place, once, never behind the Recycle Bin.
+{
+  const make = (key) => app(key), list = [app("a"), app("b"), app("c"), ...end], P = (...k) => k.map((key) => ({ key }));
+  const put = (slot, ...k) => say(putIn(list, P(...k), slot, make));
+  assert.equal(put(1, "n"), "a n b c uis separator trash");
+  assert.equal(put(99, "n", "m"), "a b c uis n m separator trash");
+  assert.equal(put(0, "c"), "c a b uis separator trash");
+  assert.equal(put(3, "a", "n"), "b c a n uis separator trash");
+  assert.equal(say(putIn([], P("n"), 5, make)), "n");
+}
 console.log("reorder: order, drags, browser windows, 4000 random moves PASS");

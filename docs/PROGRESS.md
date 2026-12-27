@@ -5,8 +5,10 @@ Where work stands, so it can resume after a pause ("continue").
 ## At work on 2026-12-27 (order: `reference/work-orders/24-today-27-dec.md`, local)
 
 * Part 1, drag to reorder: DONE in code and in page tests (`reorder-*`: all nine styles, both sides, 150 %, a finger,
-  24 quick drags, Esc, a lost pointer). OWED: the live check with Notepad, when Dream UI is Off. Dropping a file or an
-  app onto the dock to pin it: next PR.
+  24 quick drags, Esc, a lost pointer). OWED: the live check with Notepad, when Dream UI is Off. Merged as #265.
+* Dropping a file or an app onto the dock to pin it: this PR (`pin-*`, `drops.rs`). OWED: `dock-drag.ps1`, live, with
+  Notepad, and one real drop from Explorer.
+* Found by the full check: a change of dock style let the icons slide for a moment; all is in place at once now.
 * Found on the way and corrected: an exported UI profile carried the apps in the dock's folder.
 * Page tests: up to three at a time while there is memory (the owner's limit today is 3 browsers).
 * The build with #262 waited: Dream UI was On in the morning, and is not switched off by us.

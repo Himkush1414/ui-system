@@ -147,6 +147,9 @@ same in every style and at every edge:
 * The order is `dock.order`: app keys, the window's handle while it is open and the
   id of its browser profile; never a title. It stays on this PC. An app that is not
   pinned is not pinned by moving it, and has its place again when it is opened.
+* Dropped from another program (`drops.rs`): the same soft tile shows the place, up to
+  twelve apps, files or folders are pinned there, with "Undo". A shortcut is pinned as
+  what it opens. Nothing is moved, copied or opened.
 
 ## 2. Window animations
 
