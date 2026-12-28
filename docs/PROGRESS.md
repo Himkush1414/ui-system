@@ -33,6 +33,17 @@ Where work stands, so it can resume after a pause ("continue").
 
 ## START HERE: 2026-12-28
 
+**Paused on 28 December, about 14:10, for want of memory** (the other project's own checks, twice critically low; our full check was
+ended by that). Everything on `main` is merged and checked; Windows normal, Dream UI Off. Next, in this order:
+
+1. #277, OPEN, not merged (branch `change/drop-words-20261228083629`): the words of a drop, the new `dock-drag.ps1`, page tests that
+   give way earlier, an emptied shelf in `file-drag.ps1`. Passed on it: types, small tests, clippy, the drag tests in Rust. OWED: the
+   full check, and first one live run: `dock-drag.ps1 -Styles window,glass -Explorer -Bin target\live` (the build there has the
+   words; look at `.tmp/dock-drag/explorer-over.png` for "Pin to the dock"). Then main merged in and `RESUME_PR=277 scripts/dev/ship.sh`.
+2. Memory at rest with Dream UI On (only looked at).
+3. The next install brings the words of #277; the installed build has everything else but #276, which nobody can see.
+4. The queue: reordering is done on every dock; #269 waits for the owner; then G, and what is on hold stays so.
+
 INSTALLED on 28 December, 11:22, while Off: the build of #274 (with #271, #272 and the bar's fit beside the notch). All 15 settings
 files the same before and after; both programs are the build; Defender (definitions of 28 Dec): nothing found. Installer 13.1 MB,
 zip 6.1 MB. A debug build of the same for the live tests is in `target\live`.
@@ -41,15 +52,23 @@ zip 6.1 MB. A debug build of the same for the live tests is in `target\live`.
   #274). The check on the same files, right after: all passed but `bar-notch-1280`, a fault of the top bar older than #271
   (BUGS.md), corrected in #274, whose full check passed in every part (27 minutes).
 * In both runs the PC went under 1 GB free for moments, in the first with one browser of ours open: the rest was other programs.
-* `dock-drag.ps1` is written anew (not merged until it has run): every style in one run, the icons' places from the page itself,
-  and Esc over a stage of our own, so that no key can reach a window of the owner's. First try: the PC was in use, skipped.
-
+* ON THE REAL SCREEN, 28 December, the build of #274, Windows normal after each:
+  * `dock-drag.ps1`, written anew (in #277; every style in one run, the icons' places from the page itself, Esc over a stage of our own):
+    moved and saved, Esc with the button still down, off the dock. PASS on all nine styles, and at the left and right edge.
+    Its first runs stopped twice for "somebody" who was not there: Windows was one step late with the pointer. Corrected.
+  * `styles-live.ps1 -Part wings`: PASS on seven notch types, no box behind them. `frames-live.ps1 -Notch full`: 8 openings and
+    closings, 0 late frames, 17.0 ms at most: the three late ones of 25 December did not come back.
+  * `file-drag.ps1`: PASS, the first time it could run: a file into the notch that is there and into a hidden one, open 61 to
+    85 ms after it comes near. An emptied shelf (a file that says "[]") counts as empty now, and is put back as it was (#277).
+  * `dock-drag.ps1 -Explorer`, a file out of a real Explorer window onto the dock: pinned, and the file stayed as it was. OWED: once
+    more, because that run also said "Notepad was touched" (probably its title, read too early).
+* Another project here works in bursts (Python in WSL, Godot): 3 to 6 GB for half a minute, down to 0.1 GB free. Page tests give
+  way earlier for that (#277): a second browser only with 5.5 GB free, a third with 8, and under 3 GB the youngest is ended.
+* While something is held over the dock Windows said "Copy" beside it, over the notch too. In #277 "Pin to the dock" and "Keep on
+  the shelf" (`words` in `drops.rs`), not seen on the real screen yet.
 * Code polish, looked through: licences, types with unused things refused, clippy and the dependencies are clean. Taken out: one
   animation, one style variable and one type that nothing used. A new advisory for `zbus` (28 Dec) does not concern us: it is not
   in the Windows build (`accepted.json` says why, and `osv.mjs` checks that it stays so).
-
-Next: that test for every style, then the rest of the live list below (Dream UI Off, nobody at the PC). The owner's shelf looks
-empty already (`shelf.json` holds nothing), so the file into the notch can be tried too. Then the queue.
 
 **First, the dock's layout** (urgent order of the owner, 27 December; `reference/work-orders/25-…`). #271 gives every dock one
 layout (`geometry` in `app/src/lib/dock.ts`): size, spacing, padding, magnification and edge go in, all else is computed.
@@ -60,7 +79,7 @@ Causes and proofs are in BUGS.md. Its safety net: `docklayout.test.mjs` (every s
 On the real screen, 27 December: `dock-size.ps1` 90 pictures, 9 docks, 0 wrong; `dock-drag.ps1 -Style pro` PASS on the new
 layout (Esc not tried: another window had the keyboard). Beware: `app-safety.ps1` is not the safety check. It runs the app
 with the owner's settings and hides the taskbar; it was started by mistake that day (settings unharmed, Off marker put
-back) and needs `-RealTaskbar` once #272 is in; until then do not run it. The check is `scripts/safety-check.ps1`.
+back) and needs `-RealTaskbar` since #272. The check is `scripts/safety-check.ps1`.
 
 What is left of the first order of 27 December, all of it on the real screen, with Dream UI
 Off and nobody at the PC: `dock-drag.ps1 -Bin target\live` (`-Style pro`, then `glass`), `styles-live.ps1 -Part wings`,
