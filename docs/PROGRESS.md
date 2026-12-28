@@ -33,14 +33,19 @@ Where work stands, so it can resume after a pause ("continue").
 
 ## START HERE: 2026-12-28
 
-Installed: still the build of #268. #272 is MERGED, but it went in before its full check had run to the end (`ship.sh` took the
-merged notes for the whole change; corrected). The check was then run on the same files: all of it passes but one page test,
-`bar-notch-1280`, a fault of the top bar older than #271 (BUGS.md); corrected in the PR of these lines, with its own full check.
-In that run the PC went down to 0.1 GB free with one browser of ours open: the rest was other programs. Next, in this order:
+INSTALLED on 28 December, 11:22, while Off: the build of #274 (with #271, #272 and the bar's fit beside the notch). All 15 settings
+files the same before and after; both programs are the build; Defender (definitions of 28 Dec): nothing found. Installer 13.1 MB,
+zip 6.1 MB. A debug build of the same for the live tests is in `target\live`.
 
-1. Build, reinstall while Off, compare the settings, Defender scan, and tell the owner when to open it.
-2. A new debug build in `target\live` (the one there is of #268), then `dock-drag.ps1` for every style, with Esc.
-3. The rest of the live list below, then the queue.
+* #272 was merged before its full check had run to the end (`ship.sh` took the merged notes for the whole change; corrected in
+  #274). The check on the same files, right after: all passed but `bar-notch-1280`, a fault of the top bar older than #271
+  (BUGS.md), corrected in #274, whose full check passed in every part (27 minutes).
+* In both runs the PC went under 1 GB free for moments, in the first with one browser of ours open: the rest was other programs.
+* `dock-drag.ps1` is written anew (not merged until it has run): every style in one run, the icons' places from the page itself,
+  and Esc over a stage of our own, so that no key can reach a window of the owner's. First try: the PC was in use, skipped.
+
+Next: that test for every style, then the rest of the live list below (Dream UI Off, nobody at the PC). The owner's shelf looks
+empty already (`shelf.json` holds nothing), so the file into the notch can be tried too. Then the queue.
 
 **First, the dock's layout** (urgent order of the owner, 27 December; `reference/work-orders/25-…`). #271 gives every dock one
 layout (`geometry` in `app/src/lib/dock.ts`): size, spacing, padding, magnification and edge go in, all else is computed.
