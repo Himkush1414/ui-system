@@ -128,7 +128,9 @@ const keyOf = (name) => createHash("sha1").update([hash, readFileSync(file(RUNS[
 const passed = new Set(list ? Object.keys(RUNS).filter((n) => known[n] === keyOf(n)) : []);
 const [FLOOR, PATIENCE, BROWSERS] = [3, 5 * 60_000, 3];
 /** Under this the last one that was started is ended, and runs again later. */
-const TIGHT = 2;
+const TIGHT = 3;
+/** GB more for each that runs, before another starts: others here work in bursts of 3 to 5 GB. */
+const SPARE = 2.5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A name, or the start of several ("layouts" is every layouts-...).
 const chosen = Object.entries(RUNS).filter(([n]) => !wanted.length || wanted.some((w) => n === w || n.startsWith(`${w}-`)));
@@ -201,7 +203,7 @@ try {
   };
   // Up to three tests, each with its one browser, and never with less than 3 GB of
   // memory free: this PC has others at work, and they come first
-  // (docs/STANDING-RULES.md, 7). A second and a third start only with 1.5 GB
+  // (docs/STANDING-RULES.md, 7). A second and a third start only with SPARE GB
   // more for each that runs. When somebody else needs memory meanwhile, the youngest
   // of several is ended, with its browser, and runs again later. Under 3 GB nothing starts; when it stays so for five
   // minutes it stops, and says so. What fails beside others runs again alone.
@@ -229,7 +231,7 @@ try {
   const running = new Set();
   while ((queue.length || running.size) && !short) {
     const enough = room();
-    if (queue.length && enough && running.size < BROWSERS && free() >= FLOOR + 1.5 * running.size) {
+    if (queue.length && enough && running.size < BROWSERS && free() >= FLOOR + SPARE * running.size) {
       const job = one(queue.shift()).finally(() => running.delete(job));
       running.add(job);
       // Its browser takes its memory before the next is thought about.

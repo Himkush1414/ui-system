@@ -78,7 +78,9 @@ function Shot($name, $x, $y, $w, $h) {
   $b.Save((Join-Path $Out "$name.png")); $b.Dispose()
 }
 $shelf = Join-Path $dir "notch\shelf.json"; $pasted = Join-Path $env:LOCALAPPDATA "UISystem\shelf"
-if ((Test-Path $shelf) -or @(Get-ChildItem $pasted -File -ErrorAction SilentlyContinue).Count) { "file-drag: SKIP (there is something on the shelf: it is the person's)"; exit 2 }
+# An emptied shelf is a file that says "[]"; that very file is put back at the end.
+$empty = if (Test-Path $shelf) { [IO.File]::ReadAllBytes($shelf) }
+if (($empty -and [Text.Encoding]::UTF8.GetString($empty).Trim() -ne '[]') -or @(Get-ChildItem $pasted -File -ErrorAction SilentlyContinue).Count) { "file-drag: SKIP (there is something on the shelf: it is the person's)"; exit 2 }
 if ($Out) { New-Item -ItemType Directory -Force -Path $Out | Out-Null }
 # Only while the person is not using the mouse or keyboard.
 $end = [DateTime]::Now.AddSeconds($WaitSeconds)
@@ -158,8 +160,8 @@ try {
     Get-CimInstance Win32_Process -Filter "Name='ui-system-watchdog.exe'" | Where-Object { $_.CommandLine -like "*--parent $($p.Id)*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   }
   [IO.File]::WriteAllBytes($cfg, $cfgBytes); [IO.File]::WriteAllBytes($marker, $markerBytes)
-  # There was no shelf before (or the test had not run): this one is the test's.
-  if ($made -and (Test-Path $shelf)) { Remove-Item -LiteralPath $shelf }
+  # There was none before, or an empty one (or the test had not run): what is on it now is the test's.
+  if ($made) { if ($empty) { [IO.File]::WriteAllBytes($shelf, $empty) } elseif (Test-Path $shelf) { Remove-Item -LiteralPath $shelf } }
   if ($source) { [void]$source.WaitForExit(3000) }
   if ($stage) { [void]$stage.WaitForExit(4000) }
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
