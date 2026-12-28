@@ -30,7 +30,7 @@ use windows::Win32::System::Ole::{
     IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_DIB, CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
-use windows::Win32::UI::Shell::{CLSID_DragDropHelper, IDropTargetHelper};
+use windows::Win32::UI::Shell::{CLSID_DragDropHelper, IDropTargetHelper, CFSTR_DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// All files of one drop out of an app together.
@@ -284,6 +284,28 @@ struct Seen(IDropTargetHelper, HWND);
 unsafe impl Send for Seen {}
 unsafe impl Sync for Seen {}
 
+/// What is dragged, while it is over us: it is told what a drop here does.
+#[derive(Default)]
+struct Held(RefCell<Option<IDataObject>>);
+// SAFETY: as Seen: touched only on the thread that OLE calls the target on.
+unsafe impl Send for Held {}
+unsafe impl Sync for Held {}
+
+/// The words Windows shows beside the cursor (DROPDESCRIPTION: a small sign, then
+/// two texts of 260 letters). None: its own again. Its own say "Copy", but
+/// nothing is copied: the dock pins, the notch keeps it on the shelf.
+fn words(whose: Option<For>) -> Vec<u8> {
+    let (sign, text) = match whose {
+        Some(For::Dock) => (DROPIMAGE_LINK, "Pin to the dock"),
+        Some(For::Notch) => (DROPIMAGE_COPY, "Keep on the shelf"),
+        None => (DROPIMAGE_INVALID, ""),
+    };
+    let mut b = sign.0.to_le_bytes().to_vec();
+    b.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+    b.resize(4 + 2 * 2 * 260, 0);
+    b
+}
+
 #[implement(IDropTarget)]
 struct Target {
     whose: For,
@@ -295,9 +317,16 @@ struct Target {
     /// Shows the picture of what is dragged while it is over us: Windows draws
     /// it only over windows that ask for it.
     seen: Option<Seen>,
+    held: Held,
 }
 
 impl Target {
+    /// Says what a drop here does. An app that does not take the words keeps Windows' own.
+    fn say(&self, whose: Option<For>) {
+        if let Some(d) = self.held.0.borrow().as_ref() {
+            let _ = crate::drag::put(d, unsafe { RegisterClipboardFormatW(CFSTR_DROPDESCRIPTION) } as u16, &words(whose));
+        }
+    }
     /// Tells the dock where it is held, when that has changed.
     fn at(&self, at: &POINTL) {
         if self.whose == For::Dock && self.good.load(Relaxed) && self.last.swap((at.x as i64) << 32 | (at.y as u32 as i64), Relaxed) != ((at.x as i64) << 32 | (at.y as u32 as i64)) {
@@ -316,6 +345,8 @@ impl IDropTarget_Impl for Target_Impl {
     fn DragEnter(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, at: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
         self.good.store(d.as_ref().is_some_and(if self.whose == For::Dock { is_things } else { takes }), Relaxed);
         self.answer(e);
+        *self.held.0.borrow_mut() = d.as_ref().filter(|_| self.good.load(Relaxed)).cloned();
+        self.say(Some(self.whose));
         if let (Some(Seen(s, h)), Some(d)) = (&self.seen, d.as_ref()) {
             let _ = unsafe { s.DragEnter(*h, d, &POINT { x: at.x, y: at.y }, told(e)) };
         }
@@ -335,6 +366,9 @@ impl IDropTarget_Impl for Target_Impl {
         Ok(())
     }
     fn DragLeave(&self) -> windows::core::Result<()> {
+        // Over the next window it says what that one does.
+        self.say(None);
+        self.held.0.take();
         if let Some(Seen(s, _)) = &self.seen {
             let _ = unsafe { s.DragLeave() };
         }
@@ -345,6 +379,7 @@ impl IDropTarget_Impl for Target_Impl {
     }
     fn Drop(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, at: &POINTL, e: *mut DROPEFFECT) -> windows::core::Result<()> {
         self.answer(e);
+        self.held.0.take();
         if let (Some(Seen(s, _)), Some(d)) = (&self.seen, d.as_ref()) {
             let _ = unsafe { s.Drop(d, &POINT { x: at.x, y: at.y }, told(e)) };
         }
@@ -443,7 +478,7 @@ fn make(whose: For, owner: Option<HWND>, folder: PathBuf, tell: Box<dyn Fn(Told)
         let window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, w!("DreamUiDrop"), w!(""), WS_POPUP, 0, 0, 1, 1, owner, None, None, None)?;
         // 1 of 255: not to be seen, but there for the mouse.
         SetLayeredWindowAttributes(window, COLORREF(0), 1, LWA_ALPHA)?;
-        let target: IDropTarget = Target { whose, folder, good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), tell, seen: CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok().map(|s| Seen(s, window)) }.into();
+        let target: IDropTarget = Target { whose, folder, good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), tell, seen: CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok().map(|s| Seen(s, window)), held: Held::default() }.into();
         if let Err(e) = RegisterDragDrop(window, &target) {
             let _ = DestroyWindow(window);
             return Err(e);
@@ -565,6 +600,25 @@ mod tests {
     use windows::Win32::System::Ole::{OleInitialize, DROPEFFECT_MOVE};
     use windows::Win32::UI::Shell::SHCreateDataObject;
 
+    #[test]
+    fn it_is_said_what_a_drop_does_and_taken_back_after() {
+        let o = object(&[(CF_HDROP.0, -1, dropfiles(&["C:\\a.txt".into()]))]);
+        let said = || {
+            let b = bytes(&o, unsafe { RegisterClipboardFormatW(CFSTR_DROPDESCRIPTION) } as u16, -1, 4096).unwrap();
+            // Windows may give a little more than was put in, never less.
+            assert!(b.len() >= 1044);
+            (i32::from_le_bytes(b[..4].try_into().unwrap()), utf16(&b[4..524]))
+        };
+        for (whose, sign, text) in [(For::Dock, DROPIMAGE_LINK, "Pin to the dock"), (For::Notch, DROPIMAGE_COPY, "Keep on the shelf")] {
+            let t: IDropTarget = Target { whose, folder: folder("words"), good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), seen: None, held: Held::default(), tell: Box::new(|_| ()) }.into();
+            let mut e = DROPEFFECT_COPY;
+            unsafe { t.DragEnter(&o, MODIFIERKEYS_FLAGS(1), POINTL { x: 1, y: 1 }, &mut e).unwrap() };
+            assert_eq!(said(), (sign.0, text.to_string()));
+            unsafe { t.DragLeave().unwrap() };
+            assert_eq!(said(), (DROPIMAGE_INVALID.0, String::new()));
+        }
+    }
+
     fn object(all: &[(u16, i32, Vec<u8>)]) -> IDataObject {
         unsafe {
             let _ = OleInitialize(None);
@@ -590,7 +644,7 @@ mod tests {
     fn drag_to(whose: For, o: &IDataObject, folder: &Path, allowed: DROPEFFECT) -> (Vec<Told>, DROPEFFECT) {
         let heard = Arc::new(Mutex::new(Vec::new()));
         let h = heard.clone();
-        let t: IDropTarget = Target { whose, folder: folder.into(), good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), seen: None, tell: Box::new(move |t| h.lock().unwrap().push(t)) }.into();
+        let t: IDropTarget = Target { whose, folder: folder.into(), good: AtomicBool::new(false), last: AtomicI64::new(i64::MIN), seen: None, held: Held::default(), tell: Box::new(move |t| h.lock().unwrap().push(t)) }.into();
         let at = POINTL { x: 1, y: 1 };
         let mut e = allowed;
         unsafe {

@@ -12,7 +12,7 @@ use windows::Win32::Foundation::{COLORREF, POINT, SIZE, DRAGDROP_S_CANCEL, DRAGD
 use windows::Win32::Graphics::Gdi::{CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HBITMAP};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER, IDataObject, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
-use windows::Win32::System::Ole::{DoDragDrop, IDropSource, IDropSource_Impl, OleInitialize, OleUninitialize, CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
+use windows::Win32::System::Ole::{ReleaseStgMedium, DoDragDrop, IDropSource, IDropSource_Impl, OleInitialize, OleUninitialize, CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
 use windows::Win32::System::SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::Shell::{CLSID_DragDropHelper, IDragSourceHelper, SHCreateDataObject, CFSTR_PREFERREDDROPEFFECT, SHDRAGIMAGE};
@@ -36,11 +36,11 @@ impl IDropSource_Impl for Source_Impl {
     }
 }
 
-fn put(o: &IDataObject, format: u16, data: &[u8]) -> windows::core::Result<()> {
+pub(crate) fn put(o: &IDataObject, format: u16, data: &[u8]) -> windows::core::Result<()> {
     let f = FORMATETC { cfFormat: format, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
-    let m = STGMEDIUM { tymed: TYMED_HGLOBAL.0 as u32, u: STGMEDIUM_0 { hGlobal: clip::global(data)? }, pUnkForRelease: std::mem::ManuallyDrop::new(None) };
-    // true: the data object owns the memory from here on.
-    unsafe { o.SetData(&f, &m, true) }
+    let mut m = STGMEDIUM { tymed: TYMED_HGLOBAL.0 as u32, u: STGMEDIUM_0 { hGlobal: clip::global(data)? }, pUnkForRelease: std::mem::ManuallyDrop::new(None) };
+    // true: the data object owns the memory from here on, unless it refuses it.
+    unsafe { o.SetData(&f, &m, true).inspect_err(|_| ReleaseStgMedium(&mut m)) }
 }
 
 /// A picture that is dragged also exists as a file, for apps that only take
