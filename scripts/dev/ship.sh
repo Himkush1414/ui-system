@@ -75,7 +75,10 @@ if git diff --cached --quiet; then echo "ship: nothing to commit"; exit 0; fi
 git diff --cached --stat | tail -40
 
 # ---------------------------------------------------------------- checks
-if git diff --cached --name-only | grep -qvE '^(docs/|README|PRIVACY|SUPPORT|LICENSE|\.gitignore|assets/)'; then
+# Finishing an open PR, all that it brings counts, not only what is new now: on 28
+# December 2026 a merge of notes let PR 272 in before its check had run to the end.
+since=(); [[ -z "${RESUME_PR:-}" ]] || since=(refs/remotes/origin/main)
+if git diff --cached --name-only "${since[@]}" | grep -qvE '^(docs/|README|PRIVACY|SUPPORT|LICENSE|\.gitignore|assets/)'; then
   [[ "${NO_MERGE:-}" == 1 ]] || "$root/scripts/dev/check.sh"
 fi
 

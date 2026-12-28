@@ -31,17 +31,16 @@ Where work stands, so it can resume after a pause ("continue").
   into the notch; the owner empties the shelf first). A debug build of #268 for it: `target\live`.
 * Before (build of #262): zip 5.6 MB, program 11.1 MB; at rest, On, 11 processes, 102 MB of memory of their own.
 
-## START HERE: 2026-12-27, afternoon
+## START HERE: 2026-12-28
 
-**Stopped on the owner's word, 27 December, about 17:05.** Installed: still the build of #268. NOT installed: #271 (the
-dock's layout, merged) and #272 (OPEN, not merged). Do not install #271 without #272: with the pointer on the dock a new size
-puts the glass 60 px beside the icons. Next, in this order:
+Installed: still the build of #268. #272 is MERGED, but it went in before its full check had run to the end (`ship.sh` took the
+merged notes for the whole change; corrected). The check was then run on the same files: all of it passes but one page test,
+`bar-notch-1280`, a fault of the top bar older than #271 (BUGS.md); corrected in the PR of these lines, with its own full check.
+In that run the PC went down to 0.1 GB free with one browser of ours open: the rest was other programs. Next, in this order:
 
-1. #272: finish it (`RESUME_PR=272 scripts/dev/ship.sh …` on its branch `change/dock-live-size-20261227113337`, main merged
-   in). It fixes that, icons that stayed blank, and the upright flip clock. Passed on it: types, small tests, clippy, the icon
-   test 15 times, `dock-size.ps1` and `dock-drag.ps1`. NOT run to the end: the full check (stopped in the page tests).
-2. Build, reinstall while Off, compare the settings, Defender scan, and tell the owner when to open it.
-3. `dock-drag.ps1` for the other styles and with Esc, then the rest of the live list below.
+1. Build, reinstall while Off, compare the settings, Defender scan, and tell the owner when to open it.
+2. A new debug build in `target\live` (the one there is of #268), then `dock-drag.ps1` for every style, with Esc.
+3. The rest of the live list below, then the queue.
 
 **First, the dock's layout** (urgent order of the owner, 27 December; `reference/work-orders/25-…`). #271 gives every dock one
 layout (`geometry` in `app/src/lib/dock.ts`): size, spacing, padding, magnification and edge go in, all else is computed.

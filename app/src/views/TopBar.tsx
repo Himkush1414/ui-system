@@ -6,7 +6,7 @@ import { Ring, useCells } from "./parts/Rings";
 import { MOTION, css, timed } from "../lib/motion";
 import { Icon } from "./parts/Icon";
 import { APP_NAME } from "../lib/brand";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ipc, on, onOwn } from "../lib/ipc";
 import { a11yGlass, applyCssVars, useLive, type Settings, type StatusItem } from "../lib/settings";
 import { useApps, useAudio, useClock, useMonitor, useNet, usePopupState, usePower, usePrivacy, volumeWaves, wifiBars } from "../lib/shellHooks";
@@ -46,6 +46,8 @@ function Gone() {
   return null;
 }
 
+/** Beside each sign of the bar, in CSS px: usually, and at least (beside a wide notch). */
+const [PAD, PAD_MIN] = [7, 3];
 /** Bar height in CSS px (the watchers keep clear of where the bar would be). */
 const barHeight = (s: Settings, height: number) => Math.round(((windowBar(s) ? Math.max(3, s.topbar.heightVh) : s.topbar.heightVh) / 100) * height);
 
@@ -174,6 +176,33 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
     const from = a.offsetLeft + a.offsetWidth + 8;
     const next = clear && from + b.offsetWidth > width / 2 - clear ? Math.max(0, Math.ceil(width / 2 + clear - from)) : 0;
     if (Math.abs(next - jump) > 1) setJump(next);
+  });
+  // In two halves: the right one is as wide as its signs and today's date, and on a
+  // small screen that can be more than there is beside a wide notch. Then the signs
+  // come closer together, and if that is not enough, our own go to the left half.
+  const ownSigns = useRef<HTMLDivElement>(null);
+  const rightRow = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ pad: PAD, over: false });
+  useLayoutEffect(() => {
+    const [l, o, r] = [leftRow.current, ownSigns.current, rightRow.current];
+    if (!l || !o || !r) return;
+    const count = (e: HTMLElement) => e.querySelectorAll("button").length;
+    const wide = (e: HTMLElement) => e.getBoundingClientRect().width;
+    // How wide each would be with the usual space, whatever it has now.
+    const usual = (e: HTMLElement) => wide(e) + 2 * count(e) * (PAD - fit.pad);
+    const [both, n] = [usual(o) + usual(r), count(o) + count(r)];
+    const start = l.getBoundingClientRect().right - (fit.over ? wide(o) : 0);
+    const plan = (spare: number) => {
+      const room = width / 2 - clear - PAD - spare;
+      const pads = (w: number, k: number) => (!clear || w <= room ? PAD : Math.max(PAD_MIN, Math.floor(PAD - (w - room) / (2 * k))));
+      const over = !!clear && both - 2 * n * (PAD - PAD_MIN) > room && start + usual(o) <= width / 2 - clear - spare;
+      return { over, pad: over ? pads(usual(r), count(r)) : pads(both, n) };
+    };
+    // Closer at once; further apart again only with a pixel to spare, so that it never goes to and fro.
+    const [now, later] = [plan(0), plan(1)];
+    const loose = (f: typeof fit) => f.pad - (f.over ? 100 : 0);
+    const next = loose(now) < loose(fit) ? now : loose(later) > loose(fit) ? later : fit;
+    if (next !== fit) setFit(next);
   });
 
   // The Desktop strip module on or off: watch the top centre or stop.
@@ -682,6 +711,8 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
   const right = own ? [] : items.map(one);
 
   const mode = t.mode;
+  const tight = { "--bar-pad": `${fit.pad}px` } as CSSProperties;
+  const ourSigns = <div ref={ownSigns} className="flex items-center" style={tight}>{uis}{usageItem}</div>;
   const bar = (
     <div
       ref={barEl}
@@ -723,12 +754,14 @@ function Bar({ s, width, height, monIndex }: { s: Settings; width: number; heigh
         </>
       ) : (
         <>
-          <div className="flex items-center" ref={(el) => void (el && (leftEnd.current = el.getBoundingClientRect().right))}>
+          <div className="flex items-center" ref={(el) => ((leftRow.current = el), void (el && (leftEnd.current = el.getBoundingClientRect().right)))}>
             {left}
+            {fit.over && ourSigns}
           </div>
           <div className="flex-1" />
           <div className="flex items-center" ref={(el) => void (el && (rightStart.current = el.getBoundingClientRect().left))}>
-            {uis}{usageItem}{right}
+            {!fit.over && ourSigns}
+            <div ref={rightRow} className="flex items-center" style={tight}>{right}</div>
           </div>
         </>
       )}
@@ -800,7 +833,7 @@ function Item(props: {
       type="button"
       aria-label={props.label}
       className="group relative flex h-full items-center outline-none"
-      style={{ paddingLeft: props.pad ?? "var(--bar-pad, 7px)", paddingRight: props.pad ?? "var(--bar-pad, 7px)" }}
+      style={{ paddingLeft: props.pad ?? `var(--bar-pad, ${PAD}px)`, paddingRight: props.pad ?? `var(--bar-pad, ${PAD}px)` }}
       onClick={(e) => props.onClick?.(e.currentTarget)}
       onWheel={props.onWheel ? (e) => props.onWheel!(e.deltaY) : undefined}
       onContextMenu={(e) => {
