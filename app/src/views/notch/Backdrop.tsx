@@ -12,8 +12,6 @@ import { PAGE_LIGHT, backColors, backOf, backPaint, skyOf } from "../../lib/back
 import { SkyBack } from "./SkyBack";
 import { hex } from "../../lib/colour";
 
-export type Painted = { solid: string | null; gradient: string | null };
-
 /** What is painted in this state: open, what someone chose; closed, what they
  *  chose for that (`shut`). */
 export function paintAt(p: Settings["notch"]["paint"], open: boolean): Settings["notch"]["paint"] {

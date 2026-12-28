@@ -44,6 +44,10 @@ zip 6.1 MB. A debug build of the same for the live tests is in `target\live`.
 * `dock-drag.ps1` is written anew (not merged until it has run): every style in one run, the icons' places from the page itself,
   and Esc over a stage of our own, so that no key can reach a window of the owner's. First try: the PC was in use, skipped.
 
+* Code polish, looked through: licences, types with unused things refused, clippy and the dependencies are clean. Taken out: one
+  animation, one style variable and one type that nothing used. A new advisory for `zbus` (28 Dec) does not concern us: it is not
+  in the Windows build (`accepted.json` says why, and `osv.mjs` checks that it stays so).
+
 Next: that test for every style, then the rest of the live list below (Dream UI Off, nobody at the PC). The owner's shelf looks
 empty already (`shelf.json` holds nothing), so the file into the notch can be tried too. Then the queue.
 
